@@ -25,7 +25,7 @@ All files go in `openspec/changes/<name>/`. A define leaves out `tasks.md`, so O
 
 ## Start a define
 
-Ask the agent to define a new OpenSpec change on either CLI, or start the skill directly. Starting or resuming requires OpenSpec 1.17 or later.
+Ask the agent to define a new OpenSpec change on either CLI, or start the skill directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
 
 | CLI | Start or resume a define |
 |---|---|
@@ -83,7 +83,7 @@ It never pushes the default branch, and never pushes from a detached HEAD or whe
 
 The agent can use `ask-questions` during a define. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 
-`openspec init` also installs OpenSpec’s own skills, such as `openspec-propose` and `openspec-apply-change`. The define plugin supplies its own steps and gets artifact guidance from the OpenSpec CLI.
+`openspec init` also installs OpenSpec's own skills, such as `openspec-propose` and `openspec-apply-change`. A define doesn't use them. Its steps write the change with you, using artifact guidance from the OpenSpec CLI, and the Archon pack builds it without a task list.
 
 ## Logs
 

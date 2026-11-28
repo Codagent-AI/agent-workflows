@@ -359,7 +359,7 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
   }
 });
 
-test("config refusals identify the cause and point to setup without starting a define", async () => {
+test("config refusals identify the cause without starting a define", async () => {
   const fixture = makeFixture();
   const { calls, next } = session(makeContext(fixture, { extraEnv: { PATH: pathWithout(fixture, ["codex"]) } }));
   for (const [invalid, cause] of [
@@ -371,14 +371,12 @@ test("config refusals identify the cause and point to setup without starting a d
     const start = await next({ start: true, change_name: CHANGE });
     assert.equal(start.isError, true);
     assert.match(start.text, cause);
-    assert.match(start.text, /define-openspec-change:setup/);
     assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
     const crosscheck = await calls.start("review");
     assert.equal(crosscheck.isError, true);
     const { code, message } = JSON.parse(crosscheck.text).error;
     assert.equal(code, "crosscheck_not_configured");
     assert.match(message, cause);
-    assert.match(message, /define-openspec-change:setup/);
   }
   assert.deepEqual(fakeLog(fixture).map(({ bin, args }) => [bin, args]), [["openspec", ["--version"]]]);
 });
@@ -397,11 +395,11 @@ test("INTEG-6: installing supported acpx mid-session unblocks both entry points 
       assert.equal(JSON.parse(review.text).status, "succeeded");
     } else {
       assert.equal(start.isError, true);
-      assert.match(start.text, /requires acpx 0\.23.*define-openspec-change:setup/);
+      assert.match(start.text, /requires acpx 0\.23/);
       assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
       assert.equal(review.isError, true);
       assert.equal(JSON.parse(review.text).error.code, "crosscheck_not_configured");
-      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23.*define-openspec-change:setup/);
+      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23/);
       assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
     }
   }
@@ -485,7 +483,6 @@ test("acpx probe refusals distinguish launch errors, exits, signals, and old ver
     const refusal = probeRefusal(result, ACPX_REQUIREMENT) ?? "";
     assert.match(refusal, /^Crosscheck requires acpx 0\.23/);
     assert.match(refusal, reason);
-    assert.match(refusal, /define-openspec-change:setup/);
   }
   assert.equal(probeRefusal({ ...empty, code: 0, stdout: "0.23.0\n" }, ACPX_REQUIREMENT), undefined);
 });

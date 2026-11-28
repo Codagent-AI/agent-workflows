@@ -13,7 +13,7 @@ Each part has its own requirements. You need the first three rows to define a ch
 
 | Part | Needs |
 |---|---|
-| Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later. `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
+| Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
 | Finishing a define on a branch | `git` with push access to the remote, and `gh`, signed in. Define pushes the branch, then opens the pull request with `gh`. |
 | The `codagent-archon` plugin | Archon, set up as below, with its `archon-cli` skill. A clone of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
