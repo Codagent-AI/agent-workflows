@@ -7,7 +7,7 @@ description: Install both plugins, define a small change, implement it with Arch
 
 # Quickstart
 
-This page takes one small change from idea to merged pull request. It assumes you have a git repository with an `openspec/` folder, a GitHub remote you can push to, and Claude Code or Codex signed in. [Setup](setup.md) lists every requirement and explains the Archon step.
+This page takes one small change from idea to merged pull request. It assumes you have a git repository with an `openspec/` folder, a GitHub remote you can push to, `gh` signed in, and Claude Code or Codex signed in. [Setup](setup.md) lists every requirement and explains the Archon step.
 
 ## 1. Clone the repository and install the plugins
 

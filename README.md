@@ -4,7 +4,7 @@ Agent Workflows is an opinionated toolkit for spec-driven development that just 
 
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge. In no phase does the model decide which steps to follow or which shortcuts to take. Code controls the order of the steps and checks that each step's documents exist before the next one starts.
+A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
 
 ## Core principles
 
@@ -14,30 +14,42 @@ A change goes through three phases: define, build and accept. To define it, you 
 - **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
 
-## Features
+## Built on OpenSpec and Archon
 
-Agent Workflows builds on OpenSpec and Archon. This is what each one provides, and what Agent Workflows adds.
+Agent Workflows builds on two open-source projects and adds the process that connects them.
 
-| Feature | OpenSpec | Archon | Agent Workflows |
-|---|:-:|:-:|:-:|
-| Change documents: a proposal, spec deltas, a design, and tasks | ✓ | | |
-| Validate a change, and archive it into the living specs | ✓ | | |
-| Define a change one step at a time, in an order code enforces | | | ✓ |
-| A test plan for each change | | | ✓ |
-| Agents from other vendors review the proposal and the approach | | | ✓ |
-| YAML workflows that run their steps in a fixed order, with loops and gates | | ✓ | |
-| An isolated worktree for each run | | ✓ | |
-| Claude Code, Codex, and Pi, on your own subscription | | ✓ | |
-| Resume a failed run | | ✓ | |
-| An event log, transcript, and cost for every run, and a web console | | ✓ | |
-| Implement a spec against a checklist of how each behavior is verified | | | ✓ |
-| An agent reviews the code before the pull request opens, and after each fix | | | ✓ |
-| Acceptance testing by an independent agent, in rounds | | | ✓ |
-| Archive the change when the build finishes, so the living specs stay current | | | ✓ |
-| CI failures fixed before you see the pull request | | | ✓ |
-| Log the agents' decisions and unsettled disagreements, and rank them on a review page | | | ✓ |
-| Answer the review page's questions, comment on evidence, and send feedback for another round | | | ✓ |
-| Merge only when you choose | | | ✓ |
+### OpenSpec
+
+OpenSpec specifies a set of requirement changes:
+
+- the change documents: a proposal, spec deltas, a design and tasks, with a template and instructions for each;
+- validation, and archiving a finished change into the living specs.
+
+Agent Workflows adds:
+
+- **A guided workflow to define the change.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
+- **A test plan for each change.** OpenSpec has none.
+- **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach.
+- **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply.
+- **An archive step at the end of a full build,** which moves the finished change into the living specs. If it fails, the review page flags it.
+
+### Archon
+
+Archon provides governed execution of workflows:
+
+- YAML workflows whose steps run in a fixed order, with loops, gates and waits for a person's answer;
+- Claude Code, Codex and Pi as providers, on your own subscription;
+- a record of every run, with its events, transcripts, cost and tokens, and a web console to read it in;
+- pull request reads and writes through its forge plugin.
+
+The pack needs features that only the Codagent-AI fork of Archon has for now. [The Archon fork](docs/archon-fork.md) lists them.
+
+Agent Workflows adds:
+
+- **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
+- **The review page.** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
+- **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and brings you its questions.
+- **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
 
 ## Documentation
 
@@ -51,6 +63,7 @@ Agent Workflows builds on OpenSpec and Archon. This is what each one provides, a
 - [Roles and settings](docs/roles-and-settings.md)
 - [Workflow reference](docs/workflow-reference.md)
 - [Glossary](docs/glossary.md)
+- [The Archon fork](docs/archon-fork.md): what the fork changes, and which changes the pack needs
 - [Troubleshooting](docs/troubleshooting.md)
 - [Development](docs/development.md)
 - [Coming from Agent Runner](docs/coming-from-agent-runner.md)

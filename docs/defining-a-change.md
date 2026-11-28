@@ -83,6 +83,8 @@ It never pushes the default branch, and never pushes from a detached HEAD or whe
 
 The agent can use `ask-questions` during a define. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 
+`openspec init` also installs OpenSpec’s own skills, such as `openspec-propose` and `openspec-apply-change`. The define plugin supplies its own steps and gets artifact guidance from the OpenSpec CLI.
+
 ## Logs
 
 The plugin logs to `$TMPDIR/define-openspec-change-<uid>/`, outside the repository. [Troubleshooting](troubleshooting.md) covers the common problems.

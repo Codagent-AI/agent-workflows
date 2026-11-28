@@ -11,7 +11,7 @@ Agent Workflows is an opinionated toolkit for spec-driven development that just 
 
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge. In no phase does the model decide which steps to follow or which shortcuts to take. Code controls the order of the steps and checks that each step's documents exist before the next one starts.
+A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
 
 ## Core principles
 
@@ -20,31 +20,6 @@ A change goes through three phases: define, build and accept. To define it, you 
 - **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. You give the factory a well-defined spec, and it records the assumptions and decisions it made for you to review.
 - **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
-
-## Features
-
-Agent Workflows builds on OpenSpec and Archon. This is what each one provides, and what Agent Workflows adds.
-
-| Feature | OpenSpec | Archon | Agent Workflows |
-|---|:-:|:-:|:-:|
-| Change documents: a proposal, spec deltas, a design, and tasks | ✓ | | |
-| Validate a change, and archive it into the living specs | ✓ | | |
-| Define a change one step at a time, in an order code enforces | | | ✓ |
-| A test plan for each change | | | ✓ |
-| Agents from other vendors review the proposal and the approach | | | ✓ |
-| YAML workflows that run their steps in a fixed order, with loops and gates | | ✓ | |
-| An isolated worktree for each run | | ✓ | |
-| Claude Code, Codex, and Pi, on your own subscription | | ✓ | |
-| Resume a failed run | | ✓ | |
-| An event log, transcript, and cost for every run, and a web console | | ✓ | |
-| Implement a spec against a checklist of how each behavior is verified | | | ✓ |
-| An agent reviews the code before the pull request opens, and after each fix | | | ✓ |
-| Acceptance testing by an independent agent, in rounds | | | ✓ |
-| Archive the change when the build finishes, so the living specs stay current | | | ✓ |
-| CI failures fixed before you see the pull request | | | ✓ |
-| Log the agents' decisions and unsettled disagreements, and rank them on a review page | | | ✓ |
-| Answer the review page's questions, comment on evidence, and send feedback for another round | | | ✓ |
-| Merge only when you choose | | | ✓ |
 
 ## The three parts
 
@@ -69,3 +44,4 @@ The repository root is a plugin marketplace for both CLIs, so you install the tw
 - [Quickstart](quickstart.md): install both plugins and take one small change through all three steps.
 - [Setup](setup.md): what each part needs.
 - [Glossary](glossary.md): the terms used across these docs.
+- [The Archon fork](archon-fork.md): what the fork of Archon changes, and which changes the pack needs.
