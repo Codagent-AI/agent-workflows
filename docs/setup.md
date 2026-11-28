@@ -13,21 +13,18 @@ Each part has its own requirements. You need the first three rows to define a ch
 
 | Part | Needs |
 |---|---|
-| Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or 2.x (checked with 1.17.0 and 2.2.0). A git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
+| Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or 2.x (checked with 1.17.0 and 2.2.0). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
-| Finishing a define on a branch | `gh`, signed in. It opens the pull request. |
-| The `codagent-archon` plugin | Archon, set up as below. A clone of this repository. `jq` on `PATH`. |
-| The pack (the run itself) | Archon from the fork. `bun`. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. `gh`, for pull request comments. |
+| Finishing a define on a branch | `git` with push access to the remote, and `gh`, signed in. Define pushes the branch, then opens the pull request with `gh`. |
+| The `codagent-archon` plugin | Archon, set up as below, with its `archon-cli` skill. A clone of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
+| The pack (the run itself) | Archon from the fork. `bun`. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. `gh`, signed in: the run reads the pull request's comments with it, and its agents reply to and resolve review threads with it. |
 | Size count on the review page (optional) | `cloc` on the host that runs the workflow. Without it the page says the count is unavailable. |
 
 You don't need both Claude Code and Codex. The crosscheck runs every configured reviewer that is not on your session's CLI, so a second signed-in CLI gives you a review from another vendor.
 
 ## Install Archon
 
-The pack needs [Archon](https://github.com/coleam00/Archon) and two features that upstream Archon does not have yet. They are in the Codagent-AI fork, on its `dev` branch.
-
-- **Named resume.** The implementor's steps continue one session in place, so each step sees the earlier steps and reads the provider's prompt cache. Upstream Archon forks the session instead. On upstream nothing fails, but each resumed step sees less and costs more.
-- **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. The fork lets only the pages the wait names reach the wait's attention and answer addresses, so no other HTML in the run's files can answer or merge. Without it the page can't send. It offers the Archon command to copy instead.
+The pack needs [Archon](https://github.com/coleam00/Archon), and features that upstream Archon does not have yet. They are in the Codagent-AI fork, on its `dev` branch. [The Archon fork](archon-fork.md) lists them.
 
 Run the fork from source with bun. Clone it, switch to `dev`, install, and put a small wrapper on your `PATH`:
 
@@ -65,7 +62,7 @@ The pack reads and writes pull requests through Archon's forge plugin for your g
 archon plugin add coleam00/Archon/plugins/forge-github
 ```
 
-The credential is `GH_TOKEN` or the `gh` login. With the review wait on, the run also files follow-up issues through the plugin, so it needs one that can create issues. Archon's GitHub plugin can.
+The credential is the first of `GH_TOKEN`, `GITHUB_TOKEN` and the `gh` login that is set. With the review wait on, the run also files follow-up issues through the plugin, so it needs one that can create issues. Archon's GitHub plugin can.
 
 ## How the pack is read
 

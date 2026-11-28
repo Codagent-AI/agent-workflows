@@ -4,7 +4,7 @@ import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-revi
 import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
 import { changeSize } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
 import { commitLogs, syncLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { resolveTarget } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
+import { descriptionLinks, resolveTarget } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
 import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
 import { emptyRanking, inventory, stepFailures } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { checkResponse, mergeBase, finishMerge } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
@@ -305,7 +305,6 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   expect(JSON.parse(repaired.stdout.toString()).ok).toBe(true);
 });
 
-
   test('merges and pushes both sides of a branch that moved on the remote', () => {
     box.addBareOrigin();
     box.git('push', '-q', '--set-upstream', 'origin', 'feature');
@@ -334,16 +333,18 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   });
 
 test('GitHub targets use the reviewed head and reject paths or commits outside the pull request', () => {
+  const archived = 'openspec/changes/archive/2026-11-28-demo'; box.write(`${archived}/proposal.md`, 'Why\n'); box.git('add', 'openspec'); box.commit('archive');
   const changed = box.commitFix();
   const other = box.git('rev-parse', 'HEAD^');
   const links = { base: 'https://github.com/owner/repo', head: changed, dir: box.path('artifacts'), folder: 'openspec/changes/demo', exec: box.exec, bases: [other] };
+  expect(descriptionLinks('[Proposal](openspec/changes/demo/proposal.md), [File](./file.txt#L4), [Gone](missing.md), [Site](https://example.org/a), [Top](#top)', { ...links, folder: archived }))
+    .toBe(`[Proposal](${links.base}/blob/${changed}/${archived}/proposal.md), [File](${links.base}/blob/${changed}/file.txt#L4), Gone, [Site](https://example.org/a), [Top](#top)`);
   expect(resolveTarget('file.txt#L4-L7', links)).toEqual({ href: `${links.base}/blob/${changed}/file.txt#L4-L7` });
   expect(resolveTarget(`commit:${changed}`, links)).toEqual({ href: `${links.base}/commit/${changed}` });
   for (const target of ['artifacts/report.txt', box.path('file.txt'), 'https://example.org/path', `commit:${other}`]) {
     expect(resolveTarget(target, links)).toMatchObject({ problem: expect.stringContaining(target) });
   }
 });
-
 
   test('ignores untracked files', () => {
     box.addBareOrigin();
@@ -376,7 +377,6 @@ test('INT-010 cloc nonzero exit is an unavailable count after a good merge base'
   expect(box.calls('cloc')[0]?.args).toContain(box.head());
 });
 
-
 test.each([['ACCEPTANCE_COMPLETE',true],['ACCEPTANCE_FAILED',false]] as const)('stop_after acceptance: %s ends the run without a package, succeeded %s',(status,succeeded)=>{
   const dir=box.path('artifacts');box.write('artifacts/acceptance-preparation-status.txt',`${status}\n`);box.write('artifacts/acceptance-handoff.md','Acceptance did not converge.');
   const finish=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
@@ -385,7 +385,6 @@ test.each([['ACCEPTANCE_COMPLETE',true],['ACCEPTANCE_FAILED',false]] as const)('
   const published=run('end-run');expect(published.exitCode).toBe(0);
   expect(JSON.parse(published.stdout.toString())).toEqual({succeeded, reason: ''});expect(box.exists('artifacts/review-package.md')).toBe(false);
 });
-
 
 test('a person-only acceptance push stops the rounds without failing the script', () => {
   box.fake('git', [

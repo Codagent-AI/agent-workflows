@@ -81,6 +81,8 @@ It never pushes the default branch, and never pushes from a detached HEAD or whe
 
 The step skills (`propose`, `spec`, `design`, `test-plan`) and `ask-questions` are used by the steps. You don't start them.
 
+`openspec init` also installs OpenSpec's own skills, such as `openspec-propose` and `openspec-apply-change`. A define doesn't use them. Its steps write the change with you, and the Archon pack builds it without a task list.
+
 On Claude Code, only you can start a define. Codex ignores that setting, so there the agent can start one when you ask it to define a change.
 
 ## Logs
