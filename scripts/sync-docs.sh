@@ -12,7 +12,7 @@ fi
 
 SRC="$1"
 DEST="$2"
-UNSYNCED=(README.md AGENTS.md CLAUDE.md development.md coming-from-agent-runner.md)
+UNSYNCED=(README.md AGENTS.md development.md coming-from-agent-runner.md)
 
 if [ ! -d "$SRC" ]; then
   echo "source folder not found: $SRC" >&2

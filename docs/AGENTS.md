@@ -15,7 +15,6 @@ These instructions apply to Markdown files in this `docs/` directory. The docs s
 - Use lowercase kebab-case filenames, such as `quickstart.md` or `workflow-reference.md`.
 - Keep repo-facing indexes in `README.md`; the docs site skips `README.md` and uses `introduction.md` as the product landing page.
 - Put images under `docs/images/` and reference them with relative paths like `images/workflow.png`.
-- Keep `CLAUDE.md` as a symlink to `AGENTS.md`; edit `AGENTS.md` directly.
 
 ## Pages that do not sync
 
@@ -24,7 +23,7 @@ Two pages stay in the repository and never reach the site:
 - `development.md`, for people who change this repository.
 - `coming-from-agent-runner.md`, the comparison with the older engine.
 
-The sync script (`scripts/sync-docs.sh`, run by `.github/workflows/sync-docs.yml`) drops them, along with `README.md`, `AGENTS.md` and `CLAUDE.md`. If you add a page that must stay private, add it to that list.
+The sync script (`scripts/sync-docs.sh`, run by `.github/workflows/sync-docs.yml`) drops them, along with `README.md` and `AGENTS.md`. If you add a page that must stay private, add it to that list.
 
 A synced page never links to one of these two pages.
 

@@ -7,7 +7,7 @@ description: How to launch an implementation on Archon, what a run does stage by
 
 # Implementing a change
 
-Once a change is defined and committed, Archon implements it. The pack's `codagent-implement-change` workflow builds the change on its own branch in an isolated worktree, checks it, tests it as a user would, archives it, and opens a pull request. It never merges unless you choose Merge on the review page.
+Once a change is defined and committed, the factory builds it. Archon runs the pack's `codagent-implement-change` workflow, and your agents do the work in its steps. The workflow builds the change on its own branch in an isolated worktree, checks it, tests it as a user would, archives it, and opens a pull request. It never merges unless you choose Merge on the review page.
 
 Set up Archon first. See [Setup](setup.md).
 
