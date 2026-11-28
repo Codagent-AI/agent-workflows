@@ -69,4 +69,4 @@ The groups in use are `Getting Started`, `Guides`, `Configuration`, `Reference`,
 
 ## Shared text
 
-`introduction.md` and the root `README.md` share their opening text: the intro paragraph, Deterministic workflows, Opinions and Features. When you change one, change the other.
+`introduction.md` and the root `README.md` share their opening text: the intro paragraph, Deterministic workflows, Core principles and Features. When you change one, change the other.

@@ -6,11 +6,10 @@ Agent Workflows is an opinionated toolkit for spec-driven development that just 
 
 You and an agent write a spec by following a pre-defined workflow, one step at a time. Then the factory implements and verifies the change via a deterministic sequence of steps of its own. In neither phase does the model decide which steps to follow or which shortcuts to take. Code controls the order of the steps and checks that each step's documents exist before the next one starts.
 
-## Opinions
+## Core principles
 
 - **Spec-driven development, with OpenSpec.** Every change starts as an OpenSpec change: a proposal, specs, a design, and a test plan. A spec is not a ticket. You still do the thinking. The tasks are not defined up front, the factory figures out how to break down the work.
 - **Archon is the factory:** You hand off a finished spec, and Archon implements it, verifies it, and opens a pull request.
-- **One spec at a time.** While the factory builds one, you are free to write the next with an agent.
 - **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. You give the factory a well-defined spec, and it records the assumptions and decisions it made for you to review.
 - **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
