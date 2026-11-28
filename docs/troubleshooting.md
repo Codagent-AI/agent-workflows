@@ -69,9 +69,9 @@ An alias with no binding falls back to its size's default model, with no warning
 
 Archon reads `.archon/packs/codagent.yaml` from the run's checkout. An isolated run sees the file only if it is committed or listed under `worktree.copyFiles`. Commit it, or pass the setting with `--input name=value`.
 
-### Stock Archon behaves differently
+### Stock Archon rejects the workflow
 
-On upstream Archon a run still finishes, but the implementor's steps see less and cost more. The review page doesn't open as a page either, because upstream shows a run's files only as markdown or plain text, and it can't send. Use the Codagent-AI fork. [The Archon fork](archon-fork.md) says what it changes, and [Setup](setup.md#install-archon) says how to install it.
+Upstream Archon rejects the pack's implement-change workflow at load time because the review wait declares `wait.pages`, a field the Codagent-AI fork adds. Setting `review_wait` to `false` skips the wait during execution, after the workflow has been validated. Install the fork to run the pack. [The Archon fork](archon-fork.md) explains the change, and [Setup](setup.md#install-archon) has the install steps.
 
 ### A run is held open by a leftover server
 
@@ -102,7 +102,7 @@ Archon freezes the workflow, commands and scripts when a run starts, and a resum
 
 ### A review page answer does not continue the run
 
-Archon stores your answer, but a run goes on only on a host that is running. Start `archon serve`, or run `archon workflow wake`. If the page says it can't send, copy the text it offers and answer from Archon's CLI or UI. The page can't send when it is opened as a file, when the Archon server needs a web login without a configured web UI origin, or on Archon without the fork's page answers.
+Archon stores your answer, but a run goes on only on a host that is running. Start `archon serve`, or run `archon workflow wake`. If the page says it can't send, copy the text it offers and answer from Archon's CLI or UI. The page can't send when it is opened as a file or when the Archon server needs a web login without a configured web UI origin.
 
 ### The page says the run isn't waiting for it
 

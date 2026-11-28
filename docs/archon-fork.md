@@ -13,13 +13,13 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
 
 ## Changes the pack needs
 
-- **Named resume.** The implementor's steps continue one session in place, so each step sees the earlier steps and reads the provider's prompt cache. Upstream Archon forks the session instead. On upstream nothing fails, but each resumed step sees less and costs more.
+- **Named resume.** The implementor's steps continue one session in place, so each step sees the earlier steps and reads the provider's prompt cache. Upstream Archon forks the session on a named resume. In workflows upstream can load, each resumed step sees less and costs more.
   - Fork pull request: [A named resume continues one moving conversation, in place on Codex](https://github.com/Codagent-AI/Archon/pull/3).
   - Upstream: two open issues report the problem, [A chain of named resumes loses the turns of its middle steps](https://github.com/coleam00/Archon/issues/6470) and [A named resume on Codex starts a new thread and misses the prompt cache](https://github.com/coleam00/Archon/issues/6471). No fix yet.
 - **HTML run files as pages.** Upstream Archon shows a run's files only as markdown or plain text. The fork serves an HTML file as a page, in a sandbox: the page can't run in Archon's origin or call Archon's API, and it loads images only from its own run's files. The review page is one of these pages.
   - Fork pull request: [feat: serve HTML run artifacts as sandboxed pages](https://github.com/Codagent-AI/Archon/pull/7).
   - Upstream: nothing matching. The open design issue [reviewable artifacts, with inline comments as structured gate input](https://github.com/coleam00/Archon/issues/3140) is related.
-- **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. The fork lets only the pages the wait names reach the wait's attention and answer addresses, so no other HTML in the run's files can answer or merge. Without it the page can't send. It offers the Archon command to copy instead. This builds on the previous change.
+- **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. The fork lets only the pages the wait names reach the wait's attention and answer addresses, so no other HTML in the run's files can answer or merge. The pack declares those pages with `wait.pages`. Upstream Archon's wait schema rejects that field at load time. This builds on the previous change.
   - Fork pull request: [Let an attention wait name the pages that may answer it](https://github.com/Codagent-AI/Archon/pull/8).
   - Upstream: nothing matching. The same design issue is related.
 
