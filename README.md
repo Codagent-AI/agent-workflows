@@ -20,37 +20,37 @@ Agent Workflows builds on two open-source projects and adds the process that con
 
 ### OpenSpec
 
-OpenSpec defines what a change is. It provides:
+OpenSpec specifies a set of requirement changes:
 
 - the change documents: a proposal, spec deltas, a design and tasks, with a template and instructions for each;
-- the project's own context and rules for writing them;
+- context and rules for writing those documents, which a project sets in `openspec/config.yaml`;
 - validation, and archiving a finished change into the living specs.
 
 Agent Workflows adds:
 
-- **A guided define.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
+- **A guided workflow to define the change.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
 - **A test plan for each change.** OpenSpec has none.
-- **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach. They're told not to edit, and the plugin flags changes it sees in your working tree.
-- **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply. This also replaces the skills `openspec init` installs for writing and applying a change.
+- **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach.
+- **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply.
 - **An archive step at the end of a full build,** which moves the finished change into the living specs. If it fails, the review page flags it.
 
 ### Archon
 
-Archon runs the workflows. It provides:
+Archon provides governed execution of workflows:
 
 - YAML workflows whose steps run in a fixed order, with loops, gates and waits for a person's answer;
-- an isolated worktree for each run, and resume after a failure;
 - Claude Code, Codex and Pi as providers, on your own subscription;
 - a record of every run, with its events, transcripts, cost and tokens, and a web console to read it in;
 - pull request reads and writes through its forge plugin.
 
-The pack needs two features that only the Codagent-AI fork of Archon has for now. [Setup](docs/setup.md#install-archon) explains them.
+The pack needs features that only the Codagent-AI fork of Archon has for now. [The Archon fork](docs/archon-fork.md) lists them.
 
 Agent Workflows adds:
 
 - **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
 - **The review page.** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
 - **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and brings you its questions.
+- **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
 
 ## Documentation
 
@@ -64,6 +64,7 @@ Agent Workflows adds:
 - [Roles and settings](docs/roles-and-settings.md)
 - [Workflow reference](docs/workflow-reference.md)
 - [Glossary](docs/glossary.md)
+- [The Archon fork](docs/archon-fork.md): what the fork changes, and which changes the pack needs
 - [Troubleshooting](docs/troubleshooting.md)
 - [Development](docs/development.md)
 - [Coming from Agent Runner](docs/coming-from-agent-runner.md)
