@@ -390,12 +390,20 @@ test("a round's evidence problems name only that round's bad records, and the ch
   expect(JSON.parse(result.stdout.toString())).toEqual({ problems });
 });
 
-test('a wide line of compact JSON is shown indented, and every other line as printed', () => {
+test('a wide line of JSON is shown indented after its label, and every other line as printed', () => {
   const wide = JSON.stringify({ final: { status: 'succeeded', reviewers: [{ cli: 'claude', response: 'x'.repeat(100) }] } });
-  const spaced = `{"status": "failed", "error": "${'y'.repeat(100)}"}`;
+  const spaced = { status: 'failed', error: `\u2014${'y'.repeat(100)}` };
+  const printed = `CALL 2 ${JSON.stringify(spaced, null, 1).replaceAll('\n', '').replace('\u2014', '\\u2014')}`;
   const text = `MCP error -32602: ${'z'.repeat(100)}`;
+  const precise = `{"id": 12345678901234567890, "note": "${'w'.repeat(100)}"}`;
+  const cut = `{"results":[{"note":"${'v'.repeat(100)}"},{"id":2}`;
+  const small = `${'u'.repeat(100)} exit codes [0]`;
+  const deep = `${' '.repeat(60)}{"step":"proposal","status":"done","rounds":[1,2,3]}`;
   const indented = JSON.stringify(JSON.parse(wide), null, 2).split('\n').map(line => `  ${line}`);
-  expect(displayExcerpt(['{"ok":true}', `  ${wide}`, spaced, text].join('\n')).split('\n')).toEqual(['{"ok":true}', ...indented, spaced, text]);
+  const labelled = `CALL 2 ${JSON.stringify(spaced, null, 2)}`.split('\n');
+  const nested = JSON.stringify(JSON.parse(deep), null, 2).split('\n').map(line => `${' '.repeat(60)}${line}`);
+  expect(displayExcerpt(['{"ok":true}', `  ${wide}`, printed, text, precise, cut, small, deep].join('\n')).split('\n'))
+    .toEqual(['{"ok":true}', ...indented, ...labelled, text, precise, cut, small, ...nested]);
 });
 
 test('duplicate command outputs keep the first valid entry and report the colliding ID', () => {

@@ -12,8 +12,8 @@ The first review page for a real change, "feat: run OpenSpec crosschecks through
    - The tester's handoff, which already resumes its session after the CI wait, receives the list and corrects each record. It copies a command's quote from the saved output, never the other way round.
    - A record still wrong after the handoff is left off the page and reported, as before.
 2. **Wide quotes can be read.**
-   - A line of compact JSON wider than 100 characters shows indented, one field to a line. Only its spacing changes: a line that doesn't convert back to exactly the same text shows as printed.
-   - Any line too long for the box wraps instead of scrolling sideways.
+   - A line wider than 100 characters that ends in JSON, alone or after a shorter plain label, shows the JSON indented, one field to a line. Only its spacing and escaped characters change: JSON that doesn't convert back to the same text shows as printed.
+   - Any line too long for the box wraps instead of scrolling sideways, and so does the command. A quote taller than its box scrolls down inside it.
 
 ## Capabilities
 
@@ -24,12 +24,12 @@ None.
 ### Modified Capabilities
 
 - `acceptance-rounds`: the handoff receives this round's evidence problems and corrects them.
-- `review-page`: wide JSON lines in a quote show indented, and long lines wrap.
+- `review-page`: wide JSON lines in a quote show indented, long lines and commands wrap, and a tall quote scrolls down.
 
 ## Technical Approach
 
 - **Round check.** `roundProblems` in `review-media.ts` runs the page's own evidence readers and keeps the problems under this round's folders and journey file, as a list of `- <path>: <problem>` lines, or `none`. A new script, `check-round-evidence`, prints it. It runs as `check-round-evidence` after `acceptance-test` and as `check-retest-evidence` after `retest-journeys`, and never fails. Each handoff node gains the input `evidence_problems`, and the `acceptance-handoff` prompt gains a short section on correcting them.
-- **Display.** `displayExcerpt` in `review-send.ts`, which the page already inlines, indents each JSON line over 100 characters that parses to an object or array and re-serializes to itself. `review-page.js` shows quotes through it. In `review-page.css`, `.excerpt` wraps (`pre-wrap`, `overflow-wrap: anywhere`).
+- **Display.** `displayExcerpt` in `review-send.ts`, which the page already inlines, indents the JSON in each line over 100 characters, from the line's first bracket to its end, after a plain label shorter than the JSON, when it re-serializes to the same text once spacing and escaped non-ASCII characters are set aside. `review-page.js` shows quotes through it. In `review-page.css`, `.excerpt` and the command wrap (`pre-wrap`, `overflow-wrap: anywhere`), and `.excerpt` stops at 24 lines and scrolls.
 - The quote check itself, the saved evidence and the page's data are unchanged.
 
 ## Out of Scope
