@@ -21,34 +21,6 @@ A change goes through three phases: define, build and accept. To define it, you 
 - **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
 
-## Built on OpenSpec and Archon
-
-Agent Workflows builds on two open-source projects and adds the process that connects them.
-
-**OpenSpec defines what a change is.** It provides:
-
-- the change documents: a proposal, spec deltas, a design and tasks, with a template and instructions for each;
-- the project's own context and rules for writing them;
-- validation, and archiving a finished change into the living specs.
-
-`openspec init` also installs OpenSpec's own skills for writing a change and applying its tasks. Agent Workflows replaces both: you define the change with an agent, step by step, and the factory builds it without a task list.
-
-**Archon runs the workflows.** It provides:
-
-- YAML workflows whose steps run in a fixed order, with loops, gates and waits for a person's answer;
-- an isolated worktree for each run, and resume after a failure;
-- Claude Code, Codex and Pi as providers, on your own subscription;
-- a record of every run, with its events, transcripts, cost and tokens, and a web console to read it in;
-- pull request reads and writes through its forge plugin.
-
-The pack needs two features that only the Codagent-AI fork of Archon has for now. [Setup](setup.md#install-archon) explains them.
-
-**Agent Workflows adds the process.**
-
-- **Define.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts. The test plan is Agent Workflows' own; OpenSpec has none. Agents from other vendors crosscheck the proposal and the approach without editing anything.
-- **Build.** The Codagent pack is the workflow Archon runs. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it archives the change into the living specs, fixes CI failures and answers pull request comments.
-- **Accept.** The review page ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
-
 ## The three parts
 
 Agent Workflows is three pieces that live in one repository.

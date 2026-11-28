@@ -68,4 +68,4 @@ The groups in use are `Getting Started`, `Guides`, `Configuration`, `Reference`,
 
 ## Shared text
 
-`introduction.md` and the root `README.md` share their opening text: the intro paragraph, Deterministic workflows, Core principles, and Built on OpenSpec and Archon. When you change one, change the other.
+`introduction.md` and the root `README.md` share their opening text: the intro paragraph, Deterministic workflows and Core principles. When you change one, change the other. The README's "Built on OpenSpec and Archon" section is only in the README.
