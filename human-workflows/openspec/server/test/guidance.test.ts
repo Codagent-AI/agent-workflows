@@ -252,6 +252,7 @@ test("INTEG-3: failed version probes prevent start and resume before acpx or sta
       const result = await next({ change_name: name, start: true });
       assert.equal(result.isError, true);
       assert.match(result.text, /^Refused: define-openspec-change requires OpenSpec 1\.17/);
+      assert.ok(result.text.includes("npm install -g @fission-ai/openspec@latest"));
       const output = setup.version ?? setup.failed ?? setup.stderr;
       if (output) assert.ok(result.text.includes(output));
       assert.equal(existsSync(join(fixture.repo, "openspec", "changes", retryName)), false);

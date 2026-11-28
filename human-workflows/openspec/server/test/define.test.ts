@@ -18,14 +18,12 @@ import {
   writeArtifacts,
   writeConfig,
 } from "./helpers.js";
-
 const STATE = `openspec/changes/${CHANGE}/${STATE_FILE}`;
 
 test("start creates the change and returns the proposal step", async () => {
   const fixture = makeFixture();
   const { next } = session(makeContext(fixture));
   const result = await next({ change_name: CHANGE, start: true });
-
   assert.equal(result.isError, undefined);
   assert.match(result.text, /^Created OpenSpec change "add-reading-time" at `openspec\/changes\/add-reading-time\/`\./);
   assert.match(result.text, /The current step is "proposal" \(step 1 of 5\)\./);
@@ -361,17 +359,26 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
   }
 });
 
-test("config refusals leave only the OpenSpec version probe in the CLI log", async () => {
+test("config refusals identify the cause and point to setup without starting a define", async () => {
   const fixture = makeFixture();
   const { calls, next } = session(makeContext(fixture, { extraEnv: { PATH: pathWithout(fixture, ["codex"]) } }));
-  for (const invalid of [null, "human-workflows: [", "human-workflows:\n  crosscheck:\n    - cli: codex\n"]) {
+  for (const [invalid, cause] of [
+    [null, /There is no .*config\.yaml/],
+    ["human-workflows: [", /config\.yaml.*is not valid/],
+    ["human-workflows:\n  crosscheck:\n    - cli: codex\n", /No crosscheck reviewer can run.*codex/],
+  ] as const) {
     writeConfig(fixture, invalid);
     const start = await next({ start: true, change_name: CHANGE });
     assert.equal(start.isError, true);
+    assert.match(start.text, cause);
+    assert.match(start.text, /define-openspec-change:setup/);
     assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
     const crosscheck = await calls.start("review");
     assert.equal(crosscheck.isError, true);
-    assert.equal(JSON.parse(crosscheck.text).error.code, "crosscheck_not_configured");
+    const { code, message } = JSON.parse(crosscheck.text).error;
+    assert.equal(code, "crosscheck_not_configured");
+    assert.match(message, cause);
+    assert.match(message, /define-openspec-change:setup/);
   }
   assert.deepEqual(fakeLog(fixture).map(({ bin, args }) => [bin, args]), [["openspec", ["--version"]]]);
 });
@@ -390,11 +397,11 @@ test("INTEG-6: installing supported acpx mid-session unblocks both entry points 
       assert.equal(JSON.parse(review.text).status, "succeeded");
     } else {
       assert.equal(start.isError, true);
-      assert.match(start.text, /requires acpx 0\.23/);
+      assert.match(start.text, /requires acpx 0\.23.*define-openspec-change:setup/);
       assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
       assert.equal(review.isError, true);
       assert.equal(JSON.parse(review.text).error.code, "crosscheck_not_configured");
-      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23/);
+      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23.*define-openspec-change:setup/);
       assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
     }
   }
@@ -467,15 +474,20 @@ test("INTEG-5: unnamed reviews run outside git and invalid named reviews never l
   assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 1);
 });
 
-
 test("acpx probe refusals distinguish launch errors, exits, signals, and old versions", () => {
   const empty = { stdout: "", stderr: "" };
-  const acpxProbeRefusal = (result: Parameters<typeof probeRefusal>[0]) => probeRefusal(result, ACPX_REQUIREMENT);
-  assert.match(acpxProbeRefusal({ ...empty, code: null, launchError: "spawn ENOENT" }) ?? "", /^Crosscheck requires acpx 0\.23.*could not start.*spawn ENOENT/);
-  assert.match(acpxProbeRefusal({ ...empty, code: null }) ?? "", /killed or timed out/);
-  assert.match(acpxProbeRefusal({ ...empty, code: 7, stderr: "Node is too old" }) ?? "", /exit 7.*Node is too old/);
-  assert.match(acpxProbeRefusal({ ...empty, code: 0, stdout: "0.22.9\n" }) ?? "", /requires acpx 0\.23.*0\.22\.9/);
-  assert.equal(acpxProbeRefusal({ ...empty, code: 0, stdout: "0.23.0\n" }), undefined);
+  for (const [result, reason] of [
+    [{ ...empty, code: null, launchError: "spawn ENOENT" }, /could not start.*spawn ENOENT/],
+    [{ ...empty, code: null }, /killed or timed out/],
+    [{ ...empty, code: 7, stderr: "Node is too old" }, /exit 7.*Node is too old/],
+    [{ ...empty, code: 0, stdout: "0.22.9\n" }, /0\.22\.9/],
+  ] as const) {
+    const refusal = probeRefusal(result, ACPX_REQUIREMENT) ?? "";
+    assert.match(refusal, /^Crosscheck requires acpx 0\.23/);
+    assert.match(refusal, reason);
+    assert.match(refusal, /define-openspec-change:setup/);
+  }
+  assert.equal(probeRefusal({ ...empty, code: 0, stdout: "0.23.0\n" }, ACPX_REQUIREMENT), undefined);
 });
 
 test("settled batch status reflects completed reviewer outcomes", () => {
