@@ -278,14 +278,15 @@ test.each(['', '{"action":"merge","round":0,"head":"old"}'])('INT-007 ignores st
   expect(forge.seen.some(call => call.op === 'pr.merge')).toBe(false);
 });
 
-test('INT-007 plain text is one note and mixed-case merge is pinned to the page head', () => {
-  steps(); const forge = publisher();
+test('INT-007 plain text is one note, mixed-case merge is pinned to the page head, and the summary links at that head', () => {
+  steps(); const forge = publisher(); box.write('artifacts/pr-body.md', '[File](file.txt)'); const linked = `[File](https://github.com/owner/repo/blob/${accepted}/file.txt)`;
   publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, options);
+  expect([dataBlock(box.read(pageFile(1))).summary, forge.body.includes(linked)]).toEqual([linked, true]);
   expect(started(forge, '  MeRgE ')).toMatchObject({ mode: 'merged' });
   const call = forge.seen.find(entry => entry.op === 'pr.merge');
   expect(call?.request).toMatchObject({ method: 'merge', conditions: { head: accepted } });
   expect(dataBlock(box.read(pageFile(1)), 'sent-answers')).toMatchObject({ action: 'merge', head: accepted });
-  expect(forge.body).toContain('merged');
+  expect(forge.body).toContain('merged'); expect(forge.body).toContain(linked);
 });
 
 test.each([

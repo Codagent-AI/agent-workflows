@@ -5,6 +5,7 @@ import { fail } from './check.ts';
 import { OPS, type PrView } from './forge.ts';
 import type { Tools } from './pull-request.ts';
 import { description, type PageEntry, type PageItem, pagesPath, publishedItems, readPages, sentBlock, sharedSources, updateDescription, viewNumber } from './review-pages.ts';
+import { descriptionLinks, forgeBase } from './review-links.ts';
 import { asksNoWork, followUp } from './review-questions.ts';
 import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
 
@@ -214,7 +215,8 @@ function merged(tools: Tools, input: RoundInput, pages: PageEntry[], page: PageE
   writeJson(pagesPath(input.dir), pages);
   const outcome = finish(input, page, 'merged');
   try {
-    updateDescription(tools, readPr(tools, page), description(input.dir, pages));
+    const links = { base: forgeBase(page.ref.repo), head: page.head, dir: input.dir, folder: retainedChangeFolder(input.folder), exec: tools.exec };
+    updateDescription(tools, readPr(tools, page), description(descriptionLinks(readText(join(input.dir, 'pr-body.md')), links), pages));
   } catch (error) {
     writeText(join(input.dir, 'review/merge-description-error.txt'), String(error));
   }
