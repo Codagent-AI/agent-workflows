@@ -30,9 +30,9 @@ Agent Workflows adds:
 
 - **A guided define.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
 - **A test plan for each change.** OpenSpec has none.
-- **Crosschecks.** Agents from other vendors review the proposal and the approach without editing anything.
+- **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach. They're told not to edit, and the plugin flags changes it sees in your working tree.
 - **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply. This also replaces the skills `openspec init` installs for writing and applying a change.
-- **An archive at the end of every build,** so the living specs stay current.
+- **An archive step at the end of a full build,** which moves the finished change into the living specs. If it fails, the review page flags it.
 
 ### Archon
 
