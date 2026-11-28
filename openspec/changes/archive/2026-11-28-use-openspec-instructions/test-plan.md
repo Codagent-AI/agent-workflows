@@ -93,10 +93,10 @@ No test checks the wording of a step file, the `every_step` text, the notes insi
 ### INTEG-5: A step placeholder brings the step file's text into the step
 - Covers: define-step-sequencing "Step prompts have their placeholders filled", "The workflow file is checked at startup"; plugin-packaging "Step files are bundled", "The plugin folder is self-contained".
 - Boundary: loading `workflow.yaml`, `reviews/` and `steps/` from a plugin root, and `next_step` building the step's text.
-- Setup: a temporary plugin root with a workflow whose step uses `{{step:sample.md}}` and `{{review:sample.md}}`, with both files written by the test. Workflows with `{{step:missing.md}}`, and with a step file that is a symlink to a file outside `steps/`. The shipped `plugin/` folder.
+- Setup: a temporary plugin root with a workflow whose first step uses `{{review:sample.md}}` and has a `steps/<id>.md`, with both files written by the test, and a second step with no step file. A `steps/` file named after no step, and a step file that is a symlink to a file outside `steps/`. The shipped `plugin/` folder.
 - Action: load each workflow, and return the step.
 - Assertions:
-  - the returned text holds the whole of each file in place of its placeholder;
+  - the returned text holds the whole review file in place of its placeholder and the whole step file after the prompt, and the step with no step file has none;
   - each bad workflow stops loading with a message naming the file and the problem;
   - the shipped workflow loads, and every step file and review file it names exists;
   - the shipped `skills/` folder has no `propose`, `spec`, `design` or `test-plan` folder.

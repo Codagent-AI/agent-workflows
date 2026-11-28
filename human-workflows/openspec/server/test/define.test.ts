@@ -277,7 +277,7 @@ test("a malformed workflow.yaml is rejected with a clear message", () => {
   assert.match(malformed(VALID.replace("id: two", "id: one")), /steps\[1\]\.id: step id "one" is used twice/);
   assert.match(malformed(VALID.replace("    prompt: Finish.\n", "")), /steps\[1\]\.prompt: needs a prompt/);
   assert.match(malformed(VALID.replace("{{review:sample.md}}", "{{unknown}}")), /has an unknown placeholder \{\{unknown\}\}/);
-  for (const placeholder of ["{{reviews_dir}}", "{{review:../sample.md}}", "{{review:sub\\sample.md}}", "{{review:sample.txt}}"]) {
+  for (const placeholder of ["{{reviews_dir}}", "{{step:sample.md}}", "{{review:../sample.md}}", "{{review:sub\\sample.md}}", "{{review:sample.txt}}"]) {
     assert.ok(malformed(VALID.replace("{{review:sample.md}}", placeholder)).includes(placeholder));
   }
   assert.match(malformed(`${VALID}shared_prompts:\n  call_agent: Legacy.\n`), /shared_prompts: .*call_agent/);

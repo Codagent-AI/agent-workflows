@@ -119,17 +119,17 @@ The four step skills move to `human-workflows/openspec/plugin/steps/`, named by 
 - **`design.md`** (from `skills/design/SKILL.md`) keeps the brainstorm and approval process. Its artifact template goes. It says to add `## Approach` after Goals / Non-Goals in OpenSpec's template: components, interfaces, interactions, data flow, and failure behavior.
 - **`test-plan.md`** (from `skills/test-plan/SKILL.md`) keeps everything else, its template included, because OpenSpec has no test-plan artifact.
 
-`steps.ts` generalizes the review placeholder to a map from prefix to folder: `review` to `reviews/` and `step` to `steps/`. The startup check, the realpath check that keeps a file inside its folder, and the filling all use that map. `workflow.reviewText` becomes a map of all inlined files.
+`steps.ts` loads `steps/<id>.md` for each step that has one and adds it after the step's own prompt. Startup refuses a file in `steps/` that is not named after a step, and the realpath check that keeps a review file inside `reviews/` applies to step files too. Placeholders are not filled inside a step file.
 
 ### workflow.yaml
 
-Each of the four steps' prompts drops "You MUST use the define-openspec-change:<skill> skill" and ends with:
+Each of the four steps' prompts drops "You MUST use the define-openspec-change:<skill> skill". The server adds the step's file after its prompt:
 
 ```
 Follow this process:
 
 <step_file>
-{{step:<id>.md}}
+...the text of steps/<id>.md...
 </step_file>
 ```
 
@@ -168,7 +168,7 @@ The capability rule is there because OpenSpec's instructions give nested paths a
 - `docs/troubleshooting.md`:
   - "The define won't start" adds an OpenSpec older than 1.17, or missing;
   - the Codex section drops its last difference, "On Claude Code only you can", and says three ways instead of four.
-- `human-workflows/openspec/AGENTS.md`: the layout adds `steps/` and drops "the skills the steps use". The rules name `{{step:<file>}}` beside `{{review:<file>}}`.
+- `human-workflows/openspec/AGENTS.md`: the layout adds `steps/` and drops "the skills the steps use". The rules say the server adds `steps/<id>.md` to that step's prompt.
 - `human-workflows/openspec/README.md`: its Use section adds that you can also ask the agent to define a change.
 - `human-workflows/openspec/plugin/PROVENANCE.md`: each moved row becomes `steps/<id>.md (from skills/<name>/)` with the same source commit, the way the review rows are written.
 
@@ -193,7 +193,7 @@ The tests check data and order, never wording:
 - the version check refuses old, missing, failing and unreadable versions before anything is created, with 1.17 named in each refusal, passes 2.2.0, and caches a pass;
 - strict validation at specs runs only after the file checks pass, and refuses with the state unchanged;
 - finish passes `--strict`, and the pull request body names the command;
-- a `{{step:<file>}}` placeholder fills from `steps/`, and a missing step file or one outside `steps/` fails startup.
+- a step's `steps/<id>.md` is added after its prompt, a step without one gets none, and a file in `steps/` named after no step, or one outside `steps/`, fails startup.
 
 Existing tests that count fake `openspec` calls, or that compare whole rendered text, are updated for the new calls and the new part.
 

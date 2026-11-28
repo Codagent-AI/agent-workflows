@@ -17,22 +17,33 @@ The system SHALL run the steps in the order given in `plugin/workflow.yaml`.
 - **THEN** each call returns the next step's prompt once
 
 ### Requirement: Step prompts have their placeholders filled
-The system SHALL replace `{{change_name}}` with the change name, each `{{review:<file>}}` with the text of that file in the plugin's `reviews/` folder, and each `{{step:<file>}}` with the text of that file in the plugin's `steps/` folder, in each step prompt before returning it.
+The system SHALL replace `{{change_name}}` with the change name and each `{{review:<file>}}` with the text of that file in the plugin's `reviews/` folder, in each step prompt before returning it.
 
 #### Scenario: Filled prompt
 - **WHEN** a step is returned
-- **THEN** the text holds the change name, and the full text of each review file and step file its prompt names
+- **THEN** the text holds the change name, and the full text of each review file its prompt names
+
+### Requirement: A step's step file is added after its prompt
+The system SHALL add the text of the plugin's `steps/<step id>.md`, when that file exists, after the step's own prompt and before the `every_step` text.
+
+#### Scenario: A step with a step file
+- **WHEN** the proposal, specs, design, or test-plan step is returned
+- **THEN** its text holds the whole of that step's file, after the step's own prompt
+
+#### Scenario: A step without one
+- **WHEN** the approach-review step is returned
+- **THEN** its text holds no step file
 
 ### Requirement: Shared step text is written once and added to each step
-The system SHALL add the workflow file's `every_step` text after each step's own prompt, then OpenSpec's guidance for the step when it has any, and SHALL add no other shared text. A step's own prompt says whether and when to run `crosscheck`.
+The system SHALL add the workflow file's `every_step` text after each step's own prompt and its step file, then OpenSpec's guidance for the step when it has any, and SHALL add no other shared text. A step's own prompt says whether and when to run `crosscheck`.
 
 #### Scenario: A review step
 - **WHEN** the proposal or approach-review step is returned
-- **THEN** its text holds the step's own prompt, the `every_step` text, and OpenSpec's guidance when the step has any, in that order, each once, before the instruction to call `next_step`
+- **THEN** its text holds the step's own prompt, its step file when it has one, the `every_step` text, and OpenSpec's guidance when the step has any, in that order, each once, before the instruction to call `next_step`
 
 #### Scenario: Any other step
 - **WHEN** the specs, design, or test-plan step is returned
-- **THEN** its text holds the step's own prompt, the `every_step` text, and OpenSpec's guidance when the step has any, in that order, each once, before the instruction to call `next_step`
+- **THEN** its text holds the step's own prompt, its step file, the `every_step` text, and OpenSpec's guidance when the step has any, in that order, each once, before the instruction to call `next_step`
 
 ### Requirement: Each step ends with an instruction to call next_step
 The system SHALL tell the agent, with every step it returns, to call `next_step` when the step is complete.
@@ -49,7 +60,7 @@ The system SHALL tell the agent, with every step it returns, to call `next_step`
 The system SHALL refuse to start, and say what is wrong, when `workflow.yaml` is missing, is not valid YAML, or breaks the workflow rules.
 
 #### Scenario: A malformed workflow
-- **WHEN** the file has no name, no description, no steps, a repeated step id, a step with no prompt, a key under `shared_prompts` other than `every_step`, a placeholder other than `{{change_name}}`, `{{review:<file>}}` and `{{step:<file>}}`, a `{{review:<file>}}` whose file is not in the plugin's `reviews/` folder, or a `{{step:<file>}}` whose file is not in the plugin's `steps/` folder
+- **WHEN** the file has no name, no description, no steps, a repeated step id, a step with no prompt, a key under `shared_prompts` other than `every_step`, a placeholder other than `{{change_name}}` and `{{review:<file>}}`, a `{{review:<file>}}` whose file is not in the plugin's `reviews/` folder, a file in `steps/`, other than a hidden one, that is not named after a step, or a step file that resolves outside the plugin's `steps/` folder
 - **THEN** the server exits with a message naming the file and the problem
 
 ### Requirement: Start creates the change folder

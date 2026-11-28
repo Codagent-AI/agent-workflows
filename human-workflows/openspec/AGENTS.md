@@ -14,7 +14,7 @@ human-workflows/openspec/
     server.mjs                 bundled server, committed
     skills/define/             the entry point on both CLIs
     skills/setup/              writes ~/.agent-workflows/config.yaml with the user
-    steps/                     process files the server inlines in step prompts
+    steps/                     step files, named after their step, that the server adds to its prompt
     reviews/                   review instructions the server inlines in step prompts
     workflow.yaml              the steps, their prompts, and the shared text added to them
     PROVENANCE.md              where the skills and the workflow came from
@@ -24,7 +24,7 @@ human-workflows/openspec/
 ## Rules
 
 - `plugin/` is the installable plugin root. Codex, and Claude Code for a Git marketplace, copy only that folder into the plugin cache, so nothing outside it is reachable at run time. Keep `node_modules` and sources out of it.
-- `plugin/workflow.yaml` holds the step order, the step prompts, and `shared_prompts`, the `every_step` text the server adds after each step's own prompt. Each review step specifies its crosscheck and names its review instructions with `{{review:<file>}}`. A step can inline its process with `{{step:<file>}}`. The artifact check for a step stays in `server/src/checks.ts`, keyed by step id. When you rename or add a step, update that table and the test that pins the step ids.
+- `plugin/workflow.yaml` holds the step order, the step prompts, and `shared_prompts`, the `every_step` text the server adds after each step's own prompt. Each review step specifies its crosscheck and names its review instructions with `{{review:<file>}}`. The server adds `steps/<id>.md` after that step's own prompt, and refuses to start when a file in `steps/` is not named after a step. The artifact check for a step stays in `server/src/checks.ts`, keyed by step id. When you rename or add a step, update that table and the test that pins the step ids.
 - `server/` holds the TypeScript tool server and its tests. `plugin/server.mjs` is the committed esbuild bundle of it.
 - After changing `server/src`, run `npm run build` in `server/` and commit `plugin/server.mjs` with the source. `npm run lint` (Biome and jscpd) and `npm run check` (typecheck, a check that the bundle matches a fresh build, and the tests) must pass. Keep the code within the lint limits by restructuring it; do not raise a limit or add a suppression comment. Biome fails on cognitive complexity over 10, functions over 50 lines, files over 300 lines (500 for tests), more than 4 parameters, and shadowed names. jscpd fails on any repeated block of 50 tokens or more.
 - Add tests to the existing suites in `server/test/`. They test the server's code, never static content such as a skill, a `workflow.yaml` prompt, or a tool description. See the hard rule in the root `AGENTS.md`.

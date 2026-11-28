@@ -44298,12 +44298,12 @@ function spawnLogged(command, dir, root, env) {
 }
 
 // src/checks.ts
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync as existsSync2, readdirSync as readdirSync2, statSync } from "node:fs";
 import { join as join4 } from "node:path";
 
 // src/steps.ts
 var import_yaml = __toESM(require_dist2(), 1);
-import { readFileSync, realpathSync as realpathSync2 } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname2, join as join3 } from "node:path";
 
 // src/schema.ts
@@ -44329,12 +44329,10 @@ function check2(schema, value) {
 var WorkflowError = class extends Error {
 };
 var placeholderPattern = /\{\{[^{}]*\}\}/g;
-var inlineFolders = /* @__PURE__ */ new Map([["review", "reviews"], ["step", "steps"]]);
-var inlinePattern = new RegExp(`^\\{\\{(${[...inlineFolders.keys()].join("|")}):([^/\\\\{}]+\\.md)\\}\\}$`);
+var inlinePattern = /^\{\{review:([^/\\{}]+\.md)\}\}$/;
+var STEPS_FOLDER = "steps";
 function inlineFile(placeholder) {
-  const [, prefix, file2] = placeholder.match(inlinePattern) ?? [];
-  const folder = inlineFolders.get(prefix ?? "");
-  return folder === void 0 || file2 === void 0 ? void 0 : { folder, file: file2 };
+  return placeholder.match(inlinePattern)?.[1];
 }
 var required2 = (what) => external_exports.string({ error: `needs ${what}` }).refine((value) => value.trim() !== "", { error: `needs ${what}` });
 var promptSchema = required2("a prompt").superRefine((prompt, context) => {
@@ -44378,7 +44376,8 @@ var workflowSchema = external_exports.object(
     description: workflow2.description.trim(),
     sharedPrompts: workflow2.shared_prompts ?? {},
     steps: workflow2.steps,
-    inlineText: /* @__PURE__ */ new Map()
+    inlineText: /* @__PURE__ */ new Map(),
+    stepFiles: /* @__PURE__ */ new Map()
   })
 );
 function parseWorkflow(source) {
@@ -44405,6 +44404,7 @@ function loadWorkflow(pluginRoot2) {
   try {
     const workflow2 = parseWorkflow(text);
     loadInlineText(workflow2, pluginRoot2);
+    loadStepFiles(workflow2, pluginRoot2);
     return workflow2;
   } catch (error62) {
     if (error62 instanceof WorkflowError) {
@@ -44413,24 +44413,43 @@ function loadWorkflow(pluginRoot2) {
     throw error62;
   }
 }
+function readPluginFile(pluginRoot2, folder, file2) {
+  const base = join3(realpathSync2(pluginRoot2), folder);
+  const path = realpathSync2(join3(base, file2));
+  if (dirname2(path) !== base) {
+    throw new WorkflowError(`file must be inside the ${folder} folder`);
+  }
+  return readFileSync(path, "utf8");
+}
 function loadInlineText(workflow2, pluginRoot2) {
   const prompts = [...workflow2.steps.map((step) => step.prompt), workflow2.sharedPrompts.everyStep ?? ""];
   const placeholders = new Set(prompts.flatMap((prompt) => prompt.match(placeholderPattern) ?? []));
   for (const placeholder of placeholders) {
-    const inline = inlineFile(placeholder);
-    if (!inline) {
+    const file2 = inlineFile(placeholder);
+    if (file2 === void 0) {
       continue;
     }
-    const { folder, file: file2 } = inline;
     try {
-      const base = join3(realpathSync2(pluginRoot2), folder);
-      const path = realpathSync2(join3(base, file2));
-      if (dirname2(path) !== base) {
-        throw new WorkflowError(`file must be inside the ${folder} folder`);
-      }
-      workflow2.inlineText.set(placeholder, readFileSync(path, "utf8"));
+      workflow2.inlineText.set(placeholder, readPluginFile(pluginRoot2, "reviews", file2));
     } catch (error62) {
       throw new WorkflowError(`cannot load ${placeholder}: ${error62.message}`);
+    }
+  }
+}
+function loadStepFiles(workflow2, pluginRoot2) {
+  const folder = join3(pluginRoot2, STEPS_FOLDER);
+  const files = (existsSync(folder) ? readdirSync(folder) : []).filter((file2) => !file2.startsWith("."));
+  const ids = new Set(stepIds(workflow2));
+  const stepOf = (file2) => file2.slice(0, -".md".length);
+  const stray = files.find((file2) => !(file2.endsWith(".md") && ids.has(stepOf(file2))));
+  if (stray !== void 0) {
+    throw new WorkflowError(`has ${STEPS_FOLDER}/${stray}, which is not named after a step`);
+  }
+  for (const file2 of files) {
+    try {
+      workflow2.stepFiles.set(stepOf(file2), readPluginFile(pluginRoot2, STEPS_FOLDER, file2));
+    } catch (error62) {
+      throw new WorkflowError(`cannot load ${STEPS_FOLDER}/${file2}: ${error62.message}`);
     }
   }
 }
@@ -44453,11 +44472,21 @@ function changeDirFor(changeName) {
   return `openspec/changes/${changeName}`;
 }
 function stepBody(workflow2, step, changeName) {
-  const own2 = workflow2.steps.find((candidate) => candidate.id === step);
-  return [own2?.prompt, workflow2.sharedPrompts.everyStep].filter((part) => part !== void 0).map((part) => part.trim()).join("\n\n").replace(
+  const fill = (text) => text.trim().replace(
     placeholderPattern,
     (placeholder) => placeholder === "{{change_name}}" ? changeName : workflow2.inlineText.get(placeholder) ?? placeholder
   );
+  const own2 = workflow2.steps.find((candidate) => candidate.id === step);
+  const stepFile = workflow2.stepFiles.get(step);
+  return [
+    own2 === void 0 ? void 0 : fill(own2.prompt),
+    stepFile === void 0 ? void 0 : `Follow this process:
+
+<step_file>
+${stepFile.trim()}
+</step_file>`,
+    workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
+  ].filter((part) => part !== void 0).join("\n\n");
 }
 function renderStep(input2) {
   const { workflow: workflow2, changeName, step, mode } = input2;
@@ -44513,10 +44542,10 @@ function nonEmptyFile(path) {
 }
 function nonEmptySpecs(root, changeDir) {
   const specsDir = join4(root, changeDir, "specs");
-  if (!existsSync(specsDir)) {
+  if (!existsSync2(specsDir)) {
     return [];
   }
-  return readdirSync(specsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${changeDir}/specs/${entry.name}/spec.md`).filter((relative2) => nonEmptyFile(join4(root, relative2))).sort();
+  return readdirSync2(specsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${changeDir}/specs/${entry.name}/spec.md`).filter((relative2) => nonEmptyFile(join4(root, relative2))).sort();
 }
 async function openspecStatuses(root, changeName, env) {
   const result = await run("openspec", ["status", "--change", changeName, "--json"], { cwd: root, env });
@@ -44598,7 +44627,7 @@ async function missingForSteps(root, changeName, steps, env) {
 
 // src/config.ts
 var import_yaml2 = __toESM(require_dist2(), 1);
-import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync2, statSync as statSync2 } from "node:fs";
+import { accessSync, constants, existsSync as existsSync3, readFileSync as readFileSync2, statSync as statSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join as join5 } from "node:path";
 var CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
@@ -44639,7 +44668,7 @@ var configSchema = external_exports.looseObject(
 );
 function readConfig(env) {
   const path = configPath(env);
-  if (!existsSync2(path)) {
+  if (!existsSync3(path)) {
     return { ok: false, path, reason: "missing", message: `There is no ${CONFIG_DISPLAY_PATH} (${path}), so the crosscheck agent is not configured.` };
   }
   let doc;
@@ -44975,7 +45004,7 @@ var Reviewer = class {
 };
 
 // src/state.ts
-import { existsSync as existsSync3, readdirSync as readdirSync2, readFileSync as readFileSync4, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync4, readdirSync as readdirSync3, readFileSync as readFileSync4, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join8 } from "node:path";
 var STATE_FILE = ".define-openspec-change.json";
 var StateError = class extends Error {
@@ -45056,7 +45085,7 @@ function stateSchema(workflow2, changeName) {
 }
 function readState(workflow2, root, changeName) {
   const path = statePath(root, changeName);
-  if (!existsSync3(path)) {
+  if (!existsSync4(path)) {
     return void 0;
   }
   let parsed;
@@ -45073,7 +45102,7 @@ function readState(workflow2, root, changeName) {
 }
 function readStateText(root, changeName) {
   const path = statePath(root, changeName);
-  return existsSync3(path) ? readFileSync4(path, "utf8") : void 0;
+  return existsSync4(path) ? readFileSync4(path, "utf8") : void 0;
 }
 function writeStateText(root, changeName, text) {
   const path = statePath(root, changeName);
@@ -45088,11 +45117,11 @@ function writeState(root, state, at) {
 }
 function inProgressChanges(workflow2, root) {
   const changes = join8(root, "openspec", "changes");
-  if (!existsSync3(changes)) {
+  if (!existsSync4(changes)) {
     return [];
   }
   const names = [];
-  for (const entry of readdirSync2(changes, { withFileTypes: true })) {
+  for (const entry of readdirSync3(changes, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name === "archive") {
       continue;
     }
@@ -45481,7 +45510,7 @@ function unknown2(id) {
 }
 
 // src/define.ts
-import { existsSync as existsSync4 } from "node:fs";
+import { existsSync as existsSync5 } from "node:fs";
 import { join as join11 } from "node:path";
 
 // src/finish.ts
@@ -45856,13 +45885,13 @@ async function startDefine(context, root, name, state) {
 }
 async function createDefine(context, root, name, lead) {
   const absoluteDir = join11(root, changeDirFor(name));
-  if (existsSync4(absoluteDir)) {
+  if (existsSync5(absoluteDir)) {
     return refuse(
       `OpenSpec change "${name}" already exists at ${absoluteDir}, and define-openspec-change did not start it. Choose another name.`
     );
   }
   const created = await run("openspec", ["new", "change", name], { cwd: root, env: context.env });
-  if (created.code !== 0 || !existsSync4(absoluteDir)) {
+  if (created.code !== 0 || !existsSync5(absoluteDir)) {
     return refuse(`openspec new change ${name} failed: ${output2(created)}`);
   }
   const at = context.now().toISOString();
@@ -45890,7 +45919,7 @@ async function resumeDefine(context, root, state, lead) {
   return result;
 }
 function refuseNoState(root, name) {
-  if (existsSync4(join11(root, changeDirFor(name)))) {
+  if (existsSync5(join11(root, changeDirFor(name)))) {
     return refuse(`OpenSpec change "${name}" was not started with define-openspec-change, so there is no step to complete.`);
   }
   return refuse(`no define is in progress for "${name}". Start it with change_name "${name}" and start: true.`);

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, renameSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import type { ToolText } from "../src/finish.js";
 import { parseGuidance, renderGuidance } from "../src/guidance.js";
 import { STATE_FILE } from "../src/state.js";
-import { loadWorkflow, parseWorkflow, stepIds } from "../src/steps.js";
+import { loadWorkflow, parseWorkflow, renderStep, stepIds } from "../src/steps.js";
 import { supportedVersion } from "../src/version.js";
 import {
   CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, PLUGIN_ROOT, session, writeArtifacts,
@@ -344,35 +344,45 @@ steps:
   - id: proposal
     prompt: |
       For {{change_name}}.
-      {{step:sample.md}}
       {{review:sample.md}}
+  - id: specs
+    prompt: For the specs.
 `);
   fixture.write("plugin/reviews/sample.md", "review line 1\nreview line 2");
   return join(fixture.repo, "plugin");
 }
 
-test("INTEG-5: step and review placeholders inline complete fixture files", async () => {
+test("INTEG-5: a step's own step file and review placeholders inline complete fixture files", async () => {
   const fixture = makeFixture();
   const root = writeInlineFixture(fixture);
-  fixture.write("plugin/steps/sample.md", "step line 1\nstep line 2");
-  const { next } = session(makeContext(fixture, { workflow: loadWorkflow(root) }));
+  fixture.write("plugin/steps/proposal.md", "step line 1 {{change_name}}\nstep line 2");
+  const workflow = loadWorkflow(root);
+  const { next } = session(makeContext(fixture, { workflow }));
   const result = await next(START);
   assert.equal(result.isError, undefined);
-  assertInOrder(result.text, [`For ${CHANGE}.`, "step line 1\nstep line 2", "review line 1\nreview line 2"]);
-  assert.doesNotMatch(result.text, /\{\{(?:step|review):sample\.md\}\}/);
+  assertInOrder(result.text, [
+    `For ${CHANGE}.`, "review line 1\nreview line 2", "<step_file>\nstep line 1 {{change_name}}\nstep line 2\n</step_file>",
+  ]);
+  assert.doesNotMatch(result.text, /\{\{review:sample\.md\}\}/);
+  const specs = renderStep({ workflow, changeName: CHANGE, step: "specs", mode: "continue", completed: [] });
+  assert.ok(specs.includes("For the specs."));
+  assert.doesNotMatch(specs, /<step_file>|step line/);
 });
 
-test("INTEG-5: missing or symlinked-out step files refuse workflow startup", () => {
+test("INTEG-5: hidden step files are skipped, and stray or symlinked-out ones refuse workflow startup", () => {
   const fixture = makeFixture();
   const root = writeInlineFixture(fixture);
   const steps = join(root, "steps");
-  mkdirSync(steps);
-  assert.throws(() => loadWorkflow(root), /workflow\.yaml.*cannot load \{\{step:sample\.md\}\}/);
+  fixture.write("plugin/steps/.DS_Store", "hidden");
+  assert.equal(loadWorkflow(root).stepFiles.size, 0);
+  fixture.write("plugin/steps/sample.md", "a process for no step");
+  assert.throws(() => loadWorkflow(root), /workflow\.yaml.*steps\/sample\.md.*not named after a step/);
+  rmSync(join(steps, "sample.md"));
   const outside = join(fixture.repo, "outside");
   mkdirSync(outside);
-  fixture.write("outside/sample.md", "outside process");
-  symlinkSync(join(outside, "sample.md"), join(steps, "sample.md"));
-  const outsideFolder = /workflow\.yaml.*sample\.md.*inside the steps folder/;
+  fixture.write("outside/proposal.md", "outside process");
+  symlinkSync(join(outside, "proposal.md"), join(steps, "proposal.md"));
+  const outsideFolder = /workflow\.yaml.*proposal\.md.*inside the steps folder/;
   assert.throws(() => loadWorkflow(root), outsideFolder);
   renameSync(steps, `${steps}-old`);
   symlinkSync(outside, steps);
@@ -382,6 +392,7 @@ test("INTEG-5: missing or symlinked-out step files refuse workflow startup", () 
 test("INTEG-5: the shipped workflow loads with its inline files and the four step skills are absent", () => {
   const workflow = loadWorkflow(PLUGIN_ROOT);
   assert.deepEqual(stepIds(workflow), STEPS);
+  assert.deepEqual([...workflow.stepFiles.keys()].sort(), ["design", "proposal", "specs", "test-plan"]);
   const skills = readdirSync(join(PLUGIN_ROOT, "skills"));
   for (const retired of ["propose", "spec", "design", "test-plan"]) {
     assert.equal(skills.includes(retired), false, retired);

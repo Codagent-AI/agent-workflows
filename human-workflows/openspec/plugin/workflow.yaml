@@ -1,7 +1,8 @@
 name: define-openspec-change
 description: Interactively define a structured change through proposal, specification, design, and testing strategy.
 
-# {{change_name}} is the change name. {{review:<file>}} and {{step:<file>}} embed files from reviews/ and steps/.
+# {{change_name}} is the change name. {{review:<file>}} embeds a file from reviews/.
+# The server adds steps/<step id>.md after that step's prompt, when the file exists.
 
 shared_prompts:
   # After every step's prompt.
@@ -29,41 +30,17 @@ steps:
 
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user and obtain explicit confirmation before applying any changes.
 
-      Follow this process:
-
-      <step_file>
-      {{step:proposal.md}}
-      </step_file>
-
   - id: specs
     prompt: |
       Help the user write the specifications for OpenSpec change "{{change_name}}" under `openspec/changes/{{change_name}}/specs/`.
-
-      Follow this process:
-
-      <step_file>
-      {{step:specs.md}}
-      </step_file>
 
   - id: design
     prompt: |
       Help the user design OpenSpec change "{{change_name}}" and write the design to `openspec/changes/{{change_name}}/design.md`.
 
-      Follow this process:
-
-      <step_file>
-      {{step:design.md}}
-      </step_file>
-
   - id: test-plan
     prompt: |
       Collaboratively create `openspec/changes/{{change_name}}/test-plan.md`.
-
-      Follow this process:
-
-      <step_file>
-      {{step:test-plan.md}}
-      </step_file>
 
   - id: approach-review
     prompt: |
