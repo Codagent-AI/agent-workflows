@@ -34,4 +34,4 @@ The pack doesn't need these, but they are in the fork.
 ## In progress
 
 - **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Running the fork from source, as Setup describes, needs bun anyway. [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12), a draft.
-- **Reusable workflow blocks.** A pack author writes a shared step once: a command file, an output schema named instead of copied, and an included block that continues the caller's agent session. A coming rewrite of the pack's workflows uses it. It's being built, with no pull request yet.
+- **Reusable workflow blocks.** A pack author writes a shared step once: a command file, an output schema named instead of copied, and an included block that continues the caller's agent session. A coming rewrite of the pack's workflows uses it. [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15), a draft.
