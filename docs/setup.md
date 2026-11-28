@@ -65,7 +65,7 @@ The pack reads and writes pull requests through Archon's forge plugin for your g
 archon plugin add coleam00/Archon/plugins/forge-github
 ```
 
-The credential is `GH_TOKEN` or the `gh` login.
+The credential is `GH_TOKEN` or the `gh` login. With the review wait on, the run also files follow-up issues through the plugin, so it needs one that can create issues. Archon's GitHub plugin can.
 
 ## How the pack is read
 

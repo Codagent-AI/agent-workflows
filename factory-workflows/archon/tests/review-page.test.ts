@@ -17,7 +17,7 @@ test.each(['feedback', 'merge'])('INT-011 sends one %s answer for the current oc
   const sent: { url: string; init?: RequestInit }[] = [];
   const fake = (async (url: string, init?: RequestInit) => {
     sent.push({ url, init });
-    return sent.length === 1 ? Response.json({ item: { runId: 'r', occurrence: 'this-wait', message: 'Review round 1: waiting' } }) : Response.json({ message: 'accepted' });
+    return sent.length === 1 ? Response.json({ item: { run: { id: 'r', occurrence: 'this-wait' }, message: 'Review round 1: waiting' } }) : Response.json({ message: 'accepted' });
   });
   const answer = { action, round: 1, head: 'reviewed-head', ...(action === 'feedback' ? { answers: [{ note: 'a note' }], screenshotComments: [{ file: 'one.png', round: 0 }] } : {}) };
   const result = await sendReview({ address: 'http://archon.example/api/artifacts/r/review-page.html', run: 'r', round: 1, answer, fetch: fake });
@@ -35,7 +35,7 @@ function fakeWait(scenario: string) {
     if (scenario === 'offline' || (scenario === 'offline after GET' && calls > 1)) throw new Error('network');
     if (calls > 1) return new Response(null, { status: 409 });
     const n = scenario === 'round-12' ? 12 : 1;
-    return Response.json({ item: scenario === 'no wait' ? null : { runId: 'r', occurrence: 'known', message: `Review round ${n}: waiting` } });
+    return Response.json({ item: scenario === 'no wait' ? null : { run: { id: 'r', occurrence: 'known' }, message: `Review round ${n}: waiting` } });
   };
   return { fetch, calls: () => calls };
 }
@@ -178,7 +178,7 @@ test('review submission calls a receiver-sensitive fetch for both actions', asyn
   async function browserFetch(this: unknown, url: string, options?: RequestInit) {
     if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
     if (url.endsWith('/attention')) {
-      return Response.json({ item: { runId: 'run', occurrence: 'live', message: 'Review round 1: waiting' } });
+      return Response.json({ item: { run: { id: 'run', occurrence: 'live' }, message: 'Review round 1: waiting' } });
     }
     return Response.json({ message: JSON.parse(options?.body as string).text });
   }
@@ -224,8 +224,8 @@ test('publication rebuilds missing ranking from required items and refuses an un
     box.commit('commit the review sources');
     const commit = box.commitFix();
     const ranking = rankingForPublication(input);
-    expect(ranking.red.flatMap(item => item.source)).toEqual(['CHECK-1', 'CHECK-2', 'DISPUTE-1']);
-    expect(ranking.orange.flatMap(item => item.source)).toEqual([commit]);
+    expect(ranking.red.flatMap(item => item.source)).toEqual(['CHECK-1', 'CHECK-2']);
+    expect(ranking.orange.flatMap(item => item.source)).toEqual(['DISPUTE-1', commit]);
     box.write(`${input.changeFolder}/checklist.md`, '| No status column |');
     expect(() => rankingForPublication(input)).toThrow('checklist with Status column is missing');
   } finally {
@@ -411,7 +411,7 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
     detail: `Coverage:\n- **Test** \`verify\`\n* </script><img onerror=x>\n\n[allowed](${href}) [other](https://example.test/) [lookalike](https://github.com/owner/repo-lookalike/blob/${head}/file.txt) [local](file:///tmp/private)`,
     evidence: command, links: [] };
   const yellow = { ...red, type: 'Agent decision', title: 'Use the default', evidence: undefined, failLine: undefined,
-    source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }] };
+    source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }], answered: { round: 1, answer: 'File a follow-up issue.', issue: `${forgeBase}/issues/3` } };
   const data = { title: 'Export settings', round: 2, head, run: 'review-run', repository: 'owner/repo', pullRequest: 7,
     pullRequestUrl: `${forgeBase}/pull/7`, logs: { decisions: href, disputes: `${href}0` }, forgeBase, summary: '', recap: [], size: null,
     red: [red], orange: [], yellow: [yellow], commands: [command], keyEvidence: [command], wait: true, merge: true,
@@ -439,8 +439,8 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   expect(page('.masthead .meta').byTag('dd').map(value => value.textContent)).toContain(data.head);
   expect(main.children.at(-1)?.children.filter(child => child.className === 'tier-group').map(child => child.id)).toEqual(['red', 'yellow']);
   expect(main.byTag('article').map(article => article.children[0].textContent)).toEqual(['1', '2']);
-  expect(main.find('tier-head')?.find('dot')?.className).toBe('dot red');
-  expect(main.find('tier-head')?.find('c')?.textContent).toBe('(1)');
+  expect(main.find('tier-head')?.find('dot')?.className).toBe('dot red'); expect(main.find('tier-head')?.find('c')?.textContent).toBe('(1)');
+  const earlier = main.find('answered-line'); expect([earlier?.textContent, earlier?.byTag('a').map(anchor => anchor.href)]).toEqual(['You answered this in round 1: File a follow-up issue. The issue filed for it', [`${forgeBase}/issues/3`]]);
   expect(main.find('links')?.byTag('a').map(anchor => anchor.textContent)).toEqual(['What changed', 'Why']);
   expect(main.find('links-label')?.textContent).toBe('On GitHub');
   const concern = main.find('item-body');

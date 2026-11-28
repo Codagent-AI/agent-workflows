@@ -100,12 +100,13 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `step-results.json`, `finalize-results.json`, `acceptance-stop.txt` | finish scripts | Outcomes, blockers and work remaining. |
 | `acceptance-commands/round-<n>/manifest.json` and output files | tester | Per-round command evidence. The review page shows validated excerpts of up to 20 lines and keeps full output in the run. |
 | `review/evidence.json`, `review/media-problems.json` | package scripts | Accepted screenshots and commands available to the ranker, and any manifest errors. |
-| `review/required.json`, `review/log-state.json` | package scripts | Independently inventoried minimum tiers and counts of run-log entries copied to the committed logs. |
+| `review/required.json`, `review/log-state.json`, `review/prints-round-<n>.json` | package scripts | Independently inventoried minimum tiers, counts of run-log entries copied to the committed logs, and each round's item text for telling whether an answered item changed. |
 | `review-attention.json`, `review-package.md` | package scripts | Checked red, orange and yellow ranking with labeled links and generated PR description block. |
 | `review/human-checks.json` | ranking preparation | Human-only test IDs and titles extracted from the test plan. |
+| `review/answered.json` | ranking preparation | Items earlier pages asked about whose latest answer asked no work, with that answer, for matching a repeat to it. |
 | `review-page-round-<n>.html`, `review-page.html` | publisher | Each numbered review page and the latest page. |
 | `review/pages.json`, `review/outcome.json` | review scripts | Page index and terminal merge or close outcome. |
-| `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer and the implementor's response. |
+| `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
 | `acceptance-screenshots/round-<k>/`, `acceptance-journeys/round-<k>.json` | tester | Manifest-listed screenshots and the journeys exercised each acceptance round. |
 | `review/accepted-head.txt`, `review/retested-commits.json`, `review/round-<n>/` | review scripts | Accepted revision, retested commits and prior round results. |
 | `evidence/` | implementor | Saved output each checklist row's evidence names. |

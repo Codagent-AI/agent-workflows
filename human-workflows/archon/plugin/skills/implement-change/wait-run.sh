@@ -19,7 +19,9 @@ cwd=${2:?launch checkout}
 shift 2
 out=""
 max_hours=24
-stall_minutes=30
+# Past Archon's two stall messages (30 minutes apart, from 30 minutes of silence), so the
+# engine asks the agent before this wait stops for an investigation.
+stall_minutes=65
 while [ $# -gt 0 ]; do
   case $1 in
     --out) out=$2; shift 2 ;;

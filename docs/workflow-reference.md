@@ -38,10 +38,10 @@ Every check is a TypeScript script run by bun. The agents read two shared docume
 | Acceptance rounds | `@tester`, `@implementor` | A fresh tester tries the change as a user. The implementor fixes. Each fix is reviewed before it is pushed. |
 | Recheck unverified rows | `@implementor` | Reruns, once, the checks of rows still `not verified`. |
 | Commit logs, archive | Script, `@implementor` repairs | Commits both logs, validates the OpenSpec change and archives it into the specs. |
-| Finalize | Script, `@implementor` fixes | Pushes, marks the pull request ready, and fixes CI failures and review comments. |
+| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and fixes CI failures and review comments in up to three cycles. With code review on, each cycle's fix is reviewed before its push. |
 | Rank and publish | `@reviewer`, script | Ranks what needs you, checks the ranking, and writes the review page. |
 | Wait for you | Archon wait | Pauses until you answer. |
-| Review round | Script, `@implementor`, `@reviewer`, `@tester` | On Send feedback: merges in the base branch, addresses each answer, reviews, pushes, retests, finalizes, and publishes the next page. |
+| Review round | Script, `@implementor`, `@reviewer`, `@tester` | On Send feedback: files follow-up issues, merges in the base branch, addresses each answer, reviews, pushes, retests, finalizes, and publishes the next page. |
 | Merge | Script | On Merge, merges the pull request at the reviewed head. |
 
 The implementor's steps, from the checklist through the archive and finalize repairs, continue one session. The pull request description is written in a fresh session.
@@ -96,6 +96,7 @@ If the gate says not ready and a fix is possible, the implementor fixes and the 
 | Rounds | 3 by default, 10 at most (`acceptance_rounds`) |
 | Tester | A fresh session each round, with the earlier rounds' evidence files |
 | CI wait | Up to 15 minutes, 3 minutes when no check appears |
+| Finalize CI wait | At least 3 minutes and up to 15, in each of up to three cycles |
 | CI poll | Every 30 seconds |
 
 A fix that changed nothing and wrote no retest reason ends the rounds as not converged. A blocked fix also ends them, and the run goes on. A push that still fails after its repair ends them too. The push after the rounds then retries, and the run fails if that push fails as well.
