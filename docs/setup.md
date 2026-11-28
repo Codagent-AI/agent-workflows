@@ -24,10 +24,7 @@ You don't need both Claude Code and Codex. The crosscheck runs every configured 
 
 ## Install Archon
 
-The pack needs [Archon](https://github.com/coleam00/Archon) and two features that upstream Archon does not have yet. They are in the Codagent-AI fork, on its `dev` branch.
-
-- **Named resume.** The implementor's steps continue one session in place, so each step sees the earlier steps and reads the provider's prompt cache. Upstream Archon forks the session instead. On upstream nothing fails, but each resumed step sees less and costs more.
-- **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. The fork lets only the pages the wait names reach the wait's attention and answer addresses, so no other HTML in the run's files can answer or merge. Without it the page can't send. It offers the Archon command to copy instead.
+The pack needs [Archon](https://github.com/coleam00/Archon), and features that upstream Archon does not have yet. They are in the Codagent-AI fork, on its `dev` branch. [The Archon fork](archon-fork.md) lists them.
 
 Run the fork from source with bun. Clone it, switch to `dev`, install, and put a small wrapper on your `PATH`:
 

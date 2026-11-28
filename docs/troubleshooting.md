@@ -71,7 +71,7 @@ Archon reads `.archon/packs/codagent.yaml` from the run's checkout. An isolated 
 
 ### Stock Archon behaves differently
 
-On upstream Archon nothing fails, but the implementor's steps see less and cost more, and the review page can't send. Use the Codagent-AI fork. See [Setup](setup.md#install-archon).
+On upstream Archon a run still finishes, but the implementor's steps see less and cost more. The review page doesn't open as a page either, because upstream shows a run's files only as markdown or plain text, and it can't send. Use the Codagent-AI fork. [The Archon fork](archon-fork.md) says what it changes, and [Setup](setup.md#install-archon) says how to install it.
 
 ### A run is held open by a leftover server
 
