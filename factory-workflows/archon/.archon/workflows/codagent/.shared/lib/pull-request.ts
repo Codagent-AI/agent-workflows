@@ -190,6 +190,8 @@ export interface Description {
   title: string;
   /** The generated description, written without markers. */
   block: string;
+  /** Rewrites the description's links once the forge repository is known. */
+  link?: (block: string, repo: Repo) => string;
 }
 
 /** The base branch a new pull request targets: the remote's default branch. */
@@ -242,9 +244,10 @@ export function publishDraftPr(tools: Tools, description: Description): CheckRes
   }
   const found = lookupPr(tools);
   if (!found.ok) return fail(found.problem);
+  const linked = description.link?.(block, found.value.repo) ?? block;
   return found.value.view === null
-    ? createDraft(tools, found.value, description)
-    : updateDraft(tools, found.value, found.value.view, block);
+    ? createDraft(tools, found.value, { ...description, block: linked })
+    : updateDraft(tools, found.value, found.value.view, linked);
 }
 
 /** Finalize changes only draft state, never merging the pull request. */

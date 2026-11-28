@@ -6,6 +6,7 @@ import { runCheck } from '../.archon/workflows/codagent/.shared/lib/check.ts';
 import {
   FORGE_OPERATIONS,
   OPS,
+  type Repo,
   checkForgeAccess,
   cliFromEnv,
   interpret,
@@ -21,6 +22,7 @@ import {
   restoreDraft,
   spliceBody,
 } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
+import { descriptionLinks, forgeBase } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
 import {
   type Sandbox,
   createSandbox,
@@ -317,6 +319,14 @@ describe('publishDraftPr', () => {
       body: `Intro\n${markBlock('Fresh')}Refs #174\n`,
     });
     expect(opsCalled()).toEqual(['pr.view', 'pr.edit-body', 'pr.draft']);
+  });
+
+  test('links the description against the repository it publishes to', () => {
+    const tools = box.forgeTools([rule(VIEW, ok('pr.view', null)), rule(CREATE, ok('pr.create', { outcome: 'applied', changed: true }))]);
+    const link = (block: string, repo: Repo) => descriptionLinks(block, { base: forgeBase(repo), head: box.head(), dir: box.dir, folder: '', exec: box.exec });
+    publishDraftPr(tools, { ...description, block: '[File](file.txt)\n', link });
+    const created = box.calls('archon').find(call => call.args[1] === 'pr.create');
+    expect(created && requestOf(created).body).toBe(markBlock(`[File](https://github.com/owner/repo/blob/${box.head()}/file.txt)`));
   });
 
   test('a rerun on its own result sends the same body', () => {

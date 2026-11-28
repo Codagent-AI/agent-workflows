@@ -55,10 +55,10 @@ function pageEntry(page: PageEntry): string {
   return `- ${where} — ${status.join(' · ')}`;
 }
 
-export function description(dir: string, pages: PageEntry[]): string {
+export function description(summary: string, pages: PageEntry[]): string {
   const page = pages.at(-1);
   const guidance = page?.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-change skill.';
-  return [readText(join(dir, 'pr-body.md')).trim(), page?.state ?? '', pages.map(pageEntry).join('\n') + guidance].join('\n\n');
+  return [summary.trim(), page?.state ?? '', pages.map(pageEntry).join('\n') + guidance].join('\n\n');
 }
 
 export function viewNumber(tools: Tools, ref: PageEntry['ref']) {

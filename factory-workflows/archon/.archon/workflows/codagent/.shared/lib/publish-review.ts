@@ -4,7 +4,7 @@ import { output, sleep as pause } from './exec.ts';
 import { remoteOf } from './forge.ts';
 import { type Tools, lookupPr } from './pull-request.ts';
 import { branchCommits, restingSources, stepFailures, type Item, type Ranking } from './review-inventory.ts';
-import { forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
+import { descriptionLinks, forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
 import { changeSize, journeys, reviewMedia } from './review-media.ts';
 import { description, embeddedJson, type PageEntry, pagesPath, prefix, publishedItems, readPages, sentBlock, updateDescription } from './review-pages.ts';
 import { standardQuestion } from './review-questions.ts';
@@ -116,18 +116,19 @@ export function publishPackage(tools: Tools, source: PackageSource,
     status: 'current', time: new Date().toISOString(), run: options.run, archonUrl: options.archonUrl,
     ref: { repo, number: view.pr.number } };
   entries.push(newPage);
+  const summary = descriptionLinks(readText(join(dir, 'pr-body.md')), links);
   try {
-    updateDescription(tools, view, description(dir, entries));
+    updateDescription(tools, view, description(summary, entries));
   } catch (error) {
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
   }
-  const rendered = renderPage(source, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title });
+  const rendered = renderPage(source, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title, summary });
   const html = rendered.html;
   writeText(join(dir, newPage.file), html);
   writeText(join(dir, 'review-page.html'), html);
   writeJson(pagesPath(dir), entries);
-  writeText(join(dir, 'review-package.md'), description(dir, entries));
+  writeText(join(dir, 'review-package.md'), description(summary, entries));
   writeJson(join(dir, 'review-attention.json'), ranking);
   return { succeeded: rendered.succeeded, page: newPage.file, message: newPage.message };
 }
@@ -155,7 +156,7 @@ function acceptanceRecaps(media: ReturnType<typeof reviewMedia>) {
 }
 
 function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntry,
-  options: PublishOptions & { title: string; base: string; mergeAllowed: boolean }) {
+  options: PublishOptions & { title: string; base: string; mergeAllowed: boolean; summary: string }) {
   const { dir, ranking } = source;
   const { head, exec } = links;
   const media = reviewMedia(dir);
@@ -185,7 +186,7 @@ function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntr
     round: options.round, head, run: options.run,
     logs: { decisions: logUrl(links, 'decision'), disputes: logUrl(links, 'dispute') },
     acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), wait: options.wait, merge: options.mergeAllowed,
-    summary: readText(join(dir, 'pr-body.md')), recap: recapLinks(links, options), size, screenshots, commands, keyEvidence: picks, acceptanceRecaps: acceptanceRecaps(media),
+    summary: options.summary, recap: recapLinks(links, options), size, screenshots, commands, keyEvidence: picks, acceptanceRecaps: acceptanceRecaps(media),
     red: visible(red), orange: visible(orange), yellow: visible(yellow) });
   saveJourneys(dir, options.round, [...red, ...orange, ...yellow]);
   return { html, succeeded: failures.length === 0 };
