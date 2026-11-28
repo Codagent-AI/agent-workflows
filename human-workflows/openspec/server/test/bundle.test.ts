@@ -94,12 +94,18 @@ test("E2E-1: Codex sandboxCwd resolves the launch folder outside a repository", 
   }
 });
 
-test("Claude Code resolves the session directory from CLAUDE_PROJECT_DIR", async () => {
+test("E2E-1: the bundle returns fetched guidance over stdio from CLAUDE_PROJECT_DIR", async () => {
   const fixture = makeFixture();
-  const client = await connect(fixture, "claude-code", fixture.dir, { CLAUDE_PROJECT_DIR: fixture.repo });
+  const client = await connect(fixture, "claude-code", fixture.dir, {
+    CLAUDE_PROJECT_DIR: fixture.repo,
+    FAKE_OPENSPEC_INSTRUCTIONS: JSON.stringify({
+      proposal: { instruction: "stdio instruction marker", template: "stdio template marker" },
+    }),
+  });
   try {
     const started = await client.callTool({ name: "next_step", arguments: { change_name: CHANGE, start: true } });
     assert.equal((started as TextResult).isError, undefined);
+    assert.match(text(started), /<openspec_guidance[^>]*>\n<instruction>\nstdio instruction marker\n<\/instruction>\n<template>\nstdio template marker\n<\/template>\n<\/openspec_guidance>/);
     assert.equal(JSON.parse(fixture.read(`openspec/changes/${CHANGE}/.define-openspec-change.json`)).current_step, "proposal");
   } finally {
     await client.close();

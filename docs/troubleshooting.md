@@ -26,6 +26,7 @@ Codex asks under your own approval settings, and the plugin pre-approves nothing
 - The name breaks the rule: lowercase letters, digits and hyphens, starting with a letter or digit.
 - `openspec/changes/<name>/` already exists with no state file. Pick another name.
 - The session isn't in a git repository.
+- OpenSpec is missing from `PATH` or is older than 1.17. Install or upgrade it with `npm install -g @fission-ai/openspec@latest`.
 - The crosscheck isn't set up. See below.
 - The define is already complete.
 
@@ -48,12 +49,11 @@ The result's `working_tree` is `changed` and lists the paths. Only the prompt st
 
 ### Codex
 
-Codex differs from Claude Code in four ways:
+Codex differs from Claude Code in three ways:
 
 - Codex doesn't expand a plugin-root variable in a plugin's server config, so the plugin has its own `.codex-mcp.json`, which starts the server in the plugin folder.
 - The server needs your session's folder. Claude Code sets it once. On Codex the server reads it on every call, from the call's metadata.
 - Codex passes the server only a few variables, such as `HOME` and `PATH`. The plugin forwards the ones it needs: acpx and its adapters' credentials and settings, the `gh` and git variables, and `DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS`. If a reviewer for a new agent can't sign in under Codex, its credential variables aren't on that list.
-- On Codex the agent can start a define itself when you ask it to define a change. On Claude Code only you can.
 
 ### Logs
 

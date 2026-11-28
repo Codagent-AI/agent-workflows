@@ -2,12 +2,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { detectLead } from "./acpx.js";
-import { isValidChangeName, missingForSteps, nameRuleMessage } from "./checks.js";
+import { isValidChangeName, missingForSteps, nameRuleMessage, needsStrictValidation, validateStrict } from "./checks.js";
 import { resolveCrosscheck } from "./config.js";
 import { type Context, logEvent, repoRoot } from "./context.js";
 import type { CrosscheckManager } from "./crosscheck.js";
 import { finishDefine, type ToolText } from "./finish.js";
-import { output, run } from "./proc.js";
+import { fetchGuidance } from "./guidance.js";
+import { output, run, tail } from "./proc.js";
 import {
   completedSteps,
   type DefineState,
@@ -17,7 +18,7 @@ import {
   StateError,
   writeState,
 } from "./state.js";
-import { changeDirFor, firstStepId, nextStepId, renderStep, type StepId, type Workflow } from "./steps.js";
+import { changeDirFor, firstStepId, nextStepId, type RenderInput, renderStep, type StepId, type Workflow } from "./steps.js";
 
 export interface NextStepArgs {
   change_name?: string | undefined;
@@ -101,7 +102,7 @@ async function stepIn(context: Context, calls: CrosscheckManager, root: string, 
   if (!args.start) {
     return completeStep(context, root, name, loaded.state);
   }
-  const unavailable = await calls.acpx.refusal(root, context.env);
+  const unavailable = (await calls.openspec.refusal(root, context.env)) ?? (await calls.acpx.refusal(root, context.env));
   return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
 }
 
@@ -137,29 +138,28 @@ async function createDefine(context: Context, root: string, name: string, lead: 
   const at = context.now().toISOString();
   writeState(root, newState(context.workflow, name, at, lead), at);
   const step = firstStepId(context.workflow);
-  return {
-    text: renderStep({ workflow: context.workflow, changeName: name, step, mode: "new", completed: [] }),
-  };
+  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", completed: [] });
 }
 
 /** Records a resume and returns the step the define stopped at. The caller has checked it is not complete. */
-function resumeDefine(context: Context, root: string, state: DefineState, lead: string): ToolText {
+async function resumeDefine(context: Context, root: string, state: DefineState, lead: string): Promise<ToolText> {
   const step = state.current_step;
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
   }
+  const result = await stepWithGuidance(context, root, {
+    changeName: state.change_name,
+    step,
+    mode: "resume",
+    completed: completedSteps(context.workflow, state),
+  });
+  if (result.isError) {
+    return result;
+  }
   const at = context.now().toISOString();
   state.starts.push({ at, lead, mode: "resume", step });
   writeState(root, state, at);
-  return {
-    text: renderStep({
-      workflow: context.workflow,
-      changeName: state.change_name,
-      step,
-      mode: "resume",
-      completed: completedSteps(context.workflow, state),
-    }),
-  };
+  return result;
 }
 
 /** The refusal for next_step without start when the change has no saved state. */
@@ -187,23 +187,41 @@ async function completeStep(context: Context, root: string, name: string, state:
       `step "${step}" of OpenSpec change "${name}" is not complete. Missing: ${missing.join("; ")}. Finish the step, then call next_step again.`,
     );
   }
+  if (needsStrictValidation(step)) {
+    const { result, command } = await validateStrict(root, name, context.env);
+    if (result.code !== 0) {
+      return refuse(`${command}:
+${tail(output(result), 4000)}
+
+Fix these with the user, then call next_step again.`);
+    }
+  }
   const following = nextStepId(context.workflow, step);
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state);
 }
 
-function advance(context: Context, root: string, state: DefineState, move: { from: StepId; to: StepId }): ToolText {
+async function advance(context: Context, root: string, state: DefineState, move: { from: StepId; to: StepId }): Promise<ToolText> {
+  const result = await stepWithGuidance(context, root, {
+    changeName: state.change_name,
+    step: move.to,
+    mode: "continue",
+    completed: [],
+  });
+  if (result.isError) {
+    return result;
+  }
   const at = context.now().toISOString();
   state.steps[move.from] = { started_at: state.steps[move.from]?.started_at ?? at, completed_at: at };
   state.steps[move.to] = { started_at: at };
   state.current_step = move.to;
   writeState(root, state, at);
-  return {
-    text: renderStep({
-      workflow: context.workflow,
-      changeName: state.change_name,
-      step: move.to,
-      mode: "continue",
-      completed: completedSteps(context.workflow, state),
-    }),
-  };
+  return result;
+}
+
+async function stepWithGuidance(context: Context, root: string, input: Omit<RenderInput, "workflow" | "guidance">): Promise<ToolText> {
+  const result = await fetchGuidance({ cwd: root, env: context.env }, input.changeName, input.step);
+  if ("failure" in result) {
+    return refuse(result.failure);
+  }
+  return { text: renderStep({ ...input, workflow: context.workflow, guidance: result.guidance }) };
 }

@@ -14,7 +14,7 @@ human-workflows/openspec/
     server.mjs                 bundled server, committed
     skills/define/             the entry point on both CLIs
     skills/setup/              writes ~/.agent-workflows/config.yaml with the user
-    skills/<other skills>/     the skills the steps use
+    steps/                     process files the server inlines in step prompts
     reviews/                   review instructions the server inlines in step prompts
     workflow.yaml              the steps, their prompts, and the shared text added to them
     PROVENANCE.md              where the skills and the workflow came from
@@ -24,11 +24,11 @@ human-workflows/openspec/
 ## Rules
 
 - `plugin/` is the installable plugin root. Codex, and Claude Code for a Git marketplace, copy only that folder into the plugin cache, so nothing outside it is reachable at run time. Keep `node_modules` and sources out of it.
-- `plugin/workflow.yaml` holds the step order, the step prompts, and `shared_prompts`, the `every_step` text the server adds after each step's own prompt. Each review step specifies its crosscheck and names its review instructions with `{{review:<file>}}`. The artifact check for a step stays in `server/src/checks.ts`, keyed by step id. When you rename or add a step, update that table and the test that pins the step ids.
+- `plugin/workflow.yaml` holds the step order, the step prompts, and `shared_prompts`, the `every_step` text the server adds after each step's own prompt. Each review step specifies its crosscheck and names its review instructions with `{{review:<file>}}`. A step can inline its process with `{{step:<file>}}`. The artifact check for a step stays in `server/src/checks.ts`, keyed by step id. When you rename or add a step, update that table and the test that pins the step ids.
 - `server/` holds the TypeScript tool server and its tests. `plugin/server.mjs` is the committed esbuild bundle of it.
 - After changing `server/src`, run `npm run build` in `server/` and commit `plugin/server.mjs` with the source. `npm run lint` (Biome and jscpd) and `npm run check` (typecheck, a check that the bundle matches a fresh build, and the tests) must pass. Keep the code within the lint limits by restructuring it; do not raise a limit or add a suppression comment. Biome fails on cognitive complexity over 10, functions over 50 lines, files over 300 lines (500 for tests), more than 4 parameters, and shadowed names. jscpd fails on any repeated block of 50 tokens or more.
 - Add tests to the existing suites in `server/test/`. They test the server's code, never static content such as a skill, a `workflow.yaml` prompt, or a tool description. See the hard rule in the root `AGENTS.md`.
-- The skills in `plugin/skills/` and `plugin/workflow.yaml` are the source of truth for define. `plugin/PROVENANCE.md` is the only place that names where they were copied from.
+- The skills in `plugin/skills/`, the files in `plugin/steps/`, and `plugin/workflow.yaml` are the source of truth for define. `plugin/PROVENANCE.md` is the only place that names where they were copied from.
 - Do not name the tools these files were copied from anywhere else in this folder, such as in READMEs, code comments, tests, skills, or the workflow prompts.
 - The plugin's version is set in `plugin/.claude-plugin/plugin.json`. Keep it the same in `plugin/.codex-plugin/plugin.json` and `server/package.json`; `npm run build` stops if they differ. The server reports the manifest's version, injected at build time. The Claude marketplace entry has no version, so the plugin manifest wins. Keep the plugin name the same in the manifests and both marketplace files.
 - The Claude Code entry point is the `define` skill. Do not add a `commands/define.md`: a command with the same name makes Claude Code list `/define-openspec-change:define` twice.

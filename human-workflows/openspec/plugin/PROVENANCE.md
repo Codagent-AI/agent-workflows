@@ -17,11 +17,11 @@ commit that touched the skill.
 
 | File | Last source commit |
 | --- | --- |
-| `skills/propose/SKILL.md` | `d9c5059` |
+| `steps/proposal.md` (from `skills/propose/`) | `d9c5059` |
 | `reviews/proposal-review.md` (from `skills/proposal-review/`) | `d9c5059` |
-| `skills/spec/SKILL.md` | `e9b4dfa` |
-| `skills/design/SKILL.md` | `d9c5059` |
-| `skills/test-plan/SKILL.md` | `8605d33` |
+| `steps/specs.md` (from `skills/spec/`) | `e9b4dfa` |
+| `steps/design.md` (from `skills/design/`) | `d9c5059` |
+| `steps/test-plan.md` (from `skills/test-plan/`) | `8605d33` |
 | `reviews/review-approach.md` (from `skills/review-approach/`) | `4b0a362` |
 | `skills/ask-questions/SKILL.md` | `d9c5059` |
 

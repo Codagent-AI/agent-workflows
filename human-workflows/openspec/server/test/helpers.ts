@@ -28,9 +28,22 @@ const FAKE_OPENSPEC = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
 const args = process.argv.slice(2);
-if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ bin: "openspec", args }) + "\\n");
+if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ bin: "openspec", args, cwd: process.cwd() }) + "\\n");
 const dir = (name) => path.join(process.cwd(), "openspec", "changes", name);
-if (args[0] === "new" && args[1] === "change") {
+if (args[0] === "--version") {
+  if (process.env.FAKE_OPENSPEC_VERSION_FAIL) {
+    console.error(process.env.FAKE_OPENSPEC_VERSION_FAIL); process.exit(7);
+  }
+  if (process.env.FAKE_OPENSPEC_VERSION_STDERR) console.error(process.env.FAKE_OPENSPEC_VERSION_STDERR);
+  else console.log(process.env.FAKE_OPENSPEC_VERSION ?? "1.17.0");
+} else if (args[0] === "instructions") {
+  if (process.env.FAKE_OPENSPEC_INSTRUCTIONS_FAIL) {
+    console.error(process.env.FAKE_OPENSPEC_INSTRUCTIONS_FAIL); process.exit(8);
+  }
+  const raw = process.env.FAKE_OPENSPEC_INSTRUCTIONS_RAW;
+  const byArtifact = JSON.parse(process.env.FAKE_OPENSPEC_INSTRUCTIONS ?? "{}");
+  console.log(raw ?? JSON.stringify(byArtifact[args[1]] ?? { instruction: "write " + args[1], template: "template " + args[1] }));
+} else if (args[0] === "new" && args[1] === "change") {
   if (fs.existsSync(dir(args[2]))) { console.error("Change '" + args[2] + "' already exists"); process.exit(1); }
   fs.mkdirSync(dir(args[2]), { recursive: true });
   fs.writeFileSync(path.join(dir(args[2]), ".openspec.yaml"), "schema: spec-driven\\n");
@@ -50,6 +63,11 @@ if (args[0] === "new" && args[1] === "change") {
   ].filter((artifact) => artifact.id !== process.env.FAKE_OPENSPEC_STATUS_OMIT) }));
 } else if (args[0] === "validate") {
   if (process.env.FAKE_OPENSPEC_VALIDATE_FAIL) { console.error("Change has issues: no deltas"); process.exit(1); }
+  const warning = process.env.FAKE_OPENSPEC_VALIDATE_WARNING;
+  if (warning) {
+    console.error(warning);
+    if (args.includes("--strict")) process.exit(1);
+  }
   console.log("Change is valid");
 } else { console.error("fake openspec: unsupported " + args.join(" ")); process.exit(2); }
 `;

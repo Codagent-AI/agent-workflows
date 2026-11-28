@@ -1,17 +1,25 @@
 name: define-openspec-change
 description: Interactively define a structured change through proposal, specification, design, and testing strategy.
 
-# Placeholders: {{change_name}} is the change name. {{review:<file>}} embeds a file from reviews/.
+# {{change_name}} is the change name. {{review:<file>}} and {{step:<file>}} embed files from reviews/ and steps/.
 
 shared_prompts:
   # After every step's prompt.
   every_step: |
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
 
+    OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
+
+    These rules hold for every define, whatever the guidance says:
+    - Every change has at least one spec. Never set `skip_specs`.
+    - Name each capability one folder under `specs/`, such as `user-auth`, not `identity/user-auth`.
+    - Write no `tasks.md`. Always write `design.md`.
+    - Make every edit inside `openspec/changes/{{change_name}}/`. Do not edit the main specs.
+
 steps:
   - id: proposal
     prompt: |
-      Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the define-openspec-change:propose skill. You MUST use the define-openspec-change:propose skill and write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
+      Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the process in <step_file>. Write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
 
@@ -21,17 +29,41 @@ steps:
 
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user and obtain explicit confirmation before applying any changes.
 
+      Follow this process:
+
+      <step_file>
+      {{step:proposal.md}}
+      </step_file>
+
   - id: specs
     prompt: |
-      Help the user write the specifications for OpenSpec change "{{change_name}}". You MUST use the define-openspec-change:spec skill and write the specifications under `openspec/changes/{{change_name}}/specs/`.
+      Help the user write the specifications for OpenSpec change "{{change_name}}" under `openspec/changes/{{change_name}}/specs/`.
+
+      Follow this process:
+
+      <step_file>
+      {{step:specs.md}}
+      </step_file>
 
   - id: design
     prompt: |
-      Help the user design OpenSpec change "{{change_name}}". You MUST use the define-openspec-change:design skill and write the design to `openspec/changes/{{change_name}}/design.md`.
+      Help the user design OpenSpec change "{{change_name}}" and write the design to `openspec/changes/{{change_name}}/design.md`.
+
+      Follow this process:
+
+      <step_file>
+      {{step:design.md}}
+      </step_file>
 
   - id: test-plan
     prompt: |
-      Use the define-openspec-change:test-plan skill to collaboratively create `openspec/changes/{{change_name}}/test-plan.md`.
+      Collaboratively create `openspec/changes/{{change_name}}/test-plan.md`.
+
+      Follow this process:
+
+      <step_file>
+      {{step:test-plan.md}}
+      </step_file>
 
   - id: approach-review
     prompt: |

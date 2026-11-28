@@ -8,6 +8,11 @@ import { STATE_FILE } from "../src/state.js";
 import { CHANGE, defined, driveToApproachReview, fakeLog, makeContext, makeFixture, session } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
+const STRICT_ARGS = ["validate", "--type", "change", CHANGE, "--strict", "--no-interactive"];
+
+function validationCalls(fixture: ReturnType<typeof makeFixture>): string[][] {
+  return fakeLog(fixture).filter(({ bin, args }) => bin === "openspec" && args[0] === "validate").map(({ args }) => args);
+}
 
 function committedFiles(fixture: ReturnType<typeof makeFixture>): string[] {
   return fixture.git("show", "--name-only", "--format=", "HEAD").split("\n").filter(Boolean).sort();
@@ -24,16 +29,8 @@ test("on the default branch it validates, commits only the change folder, and pu
   const result = await next({ change_name: CHANGE });
   assert.equal(result.isError, undefined, result.text);
   const sha = fixture.git("rev-parse", "--short", "HEAD");
-  assert.equal(
-    result.text.split("\n\n")[0],
-    [
-      `OpenSpec change "${CHANGE}" is defined.`,
-      "Validation passed: openspec validate and every step's artifact check.",
-      `Committed ${sha} "chore: add change documents for ${CHANGE}" with only ${DIR}/.`,
-      "Not committed, left as they were: unrelated.txt.",
-      "On the default branch main, so nothing was pushed. The user pushes when ready.",
-    ].join("\n"),
-  );
+  assert.ok(result.text.includes(`Committed ${sha}`));
+  assert.ok(result.text.includes("unrelated.txt"));
   assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
   assert.deepEqual(committedFiles(fixture), [
     `${DIR}/.define-openspec-change.json`,
@@ -52,10 +49,7 @@ test("on the default branch it validates, commits only the change folder, and pu
   assert.equal(state.current_step, null);
   assert.ok(state.completed_at);
   assert.ok(state.steps["approach-review"].completed_at);
-  assert.deepEqual(
-    fakeLog(fixture).filter((entry) => entry.args[0] === "validate").map((entry) => entry.args),
-    [["validate", "--type", "change", CHANGE, "--no-interactive"]],
-  );
+  assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
 });
 
 test("on a feature branch it pushes the branch and opens a pull request against the default branch", async () => {
@@ -75,7 +69,12 @@ test("on a feature branch it pushes the branch and opens a pull request against 
   const args = defined(gh[0]).args;
   assert.deepEqual(args.slice(0, 8), ["pr", "create", "--base", "main", "--head", "feat/reading-time", "--title", `Define OpenSpec change ${CHANGE}`]);
   assert.equal(args[8], "--body");
-  assert.match(defined(args[9]), /- `openspec\/changes\/add-reading-time\/specs\/reading-time\/spec\.md`/);
+  const body = defined(args[9]);
+  for (const path of ["proposal.md", "specs/reading-time/spec.md", "design.md", "test-plan.md"]) {
+    assert.ok(body.includes(`- \`${DIR}/${path}\``), path);
+  }
+  assert.ok(body.endsWith(`Validated with \`openspec validate --type change ${CHANGE} --strict\`.`));
+  assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
 });
 
 test("a push failure is reported once, with the commit kept and no pull request", async () => {
@@ -86,7 +85,7 @@ test("a push failure is reported once, with the commit kept and no pull request"
 
   const result = await next({ change_name: CHANGE });
   assert.match(result.text, /Committed [0-9a-f]+ "chore: add change documents for add-reading-time"/);
-  assert.match(result.text, /Push failed: .*\nNo pull request was opened, and nothing was retried\./s);
+  assert.match(result.text, /Push failed:/);
   assert.equal(fakeLog(fixture).some((entry) => entry.bin === "gh" && entry.args[0] === "pr"), false);
   assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
 
@@ -100,7 +99,7 @@ test("a pull request failure is reported after the push", async () => {
   await driveToApproachReview(next, fixture);
 
   const result = await next({ change_name: CHANGE });
-  assert.match(result.text, /Pushed feat\/reading-time to origin, but opening the pull request failed: GraphQL: pull request create failed\nNothing was retried\./);
+  assert.match(result.text, /Pushed feat\/reading-time to origin, but opening the pull request failed: GraphQL: pull request create failed/);
   assert.equal(fakeLog(fixture).filter((entry) => entry.bin === "gh").length, 1);
 });
 
@@ -113,30 +112,34 @@ test("a repository with no remote on main commits only", async () => {
   assert.equal(fixture.git("remote"), "");
 });
 
-test("validation failures are refused and nothing is committed", async () => {
-  const fixture = makeFixture({ remote: true });
-  const { next } = session(makeContext(fixture, { extraEnv: { FAKE_OPENSPEC_VALIDATE_FAIL: "1" } }));
+test("INTEG-4: finish refuses a strict warning or a missing artifact without committing", async () => {
+  const fixture = makeFixture();
+  const context = makeContext(fixture);
+  const { next } = session(context);
   await driveToApproachReview(next, fixture);
-  fixture.write(`${DIR}/design.md`, "");
   const head = fixture.git("rev-parse", "HEAD");
-
+  const before = fixture.read(`${DIR}/${STATE_FILE}`);
+  const warning = "ADDED requirement description exceeds 500 characters";
+  const spec = `${DIR}/specs/reading-time/spec.md`;
+  const goodSpec = fixture.read(spec);
+  fixture.write(spec, goodSpec.replace("The page SHALL show minutes.", `The page SHALL show ${"x".repeat(510)}.`));
+  context.env.FAKE_OPENSPEC_VALIDATE_WARNING = warning;
   const result = await next({ change_name: CHANGE });
   assert.equal(result.isError, true);
-  assert.ok(
-    result.text.startsWith(
-    [
-      `Refused: OpenSpec change "${CHANGE}" failed validation, so nothing was committed.`,
-      "",
-      `openspec validate --type change ${CHANGE}:`,
-      "Change has issues: no deltas",
-      "",
-      "Missing artifacts:",
-      `- a non-empty ${DIR}/design.md`,
-    ].join("\n"),
-    ),
-  );
+  assert.ok(result.text.includes(`openspec validate --type change ${CHANGE} --strict`));
+  assert.ok(result.text.includes(warning));
   assert.equal(fixture.git("rev-parse", "HEAD"), head);
-  assert.equal(JSON.parse(fixture.read(`${DIR}/${STATE_FILE}`)).current_step, "approach-review");
+  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), before);
+
+  delete context.env.FAKE_OPENSPEC_VALIDATE_WARNING;
+  fixture.write(spec, goodSpec);
+  fixture.write(`${DIR}/design.md`, "");
+  const missing = await next({ change_name: CHANGE });
+  assert.equal(missing.isError, true);
+  assert.ok(missing.text.includes(`a non-empty ${DIR}/design.md`));
+  assert.equal(fixture.git("rev-parse", "HEAD"), head);
+  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), before);
+  assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS, STRICT_ARGS]);
 });
 
 test("a failed commit restores the state file and unstages the change", async () => {

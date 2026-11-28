@@ -1,10 +1,3 @@
----
-name: test-plan
-description: Collaboratively creates a risk-based test plan for a defined software change using the automated test pyramid plus the envelope an exploratory acceptance pass runs under and exceptional human-only testing; use after specifications and design are complete, when asked to plan testing, define integration or end-to-end coverage, set testing authorizations, or create test-plan.md before implementation planning.
----
-
-# Test Plan
-
 Create `<change-dir>/test-plan.md` after the proposal, specifications, and design are complete. The
 plan records important automated integration and end-to-end obligations, the envelope the later
 exploratory acceptance pass runs under, and exceptional human-only checks. Specifications and

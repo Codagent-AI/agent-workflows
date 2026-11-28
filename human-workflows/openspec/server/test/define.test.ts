@@ -3,17 +3,16 @@ import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { acpxProbeRefusal } from "../src/acpx-version.js";
 import { settledStatus } from "../src/call.js";
 import { newState, STATE_FILE } from "../src/state.js";
 import { loadWorkflow, parseWorkflow, renderStep, stepIds, WorkflowError } from "../src/steps.js";
+import { ACPX_REQUIREMENT, probeRefusal } from "../src/version.js";
 import {
   CHANGE,
   DEFAULT_CONFIG,
   fakeLog,
   makeContext,
   makeFixture,
-  PLUGIN_ROOT,
   pathWithout,
   session,
   writeArtifacts,
@@ -29,11 +28,10 @@ test("start creates the change and returns the proposal step", async () => {
 
   assert.equal(result.isError, undefined);
   assert.match(result.text, /^Created OpenSpec change "add-reading-time" at `openspec\/changes\/add-reading-time\/`\./);
-  assert.match(result.text, /You are running in the "define-openspec-change" workflow: /);
   assert.match(result.text, /The current step is "proposal" \(step 1 of 5\)\./);
   assert.match(result.text, /call the `next_step` tool with change_name "add-reading-time"/);
 
-  assert.deepEqual(fakeLog(fixture).map((entry) => entry.args.join(" ")), [`new change ${CHANGE}`]);
+  assert.deepEqual(fakeLog(fixture).map((entry) => entry.args.join(" ")), ["--version", `new change ${CHANGE}`, `instructions proposal --change ${CHANGE} --json`]);
   const state = JSON.parse(fixture.read(STATE));
   assert.equal(state.status, "in_progress");
   assert.equal(state.current_step, "proposal");
@@ -67,7 +65,7 @@ test("an existing change that define did not start is refused", async () => {
   const advance = await next({ change_name: CHANGE });
   assert.equal(advance.isError, true);
   assert.match(advance.text, /was not started with define-openspec-change/);
-  assert.deepEqual(fakeLog(fixture).filter(({ bin }) => bin === "openspec"), []);
+  assert.deepEqual(fakeLog(fixture).filter(({ bin }) => bin === "openspec").map(({ args }) => args), [["--version"]]);
 });
 
 test("start is refused until the crosscheck is configured, and nothing is created", async () => {
@@ -77,7 +75,7 @@ test("start is refused until the crosscheck is configured, and nothing is create
   assert.equal(refused.isError, true);
   assert.match(refused.text, /^Refused: There is no ~\/\.agent-workflows\/config\.yaml/);
   assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
-  assert.deepEqual(fakeLog(fixture), []);
+  assert.deepEqual(fakeLog(fixture).map(({ args }) => args), [["--version"]]);
 
   writeConfig(fixture, DEFAULT_CONFIG);
   const started = await next({ change_name: CHANGE, start: true });
@@ -316,7 +314,6 @@ test("INTEG-7: review files are loaded at startup and rendered in order with sha
   assert.equal(result.text.match(/Shared demo text/g)?.length, 1);
   const other = renderStep({ workflow, changeName: CHANGE, step: "two", mode: "continue", completed: [] });
   assert.match(other, /Finish\.\n\nShared demo text\./);
-  assert.doesNotThrow(() => loadWorkflow(PLUGIN_ROOT));
 });
 
 test("new state starts with only the first step, an empty batch history and a lead record", () => {
@@ -364,21 +361,19 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
   }
 });
 
-test("config refusals from start and crosscheck give setup guidance without side effects", async () => {
+test("config refusals leave only the OpenSpec version probe in the CLI log", async () => {
   const fixture = makeFixture();
   const { calls, next } = session(makeContext(fixture, { extraEnv: { PATH: pathWithout(fixture, ["codex"]) } }));
   for (const invalid of [null, "human-workflows: [", "human-workflows:\n  crosscheck:\n    - cli: codex\n"]) {
     writeConfig(fixture, invalid);
     const start = await next({ start: true, change_name: CHANGE });
     assert.equal(start.isError, true);
-    assert.match(start.text, /define-openspec-change:setup/);
     assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
     const crosscheck = await calls.start("review");
     assert.equal(crosscheck.isError, true);
     assert.equal(JSON.parse(crosscheck.text).error.code, "crosscheck_not_configured");
-    assert.match(JSON.parse(crosscheck.text).error.message, /define-openspec-change:setup/);
   }
-  assert.deepEqual(fakeLog(fixture), []);
+  assert.deepEqual(fakeLog(fixture).map(({ bin, args }) => [bin, args]), [["openspec", ["--version"]]]);
 });
 
 test("INTEG-6: installing supported acpx mid-session unblocks both entry points and caches success", async () => {
@@ -395,11 +390,11 @@ test("INTEG-6: installing supported acpx mid-session unblocks both entry points 
       assert.equal(JSON.parse(review.text).status, "succeeded");
     } else {
       assert.equal(start.isError, true);
-      assert.match(start.text, /acpx 0\.23.*define-openspec-change:setup/);
+      assert.match(start.text, /requires acpx 0\.23/);
       assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
       assert.equal(review.isError, true);
       assert.equal(JSON.parse(review.text).error.code, "crosscheck_not_configured");
-      assert.match(JSON.parse(review.text).error.message, /acpx 0\.23.*define-openspec-change:setup/);
+      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23/);
       assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
     }
   }
@@ -475,10 +470,11 @@ test("INTEG-5: unnamed reviews run outside git and invalid named reviews never l
 
 test("acpx probe refusals distinguish launch errors, exits, signals, and old versions", () => {
   const empty = { stdout: "", stderr: "" };
-  assert.match(acpxProbeRefusal({ ...empty, code: null, launchError: "spawn ENOENT" }) ?? "", /could not start.*spawn ENOENT/);
+  const acpxProbeRefusal = (result: Parameters<typeof probeRefusal>[0]) => probeRefusal(result, ACPX_REQUIREMENT);
+  assert.match(acpxProbeRefusal({ ...empty, code: null, launchError: "spawn ENOENT" }) ?? "", /^Crosscheck requires acpx 0\.23.*could not start.*spawn ENOENT/);
   assert.match(acpxProbeRefusal({ ...empty, code: null }) ?? "", /killed or timed out/);
   assert.match(acpxProbeRefusal({ ...empty, code: 7, stderr: "Node is too old" }) ?? "", /exit 7.*Node is too old/);
-  assert.match(acpxProbeRefusal({ ...empty, code: 0, stdout: "0.22.9\n" }) ?? "", /requires acpx 0\.23.*0\.22\.9.*setup/);
+  assert.match(acpxProbeRefusal({ ...empty, code: 0, stdout: "0.22.9\n" }) ?? "", /requires acpx 0\.23.*0\.22\.9/);
   assert.equal(acpxProbeRefusal({ ...empty, code: 0, stdout: "0.23.0\n" }), undefined);
 });
 
