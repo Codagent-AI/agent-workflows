@@ -1,0 +1,46 @@
+name: Sync docs to dot-dev
+
+# Mirrors docs/ into the codagent.dev docs site (pacaplan/codagent-dot-dev, under
+# src/docs/content/agent-workflows) and opens a docs-sync/* pull request there, which
+# dot-dev's CI build-gates and auto-merges. The copy rules live in scripts/sync-docs.sh.
+#
+# Needs a DOCS_SYNC_PAT secret: a fine-grained token with contents and pull requests
+# access to pacaplan/codagent-dot-dev.
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'scripts/sync-docs.sh', 'scripts/open-docs-sync-pr.sh']
+
+concurrency:
+  group: sync-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out agent-workflows
+        uses: actions/checkout@v4
+        with:
+          path: agent-workflows
+
+      - name: Check out dot-dev
+        uses: actions/checkout@v4
+        with:
+          repository: pacaplan/codagent-dot-dev
+          ref: main
+          token: ${{ secrets.DOCS_SYNC_PAT }}
+          path: dot-dev
+
+      - name: Copy the docs
+        run: agent-workflows/scripts/sync-docs.sh agent-workflows/docs dot-dev/src/docs/content/agent-workflows
+
+      - name: Open the sync pull request
+        working-directory: agent-workflows
+        env:
+          GH_TOKEN: ${{ secrets.DOCS_SYNC_PAT }}
+        run: scripts/open-docs-sync-pr.sh ../dot-dev src/docs/content/agent-workflows
