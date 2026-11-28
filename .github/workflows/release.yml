@@ -16,7 +16,10 @@ on:
       - main
   workflow_dispatch:
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+# One run per commit, so a push run and a manual run of the same commit take turns. The
+# group is not per branch: a run waiting behind another is cancelled by the next one, and
+# that would drop the release of a VERSION change pushed between two other pushes.
+concurrency: ${{ github.workflow }}-${{ github.sha }}
 
 permissions:
   contents: write
