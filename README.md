@@ -23,7 +23,6 @@ Agent Workflows builds on two open-source projects and adds the process that con
 OpenSpec specifies a set of requirement changes:
 
 - the change documents: a proposal, spec deltas, a design and tasks, with a template and instructions for each;
-- context and rules for writing those documents, which a project sets in `openspec/config.yaml`;
 - validation, and archiving a finished change into the living specs.
 
 Agent Workflows adds:
