@@ -78,6 +78,6 @@ Two files name where code was copied from: `human-workflows/openspec/plugin/PROV
 
 ## The docs sync
 
-`.github/workflows/sync-docs.yml` runs when a change to `docs/` lands on `main`. It checks out this repository and `pacaplan/codagent-dot-dev`, runs `scripts/sync-docs.sh docs <dot-dev content folder>` to copy the pages, and runs `scripts/open-docs-sync-pr.sh` to open a pull request in dot-dev, which builds and merges automatically. It needs a `DOCS_SYNC_PAT` secret on this repository: a fine-grained token with contents and pull requests access to that repository.
+`.github/workflows/sync-docs.yml` is pending: it waits on another pull request and isn't on `main` yet. Once it lands, it runs when a change to `docs/` lands on `main`. It checks out this repository and `pacaplan/codagent-dot-dev`, runs `scripts/sync-docs.sh docs <dot-dev content folder>` to copy the pages, and runs `scripts/open-docs-sync-pr.sh` to open a pull request in dot-dev, which builds and merges automatically. It needs a `DOCS_SYNC_PAT` secret on this repository: a fine-grained token with contents and pull requests access to that repository.
 
 `scripts/sync-docs.sh` drops this page, `coming-from-agent-runner.md`, `README.md` and `AGENTS.md`, and copies only the images the pages reference. You can run it into a temporary folder to see what would sync. See [docs/AGENTS.md](AGENTS.md) for the page format.

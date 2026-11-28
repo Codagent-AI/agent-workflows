@@ -110,7 +110,7 @@ You sent from an earlier round's page. Open the latest one at the fixed address.
 
 ### Merge is missing
 
-Merge shows only when the archive and finalize passed. Read the High concern that says which failed.
+Merge shows only when the archive and finalize passed, and only when `review_wait` is true. With the wait off, the run ends without it. Otherwise read the High concern that says which failed.
 
 ### The size count is unavailable
 

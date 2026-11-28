@@ -84,13 +84,13 @@ A run fails, rather than waits, in these cases:
 
 - the definition is still invalid after its repairs;
 - the implementor is blocked on something only a person can settle. It writes `implementation-blocked.md`, and the next check fails the run;
-- a repair cannot proceed without a person. The run fails with `REPAIR_BLOCKED: <reason>`;
+- a repair cannot proceed without a person, before the acceptance rounds end. The run fails with `REPAIR_BLOCKED: <reason>`;
 - the completion loop reaches a limit, or stalls;
 - a check before the pull request, or in the acceptance rounds, still fails after its repair;
-- a push still fails after its repair;
+- a push after the acceptance rounds still fails after its repair. This is the exception below, and the run has no review page;
 - the review page can't be written, or the head it would show isn't the pull request's head on GitHub.
 
-A failed step after the acceptance rounds does not fail the run. A failed acceptance, archive or finalize becomes a high concern on the review page, and the run goes on to the page. With `review_wait: false` it ends as needs attention. See [Workflow reference](workflow-reference.md#run-outcomes).
+A failed step after the acceptance rounds does not fail the run, with one exception: the push above. A failed acceptance, archive or finalize becomes a high concern on the review page, and the run goes on to the page. A blocked archive or finalize repair is recorded the same way. With `review_wait: false` it ends as needs attention. See [Workflow reference](workflow-reference.md#run-outcomes).
 
 ## What to do next
 

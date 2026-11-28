@@ -67,7 +67,7 @@ Reviewers need to read, search and run commands, so acpx approves every permissi
 - The prompt tells them to change nothing.
 - The plugin fingerprints your working tree before the first reviewer starts and after the last one ends. The result's `working_tree` is `unchanged`, `changed` or `unknown`, and a change lists the paths.
 
-The check reports a change after it happens. It can't restore an uncommitted file. It does not see a push or a write outside the repository. Treat the prompt as the control, and read any changed path the result lists.
+The check reports a change after it happens. It can't restore an uncommitted file. It does not see Git-ignored files, a push or a write outside the repository. `unchanged` does not prove that no file changed. Treat the prompt as the control, and read any changed path the result lists.
 
 ## Where the results go
 
