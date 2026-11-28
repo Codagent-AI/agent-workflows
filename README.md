@@ -1,17 +1,72 @@
 # agent-workflows
 
-Agent Workflows is an opinionated toolkit for spec-driven development. It has what you need to write good specs with an agent and then hand them to a factory that implements and verifies them, with little to configure.
+Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. You write each spec with an agent. Then a software factory builds, reviews and tests the change, and hands back a pull request with the key decisions and results highlighted.
 
 ## Deterministic workflows
 
-You and an agent write a spec by following a defined workflow, one step at a time. Then the factory implements and verifies the change through defined steps of its own. In neither phase does the model decide which steps to follow or which shortcuts to take. Code controls the order of the steps and checks that each step's documents exist before the next one starts. It does not check that the agent did the work inside a step, such as running a review.
+A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
 
-## Opinions
+## Core principles
 
-- **Spec-driven development, with OpenSpec.** Every change starts as an OpenSpec change: a proposal, specs, a design, and a test plan.
-- **A factory implements the spec, and the factory is Archon.** You hand off a finished spec, and Archon implements it, verifies it, and opens a pull request.
-- **Claude Code and Codex, on your subscriptions.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
-- **People review non-trivial work.** They review the technical design, the decisions the agents made, and the verification results.
+- **Spec-driven development, with OpenSpec.** Every change starts as an OpenSpec change: a proposal, specs, a design, and a test plan. A spec is not a ticket. You still do the thinking. The tasks are not defined up front, the factory figures out how to break down the work.
+- **Archon runs the factory.** Archon is the workflow engine, and the factory is Archon running the Codagent pack. You hand off a finished spec. Archon runs the pack's steps in order, and your agents do the work in each one: they implement the change, test it and fix what the checks find. Then the pack opens a pull request.
+- **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. You give the factory a well-defined spec, and it records the assumptions and decisions it made for you to review.
+- **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
+- **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
+
+## Built on OpenSpec and Archon
+
+Agent Workflows builds on two open-source projects and adds the process that connects them.
+
+### OpenSpec
+
+OpenSpec specifies a set of requirement changes:
+
+- the change documents: a proposal, spec deltas, a design and tasks, with a template and instructions for each;
+- validation, and archiving a finished change into the living specs.
+
+Agent Workflows adds:
+
+- **A guided workflow to define the change.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
+- **A test plan for each change.** OpenSpec has none.
+- **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach.
+- **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply.
+- **An archive step at the end of a full build,** which moves the finished change into the living specs. If it fails, the review page flags it.
+
+### Archon
+
+Archon provides governed execution of workflows:
+
+- YAML workflows whose steps run in a fixed order, with loops, gates and waits for a person's answer;
+- Claude Code, Codex and Pi as providers, on your own subscription;
+- a record of every run, with its events, transcripts, cost and tokens, and a web console to read it in;
+- pull request reads and writes through its forge plugin.
+
+The pack needs features that only the Codagent-AI fork of Archon has for now. [The Archon fork](docs/archon-fork.md) lists them.
+
+Agent Workflows adds:
+
+- **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
+- **The review page.** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
+- **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and brings you its questions.
+- **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
+
+## Documentation
+
+- [Introduction](docs/introduction.md)
+- [Quickstart](docs/quickstart.md): install both plugins and take one small change from definition to merge
+- [Setup](docs/setup.md): requirements, Archon and its fork
+- [Defining a change](docs/defining-a-change.md)
+- [Crosschecks](docs/crosschecks.md)
+- [Implementing a change](docs/implementing-a-change.md)
+- [Reviewing a run](docs/reviewing-a-run.md)
+- [Roles and settings](docs/roles-and-settings.md)
+- [Workflow reference](docs/workflow-reference.md)
+- [Glossary](docs/glossary.md)
+- [The Archon fork](docs/archon-fork.md): what the fork changes, and which changes the pack needs
+- [Troubleshooting](docs/troubleshooting.md)
+- [Development](docs/development.md)
+- [Coming from Agent Runner](docs/coming-from-agent-runner.md)
 
 ## Layout
 
@@ -21,10 +76,12 @@ Top-level folders are named by purpose. The folders under them are named by what
 
 | Folder | What it holds |
 |---|---|
-| [`human-workflows/openspec/`](human-workflows/openspec/) | `define-openspec-change`, a Claude Code and Codex plugin that defines an OpenSpec change step by step in your own session |
+| [`human-workflows/openspec/`](human-workflows/openspec/) | `define-openspec-change`, a Claude Code and Codex plugin for defining an OpenSpec change and running independent reviews through acpx |
 | [`human-workflows/archon/`](human-workflows/archon/) | `codagent-archon`, a Claude Code and Codex plugin that runs the factory workflows on Archon from your own session and follows each run |
 | [`factory-workflows/archon/`](factory-workflows/archon/) | Codagent's factory workflows for the Archon engine |
 | [`openspec/`](openspec/) | The OpenSpec changes for every project in this repository |
+| [`docs/`](docs/) | The user docs |
+| [`scripts/`](scripts/) | Repository scripts, such as the one that syncs the docs to codagent.dev |
 
 The repository root is also a plugin marketplace for both CLIs:
 
@@ -38,14 +95,14 @@ Both list the plugins under `human-workflows/`. On Claude Code, install one with
 /plugin install define-openspec-change@agent-workflows
 ```
 
-On Codex, from a clone of this repository:
+On Codex:
 
 ```sh
-codex plugin marketplace add /path/to/agent-workflows
+codex plugin marketplace add Codagent-AI/agent-workflows
 codex plugin add define-openspec-change@agent-workflows
 ```
 
-The full install steps for both CLIs are in each plugin's README.
+The [Quickstart](docs/quickstart.md) has the full install steps for both CLIs.
 
 ## License
 

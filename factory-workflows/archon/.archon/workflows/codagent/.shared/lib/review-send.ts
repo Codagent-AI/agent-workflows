@@ -18,9 +18,10 @@ export async function sendReview(input: {
     const response = await fetch(`${page.origin}/api/runs/${run}/attention`, { credentials: 'omit' });
     if (response.status === 404) return stale;
     if (!response.ok) return fallback();
-    const { item } = await response.json() as { item?: { occurrence?: string; message?: string; runId?: string } | null };
-    if (!item?.occurrence || item.runId !== decodeURIComponent(run) || !item.message?.startsWith(`Review round ${input.round}:`)) return stale;
-    occurrence = item.occurrence;
+    const { item } = await response.json() as { item?: { run?: { id?: string; occurrence?: string }; message?: string } | null };
+    const held = item?.run;
+    if (!held?.occurrence || held.id !== decodeURIComponent(run) || !item || !item.message?.startsWith(`Review round ${input.round}:`)) return stale;
+    occurrence = held.occurrence;
     const sent = await fetch(`${page.origin}/api/workflows/runs/${run}/answer`, {
       method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ occurrence, text }),
@@ -90,4 +91,9 @@ export function sizeTotals(rows: { files: number; added: number; modified: numbe
     files: sum.files + row.files, added: sum.added + row.added,
     modified: sum.modified + row.modified, removed: sum.removed + row.removed,
   }), { files: 0, added: 0, modified: 0, removed: 0 });
+}
+
+/** The line an item that repeats an earlier answered item shows, so the person sees what they already chose. */
+export function answeredLine(answered: { round: number; answer: string }): string {
+  return `You answered this in round ${answered.round}: ${answered.answer.replace(/[.\s]+$/, '')}.`;
 }

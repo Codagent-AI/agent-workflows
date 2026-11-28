@@ -7,7 +7,7 @@ description: Implement an approved OpenSpec change with Archon, running the Coda
 
 Runs `codagent-implement-change` from the Codagent pack (`factory-workflows/archon` in a clone of `Codagent-AI/agent-workflows`) against one OpenSpec change, then reports.
 
-For general Archon CLI use (run states, reading a run and its artifacts, answer forms, resume, end-turn, cancel versus abandon, logs, worktree cleanup), use Archon's `archon-cli` skill. This skill adds only what is specific to the pack. If `archon-cli` is not installed or `archon doctor` fails, point the user to the Setup section of the pack's README (`archon setup`, then `archon skill add`) before launching.
+For general Archon CLI use (run states, reading a run and its artifacts, answer forms, resume, end-turn, cancel versus abandon, logs, worktree cleanup), use Archon's `archon-cli` skill. This skill adds only what is specific to the pack. If `archon-cli` is not installed or `archon doctor` fails, point the user to the Setup page of the docs, https://github.com/Codagent-AI/agent-workflows/blob/main/docs/setup.md (`archon setup`, then `archon skill add`) before launching.
 
 Never print tokens or read credential files.
 
@@ -65,7 +65,7 @@ Run `wait-run.sh`, in the folder that holds this file, in the background, with i
 
 In Claude Code, run it as a background Bash command; you are notified when it exits, so do not poll its output. On a CLI without background commands, run it in the foreground with the longest timeout the CLI allows, and run it again if that timeout ends first; the run is unaffected.
 
-It keeps waiting while the run is pending, running, or parked on a provider usage limit, and costs no model time. It stops when the run ends, pauses for an answer, loses its owner, has a tool call silent for 30 minutes (`--stall-minutes`), or the wait fails three times. Default ceiling is 24 hours (`--max-hours`, exit 2). Its last lines give the status, authored outcome, reason and artifacts directory. It needs `archon` and `jq` on PATH.
+It keeps waiting while the run is pending, running, or parked on a provider usage limit, and costs no model time. It stops when the run ends, pauses for an answer, loses its owner, has a tool call silent for 65 minutes (`--stall-minutes`; that leaves time for Archon's two stall messages to the agent), or the wait fails three times. Default ceiling is 24 hours (`--max-hours`, exit 2). Its last lines give the status, authored outcome, reason and artifacts directory. It needs `archon` and `jq` on PATH.
 
 ## 4. Review page and run outcome
 

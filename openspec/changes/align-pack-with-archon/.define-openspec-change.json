@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "workflow": "define-openspec-change",
+  "change_name": "align-pack-with-archon",
+  "change_dir": "openspec/changes/align-pack-with-archon",
+  "status": "in_progress",
+  "current_step": "design",
+  "steps": {
+    "proposal": {
+      "started_at": "2026-11-28T19:58:54.699Z",
+      "completed_at": "2026-11-28T20:22:49.743Z"
+    },
+    "specs": {
+      "started_at": "2026-11-28T20:22:49.743Z",
+      "completed_at": "2026-11-28T20:38:40.287Z"
+    },
+    "design": {
+      "started_at": "2026-11-28T20:38:40.287Z"
+    }
+  },
+  "starts": [
+    {
+      "at": "2026-11-28T19:58:54.699Z",
+      "lead": "claude",
+      "mode": "new",
+      "step": "proposal"
+    }
+  ],
+  "crosschecks": [
+    {
+      "crosscheck_id": "cc-5d372002",
+      "step": "proposal",
+      "status": "succeeded",
+      "working_tree": "unchanged",
+      "started_at": "2026-11-28T20:06:07.634Z",
+      "ended_at": "2026-11-28T20:11:30.378Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    }
+  ],
+  "created_at": "2026-11-28T19:58:54.699Z",
+  "updated_at": "2026-11-28T20:38:40.287Z",
+  "completed_at": null
+}
