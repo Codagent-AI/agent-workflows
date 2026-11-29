@@ -1,0 +1,187 @@
+name: codagent-draft-pr
+description: >-
+  Building block of codagent-implement-change. The branch is checked clean and
+  given a tail review, then the draft pull request is written in a fresh session,
+  published and checked, with one repair.
+
+# Flow: check the tree is clean (with one repair), optionally review the branch's tail, then write the
+# pull request in a fresh session, publish it as a draft and check it. A failed check reruns the
+# writer once and publishes and checks again.
+
+inputs:
+  implementor:
+    session: true
+    description: The implementor session that repairs the branch.
+  change_name: { required: true }
+  change_dir: { required: true }
+  review: { required: true }
+  start: { required: true, description: "Where the implementor checklist started, as Archon recorded it." }
+
+nodes:
+  # Checks the working tree has no leftover changes before the pull request opens.
+  - id: verify-clean-for-pr
+    script: verify-clean-for-pr
+    runtime: bun
+    with:
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  # Runs only when the tree was not clean: the implementor commits or removes what is left.
+  - id: repair-clean-for-pr
+    depends_on: [verify-clean-for-pr]
+    when: "$verify-clean-for-pr.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: repair-clean-for-pr
+    with:
+      change_name: $INPUTS.change_name
+      problems: $verify-clean-for-pr.output.problems
+    output_format: implementor-result
+
+  # Runs after the repair and checks the tree again. This time a failure ends the run.
+  - id: recheck-clean-for-pr
+    depends_on: [repair-clean-for-pr]
+    script: verify-clean-for-pr
+    runtime: bun
+    with:
+      strict: true
+      blocked: $repair-clean-for-pr.output.blocked
+      reason: $repair-clean-for-pr.output.reason
+    output_format: check
+
+  # Runs only when review is on: works out the range of commits no review has covered yet.
+  - id: prepare-tail-review
+    depends_on: [verify-clean-for-pr, recheck-clean-for-pr]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.review == 'true'"
+    script: prepare-review
+    runtime: bun
+    with: &tail-review
+      place: before-pr
+      mode: tail
+      answers_file: ""
+      change_dir: $INPUTS.change_dir
+      start: $INPUTS.start
+      round: 0
+    output_format: review-range
+
+  # A fresh reviewer reads the unreviewed tail and lists findings, without editing the checkout.
+  # Skipped when there is nothing left to review.
+  - id: tail-review
+    depends_on: [prepare-tail-review]
+    when: "$INPUTS.review == 'true' && $prepare-tail-review.output.needed == 'true'"
+    model: ['@reviewer', medium]
+    context: fresh
+    mutates_checkout: false
+    command: review-change
+    with:
+      place: before-pr
+      requested: ""
+      feedback_revisions: ""
+      change_dir: $INPUTS.change_dir
+      start: $prepare-tail-review.output.start
+      end: $prepare-tail-review.output.end
+      files: $prepare-tail-review.output.files
+      handed_off: $prepare-tail-review.output.handed_off
+    output_format: review-output
+
+  # Records the tail review's findings so they are handed off with the pull request.
+  - id: record-tail-review
+    depends_on: [prepare-tail-review, tail-review]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.review == 'true' && $prepare-tail-review.output.needed == 'true'"
+    script: record-review
+    runtime: bun
+    with:
+      <<: *tail-review
+      needed: $prepare-tail-review.output.needed
+      end: $prepare-tail-review.output.end
+      review_name: tail-review
+      result: $tail-review.output
+    output_format: review-settled
+
+  # The pull request is written in a fresh session, from the definition and the
+  # branch's commits.
+  - id: open-draft-pr
+    depends_on: [verify-clean-for-pr, recheck-clean-for-pr, record-tail-review]
+    trigger_rule: none_failed_min_one_success
+    model: ['@implementor', large]
+    context: fresh
+    command: open-draft-pr
+    with: &change
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+    output_format: repair
+
+  # open-draft-pr writes the title and description to pr-title.txt and pr-body.md; this
+  # opens the pull request as a draft, or puts the description into the open one's body
+  # between the generated-body markers. A blocked open-draft-pr fails here.
+  - id: publish-draft-pr
+    depends_on: [open-draft-pr]
+    script: publish-draft-pr
+    runtime: bun
+    with:
+      strict: true
+      blocked: $open-draft-pr.output.blocked
+      reason: $open-draft-pr.output.reason
+    output_format: check
+
+  # A brief GitHub lag retries inside the check instead of rerunning
+  # open-draft-pr.
+  - id: verify-draft-pr
+    depends_on: [publish-draft-pr]
+    script: check-draft-pr
+    runtime: bun
+    with:
+      push: false
+      attempts: 3
+      interval_seconds: 3
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: pr-check
+
+  # Runs only when the pull request failed its check: the writer fixes the title or description.
+  - id: reopen-draft-pr
+    depends_on: [verify-draft-pr]
+    when: "$verify-draft-pr.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: open-draft-pr }
+    command: open-draft-pr
+    with: *change
+    output_format: repair
+
+  # Publishes the rewritten title and description the same way.
+  - id: publish-reopened-draft-pr
+    depends_on: [reopen-draft-pr]
+    script: publish-draft-pr
+    runtime: bun
+    with:
+      strict: true
+      blocked: $reopen-draft-pr.output.blocked
+      reason: $reopen-draft-pr.output.reason
+    output_format: check
+
+  # Checks the pull request again. This time a failure ends the run.
+  - id: recheck-draft-pr
+    depends_on: [publish-reopened-draft-pr]
+    script: check-draft-pr
+    runtime: bun
+    with:
+      push: false
+      attempts: 3
+      interval_seconds: 3
+      strict: true
+      blocked: false
+      reason: ""
+    output_format: pr-check
+
+  # The caller waits on the block's last nodes, and recheck-draft-pr is skipped when the
+  # pull request passes the first check.
+  - id: done
+    depends_on: [verify-draft-pr, recheck-draft-pr]
+    trigger_rule: none_failed_min_one_success
+    script: join
+    runtime: bun

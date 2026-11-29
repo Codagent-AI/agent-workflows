@@ -89,9 +89,11 @@ test("INTEG-1: all launches use the exact acpx command, cwd, environment and std
   });
   const prompt = `${"α\n".repeat(60_000)}  `;
   const extraEnv = Object.fromEntries(SESSION_ENV_VARS.filter((key) => key !== "CLAUDECODE").map((key) => [key, "session"]));
-  const { calls } = session(makeContext(fixture, { client: "unknown", extraEnv }));
+  const { calls } = session(makeContext(fixture, { client: "codex", extraEnv }));
   const result = parse(await calls.start(prompt, join(fixture.repo, "openspec")));
   assert.equal(result.status, "succeeded");
+  const fromClaude = await session(makeContext(fixture, { client: "claude", extraEnv })).calls.start(prompt, join(fixture.repo, "openspec"));
+  assert.equal(parse(fromClaude).status, "succeeded");
   const captured = byAgent(fixture);
   for (const [agent, args] of Object.entries({
     claude: ["--model", "opus", "claude", "exec", "-f", "-", "--config-option", "effort=low"],
@@ -110,7 +112,7 @@ test("INTEG-1: all launches use the exact acpx command, cwd, environment and std
   }
   assert.equal(result.reviewers.find(({ cli }: { cli: string }) => cli === "gemini").effort, "not applied (high)");
   assert.equal(parse(await calls.start("portable review", fixture.dir)).working_tree, "unknown");
-  for (const launch of launches(fixture).slice(4)) {
+  for (const launch of launches(fixture).slice(6)) {
     assert.equal(launch.cwd, fixture.dir);
     assert.equal(launch.args[launch.args.indexOf("--cwd") + 1], fixture.dir);
   }
@@ -148,7 +150,6 @@ test("INTEG-2: selection is enforced for fallback, unknown leads and missing agy
   const fixture = makeFixture({ config: config("claude", "codex", "agy") });
   const cases = [
     { client: "claude", missing: ["codex", "agy"], expected: ["claude"] },
-    { client: "unknown", missing: [], expected: ["agy", "claude", "codex"] },
     { client: "claude", missing: ["agy"], expected: ["codex"] },
   ];
   for (const { client, missing, expected } of cases) {

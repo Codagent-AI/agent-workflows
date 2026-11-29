@@ -4,7 +4,6 @@ import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-revi
 import { commitLogs, syncLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
 import { gitNetwork } from '../.archon/workflows/codagent/.shared/lib/git-network.ts';
 import { refreshBase } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
-import { join } from 'node:path';
 import { emptyRanking, inventory, stepFailures } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { recordRetest } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
 import { endAcceptance, pushRecheck, unverifiedRows } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
@@ -21,7 +20,7 @@ import {
   startRound,
 } from '../.archon/workflows/codagent/.shared/lib/acceptance.ts';
 import { ARTIFACTS } from '../.archon/workflows/codagent/.shared/lib/artifacts.ts';
-import { type Sandbox, createSandbox } from './helpers.ts';
+import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;
 let evidence: string;
@@ -297,7 +296,7 @@ test.each([true, false])('acceptance preserves its final round count after a fai
 test('blocked CI wait repair pushes its commit before reporting the finalize blocker', () => {
   const bare = box.addBareOrigin();
   const head = box.commitFix('partially repaired');
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const run = () => Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: evidence, INPUTS_OP: 'mark-ready', INPUTS_PUSH: 'true', INPUTS_BLOCKED: 'true',
     INPUTS_REASON: 'CI still needs access', INPUTS_STEP: 'mark-ready-after-final-repair',

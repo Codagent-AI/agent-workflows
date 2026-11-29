@@ -1,0 +1,29 @@
+# What a review or re-review returns. A first review returns no verdicts.
+type: object
+properties:
+  verdicts:
+    type: array
+    items:
+      type: object
+      properties:
+        id: { type: string }
+        verdict: { type: string, enum: [confirmed, rejected, accepted, contested] }
+        reason: { type: string }
+      required: [id, verdict, reason]
+      additionalProperties: false
+  findings:
+    type: array
+    items:
+      type: object
+      properties:
+        title: { type: string }
+        file: { type: string }
+        line: { type: integer }
+        severity: { type: string, enum: [high, medium, low] }
+        category: { type: string, enum: [quality, security, error-handling] }
+        problem: { type: string }
+        fix: { type: string }
+      required: [title, file, line, severity, category, problem, fix]
+      additionalProperties: false
+required: [verdicts, findings]
+additionalProperties: false

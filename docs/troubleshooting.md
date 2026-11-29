@@ -34,6 +34,10 @@ Codex asks under your own approval settings, and the plugin pre-approves nothing
 
 A refusal with the code `crosscheck_not_configured` means the config is missing or invalid, no reviewer is available, or acpx 0.23 or later isn't on `PATH`. Run the `setup` skill (`/define-openspec-change:setup`, or `$setup` in Codex). It checks acpx, recommends one entry per installed CLI, and writes nothing until you confirm.
 
+### The crosscheck says the folder isn't trusted
+
+A refusal with the code `folder_not_trusted` means your session's CLI doesn't trust the folder. Open Claude Code or Codex in it, accept the trust prompt, and run the crosscheck again. The code `trust_record_unreadable` means the CLI's trust record is missing or invalid, or the plugin can't tell which CLI you are using. The message names the record. See [Folder trust](crosschecks.md#folder-trust).
+
 ### A reviewer failed
 
 The result names each failed reviewer and its error. Common causes:
