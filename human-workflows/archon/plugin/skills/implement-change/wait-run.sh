@@ -100,7 +100,7 @@ answer_kind() {
     | sort_by(.at) | last | .answer.text
     | if . == null then "unknown"
       else
-        . as $text | (try (fromjson | objects | .action) catch null) // "" as $action
+        . as $text | ((try (fromjson | objects | .action) catch null) // "") as $action
         | if $action == "merge" or ($text | gsub("^\\s+|\\s+$"; "") | ascii_downcase) == "merge" then "merge"
           elif $action == "feedback" then "feedback"
           else "note" end

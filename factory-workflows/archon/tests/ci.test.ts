@@ -325,7 +325,7 @@ describe('waitForCi', () => {
     const marker = comment(author, 'Declined\n<!-- codagent-reply -->');
     const threads = [
       thread('user', [comment(author, 'User finding')], { path: 'src/user.ts', line: 7 }),
-      thread('bot', [finding, comment(author, 'Please fix'), comment(bot('reviewbot[bot]', '42'), 'Ack')]),
+      thread('bot', [finding, marker, comment(author, 'Please fix'), comment(bot('reviewbot[bot]', '42'), 'Ack')]),
       thread('null', [comment({ ...author, type: null }, 'Unknown type')]),
       thread('missing', [comment({ id: '3', login: 'other' }, 'Missing type')]),
       thread('old', [finding], { path: 'src/old.ts', outdated: true, line: null }),
@@ -342,6 +342,13 @@ describe('waitForCi', () => {
     const report = renderReport(result);
     expect(report).toContain('**pr-author** on `src/user.ts` line 7 (thread `user`): User finding');
     expect(report).toContain('on `src/old.ts` (outdated) (thread `old`): Potential bug');
+    expect(report).toContain([
+      '(thread `bot`): Potential bug',
+      '  - **pr-author**: Declined',
+      '    <!-- codagent-reply -->',
+      '  - **pr-author**: Please fix',
+      '  - **reviewbot[bot]**: Ack',
+    ].join('\n'));
     expect(box.calls('gh')).toEqual([]);
   });
 

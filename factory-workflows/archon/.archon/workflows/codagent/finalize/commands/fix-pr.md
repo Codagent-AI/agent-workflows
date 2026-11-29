@@ -73,4 +73,4 @@ For each fixable review comment:
 
 In `actions`, record one decision per unresolved review thread. Use the thread ID from the CI report as `id`. Set `action` to `fixed` for a fix or `declined` when you leave a thread open. Put the reply explaining a decline in `note`. Keep the dispute record described above. The workflow posts replies and resolves threads after the push. Leave all pull request mutations to the workflow.
 
-Set `blocked` to true and give the reason if a blocker prevents you from continuing. Otherwise set `blocked` to false.
+If you encounter a blocker (merge conflict, unclear failure, missing context), stop and explain it clearly in the report. Do NOT guess at fixes for unclear failures. When you stop for a blocker, set `blocked` to true and give the blocker as the reason. Otherwise set `blocked` to false.

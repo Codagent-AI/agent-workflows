@@ -3,13 +3,12 @@ import { type Forge, OPS, type PrRef } from './forge.ts';
 
 export const REPLY_MARKER = '<!-- codagent-reply -->';
 
-export interface Thread {
+export interface Thread extends Comment {
   id: string;
   outdated: boolean;
   file: string;
   line: number | null;
-  author: string;
-  body: string;
+  replies?: Comment[];
 }
 
 export interface Comment {
@@ -47,7 +46,7 @@ interface ForgeThread {
 
 const isBot = (author: Actor | null | undefined): boolean => author?.type === 'bot';
 const authorId = (comment: ForgeComment | undefined): string | undefined => comment?.author?.id;
-export const isRunReply = (body: string): boolean => body.trimEnd().split('\n').at(-1)?.trimEnd() === REPLY_MARKER;
+export const isRunReply = (body: string): boolean => body.trimEnd().endsWith(REPLY_MARKER);
 
 /** The last reply that is not an unmarked acknowledgment from the finding bot. */
 function latestSignificant(comments: ForgeComment[]): ForgeComment | undefined {
@@ -79,7 +78,7 @@ export function classifyComments(threads: ForgeThread[], comments: ForgeComment[
   for (const { id, resolved, outdated, path, line, comments: replies } of threads) {
     if (resolved) continue;
     const list = isDeferred(replies) ? deferredThreads : unresolvedThreads;
-    list.push({ id, outdated, file: path ?? '', line, ...asComment(replies[0]) });
+    list.push({ id, outdated, file: path ?? '', line, ...asComment(replies[0]), replies: replies.slice(1).map(asComment) });
   }
   const topLevel = comments.filter(comment => !isRunReply(comment.body));
   const issueComments = topLevel.filter(comment => !isBot(comment.author)).map(asComment);

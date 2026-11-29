@@ -88,7 +88,7 @@ test('a supplied inline marker moves to its own line without duplication', () =>
   expect(mutations()).toEqual([['pr.thread.reply', { ref, thread: 'declined', body: `${note}\n${REPLY_MARKER}` }]]);
 });
 
-test.each(['', '   \n  '])('INTEG-3 a blank decline makes no mutation and names the skipped thread', note => {
+test.each(['', '   \n  ', REPLY_MARKER, ` \n ${REPLY_MARKER} \n`])('INTEG-3 a blank or marker-only decline makes no mutation and names the skipped thread', note => {
   install();
   expect(runPost([action('declined', 'declined', note)])).toEqual({
     ok: true, problems: '', skipped: 'declined: declined with no reply',

@@ -54,6 +54,15 @@ test('no actionable feedback remains when the only comments are informational or
   expect(result.informationalBotComments).toEqual([{ author: 'review-bot', body: 'Unused export' }]);
 });
 
+test('a reply with an inline marker is deferred and excluded from conversation feedback', () => {
+  const reply = comment(author, `Earlier reply ${REPLY_MARKER}  \n`);
+  const result = classifyComments([thread('inline', [finding, reply, ack])], [reply]);
+
+  expect(result.hasComments).toBe(false);
+  expect(result.deferredThreads.map(item => item.id)).toEqual(['inline']);
+  expect(result.issueComments).toEqual([]);
+});
+
 test('a thread without a file preserves its ID and missing location', () => {
   const result = classifyComments([thread('thread', [finding], { path: null, line: null })], []);
   expect(result.unresolvedThreads[0]).toMatchObject({ id: 'thread', file: '', line: null });

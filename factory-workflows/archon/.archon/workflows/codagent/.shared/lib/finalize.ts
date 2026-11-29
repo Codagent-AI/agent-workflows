@@ -99,18 +99,21 @@ function landedHead(tools: Tools, sleep: Sleep): HeadCheck {
   return { ...pass(), skipped: `pull request head did not reach local HEAD ${head}` };
 }
 
+function replyText(note: string): string {
+  const reply = note.trimEnd();
+  return isRunReply(reply) ? reply.slice(0, -REPLY_MARKER.length).trimEnd() : reply;
+}
+
 function postThread(forge: Forge, ref: PrRef, { id: thread, action, note }: ThreadAction) {
   if (action === 'fixed') return forge.call(OPS.resolveThread, { ref, thread });
   const reply = note.trimEnd();
-  const text = reply.endsWith(REPLY_MARKER) ? reply.slice(0, -REPLY_MARKER.length).trimEnd() : reply;
-  const marked = text ? `${text}\n${REPLY_MARKER}` : REPLY_MARKER;
-  const body = isRunReply(reply) ? reply : marked;
+  const body = reply.endsWith(`\n${REPLY_MARKER}`) ? reply : `${replyText(reply)}\n${REPLY_MARKER}`;
   return forge.call(OPS.reply, { ref, thread, body });
 }
 
 function postingSkip({ id, action, note }: ThreadAction, known: Set<string>): string {
   if (!known.has(id)) return `${id}: not a review thread in the cycle report`;
-  if (action !== 'fixed' && !note.trim()) return `${id}: declined with no reply`;
+  if (action !== 'fixed' && !replyText(note)) return `${id}: declined with no reply`;
   return '';
 }
 
