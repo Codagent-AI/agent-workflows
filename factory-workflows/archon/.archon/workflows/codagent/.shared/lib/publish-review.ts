@@ -44,11 +44,12 @@ export function stateLine(failures: Item[], red: number, blocked: string[]): str
   return `${state}${reason} ${red} red ${red === 1 ? 'item needs' : 'items need'} your call.`;
 }
 
-// The round's prints were saved before a step that failed while publishing, so add that failure's print.
-// A later page can then tell whether it changed after an answer that asked for no work.
-function addFailurePrints(dir: string, round: number) {
+// The round's prints were saved before the description failed while publishing, so save the failure's print as this page
+// shows it. A later page can then tell whether it changed after an answer that asked for no work.
+function saveDescriptionPrint(dir: string, round: number) {
   const path = printsPath(dir, round);
-  writeJson(path, { ...itemPrints(dir, stepFailures(dir)), ...readJson<Record<string, string>>(path, {}) });
+  const failure = stepFailures(dir).filter(item => item.source[0] === 'failure:description');
+  writeJson(path, { ...readJson<Record<string, string>>(path, {}), ...itemPrints(dir, failure) });
 }
 
 /** Step failures still on the page: not those answered with no work that have not changed since. */
@@ -154,7 +155,7 @@ export function publishPackage(tools: Tools, source: PackageSource,
   } catch (error) {
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
-    addFailurePrints(dir, options.round);
+    saveDescriptionPrint(dir, options.round);
   }
   const published = publicationRanking(source, options.round, media);
   const rendered = renderPage({ ...source, ranking: published }, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title, summary });

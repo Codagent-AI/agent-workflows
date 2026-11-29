@@ -56,7 +56,7 @@ function checklistItems(input: InventoryInput) {
     return [{ tier: ciEvidence ? 'list' as const : 'red' as const, tests: evidence, item: {
       type: failed ? 'Failure' : 'Risk', title: cell('Behavior'),
       summary: failed ? 'This failed in acceptance.' : 'Acceptance did not verify this.',
-      links: [{ label: 'The checklist row', target: `${path}#L${line}` }], source: [cell('ID')], basis: digest(row),
+      links: [{ label: 'The checklist row', target: `${path}#L${line}` }], source: [cell('ID')], basis: digest(cells.join('|')),
     } }];
   });
   return { items, codes: rows.map(row => rawCells(row)[columns.indexOf('ID')]) };

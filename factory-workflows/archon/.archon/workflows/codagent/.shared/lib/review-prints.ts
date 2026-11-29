@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import type { Item } from './review-inventory.ts';
 import { readJson, type StepResult } from './run-files.ts';
 
-/** A short digest of the checklist row or log entry behind an item. */
-export const digest = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+/** A short digest of the checklist row or log entry behind an item, ignoring spacing. */
+export const digest = (text: string) => createHash('sha256').update(text.replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16);
 
 export const printsPath = (dir: string, round: number) => join(dir, 'review', `prints-round-${round}.json`);
 

@@ -94,7 +94,7 @@ test.each([false, true])('INTEG-2 factory items and questionless notes rest by s
   expect(publish(2, [repeated, two]).data.factory).toEqual(outcome.data.factory);
 });
 
-test.each([false, true])('an item answered with no work shows again once its checklist row or log entry changes (%s)', changed => {
+test.each([false, true])('an item answered with no work shows again once its checklist row or log entry changes, not its spacing (%s)', changed => {
   box.write('artifacts/step-results.json', '{}');
   box.write(`${folder}/checklist.md`, checklist('export.txt shows an error'));
   box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout.\n');
@@ -102,18 +102,18 @@ test.each([false, true])('an item answered with no work shows again once its che
   publish(1, [], inventory(input()).required.map(row => row.item));
   feedback(1, [leave('CHECK-1'), leave('DECIDE-1')]);
   expect(sources()).toEqual([]);
-  if (changed) {
-    box.write(`${folder}/checklist.md`, checklist('export-2.txt shows a new error'));
-    box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout, and the same for retries.\n');
-  }
-  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-1'] : []);
+  const decision = changed ? 'Chose a short timeout, and the same for retries.' : 'Chose a short timeout.';
+  box.write(`${folder}/checklist.md`, checklist(changed ? 'export-2.txt shows a new error' : '  export.txt  shows an error  '));
+  box.write(`${folder}/decision-log.md`, `## DECIDE-1: Timeout\n${decision}\n\n## DECIDE-2: Retries\nChose three retries.\n`);
+  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-1', 'DECIDE-2'] : ['DECIDE-2']);
 });
 
-test('a description failure answered with no work stays off the next page when it fails the same way again', () => {
+test.each([false, true])('a description failure answered with no work stays off the next page when it fails the same way again (%s)', earlier => {
   box.write('artifacts/step-results.json', '{}');
   const failures = (round: number) => publish(round, [], []).data.orange.map((item: Item) => item.source[0]);
   publish(1, [], []);
   feedback(1, []);
+  if (earlier) box.write('artifacts/step-results.json', JSON.stringify({ description: { ...failed, problems: 'an earlier refusal' } }));
   forge.denyDescription();
   expect(failures(2)).toEqual(['failure:description']);
   feedback(2, [leave('failure:description')]);
