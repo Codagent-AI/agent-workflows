@@ -7,7 +7,7 @@ import { branchCommits, failureTier, restingSources, stepFailures, TIERS, type I
 import { descriptionLinks, forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
 import { changeSize, journeys, reviewMedia } from './review-media.ts';
 import { description, embeddedJson, type PageEntry, pagesPath, prefix, readPages, sentBlock, updateDescription } from './review-pages.ts';
-import { factoryItem, factoryShown, recordFactory, visibleFactory } from './review-factory.ts';
+import { factoryItem, factoryShown, mediaProblemDetails, recordFactory, visibleFactory } from './review-factory.ts';
 import { readState } from './review-files.ts';
 import { filedIssuesForRound } from './review-filing.ts';
 import { roundReview } from './review.ts';
@@ -108,7 +108,7 @@ function withFailures(ranking: Ranking, failures: Item[]): Ranking {
 
 function publicationRanking(source: PackageSource, round: number, media: ReturnType<typeof reviewMedia>) {
   const { dir, ranking } = source;
-  const problems = media.problems.map(problem => `${problem.path}: ${problem.detail}`).join('\n');
+  const problems = mediaProblemDetails(dir, media.problems);
   const factory = (ranking.factory ?? []).filter(item => !item.source.includes('factory:review-media'));
   if (problems) factory.push(factoryItem('factory:review-media', 'Some acceptance evidence could not be shown',
     'The run excluded evidence it could not display. That leaves less evidence to review.', problems));

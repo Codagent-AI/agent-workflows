@@ -1,7 +1,8 @@
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import type { Item, RequiredItem } from './review-inventory.ts';
 import { forgeBase } from './review-links.ts';
 import type { PageEntry, PageItem } from './review-pages.ts';
+import type { ManifestProblem } from './review-media.ts';
 import type { Choice } from './review-answer.ts';
 import { readJson, writeJson } from './run-files.ts';
 
@@ -10,11 +11,14 @@ export const factoryType = (item: Item) => item.type.split(',').some(type => typ
 const standInType = (row: RequiredItem) => ['Agent decision', 'Dispute'].includes(row.item.type) ||
   row.item.source[0] === 'failure:acceptance';
 
-export function factoryProblems(item: Item, required: RequiredItem[], resting: Record<string, string> = {}): string[] {
+export function factoryProblems(item: Item, required: RequiredItem[], resting: Record<string, string> = {}, placed = false): string[] {
   const { source, title } = item;
   const types = item.type.split(',').map(type => type.trim());
   if (types[0] !== 'Factory' || source.filter(factoryCode).length !== 1 || item.questions?.length || item.journeys?.length) {
     return [`Invalid factory item ${title}: use one factory code, Factory first and no questions or journeys`];
+  }
+  if (source.includes('factory:review-media') || (source.includes('factory:placed') && !(placed && source.length === 1))) {
+    return [`Script-owned factory code for ${title}: ${source.find(factoryCode)}`];
   }
   const represented = new Set<string>();
   const problems = source.filter(code => !factoryCode(code)).flatMap(code => {
@@ -31,7 +35,8 @@ export function factoryProblems(item: Item, required: RequiredItem[], resting: R
 
 interface Shown { round: number; code: string; print: string; sources: string[] }
 const shownPath = (dir: string) => join(dir, 'review/factory-shown.json');
-export const factoryShown = (dir: string) => readJson<Shown[]>(shownPath(dir), []);
+export const factoryShown = (dir: string) => readJson<Shown[]>(shownPath(dir), []).map(entry =>
+  entry.code === 'factory:review-media' ? { ...entry, print: artifactRelative(dir, entry.print) } : entry);
 export const factorySourcesShown = (dir: string, round: number) =>
   factoryShown(dir).filter(entry => entry.round === round).flatMap(entry => entry.sources);
 
@@ -61,11 +66,20 @@ export function recordFactory(dir: string, round: number, items: Item[]): void {
   writeJson(shownPath(dir), [...factoryShown(dir).filter(entry => entry.round !== round), ...shown]);
 }
 
-export function factoryIssue(page: PageEntry, choice: Choice, item: PageItem) {
+function artifactRelative(dir: string, text: string): string {
+  return text.replaceAll(`${dir.replace(/\/+$/, '')}/`, '');
+}
+
+export function mediaProblemDetails(dir: string, problems: ManifestProblem[]): string {
+  return problems.map(({ path, detail }) => `${relative(dir, path)}: ${artifactRelative(dir, detail)}`).join('\n');
+}
+
+export function factoryIssue(page: PageEntry, choice: Choice, item: PageItem, dir: string) {
   const { path } = page.ref.repo;
   const marker = `<!-- codagent factory: ${path}#${page.ref.number} ${choice.item} -->`;
   const pr = `${forgeBase(page.ref.repo)}/pull/${page.ref.number}`;
-  const body = [marker, item.summary, item.details, choice.note, `Pull request: ${pr}`, `Run: ${page.run}`]
+  const details = choice.item === 'factory:review-media' ? artifactRelative(dir, item.details ?? '') : item.details;
+  const body = [marker, item.summary, details, choice.note, `Pull request: ${pr}`, `Run: ${page.run}`]
     .filter(Boolean).join('\n\n');
   return { repo: { host: 'github.com', path: 'Codagent-AI/agent-workflows' }, title: item.title, body, marker };
 }

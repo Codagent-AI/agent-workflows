@@ -134,7 +134,7 @@ test('grouped spec-change disputes keep separate exact questions and answer sour
   expect(checkRanking(raw, disputes).problems).toContain('one separate question per spec-change dispute');
   const placed = placeRanking(raw, disputes);
   expect(placed.red).toHaveLength(1);
-  expect(checkRanking(placed, disputes).ok).toBe(true);
+  expect(checkRanking(placed, disputes, undefined, true).ok).toBe(true);
   expect(placed.red[0].questions?.map(question => [question.source, question.options]))
     .toEqual([['DISPUTE-2', disputeQuestion('').options], ['DISPUTE-1', disputeQuestion('Change the default.').options]]);
 });

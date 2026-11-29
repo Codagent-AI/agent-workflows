@@ -136,7 +136,7 @@ function questionAndCommandProblems(item: Item, tier: Tier, context: RankingCont
   if (item.evidence && !context.commands.includes(item.evidence)) problems.push(`unknown command evidence ${item.evidence}`);
   return problems;
 }
-function itemProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext): string[] {
+function itemProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext, fallback: boolean): string[] {
   const problems: string[] = [];
   const identities = new Set<string>();
   const used = new Set<string>();
@@ -150,15 +150,15 @@ function itemProblems(ranking: Ranking, required: RequiredItem[], context: Ranki
     problems.push(...sourceProblems(item, context), ...linkProblems(item, context), ...failureProblems(item, failures, used));
     identities.add(itemIdentity(item));
   }
-  return [...problems, ...factoryRankingProblems(ranking, required, context)];
+  return [...problems, ...factoryRankingProblems(ranking, required, context, fallback)];
 }
-function factoryRankingProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext): string[] {
+function factoryRankingProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext, fallback: boolean): string[] {
   const problems: string[] = [];
   const rankedSources = new Set(entries(ranking).flatMap(({ item }) => Array.isArray(item?.source) ? item.source : []));
   for (const item of ranking.factory) {
     const problem = itemShapeProblem(item);
     if (problem) { problems.push(problem); continue; }
-    problems.push(...factoryProblems(item, required, context.restingFactory), ...linkProblems(item, context));
+    problems.push(...factoryProblems(item, required, context.restingFactory, fallback), ...linkProblems(item, context));
     for (const code of item.source) {
       if (rankedSources.has(code)) problems.push(`duplicate factory source ${code}`);
       rankedSources.add(code);
@@ -168,7 +168,7 @@ function factoryRankingProblems(ranking: Ranking, required: RequiredItem[], cont
 }
 export function checkRanking(ranking: Ranking, required: RequiredItem[], context = emptyContext, fallback = false): CheckResult {
   if (!ranking || Object.hasOwn(ranking, 'white') || typeof ranking.evidence !== 'string' || !TIERS.every(tier => Array.isArray(ranking[tier])) || !Array.isArray(ranking.factory) || !Array.isArray(ranking.notTriedLive)) return fail('ranking shape is invalid');
-  const problems = itemProblems(ranking, required, context);
+  const problems = itemProblems(ranking, required, context, fallback);
   if (problems.length > 0) return fail(problems);
   const checklist = context.checklist ?? required.filter(row => row.tier === 'list').flatMap(row => row.item.source);
   for (const line of ranking.notTriedLive) {
@@ -191,7 +191,8 @@ function insertRequired(placed: Ranking, expected: RequiredItem, context: Rankin
   placed[found.tier] = placed[found.tier].filter(item => item !== found.item);
   placed[tier].push(repairedItem(addRequiredFacts(found.item, expected, context), tier, context));
 }
-function addRequiredFacts(found: Item, expected: RequiredItem, context: RankingContext): Item {
+function addRequiredFacts(candidate: Item, expected: RequiredItem, context: RankingContext): Item {
+  const found = expected.item.type === 'Late commit' ? trimSummary(candidate) : candidate;
   const type = [...new Set([...found.type.split(',').map(value => value.trim()), expected.item.type])].join(', ');
   const lacksSize = expected.item.type === 'Late commit' && requiredItemProblems(expected, found, context).length > 0;
   const details = lacksSize ? [found.details, expected.item.title, expected.item.details].filter(Boolean).join('\n\n') : found.details;
@@ -263,9 +264,9 @@ function attachUnavailableSources(placed: Ranking, required: RequiredItem[], con
 function placeFactory(placed: Ranking, factory: Item[], required: RequiredItem[], context: RankingContext) {
   const used = new Set(entries(placed).flatMap(({ item }) => item.source));
   for (const item of factory) {
-    if (!(validItem(item) && validCollections(item) ) || factoryProblems(item, required, context.restingFactory).length > 0 ||
+    if (!(validItem(item) && validCollections(item)) || factoryProblems(item, required, context.restingFactory).length > 0 ||
         linkProblems(item, context).length > 0 || item.source.some(code => used.has(code))) continue;
-    placed.factory.push(item);
+    placed.factory.push({ ...item, source: [...new Set(item.source)] });
     for (const code of item.source) used.add(code);
   }
 }
@@ -286,7 +287,6 @@ export function placeRanking(ranking: Ranking, required: RequiredItem[], context
   bindDisputeQuestions(placed, required, true);
   for (const tier of [...TIERS, 'factory'] as const) placed[tier] = placed[tier].map(trimSummary);
   const original = checkRanking(ranking, required, context);
-  placed.factory = placed.factory.filter(item => !item.source.includes('factory:placed'));
   placed.factory.push(factoryItem('factory:placed', 'The script placed the review items',
     'A script placed the items after ranking. Their tiers may need a closer look.', original.problems || 'No saved ranking was available.'));
   const checked = checkRanking(placed, required, context, true);

@@ -30,10 +30,10 @@ interface RefusedIssue { title: string; body: string; problem: string }
 const feedbackOptions = new Set([followUp.id, 'file-issue']);
 const factoryOptions = new Set(['file-issue']);
 
-function issueRequest(folder: string, page: PageEntry, choice: Choice, items: PageItem[]) {
+function issueRequest(input: RoundInput, page: PageEntry, choice: Choice, items: PageItem[]) {
     const item = items.find(candidate => candidate.source.includes(choice.item));
-    if (choice.option !== 'file-issue') return followUpIssue(folder, page, choice, item);
-    return item?.type?.startsWith('Factory') && factoryCode(choice.item) ? factoryIssue(page, choice, item) : undefined;
+    if (choice.option !== 'file-issue') return followUpIssue(input.folder, page, choice, item);
+    return item?.type?.startsWith('Factory') && factoryCode(choice.item) ? factoryIssue(page, choice, item, input.dir) : undefined;
 }
 
 export function filePageIssues(tools: Tools, input: RoundInput, page: PageEntry, filing: { options: Set<string>; round: number }): RefusedIssue[] {
@@ -44,7 +44,7 @@ export function filePageIssues(tools: Tools, input: RoundInput, page: PageEntry,
   const problems: RefusedIssue[] = [];
   const answers = saved.answers.map(choice => {
     if (!filing.options.has(choice.option) || choice.issue) return choice;
-    const request = issueRequest(input.folder, page, choice, items);
+    const request = issueRequest(input, page, choice, items);
     if (!request) return choice;
     const filed = tools.forge.call<{ workitem: { url: string } }>(OPS.createIssue, request);
     if (filed.ok) return { ...choice, issue: filed.value.workitem.url, issueRound: filing.round };

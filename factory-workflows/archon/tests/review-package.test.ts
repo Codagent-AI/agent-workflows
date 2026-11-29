@@ -53,11 +53,11 @@ test('INT-009 discretionary PR style disputes retain yellow and merged types are
 });
 test('INT-009 placement fills omissions corrects floors and names uncovered late commits',()=>{
   box.commitFix();const source=inv();const ranking=emptyRanking();Object.assign(ranking, { white: [item()] });
-  const placed=placeRanking(ranking,source.required);expect(checkRanking(placed,source.required).ok).toBe(true);
+  const placed=placeRanking(ranking,source.required);expect(checkRanking(placed,source.required, undefined, true).ok).toBe(true);
   const late = placed.orange.find(i=>i.type==='Late commit');
   if (!late) throw new Error('missing late commit');
   expect(late.summary).toContain('still needs review'); expect(late.details).toContain('Tests: none named.');
-  late.details='Tests: test';expect(checkRanking(placed,source.required).ok).toBe(false);
+  late.details='Tests: test';expect(checkRanking(placed,source.required, undefined, true).ok).toBe(false);
 });
 test('INT-009 a late commit sized without openspec/ passes, and placement keeps its detail as written',()=>{
   const sha=box.commitFix();const source=inv();
@@ -77,13 +77,13 @@ test.each(['write','readback'])('INT-009 package %s failure throws',kind=>{
 test('INT-009 wrong source type is rejected and deterministic placement repairs it',()=>{
   const ranking=emptyRanking();ranking.red=[item('Agent decision')];
   expect(checkRanking(ranking,[required()[0]]).problems).toContain('wrong type');
-  expect(checkRanking(placeRanking(ranking,[required()[0]]),[required()[0]]).ok).toBe(true);
+  expect(checkRanking(placeRanking(ranking,[required()[0]]),[required()[0]], undefined, true).ok).toBe(true);
 });
 test('INT-009 grouped late commits retain every size tests and merged symptom after placement',()=>{
   const source=inv();const one=box.commitFix('first change');const two=box.commitFix('second\nchange\nwith more lines');
   const commits=inventory({exec:box.exec,dir:box.path('artifacts'),changeFolder:folder}).required.filter(row=>row.item.type==='Late commit');
   const ranking=emptyRanking();ranking.yellow=[{...item('Late commit, Agent decision','D-01'),title:'Grouped changes',summary:'Original symptom: integration changed.\nTests: regression.',source:[one,two,'D-01']}];
-  const placed=placeRanking(ranking,[...source.required,...commits]);expect(checkRanking(placed,[...source.required,...commits]).ok).toBe(true);
+  const placed=placeRanking(ranking,[...source.required,...commits]);expect(checkRanking(placed,[...source.required,...commits], undefined, true).ok).toBe(true);
   const group=placed.orange.find(entry=>entry.source.includes(one)&&entry.source.includes(two));expect(group?.summary).toContain('Original symptom');expect(group?.summary).toContain('Tests: regression.');
   for(const expected of commits){expect(group?.details).toContain(expected.item.title);expect(group?.details).toContain(expected.item.details?.split('\n')[0] ?? '');}
 });
