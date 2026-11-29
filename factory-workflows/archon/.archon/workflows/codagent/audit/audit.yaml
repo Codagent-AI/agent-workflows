@@ -86,6 +86,7 @@ nodes:
             change_name: $INPUTS.change_name
             change_dir: $INPUTS.change_dir
           output_format: implementor-result
+
         # Checks the evidence again after the repair, and fails the loop when the repair reported
         # itself blocked.
         - id: evidence-recheck-after-review

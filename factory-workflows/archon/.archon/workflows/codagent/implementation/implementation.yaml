@@ -68,6 +68,7 @@ nodes:
               start: { type: string }
             required: [complete, judge, iteration, start]
             additionalProperties: false
+
         # A tester session reads the checklist, the evidence and the diff and rules blocked,
         # continue, fix-record or complete. Runs only when the checks say a ruling is needed.
         - id: judge-completion
@@ -88,6 +89,7 @@ nodes:
               remaining: { type: string }
             required: [verdict, reason, remaining]
             additionalProperties: false
+
         # Checks the judge's ruling against the repository and says whether the loop is done and, if
         # not, what remains.
         - id: check-completion-verdict
@@ -109,6 +111,7 @@ nodes:
               iteration: { type: integer }
             required: [done, verdict, remaining, iteration]
             additionalProperties: false
+
         # The implementor resumes the session and works through the list of remaining work. Runs
         # only when the judge ruled continue.
         - id: continue-implementation
@@ -121,6 +124,7 @@ nodes:
             <<: *change-and-validation
             remaining: $check-completion-verdict.output.remaining
           output_format: implementor-result
+
         # Saves the implementor's reply for the next completion check.
         - id: save-continue-response
           depends_on: [continue-implementation]
