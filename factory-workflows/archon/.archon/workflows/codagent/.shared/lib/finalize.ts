@@ -85,7 +85,7 @@ interface ThreadAction {
 interface PostingResult extends CheckResult { skipped: string; }
 interface HeadCheck extends CheckResult { ref?: PrRef; skipped: string; }
 
-function landedHead(tools: Tools, sleep: Sleep): HeadCheck {
+function landedHead(tools: Tools, sleep: Sleep, actions: ThreadAction[]): HeadCheck {
   const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']);
   if (!head) return { ...fail('cannot read local HEAD'), skipped: '' };
   for (let attempt = 0; attempt <= 10; attempt++) {
@@ -96,7 +96,9 @@ function landedHead(tools: Tools, sleep: Sleep): HeadCheck {
     if (view?.pr.state !== 'open') return { ...fail(`no open pull request for branch '${branch}'`), skipped: '' };
     if (view.pr.head_revision === head) return { ...pass(), ref: { repo, number: view.pr.number }, skipped: '' };
   }
-  return { ...pass(), skipped: `pull request head did not reach local HEAD ${head}` };
+  const reason = `pull request head did not reach local HEAD ${head}`;
+  const skipped = [reason, ...actions.map(action => `${action.id}: not posted`)].join('\n');
+  return { ...pass(), skipped };
 }
 
 function replyText(note: string): string {
@@ -117,9 +119,14 @@ function postingSkip({ id, action, note }: ThreadAction, known: Set<string>): st
   return '';
 }
 
+function postingFailure(id: string, problem: string, remaining: ThreadAction[]): CheckResult {
+  const ids = remaining.map(action => action.id).join(', ');
+  return fail(`thread ${id}: ${problem}${ids ? `\nDecisions not attempted: ${ids}` : ''}`);
+}
+
 export function postThreadDecisions(input: { tools: Tools; sleep: Sleep; dir: string; actions: ThreadAction[] }): PostingResult {
   const { tools, sleep, dir, actions } = input;
-  const { ref, ...checked } = landedHead(tools, sleep);
+  const { ref, ...checked } = landedHead(tools, sleep, actions);
   if (!ref) return checked;
   const file = join(dir, 'ci/latest.json');
   const latest = readJson<CiResult | null>(file, null);
@@ -127,17 +134,20 @@ export function postThreadDecisions(input: { tools: Tools; sleep: Sleep; dir: st
   const { unresolvedThreads = [], deferredThreads = [] } = latest.comments ?? {};
   const known = new Set([...unresolvedThreads, ...deferredThreads].map(thread => thread.id));
   const skipped: string[] = [];
-  for (const decision of actions) {
+  for (const [index, decision] of actions.entries()) {
     const skip = postingSkip(decision, known);
     if (skip) {
       skipped.push(skip);
       continue;
     }
-    const result = postThread(tools.forge, ref, decision);
-    if (!result.ok) return { ...fail(`thread ${decision.id}: ${result.problem}`), skipped: skipped.join('\n') };
+    // A failed write can leave a change on the forge, so invalidate before attempting it.
     if (!latest.stale) {
       latest.stale = true;
       writeJson(file, latest);
+    }
+    const result = postThread(tools.forge, ref, decision);
+    if (!result.ok) {
+      return { ...postingFailure(decision.id, result.problem, actions.slice(index + 1)), skipped: skipped.join('\n') };
     }
   }
   return { ...pass(), skipped: skipped.join('\n') };

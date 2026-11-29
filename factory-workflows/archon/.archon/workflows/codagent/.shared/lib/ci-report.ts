@@ -3,12 +3,13 @@ import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
 const checkLine = (check: Check): string => `- **${check.name}** (${check.detail})`;
-const commentLine = (comment: Comment, kind = ''): string => `- **${comment.author}**${kind}: ${comment.body}`;
+const nest = (text: string): string => text.replace(/\r\n?|\n/g, '\n    ');
+const commentLine = (comment: Comment, kind = ''): string => nest(`- **${comment.author}**${kind}: ${comment.body}`);
 
 function threadLines(thread: Thread): string[] {
   const location = thread.outdated ? '(outdated)' : `line ${String(thread.line ?? '?')}`;
-  const opening = `- **${thread.author}** on \`${thread.file}\` ${location} (thread \`${thread.id}\`): ${thread.body}`;
-  const replies = (thread.replies ?? []).map(reply => `  ${commentLine(reply).replaceAll('\n', '\n    ')}`);
+  const opening = nest(`- **${thread.author}** on \`${thread.file}\` ${location} (thread \`${thread.id}\`): ${thread.body}`);
+  const replies = (thread.replies ?? []).map(reply => `  ${commentLine(reply)}`);
   return [opening, ...replies];
 }
 

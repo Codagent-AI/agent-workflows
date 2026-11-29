@@ -76,7 +76,9 @@ function ciCycle(input: FinishInputs): number {
 function postDecisionsNode(input: FinishInputs, dir: string) {
   const result = JSON.parse(input.result);
   const posted = postThreadDecisions({ tools: defaultTools(), sleep, dir, actions: result.actions });
-  if (!posted.ok) recordFinalizeCheck(dir, postingCheck(ciCycle(input)), posted);
+  const step = postingCheck(ciCycle(input));
+  if (!posted.ok) recordFinalizeCheck(dir, step, posted);
+  if (posted.skipped) process.stderr.write(`${step} skipped thread decisions:\n${posted.skipped}\n`);
   return posted;
 }
 function ciNode(input: FinishInputs, dir: string): unknown {
