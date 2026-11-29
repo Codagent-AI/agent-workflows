@@ -1,7 +1,6 @@
 import { join } from "node:path";
 
 import { detectLead } from "./acpx.js";
-import { AcpxVersion } from "./acpx-version.js";
 import { type Crosscheck, errorText, reviewerEffortApplied, settledStatus, snapshotOf } from "./call.js";
 import { newCrosscheckId, reserveLogDir } from "./callchild.js";
 import { isValidChangeName } from "./checks.js";
@@ -13,6 +12,7 @@ import { Reviewer } from "./reviewer.js";
 import { readState, StateError, writeState } from "./state.js";
 import type { StepId } from "./steps.js";
 import { compareTrees, snapshotTree, type TreeSnapshot } from "./worktree.js";
+import { ACPX_REQUIREMENT, OPENSPEC_REQUIREMENT, VersionCheck } from "./version.js";
 
 export const MAX_CALL_MS = 60 * 60 * 1000;
 const SHUTDOWN_GRACE_MS = 3_000;
@@ -78,7 +78,8 @@ export class CrosscheckManager {
   private startingId: string | undefined;
   private shuttingDown = false;
   readonly stepGate = new Gate();
-  readonly acpx = new AcpxVersion();
+  readonly acpx = new VersionCheck(ACPX_REQUIREMENT);
+  readonly openspec = new VersionCheck(OPENSPEC_REQUIREMENT);
 
   constructor(private readonly context: Context) {}
 

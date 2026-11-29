@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { childEnv, detectLead, SESSION_ENV_VARS } from "../src/acpx.js";
-import { supportedAcpxVersion } from "../src/acpx-version.js";
+import { ACPX_REQUIREMENT, supportedVersion } from "../src/version.js";
 import { snapshotOf } from "../src/call.js";
 import { reserveLogDir } from "../src/callchild.js";
 import { chooseCrosscheck, readConfig } from "../src/config.js";
@@ -239,8 +239,8 @@ test("INTEG-2: a temp path inside the working tree uses the external private log
 test("the wait override and minimum acpx version are checked", () => {
   assert.equal(waitMsFromEnv({}), 50_000);
   assert.equal(waitMsFromEnv({ DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS: "0.1" }), 100);
-  for (const version of ["0.23.0", "0.23.0+build", "0.100.0", "1.0.0"]) assert.ok(supportedAcpxVersion(version), version);
-  for (const version of ["0.22.9", "0.23.0-rc.1", "unknown", "0.023.0"]) assert.ok(!supportedAcpxVersion(version), version);
+  for (const version of ["0.23.0", "0.23.0+build", "0.100.0", "1.0.0"]) assert.ok(supportedVersion(version, ACPX_REQUIREMENT.minimum), version);
+  for (const version of ["0.22.9", "0.23.0-rc.1", "unknown", "0.023.0"]) assert.ok(!supportedVersion(version, ACPX_REQUIREMENT.minimum), version);
 });
 
 test("result formatting omits interim answers and sets MCP error only for no successes", () => {

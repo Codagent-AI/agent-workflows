@@ -1,12 +1,3 @@
----
-name: design
-description: >
-  Creates design artifacts through collaborative brainstorming of approaches, architecture, and trade-offs.
-  Use when the user says "design this", "create a design", "brainstorm approaches", or "write a design doc".
----
-
-# Design
-
 Turn approved specifications into an implementation-ready technical design. Requirements are already
 settled; focus on architecture, component boundaries, interfaces, data flow, failure handling,
 migration, testing, and meaningful trade-offs.
@@ -34,42 +25,5 @@ If design work exposes a product or scope decision rather than a technical impli
 with the user instead of silently inventing behavior. The written artifacts must be self-contained for
 an implementing agent with no conversation history.
 
-Do not invoke another lifecycle skill after writing.
-
-## Artifact template
-
-Omit sections that do not apply.
-
-```markdown
-## Context
-
-<!-- Relevant current state and constraints. -->
-
-## Goals / Non-Goals
-
-**Goals:**
-<!-- Outcomes this design enables. -->
-
-**Non-Goals:**
-<!-- Explicit exclusions. -->
-
-## Approach
-
-<!-- Components, interfaces, interactions, data flow, and failure behavior. -->
-
-## Decisions
-
-<!-- Consequential choices and rationale. -->
-
-## Risks / Trade-offs
-
-<!-- Material risks, mitigations, and alternatives considered. -->
-
-## Migration Plan
-
-<!-- Rollout and rollback when applicable. -->
-
-## Open Questions
-
-<!-- Only unresolved decisions that remain. -->
-```
+In OpenSpec's template, add `## Approach` after Goals / Non-Goals. Describe the components,
+interfaces, interactions, data flow, and failure behavior.

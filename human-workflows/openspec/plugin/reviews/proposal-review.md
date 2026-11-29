@@ -18,7 +18,7 @@ Spend depth in proportion to impact and reversibility. Look for consequential co
   ignores important failure, migration, rollout, maintenance, or second-order effects;
 - major decisions made without rationale or without considering a plausible better alternative.
 
-Do not re-run the propose skill's go/no-go exercise, invent requirements, or report missing downstream
+Do not re-run the proposal step's go/no-go evaluation, invent requirements, or report missing downstream
 specifications, design, test plans, or tasks. Those artifacts do not exist yet by design.
 
 ## Report

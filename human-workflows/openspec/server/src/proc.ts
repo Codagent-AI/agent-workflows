@@ -50,6 +50,13 @@ export function run(command: string, args: string[], options: RunOptions): Promi
   });
 }
 
+export function runStatus(result: RunResult): string {
+  if (result.launchError) {
+    return "could not start";
+  }
+  return result.code === null ? "killed or timed out" : `exit ${result.code}`;
+}
+
 /** Combined, trimmed output of a command, or its launch error, for messages. */
 export function output(result: RunResult): string {
   if (result.launchError) {

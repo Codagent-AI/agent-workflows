@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { parse } from "yaml";
@@ -24,19 +24,26 @@ export interface Workflow {
   description: string;
   sharedPrompts: SharedPrompts;
   steps: WorkflowStep[];
-  reviewText: Map<string, string>;
+  inlineText: Map<string, string>;
+  /** The text of `steps/<id>.md`, for each step that has one. */
+  stepFiles: Map<StepId, string>;
 }
 
 export class WorkflowError extends Error {}
 
 /** The placeholders a step prompt may use. Anything else in double braces is refused. */
 const placeholderPattern = /\{\{[^{}]*\}\}/g;
-const reviewPattern = /^\{\{review:([^/\\{}]+\.md)\}\}$/;
+const inlinePattern = /^\{\{review:([^/\\{}]+\.md)\}\}$/;
+const STEPS_FOLDER = "steps";
+
+function inlineFile(placeholder: string): string | undefined {
+  return placeholder.match(inlinePattern)?.[1];
+}
 
 const required = (what: string) => z.string({ error: `needs ${what}` }).refine((value) => value.trim() !== "", { error: `needs ${what}` });
 
 const promptSchema = required("a prompt").superRefine((prompt, context) => {
-  const unknown = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && !reviewPattern.test(placeholder));
+  const unknown = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === undefined);
   if (unknown !== undefined) {
     context.addIssue({ code: "custom", message: `has an unknown placeholder ${unknown}` });
   }
@@ -88,7 +95,8 @@ const workflowSchema = z
       description: workflow.description.trim(),
       sharedPrompts: workflow.shared_prompts ?? {},
       steps: workflow.steps,
-      reviewText: new Map(),
+      inlineText: new Map(),
+      stepFiles: new Map(),
     }),
   );
 
@@ -118,7 +126,8 @@ export function loadWorkflow(pluginRoot: string): Workflow {
   }
   try {
     const workflow = parseWorkflow(text);
-    loadReviewText(workflow, join(pluginRoot, "reviews"));
+    loadInlineText(workflow, pluginRoot);
+    loadStepFiles(workflow, pluginRoot);
     return workflow;
   } catch (error) {
     if (error instanceof WorkflowError) {
@@ -128,23 +137,50 @@ export function loadWorkflow(pluginRoot: string): Workflow {
   }
 }
 
-function loadReviewText(workflow: Workflow, directory: string): void {
+/** Reads a file from a folder of the plugin, refusing one that resolves outside that folder. */
+function readPluginFile(pluginRoot: string, folder: string, file: string): string {
+  const base = join(realpathSync(pluginRoot), folder);
+  const path = realpathSync(join(base, file));
+  if (dirname(path) !== base) {
+    throw new WorkflowError(`file must be inside the ${folder} folder`);
+  }
+  return readFileSync(path, "utf8");
+}
+
+function loadInlineText(workflow: Workflow, pluginRoot: string): void {
   const prompts = [...workflow.steps.map((step) => step.prompt), workflow.sharedPrompts.everyStep ?? ""];
   const placeholders = new Set(prompts.flatMap((prompt) => prompt.match(placeholderPattern) ?? []));
   for (const placeholder of placeholders) {
-    const file = placeholder.match(reviewPattern)?.[1];
+    const file = inlineFile(placeholder);
     if (file === undefined) {
       continue;
     }
     try {
-      const base = realpathSync(directory);
-      const path = realpathSync(join(base, file));
-      if (dirname(path) !== base) {
-        throw new WorkflowError("file must be inside the reviews folder");
-      }
-      workflow.reviewText.set(placeholder, readFileSync(path, "utf8"));
+      workflow.inlineText.set(placeholder, readPluginFile(pluginRoot, "reviews", file));
     } catch (error) {
       throw new WorkflowError(`cannot load ${placeholder}: ${(error as Error).message}`);
+    }
+  }
+}
+
+/**
+ * Loads `steps/<id>.md` for each step that has one. A file there that names no step is refused;
+ * hidden files, such as `.DS_Store`, are skipped.
+ */
+function loadStepFiles(workflow: Workflow, pluginRoot: string): void {
+  const folder = join(pluginRoot, STEPS_FOLDER);
+  const files = (existsSync(folder) ? readdirSync(folder) : []).filter((file) => !file.startsWith("."));
+  const ids = new Set(stepIds(workflow));
+  const stepOf = (file: string) => file.slice(0, -".md".length);
+  const stray = files.find((file) => !(file.endsWith(".md") && ids.has(stepOf(file))));
+  if (stray !== undefined) {
+    throw new WorkflowError(`has ${STEPS_FOLDER}/${stray}, which is not named after a step`);
+  }
+  for (const file of files) {
+    try {
+      workflow.stepFiles.set(stepOf(file), readPluginFile(pluginRoot, STEPS_FOLDER, file));
+    } catch (error) {
+      throw new WorkflowError(`cannot load ${STEPS_FOLDER}/${file}: ${(error as Error).message}`);
     }
   }
 }
@@ -181,18 +217,27 @@ export interface RenderInput {
   step: StepId;
   mode: StepMode;
   completed: StepId[];
+  guidance?: string;
 }
 
-/** A step's own prompt, then the shared text that applies to it, with the placeholders filled. */
+/**
+ * A step's own prompt, its step file, then the shared text that applies to it. Placeholders are filled
+ * in the prompt and the shared text, not in the step file.
+ */
 function stepBody(workflow: Workflow, step: StepId, changeName: string): string {
-  const own = workflow.steps.find((candidate) => candidate.id === step);
-  return [own?.prompt, workflow.sharedPrompts.everyStep]
-    .filter((part): part is string => part !== undefined)
-    .map((part) => part.trim())
-    .join("\n\n")
-    .replace(placeholderPattern, (placeholder) =>
-      placeholder === "{{change_name}}" ? changeName : workflow.reviewText.get(placeholder) ?? placeholder,
+  const fill = (text: string) =>
+    text.trim().replace(placeholderPattern, (placeholder) =>
+      placeholder === "{{change_name}}" ? changeName : workflow.inlineText.get(placeholder) ?? placeholder,
     );
+  const own = workflow.steps.find((candidate) => candidate.id === step);
+  const stepFile = workflow.stepFiles.get(step);
+  return [
+    own === undefined ? undefined : fill(own.prompt),
+    stepFile === undefined ? undefined : `Follow this process:\n\n<step_file>\n${stepFile.trim()}\n</step_file>`,
+    workflow.sharedPrompts.everyStep === undefined ? undefined : fill(workflow.sharedPrompts.everyStep),
+  ]
+    .filter((part): part is string => part !== undefined)
+    .join("\n\n");
 }
 
 /**
@@ -227,6 +272,9 @@ export function renderStep(input: RenderInput): string {
 
   parts.push("Before doing anything else, announce that you are starting this step.");
   parts.push(stepBody(workflow, step, changeName));
+  if (input.guidance) {
+    parts.push(input.guidance);
+  }
 
   let completion =
     `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}". ` +

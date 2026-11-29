@@ -7494,11 +7494,11 @@ var require_directives = __commonJS({
     };
     var escapeTagName = (tn) => tn.replace(/[!,[\]{}]/g, (ch) => escapeChars[ch]);
     var Directives = class _Directives {
-      constructor(yaml, tags) {
+      constructor(yaml, tags2) {
         this.docStart = null;
         this.docEnd = false;
         this.yaml = Object.assign({}, _Directives.defaultYaml, yaml);
-        this.tags = Object.assign({}, _Directives.defaultTags, tags);
+        this.tags = Object.assign({}, _Directives.defaultTags, tags2);
       }
       clone() {
         const copy = new _Directives(this.yaml, this.tags);
@@ -7626,12 +7626,12 @@ var require_directives = __commonJS({
         const tagEntries = Object.entries(this.tags);
         let tagNames;
         if (doc && tagEntries.length > 0 && identity.isNode(doc.contents)) {
-          const tags = {};
+          const tags2 = {};
           visit2.visit(doc.contents, (_key, node2) => {
             if (identity.isNode(node2) && node2.tag)
-              tags[node2.tag] = true;
+              tags2[node2.tag] = true;
           });
-          tagNames = Object.keys(tags);
+          tagNames = Object.keys(tags2);
         } else
           tagNames = [];
         for (const [handle, prefix] of tagEntries) {
@@ -7996,15 +7996,15 @@ var require_createNode = __commonJS({
     var identity = require_identity();
     var Scalar = require_Scalar();
     var defaultTagPrefix = "tag:yaml.org,2002:";
-    function findTagObject(value, tagName, tags) {
+    function findTagObject(value, tagName, tags2) {
       if (tagName) {
-        const match = tags.filter((t) => t.tag === tagName);
+        const match = tags2.filter((t) => t.tag === tagName);
         const tagObj = match.find((t) => !t.format) ?? match[0];
         if (!tagObj)
           throw new Error(`Tag ${tagName} not found`);
         return tagObj;
       }
-      return tags.find((t) => t.identify?.(value) && !t.format);
+      return tags2.find((t) => t.identify?.(value) && !t.format);
     }
     function createNode(value, tagName, ctx) {
       if (identity.isDocument(value))
@@ -8599,8 +8599,8 @@ ${indent}${start}${value}${end}`;
 ${indent}`);
       if (actualString) {
         const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
-        const { compat, tags } = ctx.doc.schema;
-        if (tags.some(test) || compat?.some(test))
+        const { compat, tags: tags2 } = ctx.doc.schema;
+        if (tags2.some(test) || compat?.some(test))
           return quotedString(value, ctx);
       }
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
@@ -8692,9 +8692,9 @@ var require_stringify = __commonJS({
         options: opt
       };
     }
-    function getTagObject(tags, item) {
+    function getTagObject(tags2, item) {
       if (item.tag) {
-        const match = tags.filter((t) => t.tag === item.tag);
+        const match = tags2.filter((t) => t.tag === item.tag);
         if (match.length > 0)
           return match.find((t) => t.format === item.format) ?? match[0];
       }
@@ -8702,7 +8702,7 @@ var require_stringify = __commonJS({
       let obj;
       if (identity.isScalar(item)) {
         obj = item.value;
-        let match = tags.filter((t) => t.identify?.(obj));
+        let match = tags2.filter((t) => t.identify?.(obj));
         if (match.length > 1) {
           const testMatch = match.filter((t) => t.test);
           if (testMatch.length > 0)
@@ -8711,7 +8711,7 @@ var require_stringify = __commonJS({
         tagObj = match.find((t) => t.format === item.format) ?? match.find((t) => !t.format);
       } else {
         obj = item;
-        tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
+        tagObj = tags2.find((t) => t.nodeClass && obj instanceof t.nodeClass);
       }
       if (!tagObj) {
         const name = obj?.constructor?.name ?? (obj === null ? "null" : typeof obj);
@@ -10477,10 +10477,10 @@ var require_tags = __commonJS({
       if (schemaTags && !customTags) {
         return addMergeTag && !schemaTags.includes(merge2.merge) ? schemaTags.concat(merge2.merge) : schemaTags.slice();
       }
-      let tags = schemaTags;
-      if (!tags) {
+      let tags2 = schemaTags;
+      if (!tags2) {
         if (Array.isArray(customTags))
-          tags = [];
+          tags2 = [];
         else {
           const keys = Array.from(schemas.keys()).filter((key) => key !== "yaml11").map((key) => JSON.stringify(key)).join(", ");
           throw new Error(`Unknown schema "${schemaName}"; use one of ${keys} or define customTags array`);
@@ -10488,22 +10488,22 @@ var require_tags = __commonJS({
       }
       if (Array.isArray(customTags)) {
         for (const tag of customTags)
-          tags = tags.concat(tag);
+          tags2 = tags2.concat(tag);
       } else if (typeof customTags === "function") {
-        tags = customTags(tags.slice());
+        tags2 = customTags(tags2.slice());
       }
       if (addMergeTag)
-        tags = tags.concat(merge2.merge);
-      return tags.reduce((tags2, tag) => {
+        tags2 = tags2.concat(merge2.merge);
+      return tags2.reduce((tags3, tag) => {
         const tagObj = typeof tag === "string" ? tagsByName[tag] : tag;
         if (!tagObj) {
           const tagName = JSON.stringify(tag);
           const keys = Object.keys(tagsByName).map((key) => JSON.stringify(key)).join(", ");
           throw new Error(`Unknown custom tag ${tagName}; use one of ${keys}`);
         }
-        if (!tags2.includes(tagObj))
-          tags2.push(tagObj);
-        return tags2;
+        if (!tags3.includes(tagObj))
+          tags3.push(tagObj);
+        return tags3;
       }, []);
     }
     exports.coreKnownTags = coreKnownTags;
@@ -10519,14 +10519,14 @@ var require_Schema = __commonJS({
     var map2 = require_map();
     var seq = require_seq();
     var string4 = require_string();
-    var tags = require_tags();
+    var tags2 = require_tags();
     var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     var Schema = class _Schema {
       constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema, sortMapEntries, toStringDefaults }) {
-        this.compat = Array.isArray(compat) ? tags.getTags(compat, "compat") : compat ? tags.getTags(null, compat) : null;
+        this.compat = Array.isArray(compat) ? tags2.getTags(compat, "compat") : compat ? tags2.getTags(null, compat) : null;
         this.name = typeof schema === "string" && schema || "core";
-        this.knownTags = resolveKnownTags ? tags.coreKnownTags : {};
-        this.tags = tags.getTags(customTags, this.name, merge2);
+        this.knownTags = resolveKnownTags ? tags2.coreKnownTags : {};
+        this.tags = tags2.getTags(customTags, this.name, merge2);
         this.toStringOptions = toStringDefaults ?? null;
         Object.defineProperty(this, identity.MAP, { value: map2.map });
         Object.defineProperty(this, identity.SCALAR, { value: string4.string });
@@ -35993,6 +35993,12 @@ function run(command, args, options) {
     child.on("close", (code) => finish({ code, stdout, stderr }));
   });
 }
+function runStatus(result) {
+  if (result.launchError) {
+    return "could not start";
+  }
+  return result.code === null ? "killed or timed out" : `exit ${result.code}`;
+}
 function output2(result) {
   if (result.launchError) {
     return result.launchError;
@@ -44187,152 +44193,6 @@ function childEnv(env) {
 // src/crosscheck.ts
 import { join as join10 } from "node:path";
 
-// src/config.ts
-var import_yaml = __toESM(require_dist2(), 1);
-import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join as join2 } from "node:path";
-
-// src/schema.ts
-function locate(path) {
-  let text = "";
-  for (const part of path) {
-    text += typeof part === "number" ? `[${part}]` : `${text === "" ? "" : "."}${String(part)}`;
-  }
-  return text;
-}
-function describeIssues(error62) {
-  return error62.issues.map((issue2) => {
-    const where = locate(issue2.path);
-    return where === "" ? issue2.message : `${where}: ${issue2.message}`;
-  }).join("; ");
-}
-function check2(schema, value) {
-  const result = schema.safeParse(value);
-  return result.success ? { value: result.data } : { problem: describeIssues(result.error) };
-}
-
-// src/config.ts
-var CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
-var DEFAULT_EFFORT = "high";
-var LOCAL_CLIS = /* @__PURE__ */ new Set(["claude", "codex", "agy"]);
-var CROSSCHECK_KEY = "`human-workflows.crosscheck`";
-var SETUP_HINT = "Use the define-openspec-change:setup skill to set it up with the user, then try again.";
-function configPath(env) {
-  return join2(env.HOME || homedir(), ".agent-workflows", "config.yaml");
-}
-function invalid(path, problem) {
-  return { ok: false, path, reason: "invalid", message: `${CONFIG_DISPLAY_PATH} (${path}) is not valid: ${problem}` };
-}
-var NEEDS_LIST = `it needs a ${CROSSCHECK_KEY} list with one entry per CLI.`;
-var optionalText = external_exports.string({ error: "must be non-empty text when given" }).trim().min(1, "must be non-empty text when given").nullish().transform((value) => value ?? void 0);
-var entrySchema = external_exports.strictObject(
-  {
-    cli: external_exports.string().regex(/^[a-z][a-z0-9-]*$/, "must start with a lowercase letter and use only lowercase letters, digits, and hyphens"),
-    model: optionalText,
-    effort: optionalText
-  },
-  {
-    error: (issue2) => issue2.code === "unrecognized_keys" ? `has unknown keys: ${issue2.keys.join(", ")}. Allowed: cli, model, effort.` : "must be a mapping with cli, model, and effort."
-  }
-).transform(({ cli, model, effort }) => model === void 0 ? { cli, effort: effort ?? DEFAULT_EFFORT } : { cli, model, effort: effort ?? DEFAULT_EFFORT });
-var crosscheckSchema = external_exports.array(entrySchema, { error: NEEDS_LIST }).min(1, NEEDS_LIST).superRefine((entries, context) => {
-  const seen = /* @__PURE__ */ new Set();
-  for (const [index, entry] of entries.entries()) {
-    if (seen.has(entry.cli)) {
-      context.addIssue({ code: "custom", message: `more than one entry has cli: ${entry.cli}`, path: [index, "cli"] });
-    }
-    seen.add(entry.cli);
-  }
-});
-var configSchema = external_exports.looseObject(
-  { "human-workflows": external_exports.looseObject({ crosscheck: crosscheckSchema }, { error: NEEDS_LIST }) },
-  { error: NEEDS_LIST }
-);
-function readConfig(env) {
-  const path = configPath(env);
-  if (!existsSync(path)) {
-    return { ok: false, path, reason: "missing", message: `There is no ${CONFIG_DISPLAY_PATH} (${path}), so the crosscheck agent is not configured.` };
-  }
-  let doc;
-  try {
-    doc = (0, import_yaml.parse)(readFileSync(path, "utf8"));
-  } catch (error62) {
-    return invalid(path, error62.message);
-  }
-  const checked = check2(configSchema, doc);
-  return "problem" in checked ? invalid(path, checked.problem) : { ok: true, path, crosscheck: checked.value["human-workflows"].crosscheck };
-}
-function onPath(command, env) {
-  for (const dir of (env.PATH ?? "").split(delimiter)) {
-    if (dir === "") {
-      continue;
-    }
-    const candidate = join2(dir, command);
-    try {
-      if (statSync(candidate).isFile()) {
-        accessSync(candidate, constants.X_OK);
-        return true;
-      }
-    } catch {
-    }
-  }
-  return false;
-}
-function chooseCrosscheck(entries, lead, env) {
-  const available = entries.filter(({ cli }) => !LOCAL_CLIS.has(cli) || onPath(cli, env));
-  const others = available.filter(({ cli }) => cli !== lead);
-  return others.length > 0 ? others : available;
-}
-function resolveCrosscheck(lead, env) {
-  const config2 = readConfig(env);
-  if (!config2.ok) {
-    return `${config2.message} ${SETUP_HINT}`;
-  }
-  const choices = chooseCrosscheck(config2.crosscheck, lead, env);
-  return choices.length > 0 ? choices : `No crosscheck reviewer can run. ${CONFIG_DISPLAY_PATH} lists ${config2.crosscheck.map(({ cli }) => cli).join(", ")}, but none are on PATH. ${SETUP_HINT}`;
-}
-
-// src/acpx-version.ts
-function supportedAcpxVersion(versionText) {
-  const version2 = versionText.trim().match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[\w.-]+)?(?:\+[\w.-]+)?$/);
-  if (!version2) {
-    return false;
-  }
-  const [, major, minor, patch, prerelease] = version2;
-  return Number(major) > 0 || Number(minor) > 23 || Number(minor) === 23 && (Number(patch) > 0 || prerelease === void 0);
-}
-var REQUIREMENT = "Crosscheck requires acpx 0.23 or later on PATH.";
-function acpxProbeRefusal(result) {
-  if (result.code === 0) {
-    if (supportedAcpxVersion(result.stdout)) {
-      return void 0;
-    }
-    const version2 = tail(result.stdout);
-    const detail2 = version2 ? `Detected acpx version: ${version2}.` : "acpx --version returned no version.";
-    return `${REQUIREMENT} ${detail2} ${SETUP_HINT}`;
-  }
-  const exit = result.code === null ? "killed or timed out" : `exit ${result.code}`;
-  const status = result.launchError ? "could not start" : exit;
-  const detail = tail(output2(result));
-  return [`acpx --version failed (${status}).`, detail, SETUP_HINT].filter(Boolean).join(" ");
-}
-var AcpxVersion = class {
-  usable = false;
-  async refusal(cwd, env) {
-    if (this.usable) {
-      return void 0;
-    }
-    if (!onPath("acpx", env)) {
-      return `${REQUIREMENT} ${SETUP_HINT}`;
-    }
-    const result = await run("acpx", ["--version"], { cwd, env, timeoutMs: 5e3 });
-    const refusal = acpxProbeRefusal(result);
-    this.usable = refusal === void 0;
-    return refusal;
-  }
-};
-
 // src/call.ts
 function errorText(code, message, extra = {}) {
   return { text: JSON.stringify({ error: { code, message }, ...extra }, null, 2), isError: true };
@@ -44379,7 +44239,7 @@ function snapshotOf(call, now) {
 import { spawn as spawn2 } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync as mkdirSync2, openSync, writeFileSync } from "node:fs";
-import { join as join3 } from "node:path";
+import { join as join2 } from "node:path";
 function newCrosscheckId() {
   return `cc-${randomBytes(4).toString("hex")}`;
 }
@@ -44387,7 +44247,7 @@ function reserveLogDir(context, root, initialId) {
   const base = privateLogDir(context, root);
   let id = initialId;
   for (; ; ) {
-    const dir = join3(base, id);
+    const dir = join2(base, id);
     try {
       mkdirSync2(dir, { mode: 448 });
       return { id, dir };
@@ -44402,16 +44262,16 @@ function reserveLogDir(context, root, initialId) {
 function prepareChild(dir, root, prompt, choice) {
   mkdirSync2(dir, { mode: 448 });
   const command = acpxCommand(choice, root, prompt);
-  writeFileSync(join3(dir, "prompt.txt"), prompt, { mode: 384 });
+  writeFileSync(join2(dir, "prompt.txt"), prompt, { mode: 384 });
   const shown = JSON.stringify({ command: command.command, args: command.args, prompt: "on stdin, see prompt.txt" }, null, 2);
-  writeFileSync(join3(dir, "command.json"), shown, { mode: 384 });
+  writeFileSync(join2(dir, "command.json"), shown, { mode: 384 });
   return command;
 }
 function spawnLogged(command, dir, root, env) {
-  const stdoutFd = openSync(join3(dir, "events.ndjson"), "w", 384);
+  const stdoutFd = openSync(join2(dir, "events.ndjson"), "w", 384);
   let stderrFd;
   try {
-    stderrFd = openSync(join3(dir, "stderr.txt"), "w", 384);
+    stderrFd = openSync(join2(dir, "stderr.txt"), "w", 384);
   } catch (error62) {
     closeSync(stdoutFd);
     throw error62;
@@ -44438,20 +44298,45 @@ function spawnLogged(command, dir, root, env) {
 }
 
 // src/checks.ts
-import { existsSync as existsSync2, readdirSync, statSync as statSync2 } from "node:fs";
-import { join as join5 } from "node:path";
+import { existsSync as existsSync2, readdirSync as readdirSync2, statSync } from "node:fs";
+import { join as join4 } from "node:path";
 
 // src/steps.ts
-var import_yaml2 = __toESM(require_dist2(), 1);
-import { readFileSync as readFileSync2, realpathSync as realpathSync2 } from "node:fs";
-import { dirname as dirname2, join as join4 } from "node:path";
+var import_yaml = __toESM(require_dist2(), 1);
+import { existsSync, readdirSync, readFileSync, realpathSync as realpathSync2 } from "node:fs";
+import { dirname as dirname2, join as join3 } from "node:path";
+
+// src/schema.ts
+function locate(path) {
+  let text = "";
+  for (const part of path) {
+    text += typeof part === "number" ? `[${part}]` : `${text === "" ? "" : "."}${String(part)}`;
+  }
+  return text;
+}
+function describeIssues(error62) {
+  return error62.issues.map((issue2) => {
+    const where = locate(issue2.path);
+    return where === "" ? issue2.message : `${where}: ${issue2.message}`;
+  }).join("; ");
+}
+function check2(schema, value) {
+  const result = schema.safeParse(value);
+  return result.success ? { value: result.data } : { problem: describeIssues(result.error) };
+}
+
+// src/steps.ts
 var WorkflowError = class extends Error {
 };
 var placeholderPattern = /\{\{[^{}]*\}\}/g;
-var reviewPattern = /^\{\{review:([^/\\{}]+\.md)\}\}$/;
+var inlinePattern = /^\{\{review:([^/\\{}]+\.md)\}\}$/;
+var STEPS_FOLDER = "steps";
+function inlineFile(placeholder) {
+  return placeholder.match(inlinePattern)?.[1];
+}
 var required2 = (what) => external_exports.string({ error: `needs ${what}` }).refine((value) => value.trim() !== "", { error: `needs ${what}` });
 var promptSchema = required2("a prompt").superRefine((prompt, context) => {
-  const unknown3 = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && !reviewPattern.test(placeholder));
+  const unknown3 = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === void 0);
   if (unknown3 !== void 0) {
     context.addIssue({ code: "custom", message: `has an unknown placeholder ${unknown3}` });
   }
@@ -44491,13 +44376,14 @@ var workflowSchema = external_exports.object(
     description: workflow2.description.trim(),
     sharedPrompts: workflow2.shared_prompts ?? {},
     steps: workflow2.steps,
-    reviewText: /* @__PURE__ */ new Map()
+    inlineText: /* @__PURE__ */ new Map(),
+    stepFiles: /* @__PURE__ */ new Map()
   })
 );
 function parseWorkflow(source) {
   let raw;
   try {
-    raw = (0, import_yaml2.parse)(source);
+    raw = (0, import_yaml.parse)(source);
   } catch (error62) {
     throw new WorkflowError(`is not valid YAML: ${error62.message}`);
   }
@@ -44508,16 +44394,17 @@ function parseWorkflow(source) {
   return checked.value;
 }
 function loadWorkflow(pluginRoot2) {
-  const path = join4(pluginRoot2, "workflow.yaml");
+  const path = join3(pluginRoot2, "workflow.yaml");
   let text;
   try {
-    text = readFileSync2(path, "utf8");
+    text = readFileSync(path, "utf8");
   } catch (error62) {
     throw new WorkflowError(`Cannot read ${path}: ${error62.message}`);
   }
   try {
     const workflow2 = parseWorkflow(text);
-    loadReviewText(workflow2, join4(pluginRoot2, "reviews"));
+    loadInlineText(workflow2, pluginRoot2);
+    loadStepFiles(workflow2, pluginRoot2);
     return workflow2;
   } catch (error62) {
     if (error62 instanceof WorkflowError) {
@@ -44526,23 +44413,43 @@ function loadWorkflow(pluginRoot2) {
     throw error62;
   }
 }
-function loadReviewText(workflow2, directory) {
+function readPluginFile(pluginRoot2, folder, file2) {
+  const base = join3(realpathSync2(pluginRoot2), folder);
+  const path = realpathSync2(join3(base, file2));
+  if (dirname2(path) !== base) {
+    throw new WorkflowError(`file must be inside the ${folder} folder`);
+  }
+  return readFileSync(path, "utf8");
+}
+function loadInlineText(workflow2, pluginRoot2) {
   const prompts = [...workflow2.steps.map((step) => step.prompt), workflow2.sharedPrompts.everyStep ?? ""];
   const placeholders = new Set(prompts.flatMap((prompt) => prompt.match(placeholderPattern) ?? []));
   for (const placeholder of placeholders) {
-    const file2 = placeholder.match(reviewPattern)?.[1];
+    const file2 = inlineFile(placeholder);
     if (file2 === void 0) {
       continue;
     }
     try {
-      const base = realpathSync2(directory);
-      const path = realpathSync2(join4(base, file2));
-      if (dirname2(path) !== base) {
-        throw new WorkflowError("file must be inside the reviews folder");
-      }
-      workflow2.reviewText.set(placeholder, readFileSync2(path, "utf8"));
+      workflow2.inlineText.set(placeholder, readPluginFile(pluginRoot2, "reviews", file2));
     } catch (error62) {
       throw new WorkflowError(`cannot load ${placeholder}: ${error62.message}`);
+    }
+  }
+}
+function loadStepFiles(workflow2, pluginRoot2) {
+  const folder = join3(pluginRoot2, STEPS_FOLDER);
+  const files = (existsSync(folder) ? readdirSync(folder) : []).filter((file2) => !file2.startsWith("."));
+  const ids = new Set(stepIds(workflow2));
+  const stepOf = (file2) => file2.slice(0, -".md".length);
+  const stray = files.find((file2) => !(file2.endsWith(".md") && ids.has(stepOf(file2))));
+  if (stray !== void 0) {
+    throw new WorkflowError(`has ${STEPS_FOLDER}/${stray}, which is not named after a step`);
+  }
+  for (const file2 of files) {
+    try {
+      workflow2.stepFiles.set(stepOf(file2), readPluginFile(pluginRoot2, STEPS_FOLDER, file2));
+    } catch (error62) {
+      throw new WorkflowError(`cannot load ${STEPS_FOLDER}/${file2}: ${error62.message}`);
     }
   }
 }
@@ -44565,11 +44472,21 @@ function changeDirFor(changeName) {
   return `openspec/changes/${changeName}`;
 }
 function stepBody(workflow2, step, changeName) {
-  const own2 = workflow2.steps.find((candidate) => candidate.id === step);
-  return [own2?.prompt, workflow2.sharedPrompts.everyStep].filter((part) => part !== void 0).map((part) => part.trim()).join("\n\n").replace(
+  const fill = (text) => text.trim().replace(
     placeholderPattern,
-    (placeholder) => placeholder === "{{change_name}}" ? changeName : workflow2.reviewText.get(placeholder) ?? placeholder
+    (placeholder) => placeholder === "{{change_name}}" ? changeName : workflow2.inlineText.get(placeholder) ?? placeholder
   );
+  const own2 = workflow2.steps.find((candidate) => candidate.id === step);
+  const stepFile = workflow2.stepFiles.get(step);
+  return [
+    own2 === void 0 ? void 0 : fill(own2.prompt),
+    stepFile === void 0 ? void 0 : `Follow this process:
+
+<step_file>
+${stepFile.trim()}
+</step_file>`,
+    workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
+  ].filter((part) => part !== void 0).join("\n\n");
 }
 function renderStep(input2) {
   const { workflow: workflow2, changeName, step, mode } = input2;
@@ -44597,6 +44514,9 @@ function renderStep(input2) {
   }
   parts.push("Before doing anything else, announce that you are starting this step.");
   parts.push(stepBody(workflow2, step, changeName));
+  if (input2.guidance) {
+    parts.push(input2.guidance);
+  }
   let completion = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}". Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete.`;
   if (!nextStepId(workflow2, step)) {
     completion += " This is the last step: that call validates the change and commits its documents.";
@@ -44614,18 +44534,18 @@ function nameRuleMessage(name) {
 }
 function nonEmptyFile(path) {
   try {
-    const stat = statSync2(path);
+    const stat = statSync(path);
     return stat.isFile() && stat.size > 0;
   } catch {
     return false;
   }
 }
 function nonEmptySpecs(root, changeDir) {
-  const specsDir = join5(root, changeDir, "specs");
+  const specsDir = join4(root, changeDir, "specs");
   if (!existsSync2(specsDir)) {
     return [];
   }
-  return readdirSync(specsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${changeDir}/specs/${entry.name}/spec.md`).filter((relative2) => nonEmptyFile(join5(root, relative2))).sort();
+  return readdirSync2(specsDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${changeDir}/specs/${entry.name}/spec.md`).filter((relative2) => nonEmptyFile(join4(root, relative2))).sort();
 }
 async function openspecStatuses(root, changeName, env) {
   const result = await run("openspec", ["status", "--change", changeName, "--json"], { cwd: root, env });
@@ -44642,7 +44562,7 @@ async function openspecStatuses(root, changeName, env) {
 function fileArtifact(relative2, openspecArtifact) {
   return {
     ...openspecArtifact === void 0 ? {} : { openspecArtifact },
-    found: (root, changeDir) => nonEmptyFile(join5(root, changeDir, relative2)) ? [`${changeDir}/${relative2}`] : [],
+    found: (root, changeDir) => nonEmptyFile(join4(root, changeDir, relative2)) ? [`${changeDir}/${relative2}`] : [],
     need: (changeDir) => `a non-empty ${changeDir}/${relative2}`
   };
 }
@@ -44650,6 +44570,7 @@ var STEP_ARTIFACTS = {
   proposal: fileArtifact("proposal.md", "proposal"),
   specs: {
     openspecArtifact: "specs",
+    strictValidation: true,
     found: nonEmptySpecs,
     need: (changeDir) => `at least one non-empty ${changeDir}/specs/<capability>/spec.md`
   },
@@ -44657,6 +44578,17 @@ var STEP_ARTIFACTS = {
   // Not an OpenSpec artifact, so only the file check applies.
   "test-plan": fileArtifact("test-plan.md")
 };
+function openspecArtifactFor(step) {
+  return STEP_ARTIFACTS[step]?.openspecArtifact;
+}
+function needsStrictValidation(step) {
+  return STEP_ARTIFACTS[step]?.strictValidation === true;
+}
+async function validateStrict(root, name, env) {
+  const args = ["validate", "--type", "change", name, "--strict"];
+  const result = await run("openspec", [...args, "--no-interactive"], { cwd: root, env });
+  return { result, command: `openspec ${args.join(" ")}` };
+}
 function artifactFiles(root, changeName) {
   const changeDir = changeDirFor(changeName);
   return Object.values(STEP_ARTIFACTS).flatMap((artifact) => artifact.found(root, changeDir));
@@ -44691,6 +44623,91 @@ async function missingForSteps(root, changeName, steps, env) {
     return status === void 0 ? "it reports no status for it" : `it reports "${status}"`;
   };
   return [...missing, ...notDone.map((id) => `OpenSpec to report the ${id} artifact as done (${reported(id)})`)];
+}
+
+// src/config.ts
+var import_yaml2 = __toESM(require_dist2(), 1);
+import { accessSync, constants, existsSync as existsSync3, readFileSync as readFileSync2, statSync as statSync2 } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join as join5 } from "node:path";
+var CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
+var DEFAULT_EFFORT = "high";
+var LOCAL_CLIS = /* @__PURE__ */ new Set(["claude", "codex", "agy"]);
+var CROSSCHECK_KEY = "`human-workflows.crosscheck`";
+var SETUP_HINT = "Use the define-openspec-change:setup skill to set it up with the user, then try again.";
+function configPath(env) {
+  return join5(env.HOME || homedir(), ".agent-workflows", "config.yaml");
+}
+function invalid(path, problem) {
+  return { ok: false, path, reason: "invalid", message: `${CONFIG_DISPLAY_PATH} (${path}) is not valid: ${problem}` };
+}
+var NEEDS_LIST = `it needs a ${CROSSCHECK_KEY} list with one entry per CLI.`;
+var optionalText = external_exports.string({ error: "must be non-empty text when given" }).trim().min(1, "must be non-empty text when given").nullish().transform((value) => value ?? void 0);
+var entrySchema = external_exports.strictObject(
+  {
+    cli: external_exports.string().regex(/^[a-z][a-z0-9-]*$/, "must start with a lowercase letter and use only lowercase letters, digits, and hyphens"),
+    model: optionalText,
+    effort: optionalText
+  },
+  {
+    error: (issue2) => issue2.code === "unrecognized_keys" ? `has unknown keys: ${issue2.keys.join(", ")}. Allowed: cli, model, effort.` : "must be a mapping with cli, model, and effort."
+  }
+).transform(({ cli, model, effort }) => model === void 0 ? { cli, effort: effort ?? DEFAULT_EFFORT } : { cli, model, effort: effort ?? DEFAULT_EFFORT });
+var crosscheckSchema = external_exports.array(entrySchema, { error: NEEDS_LIST }).min(1, NEEDS_LIST).superRefine((entries, context) => {
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, entry] of entries.entries()) {
+    if (seen.has(entry.cli)) {
+      context.addIssue({ code: "custom", message: `more than one entry has cli: ${entry.cli}`, path: [index, "cli"] });
+    }
+    seen.add(entry.cli);
+  }
+});
+var configSchema = external_exports.looseObject(
+  { "human-workflows": external_exports.looseObject({ crosscheck: crosscheckSchema }, { error: NEEDS_LIST }) },
+  { error: NEEDS_LIST }
+);
+function readConfig(env) {
+  const path = configPath(env);
+  if (!existsSync3(path)) {
+    return { ok: false, path, reason: "missing", message: `There is no ${CONFIG_DISPLAY_PATH} (${path}), so the crosscheck agent is not configured.` };
+  }
+  let doc;
+  try {
+    doc = (0, import_yaml2.parse)(readFileSync2(path, "utf8"));
+  } catch (error62) {
+    return invalid(path, error62.message);
+  }
+  const checked = check2(configSchema, doc);
+  return "problem" in checked ? invalid(path, checked.problem) : { ok: true, path, crosscheck: checked.value["human-workflows"].crosscheck };
+}
+function onPath(command, env) {
+  for (const dir of (env.PATH ?? "").split(delimiter)) {
+    if (dir === "") {
+      continue;
+    }
+    const candidate = join5(dir, command);
+    try {
+      if (statSync2(candidate).isFile()) {
+        accessSync(candidate, constants.X_OK);
+        return true;
+      }
+    } catch {
+    }
+  }
+  return false;
+}
+function chooseCrosscheck(entries, lead, env) {
+  const available = entries.filter(({ cli }) => !LOCAL_CLIS.has(cli) || onPath(cli, env));
+  const others = available.filter(({ cli }) => cli !== lead);
+  return others.length > 0 ? others : available;
+}
+function resolveCrosscheck(lead, env) {
+  const config2 = readConfig(env);
+  if (!config2.ok) {
+    return `${config2.message} ${SETUP_HINT}`;
+  }
+  const choices = chooseCrosscheck(config2.crosscheck, lead, env);
+  return choices.length > 0 ? choices : `No crosscheck reviewer can run. ${CONFIG_DISPLAY_PATH} lists ${config2.crosscheck.map(({ cli }) => cli).join(", ")}, but none are on PATH. ${SETUP_HINT}`;
 }
 
 // src/gate.ts
@@ -44987,7 +45004,7 @@ var Reviewer = class {
 };
 
 // src/state.ts
-import { existsSync as existsSync3, readdirSync as readdirSync2, readFileSync as readFileSync4, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync4, readdirSync as readdirSync3, readFileSync as readFileSync4, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join8 } from "node:path";
 var STATE_FILE = ".define-openspec-change.json";
 var StateError = class extends Error {
@@ -45068,7 +45085,7 @@ function stateSchema(workflow2, changeName) {
 }
 function readState(workflow2, root, changeName) {
   const path = statePath(root, changeName);
-  if (!existsSync3(path)) {
+  if (!existsSync4(path)) {
     return void 0;
   }
   let parsed;
@@ -45085,7 +45102,7 @@ function readState(workflow2, root, changeName) {
 }
 function readStateText(root, changeName) {
   const path = statePath(root, changeName);
-  return existsSync3(path) ? readFileSync4(path, "utf8") : void 0;
+  return existsSync4(path) ? readFileSync4(path, "utf8") : void 0;
 }
 function writeStateText(root, changeName, text) {
   const path = statePath(root, changeName);
@@ -45100,11 +45117,11 @@ function writeState(root, state, at) {
 }
 function inProgressChanges(workflow2, root) {
   const changes = join8(root, "openspec", "changes");
-  if (!existsSync3(changes)) {
+  if (!existsSync4(changes)) {
     return [];
   }
   const names = [];
-  for (const entry of readdirSync2(changes, { withFileTypes: true })) {
+  for (const entry of readdirSync3(changes, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name === "archive") {
       continue;
     }
@@ -45232,6 +45249,63 @@ async function compareTrees(before, after, options) {
   return changed.size === 0 ? { working_tree: "unchanged" } : { working_tree: "changed", changed_paths: [...changed].sort() };
 }
 
+// src/version.ts
+function supportedVersion(versionText, minimum) {
+  const match = versionText.trim().match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[\w.-]+)?(?:\+[\w.-]+)?$/);
+  if (!match) {
+    return false;
+  }
+  const [, major, minor, patch, prerelease] = match;
+  const difference = Number(major) - minimum[0] || Number(minor) - minimum[1] || Number(patch) - minimum[2];
+  return difference > 0 || difference === 0 && prerelease === void 0;
+}
+var ACPX_REQUIREMENT = {
+  command: "acpx",
+  minimum: [0, 23, 0],
+  requirement: "Crosscheck requires acpx 0.23 or later on PATH.",
+  hint: SETUP_HINT
+};
+var OPENSPEC_REQUIREMENT = {
+  command: "openspec",
+  minimum: [1, 17, 0],
+  reportStderr: true,
+  requirement: "define-openspec-change requires OpenSpec 1.17 or later on PATH.",
+  hint: "Install or upgrade it with `npm install -g @fission-ai/openspec@latest`."
+};
+function probeRefusal(result, config2) {
+  const { command, minimum, requirement, hint } = config2;
+  if (result.code === 0) {
+    if (supportedVersion(result.stdout, minimum)) {
+      return void 0;
+    }
+    const version2 = tail(result.stdout);
+    const detail = version2 ? `Detected ${command} version: ${version2}.` : `${command} --version returned no version.`;
+    const stderr = config2.reportStderr ? tail(result.stderr) : "";
+    return [requirement, detail, stderr, hint].filter(Boolean).join(" ");
+  }
+  return [requirement, `${command} --version failed (${runStatus(result)}).`, tail(output2(result)), hint].filter(Boolean).join(" ");
+}
+var VersionCheck = class {
+  constructor(config2) {
+    this.config = config2;
+  }
+  config;
+  usable = false;
+  async refusal(cwd, env) {
+    if (this.usable) {
+      return void 0;
+    }
+    const { command, requirement, hint } = this.config;
+    if (!onPath(command, env)) {
+      return `${requirement} ${hint}`;
+    }
+    const result = await run(command, ["--version"], { cwd, env, timeoutMs: 5e3 });
+    const refusal = probeRefusal(result, this.config);
+    this.usable = refusal === void 0;
+    return refusal;
+  }
+};
+
 // src/crosscheck.ts
 var MAX_CALL_MS = 60 * 60 * 1e3;
 var SHUTDOWN_GRACE_MS = 3e3;
@@ -45286,7 +45360,8 @@ var CrosscheckManager = class {
   startingId;
   shuttingDown = false;
   stepGate = new Gate();
-  acpx = new AcpxVersion();
+  acpx = new VersionCheck(ACPX_REQUIREMENT);
+  openspec = new VersionCheck(OPENSPEC_REQUIREMENT);
   busyId() {
     return this.startingId ?? this.running()?.id;
   }
@@ -45435,7 +45510,7 @@ function unknown2(id) {
 }
 
 // src/define.ts
-import { existsSync as existsSync4 } from "node:fs";
+import { existsSync as existsSync5 } from "node:fs";
 import { join as join11 } from "node:path";
 
 // src/finish.ts
@@ -45525,15 +45600,12 @@ function prBody(state, root) {
     "",
     ...files.map((file2) => `- \`${file2}\``),
     "",
-    `Validated with \`openspec validate --type change ${state.change_name}\`.`
+    `Validated with \`openspec validate --type change ${state.change_name} --strict\`.`
   ].join("\n");
 }
 async function validationRefusal(context, root, state) {
   const name = state.change_name;
-  const validation = await run("openspec", ["validate", "--type", "change", name, "--no-interactive"], {
-    cwd: root,
-    env: context.env
-  });
+  const { result: validation, command } = await validateStrict(root, name, context.env);
   const lacking = await missingForSteps(root, name, stepIds(context.workflow), context.env);
   if (validation.code === 0 && lacking.length === 0) {
     return void 0;
@@ -45541,7 +45613,7 @@ async function validationRefusal(context, root, state) {
   logEvent(context, root, "finish_refused", { change: name, validation: validation.code, missing: lacking });
   const lines = [`Refused: OpenSpec change "${name}" failed validation, so nothing was committed.`];
   if (validation.code !== 0) {
-    lines.push("", `openspec validate --type change ${name}:`, tail(output2(validation), 4e3));
+    lines.push("", `${command}:`, tail(output2(validation), 4e3));
   }
   if (lacking.length > 0) {
     lines.push("", "Missing artifacts:", ...lacking.map((failure2) => `- ${failure2}`));
@@ -45651,6 +45723,78 @@ async function finishDefine(context, root, state) {
   return { text: lines.join("\n") };
 }
 
+// src/guidance.ts
+var guidanceSchema = external_exports.object({
+  context: external_exports.string().nullish(),
+  rules: external_exports.array(external_exports.string()).nullish(),
+  planningHome: external_exports.object({ root: external_exports.string().nullish() }).nullish(),
+  instruction: external_exports.string().nullish(),
+  template: external_exports.string().nullish()
+});
+function parseGuidance(stdout) {
+  try {
+    const result = guidanceSchema.safeParse(JSON.parse(stdout));
+    return result.success ? result.data : void 0;
+  } catch {
+    return void 0;
+  }
+}
+var tags = ["project_context", "rules", "planning_root", "instruction", "template"];
+var closingTag = new RegExp(`</(?:openspec_guidance|${tags.join("|")})\\s*>`, "g");
+function section(tag, text) {
+  return `<${tag}>
+${text.replace(closingTag, (match) => `&lt;${match.slice(1, -1)}&gt;`)}
+</${tag}>`;
+}
+function renderGuidance(guidance, command, artifactStep) {
+  const parts = [];
+  if (guidance.context?.trim()) {
+    parts.push(section("project_context", `Background for you. Do not copy it into the artifact.
+
+${guidance.context}`));
+  }
+  if (artifactStep) {
+    parts.push(...artifactSections(guidance));
+  }
+  return parts.length > 0 ? [`<openspec_guidance command="${command}">`, ...parts, "</openspec_guidance>"].join("\n") : "";
+}
+function artifactSections({ rules, planningHome, instruction, template }) {
+  const parts = [];
+  if (rules && rules.length > 0) {
+    const list = rules.map((rule) => `- ${rule}`).join("\n");
+    parts.push(section("rules", `Constraints for you to follow. Do not copy them into the artifact.
+
+${list}`));
+  }
+  if (planningHome?.root?.trim()) {
+    parts.push(section("planning_root", `The value of planningHome.root, which the instruction refers to: ${planningHome.root}`));
+  }
+  if (instruction !== void 0 && instruction !== null) {
+    parts.push(section("instruction", instruction));
+  }
+  if (template !== void 0 && template !== null) {
+    parts.push(section("template", template));
+  }
+  return parts;
+}
+async function fetchGuidance(options, name, step) {
+  const artifact = openspecArtifactFor(step);
+  const args = ["instructions", artifact ?? "proposal", "--change", name, "--json"];
+  const command = `openspec ${args.join(" ")}`;
+  const result = await run("openspec", args, options);
+  const guidance = result.code === 0 ? parseGuidance(result.stdout) : void 0;
+  if (guidance && (!artifact || guidance.instruction?.trim() && guidance.template?.trim())) {
+    return { guidance: renderGuidance(guidance, command, artifact !== void 0) };
+  }
+  return {
+    failure: [
+      `${command} failed to provide usable guidance (${runStatus(result)}).`,
+      tail(output2(result), 4e3),
+      "Nothing was lost. Make the same call again to continue."
+    ].filter(Boolean).join("\n")
+  };
+}
+
 // src/define.ts
 function refuse(text) {
   return { text: `Refused: ${text}`, isError: true };
@@ -45721,7 +45865,7 @@ async function stepIn(context, calls2, root, args) {
   if (!args.start) {
     return completeStep(context, root, name, loaded.state);
   }
-  const unavailable = await calls2.acpx.refusal(root, context.env);
+  const unavailable = await calls2.openspec.refusal(root, context.env) ?? await calls2.acpx.refusal(root, context.env);
   return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
 }
 async function startDefine(context, root, name, state) {
@@ -45741,42 +45885,41 @@ async function startDefine(context, root, name, state) {
 }
 async function createDefine(context, root, name, lead) {
   const absoluteDir = join11(root, changeDirFor(name));
-  if (existsSync4(absoluteDir)) {
+  if (existsSync5(absoluteDir)) {
     return refuse(
       `OpenSpec change "${name}" already exists at ${absoluteDir}, and define-openspec-change did not start it. Choose another name.`
     );
   }
   const created = await run("openspec", ["new", "change", name], { cwd: root, env: context.env });
-  if (created.code !== 0 || !existsSync4(absoluteDir)) {
+  if (created.code !== 0 || !existsSync5(absoluteDir)) {
     return refuse(`openspec new change ${name} failed: ${output2(created)}`);
   }
   const at = context.now().toISOString();
   writeState(root, newState(context.workflow, name, at, lead), at);
   const step = firstStepId(context.workflow);
-  return {
-    text: renderStep({ workflow: context.workflow, changeName: name, step, mode: "new", completed: [] })
-  };
+  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", completed: [] });
 }
-function resumeDefine(context, root, state, lead) {
+async function resumeDefine(context, root, state, lead) {
   const step = state.current_step;
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
   }
+  const result = await stepWithGuidance(context, root, {
+    changeName: state.change_name,
+    step,
+    mode: "resume",
+    completed: completedSteps(context.workflow, state)
+  });
+  if (result.isError) {
+    return result;
+  }
   const at = context.now().toISOString();
   state.starts.push({ at, lead, mode: "resume", step });
   writeState(root, state, at);
-  return {
-    text: renderStep({
-      workflow: context.workflow,
-      changeName: state.change_name,
-      step,
-      mode: "resume",
-      completed: completedSteps(context.workflow, state)
-    })
-  };
+  return result;
 }
 function refuseNoState(root, name) {
-  if (existsSync4(join11(root, changeDirFor(name)))) {
+  if (existsSync5(join11(root, changeDirFor(name)))) {
     return refuse(`OpenSpec change "${name}" was not started with define-openspec-change, so there is no step to complete.`);
   }
   return refuse(`no define is in progress for "${name}". Start it with change_name "${name}" and start: true.`);
@@ -45797,24 +45940,41 @@ async function completeStep(context, root, name, state) {
       `step "${step}" of OpenSpec change "${name}" is not complete. Missing: ${missing.join("; ")}. Finish the step, then call next_step again.`
     );
   }
+  if (needsStrictValidation(step)) {
+    const { result, command } = await validateStrict(root, name, context.env);
+    if (result.code !== 0) {
+      return refuse(`${command}:
+${tail(output2(result), 4e3)}
+
+Fix these with the user, then call next_step again.`);
+    }
+  }
   const following = nextStepId(context.workflow, step);
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state);
 }
-function advance(context, root, state, move) {
+async function advance(context, root, state, move) {
+  const result = await stepWithGuidance(context, root, {
+    changeName: state.change_name,
+    step: move.to,
+    mode: "continue",
+    completed: []
+  });
+  if (result.isError) {
+    return result;
+  }
   const at = context.now().toISOString();
   state.steps[move.from] = { started_at: state.steps[move.from]?.started_at ?? at, completed_at: at };
   state.steps[move.to] = { started_at: at };
   state.current_step = move.to;
   writeState(root, state, at);
-  return {
-    text: renderStep({
-      workflow: context.workflow,
-      changeName: state.change_name,
-      step: move.to,
-      mode: "continue",
-      completed: completedSteps(context.workflow, state)
-    })
-  };
+  return result;
+}
+async function stepWithGuidance(context, root, input2) {
+  const result = await fetchGuidance({ cwd: root, env: context.env }, input2.changeName, input2.step);
+  if ("failure" in result) {
+    return refuse(result.failure);
+  }
+  return { text: renderStep({ ...input2, workflow: context.workflow, guidance: result.guidance }) };
 }
 
 // src/session.ts
