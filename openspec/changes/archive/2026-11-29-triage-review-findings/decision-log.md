@@ -38,6 +38,8 @@
 - Rationale — Keeping the issue URL and round with the original choice preserves attribution and publishes both facts together. See `evidence/resolve-check-34.log` and `evidence/resolve-check-37.log`.
 - What breaks if wrong — A retried issue can be omitted or reported more than once.
 
+Settled in review round 1. Reversed: links without a round no longer fall back to the next page. A resumed run keeps the pack copy it started with, so no run written by the old pack reaches this code.
+
 ## DECIDE-5: Remove log-entry codes from the displayed recap
 
 - Step — Resolve audit finding 12.
@@ -57,6 +59,8 @@
 - Alternatives — Recognize only the new form or migrate old run files before resuming.
 - Rationale — Continuing an old run should preserve the original tester report without an additional migration step. See `evidence/resolve-check-16.log`.
 - What breaks if wrong — Finalizing an older run could replace the tester's saved report with another generated summary.
+
+Settled in review round 1. Reversed: only the new heading is recognized. A resumed run keeps the pack copy it started with, so no run written by the old pack reaches this code.
 
 ## DECIDE-7: Acceptance round 0 — Live trial launch did not return a run
 
