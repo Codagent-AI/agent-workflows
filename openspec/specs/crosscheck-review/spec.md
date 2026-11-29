@@ -71,7 +71,7 @@ The system SHALL refuse `crosscheck` when the config is missing or invalid, no e
 - **THEN** the call is refused with the code `crosscheck_not_configured` and names acpx and the version it needs
 
 ### Requirement: A crosscheck runs only in a folder the session's CLI trusts
-The system SHALL start no reviewer unless the session's CLI already trusts the folder the reviewers run in, the session's git repository root (or the session folder outside a repository). This holds whether or not the folder has an `.acpxrc.json`. The system SHALL use each CLI's own rule for what counts as trusted, comparing real paths, and SHALL add no setting of its own.
+The system SHALL, for `crosscheck`, run no acpx process, including its version check, unless the session's CLI already trusts the folder the reviewers run in, the session's git repository root (or the session folder outside a repository). This holds whether or not the folder has an `.acpxrc.json`. The system SHALL use each CLI's own rule for what counts as trusted, comparing real paths, and SHALL add no setting of its own.
 
 - Claude Code: `projects[<path>].hasTrustDialogAccepted` is `true` in `.claude.json`, in `CLAUDE_CONFIG_DIR` or the home folder, for the folder or a parent up to the repository root (any parent outside a repository), or for the main checkout of a linked worktree.
 - Codex: `trust_level` in the `[projects."<path>"]` table of `config.toml`, in `CODEX_HOME` or `~/.codex`, for the folder, then the repository root, then the main checkout of a linked worktree. The first one that has a level decides, and only `trusted` counts.
@@ -82,7 +82,7 @@ The system SHALL start no reviewer unless the session's CLI already trusts the f
 
 #### Scenario: An untrusted folder
 - **WHEN** `crosscheck` is called and the session's CLI does not trust the folder
-- **THEN** the call is refused with the code `folder_not_trusted`, no reviewer starts, and the message says to trust the folder in the CLI first and then run the crosscheck again
+- **THEN** the call is refused with the code `folder_not_trusted`, acpx is not run at all, and the message says to trust the folder in the CLI first and then run the crosscheck again
 
 #### Scenario: A repository with an .acpxrc.json
 - **WHEN** the folder holds an `.acpxrc.json` and the session's CLI does not trust it

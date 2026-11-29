@@ -240,13 +240,14 @@ test("crosscheck stops before acpx starts in an untrusted folder, and runs in a 
   const fixture = makeFixture();
   for (const [client, lead] of [["claude-code", "claude"], ["codex-mcp-client", "codex"]] as const) {
     writeTrust(fixture, []);
-    const { calls } = session(makeContext(fixture, { client }));
-    const launched = fakeLog(fixture).filter(({ bin }) => bin === "acpx").length;
+    const { calls } = session(makeContext(fixture, { client, extraEnv: { FAKE_PROBE_LOG: "1" } }));
+    const runs = () => fakeLog(fixture).filter(({ bin }) => bin === "acpx" || bin === "version").length;
+    const before = runs();
     const refused = await calls.start("Review.");
     assert.equal(refused.isError, true);
     assert.equal(JSON.parse(refused.text).error.code, "folder_not_trusted");
     assert.match(JSON.parse(refused.text).error.message, new RegExp(lead === "claude" ? "Claude Code" : "Codex"));
-    assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, launched);
+    assert.equal(runs(), before, "acpx runs neither the probe nor a reviewer in an untrusted folder");
     writeTrust(fixture, [fixture.repo]);
     assert.equal(JSON.parse((await calls.start("Review.")).text).status, "succeeded");
   }
@@ -257,6 +258,7 @@ test("a trust record that is missing, unreadable, or malformed stops a crosschec
   const bad: Array<[Cli, string | null]> = [
     ["claude", null], ["claude", "{ not json"], ["claude", "[]"], ["claude", '{"projects":[]}'],
     ["codex", null], ["codex", "projects = ["], ["codex", 'projects = "x"'],
+    ["codex", `${codexRecord(fixture.dir)}[projects.${JSON.stringify(fixture.repo)}]\ntrust_level = false\n`],
   ];
   for (const [cli, contents] of bad) {
     writeTrust(fixture);

@@ -96,7 +96,10 @@ function codexTrusts(projects: Map<string, Table>, folder: string): boolean {
   const main = root === null ? null : mainCheckoutOf(root);
   for (const dir of [folder, root, main]) {
     const level = dir === null ? undefined : projects.get(dir)?.trust_level;
-    if (typeof level === "string") {
+    if (level !== undefined && typeof level !== "string") {
+      throw new RecordError("a trust_level is not text");
+    }
+    if (level !== undefined) {
       return level === "trusted";
     }
   }

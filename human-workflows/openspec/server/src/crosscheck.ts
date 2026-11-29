@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { detectLead } from "./acpx.js";
+import { type Cli, detectLead } from "./acpx.js";
 import { type Crosscheck, errorText, reviewerEffortApplied, settledStatus, snapshotOf } from "./call.js";
 import { newCrosscheckId, reserveLogDir } from "./callchild.js";
 import { isValidChangeName } from "./checks.js";
@@ -24,10 +24,14 @@ interface Owner {
   createdAt: string;
 }
 
-interface StartPlan {
+interface FoundFolder {
   root: string;
-  entries: CrosscheckChoice[];
   owner?: Owner | undefined;
+}
+
+interface StartPlan extends FoundFolder {
+  entries: CrosscheckChoice[];
+  lead: Cli | undefined;
 }
 
 function findOwner(context: Context, root: string, name: string): Owner | undefined {
@@ -123,6 +127,11 @@ export class CrosscheckManager {
       if (this.shuttingDown) {
         return errorText("server_shutting_down", "The server is shutting down.");
       }
+      // The snapshot can take a while, and trust may have been revoked meanwhile.
+      const revoked = this.untrusted(plan.root, plan.lead);
+      if (revoked) {
+        return revoked;
+      }
       return this.wait(this.launch(plan, reserved, prompt, before));
     } finally {
       this.startingId = undefined;
@@ -130,43 +139,48 @@ export class CrosscheckManager {
   }
 
   private async planStart(cwd: string | null, changeName?: string): Promise<StartPlan | ToolText> {
-    // The version probe runs in the plugin folder, not the session folder, which is not yet known to be trusted.
-    const unavailable = await this.acpx.refusal(this.context.pluginRoot, this.context.env);
-    if (unavailable) {
-      return errorText("crosscheck_not_configured", unavailable);
-    }
     const lead = detectLead(this.context.clientName(), this.context.env);
-    const entries = resolveCrosscheck(lead, this.context.env);
-    if (typeof entries === "string") {
-      return errorText("crosscheck_not_configured", entries);
-    }
     if (cwd === null) {
       return errorText("session_folder_unavailable", "Crosscheck needs the session's working folder.");
     }
-    const plan = await this.resolveFolder(cwd, entries, changeName);
-    if ("text" in plan) {
-      return plan;
+    const found = await this.resolveFolder(cwd, changeName);
+    if ("text" in found) {
+      return found;
     }
-    const trust = checkFolderTrust(plan.root, lead, this.context.env);
-    return trust.trusted ? plan : errorText(trust.code, trust.message);
+    // Trust comes first: nothing, not even the acpx version probe, runs in a folder the CLI does not trust.
+    const refusal = this.untrusted(found.root, lead);
+    if (refusal) {
+      return refusal;
+    }
+    const unavailable = await this.acpx.refusal(found.root, this.context.env);
+    if (unavailable) {
+      return errorText("crosscheck_not_configured", unavailable);
+    }
+    const entries = resolveCrosscheck(lead, this.context.env);
+    return typeof entries === "string" ? errorText("crosscheck_not_configured", entries) : { ...found, entries, lead };
   }
 
-  private async resolveFolder(cwd: string, entries: CrosscheckChoice[], changeName?: string): Promise<StartPlan | ToolText> {
+  private untrusted(root: string, lead: Cli | undefined): ToolText | undefined {
+    const trust = checkFolderTrust(root, lead, this.context.env);
+    return trust.trusted ? undefined : errorText(trust.code, trust.message);
+  }
+
+  private async resolveFolder(cwd: string, changeName?: string): Promise<FoundFolder | ToolText> {
     try {
       const root = await repoRoot({ ...this.context, cwd });
       if (changeName === undefined) {
-        return { root, entries };
+        return { root };
       }
       const owner = findOwner(this.context, root, changeName.trim());
       if (owner) {
-        return { root, entries, owner };
+        return { root, owner };
       }
     } catch (error) {
       if (!(error instanceof RepoError || error instanceof StateError)) {
         throw error;
       }
       if (changeName === undefined) {
-        return { root: cwd, entries };
+        return { root: cwd };
       }
       return errorText("define_not_in_progress", error.message);
     }

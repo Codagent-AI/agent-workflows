@@ -46028,7 +46028,10 @@ function codexTrusts(projects, folder) {
   const main = root === null ? null : mainCheckoutOf(root);
   for (const dir of [folder, root, main]) {
     const level = dir === null ? void 0 : projects.get(dir)?.trust_level;
-    if (typeof level === "string") {
+    if (level !== void 0 && typeof level !== "string") {
+      throw new RecordError("a trust_level is not text");
+    }
+    if (level !== void 0) {
       return level === "trusted";
     }
   }
@@ -46332,47 +46335,55 @@ var CrosscheckManager = class {
       if (this.shuttingDown) {
         return errorText("server_shutting_down", "The server is shutting down.");
       }
+      const revoked = this.untrusted(plan.root, plan.lead);
+      if (revoked) {
+        return revoked;
+      }
       return this.wait(this.launch(plan, reserved, prompt, before));
     } finally {
       this.startingId = void 0;
     }
   }
   async planStart(cwd, changeName) {
-    const unavailable = await this.acpx.refusal(this.context.pluginRoot, this.context.env);
-    if (unavailable) {
-      return errorText("crosscheck_not_configured", unavailable);
-    }
     const lead = detectLead(this.context.clientName(), this.context.env);
-    const entries = resolveCrosscheck(lead, this.context.env);
-    if (typeof entries === "string") {
-      return errorText("crosscheck_not_configured", entries);
-    }
     if (cwd === null) {
       return errorText("session_folder_unavailable", "Crosscheck needs the session's working folder.");
     }
-    const plan = await this.resolveFolder(cwd, entries, changeName);
-    if ("text" in plan) {
-      return plan;
+    const found = await this.resolveFolder(cwd, changeName);
+    if ("text" in found) {
+      return found;
     }
-    const trust = checkFolderTrust(plan.root, lead, this.context.env);
-    return trust.trusted ? plan : errorText(trust.code, trust.message);
+    const refusal = this.untrusted(found.root, lead);
+    if (refusal) {
+      return refusal;
+    }
+    const unavailable = await this.acpx.refusal(found.root, this.context.env);
+    if (unavailable) {
+      return errorText("crosscheck_not_configured", unavailable);
+    }
+    const entries = resolveCrosscheck(lead, this.context.env);
+    return typeof entries === "string" ? errorText("crosscheck_not_configured", entries) : { ...found, entries, lead };
   }
-  async resolveFolder(cwd, entries, changeName) {
+  untrusted(root, lead) {
+    const trust = checkFolderTrust(root, lead, this.context.env);
+    return trust.trusted ? void 0 : errorText(trust.code, trust.message);
+  }
+  async resolveFolder(cwd, changeName) {
     try {
       const root = await repoRoot({ ...this.context, cwd });
       if (changeName === void 0) {
-        return { root, entries };
+        return { root };
       }
       const owner = findOwner(this.context, root, changeName.trim());
       if (owner) {
-        return { root, entries, owner };
+        return { root, owner };
       }
     } catch (error62) {
       if (!(error62 instanceof RepoError || error62 instanceof StateError)) {
         throw error62;
       }
       if (changeName === void 0) {
-        return { root: cwd, entries };
+        return { root: cwd };
       }
       return errorText("define_not_in_progress", error62.message);
     }
