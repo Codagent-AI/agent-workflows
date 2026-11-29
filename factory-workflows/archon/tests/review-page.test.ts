@@ -304,20 +304,22 @@ test('missing screenshot manifests are reported only when a round contains a sup
   }
 });
 
-test('malformed ranking collections are reported and repaired', () => {
+test.each([
+  ['journeys object', { journeys: {} }],
+  ['null journey', { journeys: [null] }],
+  ['questions object', { questions: {} }],
+  ['null question', { questions: [null] }],
+  ['invalid option detail', { questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix', detail: {} }, { id: 'leave', label: 'Leave' }] }] }],
+])('malformed ranking collections are reported and repaired (%s)', (_shape, malformed) => {
   const item = { type: 'Risk', title: 'Coverage', summary: 'Missing check', links: [{ label: 'Source', target: 'file.txt' }], source: ['CHECK-1'] };
-  const malformed = [
-    { journeys: {} }, { journeys: [null] }, { questions: {} }, { questions: [null] },
-    { questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix', detail: {} }, { id: 'leave', label: 'Leave' }] }] },
-  ];
-  for (const bad of malformed) {
-    const raw = { ...emptyRanking(), red: [{ ...item, ...bad }] } as unknown as ReturnType<typeof emptyRanking>;
-    expect(checkRanking(raw, []).problems).toContain('invalid questions or journeys');
-    const repaired = placeRanking(raw, []);
-    expect(checkRanking(repaired, []).ok).toBe(true);
-    expect(repaired.red[0].source).toEqual(item.source);
-    expect(repaired.red[0].questions?.[0].options.some(option => option.id === 'fix')).toBe(true);
-  }
+  const raw = { ...emptyRanking(), red: [{ ...item, ...malformed }] } as unknown as ReturnType<typeof emptyRanking>;
+  expect(checkRanking(raw, []).problems).toContain('invalid questions or journeys');
+  const repaired = placeRanking(raw, []);
+  expect(repaired.factory.map(entry => entry.source)).toEqual([['factory:placed']]);
+  expect(checkRanking(repaired, []).problems).toContain('Script-owned factory code');
+  expect(checkRanking(repaired, [], undefined, true)).toMatchObject({ ok: true, problems: '' });
+  expect(repaired.red[0].source).toEqual(item.source);
+  expect(repaired.red[0].questions?.[0].options.some(option => option.id === 'fix')).toBe(true);
 });
 
 test('promoted yellow late commits preserve journeys and gain a Retest choice', () => {
