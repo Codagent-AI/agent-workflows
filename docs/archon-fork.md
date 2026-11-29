@@ -25,6 +25,9 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
 - **Reusable workflow blocks.** `codagent-implement-change` is a short workflow that includes one block per phase, such as the checklist, acceptance and the review package. A block continues the implementor's session that its caller passes it, names a shared output schema instead of copying it, and finds commands and scripts that several blocks share in the pack's `.shared/` folder.
   - Fork pull request: [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15).
   - Upstream: proposed as three pull requests, one per part, each of which applies to upstream on its own: [Blocks in a workflow pack can share command prompts](https://github.com/coleam00/Archon/pull/6478), [A packaged workflow can name a shared output schema](https://github.com/coleam00/Archon/pull/6479) and [An included block can continue its caller's agent session](https://github.com/coleam00/Archon/pull/6480). None is merged yet.
+- **Resuming an answered review round.** Each answer on the review page lets the pack's review loop run one more round. If that round failed or was stopped and you resumed the run, upstream Archon didn't run the round again: the loop ended on the previous round's results, and the steps after it went on with them. The fork runs the round again.
+  - Fork pull request: [A resumed loop_group re-runs an answered round that failed](https://github.com/Codagent-AI/Archon/pull/17).
+  - Upstream: reported in [A resumed loop_group skips an answered round that failed and keeps the previous round's output](https://github.com/coleam00/Archon/issues/6481), with the same fix proposed in [A resumed loop_group re-runs an answered round that failed](https://github.com/coleam00/Archon/pull/6482). Not merged yet.
 
 ## Other changes
 
