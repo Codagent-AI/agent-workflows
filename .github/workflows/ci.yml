@@ -41,14 +41,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # The dry-run fixtures run on Archon from source: the Codagent-AI fork, at
-      # the commit the pack is tested with. The pack's blocks need the fork's
-      # block composition, so this is that pull request's head until it merges
-      # to dev; then it moves to dev's merge commit.
+      # The dry-run fixtures run on Archon from source: the Codagent-AI fork's
+      # dev branch, synced with upstream, at the commit the pack is tested with.
       - uses: actions/checkout@v7
         with:
           repository: Codagent-AI/Archon
-          ref: 23f47d32b71fa81d30c35723c333b3af62d1052d
+          ref: 5a80e07bb02174fb51e134e61f16ad7810811ad4
           path: .ci/archon
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
