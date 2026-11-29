@@ -2,7 +2,8 @@ import { commitLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
 import { mkdirSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { inventory, emptyRanking, itemPrints, stepFailures, type Item, type Ranking, type RequiredItem } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { inventory, emptyRanking, stepFailures, type Item, type Ranking, type RequiredItem } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { itemPrints } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
 import { checkRanking, placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
 import { settleRepeats } from '../.archon/workflows/codagent/.shared/lib/review-repeats.ts';
 import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
@@ -178,8 +179,8 @@ test('a follow-up answer files one issue for its item, retried on resume, and th
   for (const _ of [1, 2]) startRound(forge.tools, { dir: dir(), folder, text: '' });
   const filed = forge.seen.filter(call => call.op === 'workitem.create').map(call => call.request);
   expect(filed).toHaveLength(2);
-  expect(filed[1]).toEqual({ repo: { host: 'github.com', path: 'owner/repo' }, title: 'Unsafe default', marker: '<!-- codagent follow-up: owner/repo#7 DP-01 -->',
-    body: expect.stringMatching(/^<!-- codagent follow-up: owner\/repo#7 DP-01 -->\n\nLeft for later in review round 1 of owner\/repo#7\.\n\nspecific evidence\n\n## DP-01: Defect\nReviewer: unsafe/) });
+  expect(filed[1]).toEqual({ repo: { host: 'github.com', path: 'owner/repo' }, title: 'Unsafe default', marker: '<!-- codagent follow-up: owner/repo#7 DP-01 round 1 -->',
+    body: expect.stringMatching(/^<!-- codagent follow-up: owner\/repo#7 DP-01 round 1 -->\n\nLeft for later in review round 1 of owner\/repo#7\.\n\nspecific evidence\n\n## DP-01: Defect\nReviewer: unsafe/) });
   expect(saved()).toBe('https://github.com/owner/repo/issues/31');
   publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, round: 2 });
   expect(dataBlock(box.read(pageFile(2))).recap).toEqual([{ note: 'Filed a follow-up issue:', label: 'Unsafe default', href: saved() }]);

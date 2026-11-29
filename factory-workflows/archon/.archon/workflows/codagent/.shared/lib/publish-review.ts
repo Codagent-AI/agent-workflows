@@ -4,6 +4,7 @@ import { output, sleep as pause } from './exec.ts';
 import { remoteOf } from './forge.ts';
 import { type Tools, lookupPr } from './pull-request.ts';
 import { branchCommits, failureTier, restingSources, stepFailures, TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
+import { itemPrints, printsPath } from './review-prints.ts';
 import { descriptionLinks, forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
 import { changeSize, journeys, reviewMedia } from './review-media.ts';
 import { description, embeddedJson, type PageEntry, pagesPath, prefix, readPages, sentBlock, updateDescription } from './review-pages.ts';
@@ -43,18 +44,28 @@ export function stateLine(failures: Item[], red: number, blocked: string[]): str
   return `${state}${reason} ${red} red ${red === 1 ? 'item needs' : 'items need'} your call.`;
 }
 
+// The round's prints were saved before the description failed while publishing, so save the failure's print as this page
+// shows it. A later page can then tell whether it changed after an answer that asked for no work.
+function saveDescriptionPrint(dir: string, round: number) {
+  const path = printsPath(dir, round);
+  const failure = stepFailures(dir).filter(item => item.source[0] === 'failure:description');
+  writeJson(path, { ...readJson<Record<string, string>>(path, {}), ...itemPrints(dir, failure) });
+}
+
 /** Step failures still on the page: not those answered with no work that have not changed since. */
 function openFailures(dir: string, failures: Item[]): Item[] {
   const resting = restingSources(dir, failures);
   return failures.filter(item => !resting.has(item.source[0]));
 }
 
-// What happened since the last page: the work its answers got, the issues filed for them, the round's
-// other commits, what its code reviews found, its merge and its retest. Answers that needed nothing done are left out.
+// What happened since the last page: the work its answers got, the requests the round declined, the issues filed
+// for them, the round's other commits, what its code reviews found, its merge and its retest. Answers that needed
+// nothing done are left out.
+const recapStatuses = new Set(['fixed', 'declined', 'spec-change']);
 function recap(links: LinkContext, round: number, reason: string): ResponseEntry[] {
   if (round === 1) return [];
   const { dir, exec } = links;
-  const done = readJson<ResponseEntry[]>(join(dir, `review-response-round-${round - 1}.json`), []).filter(entry => entry.status === 'fixed');
+  const done = readJson<ResponseEntry[]>(join(dir, `review-response-round-${round - 1}.json`), []).filter(entry => recapStatuses.has(entry.status));
   const pages = readPages(dir);
   const page = pages.find(entry => entry.round === round - 1);
   const issues = filedIssuesForRound(dir, pages, round);
@@ -144,6 +155,7 @@ export function publishPackage(tools: Tools, source: PackageSource,
   } catch (error) {
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
+    saveDescriptionPrint(dir, options.round);
   }
   const published = publicationRanking(source, options.round, media);
   const rendered = renderPage({ ...source, ranking: published }, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title, summary });

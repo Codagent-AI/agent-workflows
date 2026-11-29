@@ -157,16 +157,20 @@ test.each([true, false])('INTEG-3 plain feedback keeps saved filing choices and 
   expect(issues()).toHaveLength(1);
 });
 
-test('INTEG-3 the recap removes decision and dispute codes and includes a passing retest', () => {
+test('INTEG-3 the recap removes decision and dispute codes, lists declined requests and includes a passing retest', () => {
   start(answer('feedback', 1, [note]));
   box.write('artifacts/review-response-round-1.json', JSON.stringify([
     { item: note.item, status: 'fixed', note: 'DECIDE-9: Documented the fix (DISPUTE-2).' },
     { item: 'DECIDE-1', status: 'no-change', note: 'Kept the old behaviour.' },
+    { item: 'note', status: 'declined', note: 'Left the phone layout for you to check.' },
+    { item: 'DECIDE-2', status: 'spec-change', note: 'Asked whether the timeout should change in the spec.' },
+    { item: 'DP-1', status: 'settled', note: 'Dropped the request.' },
   ]));
   recordRetest(dir(), 2, true, '');
   publish(2, emptyRanking());
   expect(dataBlock(2).recap).toEqual([
-    { note: 'Documented the fix.' }, { note: 'The selected acceptance journeys passed.' },
+    { note: 'Documented the fix.' }, { note: 'Left the phone layout for you to check.' },
+    { note: 'Asked whether the timeout should change in the spec.' }, { note: 'The selected acceptance journeys passed.' },
   ]);
 });
 

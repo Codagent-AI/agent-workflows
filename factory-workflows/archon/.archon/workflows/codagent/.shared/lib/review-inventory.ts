@@ -12,12 +12,15 @@ import { type PageEntry, readPages, sharedSources } from './review-pages.ts';
 import { answersPath, type Choice } from './review-round.ts';
 import { citesExistingTest, passedFinalizeChecks } from './review-ci.ts';
 import { factorySourcesShown } from './review-factory.ts';
+import { digest, itemPrints, printsPath } from './review-prints.ts';
 import type { CiResult } from './ci.ts';
 export const TIERS = ['red', 'orange', 'yellow'] as const;
 export type Tier = typeof TIERS[number];
 export interface Item { type: string; title: string; summary: string; details?: string; links: TargetLink[]; evidence?: string; failLine?: string; source: string[]; unlinkedSources?: string[]; questions?: Question[]; journeys?: LateJourney[]; specChange?: boolean;
   /** The source of an earlier answered item the ranker matched this one to, and the answer that item got. */
-  repeats?: string; answered?: Omit<Answered, 'source'>; }
+  repeats?: string; answered?: Omit<Answered, 'source'>;
+  /** A digest of the checklist row or log entry behind the item, so a later page can tell that it changed. */
+  basis?: string; }
 /** A source an earlier page asked about whose latest answer asked for no work. */
 export interface Answered { source: string; round: number; answer: string; issue?: string }
 export interface NotTriedLive { feature: string; tests: string; source: string[] }
@@ -53,7 +56,7 @@ function checklistItems(input: InventoryInput) {
     return [{ tier: ciEvidence ? 'list' as const : 'red' as const, tests: evidence, item: {
       type: failed ? 'Failure' : 'Risk', title: cell('Behavior'),
       summary: failed ? 'This failed in acceptance.' : 'Acceptance did not verify this.',
-      links: [{ label: 'The checklist row', target: `${path}#L${line}` }], source: [cell('ID')],
+      links: [{ label: 'The checklist row', target: `${path}#L${line}` }], source: [cell('ID')], basis: digest(cells.join('|')),
     } }];
   });
   return { items, codes: rows.map(row => rawCells(row)[columns.indexOf('ID')]) };
@@ -72,7 +75,7 @@ function logItem(kind: 'decision' | 'dispute', code: string, title: string, body
     type: decision ? 'Agent decision' : 'Dispute', specChange, title,
     questions: specChange ? [disputeQuestion(edit)] : undefined,
     summary: decision ? 'An agent decided this on its own. It is still open.' : 'This dispute is still open.',
-    links: [{ label: decision ? 'How the agent decided' : 'What was disputed', target: `log:${code}` }], source: [code],
+    links: [{ label: decision ? 'How the agent decided' : 'What was disputed', target: `log:${code}` }], source: [code], basis: digest(body),
   } };
 }
 function logItems(folder: string, kind: 'decision' | 'dispute'): RequiredItem[] {
@@ -194,22 +197,6 @@ export function responseStatuses(dir: string): Map<string, string> {
   }
   return statuses;
 }
-
-export const printsPath = (dir: string, round: number) => join(dir, 'review', `prints-round-${round}.json`);
-
-function stepProblems(dir: string, step: string | undefined): unknown {
-  if (!step) return '';
-  return readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {})[step]?.problems ?? '';
-}
-
-/** What an item says, with the problems behind a failed step. A later page shows an item answered with no work again only when this changes. */
-export function itemPrint(dir: string, item: Item): string {
-  const problems = stepProblems(dir, /^failure:(.+)$/.exec(item.source[0] ?? '')?.[1]);
-  return JSON.stringify([item.type, item.title, item.summary, item.details ?? '', item.failLine ?? '', problems]);
-}
-
-export const itemPrints = (dir: string, items: Item[]) => Object.fromEntries(items.flatMap(item => item.source.map(source => [source, itemPrint(dir, item)])));
-
 
 /** Each source a page's answers covered, with the choices made for it. */
 function sourceChoices(dir: string, page: PageEntry): Map<string, Choice[]> {

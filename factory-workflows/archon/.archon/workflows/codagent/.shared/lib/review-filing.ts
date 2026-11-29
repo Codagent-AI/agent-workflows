@@ -20,12 +20,13 @@ function logEntry(folder: string, code: string): string {
 
 function followUpIssue(folder: string, page: PageEntry, choice: Choice, item?: PageItem) {
   const pr = `${page.ref.repo.path}#${page.ref.number}`;
-  const marker = `<!-- codagent follow-up: ${pr} ${choice.item} -->`;
+  const marker = `<!-- codagent follow-up: ${pr} ${choice.item} round ${page.round} -->`;
   const parts = [`Left for later in review round ${page.round} of ${pr}.`, item?.summary, item?.details, logEntry(retainedChangeFolder(folder), choice.item), choice.note];
   return { repo: page.ref.repo, title: item?.title || choice.item, body: [marker, ...parts.filter(Boolean)].join('\n\n'), marker };
 }
 
 // Each follow-up answer files an issue for its item. The marker lets a resumed round find the issue it filed instead of filing another.
+// It names the page's round, so a follow-up on the same item from a later page files its own issue.
 interface RefusedIssue { title: string; body: string; problem: string }
 const feedbackOptions = new Set([followUp.id, 'file-issue']);
 const factoryOptions = new Set(['file-issue']);

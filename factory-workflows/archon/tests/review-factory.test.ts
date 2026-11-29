@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
-import { emptyRanking, inventory, itemPrints, printsPath, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { emptyRanking, inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { itemPrints, printsPath } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
 import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
 import { factoryItem, factoryShown } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
 import { publishedItems, readPages } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
@@ -47,12 +48,12 @@ function publish(round: number, factory: Item[], yellow = [note]) {
   return { page, items: publishedItems(dir(), page), data: JSON.parse(/id="page-data">([^<]+)/.exec(box.read(`artifacts/${page.file}`))?.[1] ?? '{}') };
 }
 
-function answer(text: string) {
-  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({
-    action: 'feedback', round: 1, head: box.head(), screenshotComments: [],
-    answers: [{ item: 'DECIDE-2', option: 'note', question: 0, note: text }],
-  }) });
+function feedback(round: number, answers: object[]) {
+  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round, head: box.head(), screenshotComments: [], answers }) });
 }
+const answer = (text: string) => feedback(1, [{ item: 'DECIDE-2', option: 'note', question: 0, note: text }]);
+const leave = (item: string) => ({ item, option: 'leave', question: 0, note: '' });
+const checklist = (evidence: string) => `| ID | Behavior | Evidence | Status |\n|---|---|---|---|\n| CHECK-1 | Export | ${evidence} | failed |\n`;
 
 test('INTEG-2 publishes bad evidence as factory items and places uncovered failures by tier', () => {
   const { data } = publish(1, [one, two]);
@@ -91,6 +92,32 @@ test.each([false, true])('INTEG-2 factory items and questionless notes rest by s
     .toEqual(changed ? ['factory:wasted-round', 'factory:review-media'] : []);
   expect(outcome.data.yellow.length).toBe(Number(changed));
   expect(publish(2, [repeated, two]).data.factory).toEqual(outcome.data.factory);
+});
+
+test.each([false, true])('an item answered with no work shows again once its checklist row or log entry changes, not its spacing (%s)', changed => {
+  box.write('artifacts/step-results.json', '{}');
+  box.write(`${folder}/checklist.md`, checklist('export.txt shows an error'));
+  box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout.\n');
+  const sources = () => inventory(input()).required.flatMap(row => row.item.source);
+  publish(1, [], inventory(input()).required.map(row => row.item));
+  feedback(1, [leave('CHECK-1'), leave('DECIDE-1')]);
+  expect(sources()).toEqual([]);
+  const decision = changed ? 'Chose a short timeout, and the same for retries.' : 'Chose a short timeout.';
+  box.write(`${folder}/checklist.md`, checklist(changed ? 'export-2.txt shows a new error' : '  export.txt  shows an error  '));
+  box.write(`${folder}/decision-log.md`, `## DECIDE-1: Timeout\n${decision}\n\n## DECIDE-2: Retries\nChose three retries.\n`);
+  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-1', 'DECIDE-2'] : ['DECIDE-2']);
+});
+
+test.each([false, true])('a description failure answered with no work stays off the next page when it fails the same way again (%s)', earlier => {
+  box.write('artifacts/step-results.json', '{}');
+  const failures = (round: number) => publish(round, [], []).data.orange.map((item: Item) => item.source[0]);
+  publish(1, [], []);
+  feedback(1, []);
+  if (earlier) box.write('artifacts/step-results.json', JSON.stringify({ description: { ...failed, problems: 'an earlier refusal' } }));
+  forge.denyDescription();
+  expect(failures(2)).toEqual(['failure:description']);
+  feedback(2, [leave('failure:description')]);
+  expect(failures(3)).toEqual([]);
 });
 
 test('INTEG-2 excludes missing, overlong and duplicate acceptance evidence', () => {
