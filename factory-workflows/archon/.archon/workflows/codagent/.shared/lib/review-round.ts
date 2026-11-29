@@ -208,21 +208,17 @@ export function startRound(tools: Tools, input: RoundInput) {
   const answer = parseAnswer(input.text, page, saved);
   if (!answer && (!(saved && ['current', 'merged'].includes(page.status)))) return roundOutput(input, page.round, 'stale', page.reason);
   const view = readPr(tools, page);
-  if (view.pr.state === 'merged') return finishExistingMerge(tools, input, pages, { answer, saved });
+  if (view.pr.state === 'merged') return finishExistingMerge(tools, input, pages, answer);
   if (view.pr.state === 'closed') return finish(input, page, 'closed', `Pull request #${view.pr.number} was closed.`);
   return applyAnswer(tools, input, pages, { answer, saved });
 }
 
-function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {
+// A merge made outside the page still marks the page merged and files the saved "File issue" choices.
+function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], answer?: ReviewAnswer) {
   const page = pages.at(-1) as PageEntry;
-  const { answer, saved } = chosen;
-  const hasFactoryChoices = (reply?: ReviewAnswer | null) => reply?.answers?.some(choice => choice.option === 'file-issue');
-  if (answer && (answer.action === 'merge' || hasFactoryChoices(answer))) {
-    recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
-    return merged(tools, input, pages, page);
-  }
-  if (saved?.action === 'merge' || (!answer && hasFactoryChoices(saved))) return merged(tools, input, pages, page);
-  return finish(input, page, 'merged');
+  const filesIssues = answer?.answers?.some(choice => choice.option === 'file-issue');
+  if (answer && (answer.action === 'merge' || filesIssues)) recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
+  return merged(tools, input, pages, page);
 }
 
 function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {

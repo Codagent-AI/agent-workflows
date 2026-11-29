@@ -142,3 +142,20 @@ test.each(['plain', 'structured'])('external merge completes the saved Merge aft
     box.dispose();
   }
 });
+
+test('a merge outside the page marks the page merged after a plain reply', () => {
+  const box = createSandbox();
+  try {
+    const forge = reviewPublisher(box);
+    box.write('artifacts/review/pages.json', JSON.stringify([page]));
+    box.write(`artifacts/${page.file}`, `<script type="application/json" id="page-data">${embeddedJson({})}</script>${sentBlock(null)}`);
+    forge.merged();
+    const result = startRound(forge.tools, { dir: box.path('artifacts'), folder: 'openspec/changes/demo', text: 'Merged it on GitHub' });
+    expect(result).toMatchObject({ mode: 'merged', reason: '' });
+    expect(JSON.parse(box.read('artifacts/review/pages.json'))[0].status).toBe('merged');
+    expect(forge.body).toContain('round 1 (run run) — merged');
+    expect(forge.seen.filter(call => ['workitem.create', 'pr.merge'].includes(call.op))).toEqual([]);
+  } finally {
+    box.dispose();
+  }
+});
