@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
@@ -7,10 +7,12 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
+import type { Cli } from "../src/acpx.js";
 import { defaultLogBase, repoLogDir } from "../src/context.js";
 import { signal } from "../src/reviewer.js";
+import { checkFolderTrust, claudeRecordPath, codexRecordPath } from "../src/trust.js";
 import { compareTrees, snapshotTree } from "../src/worktree.js";
-import { CHANGE, fakeCall, makeContext, makeFixture, PLUGIN_ROOT } from "./helpers.js";
+import { CHANGE, fakeCall, fakeLog, type Fixture, makeContext, makeFixture, PLUGIN_ROOT, session, writeTrust } from "./helpers.js";
 
 type TextResult = { content: Array<{ type: string; text?: string }>; isError?: boolean };
 
@@ -218,4 +220,151 @@ test("snapshot reports unknown for a raw Git path that is not UTF-8", async () =
   const after = await snapshotTree(options);
   assert.equal(after, undefined);
   assert.deepEqual(await compareTrees(before, after, options), { working_tree: "unknown" });
+});
+
+const claudeRecord = (...trusted: string[]) => JSON.stringify({ projects: Object.fromEntries(trusted.map((dir) => [dir, { hasTrustDialogAccepted: true }])) });
+const codexRecord = (...trusted: string[]) => trusted.map((dir) => `[projects.${JSON.stringify(dir)}]\ntrust_level = "trusted"\n`).join("");
+
+/** Replaces the fixture's trust record for one CLI, or removes it with null. */
+function setRecord(fixture: Fixture, cli: Cli, contents: string | null): void {
+  const path = (cli === "claude" ? claudeRecordPath : codexRecordPath)(fixture.env);
+  rmSync(path, { force: true });
+  if (contents !== null) {
+    writeFileSync(path, contents);
+  }
+}
+
+const trustedBy = (fixture: Fixture, cli: Cli, folder: string) => checkFolderTrust(folder, cli, fixture.env).trusted;
+
+test("crosscheck stops before acpx starts in an untrusted folder, and runs in a trusted one, on both CLIs", async () => {
+  const fixture = makeFixture();
+  for (const [client, lead] of [["claude-code", "claude"], ["codex-mcp-client", "codex"]] as const) {
+    writeTrust(fixture, []);
+    const { calls } = session(makeContext(fixture, { client, extraEnv: { FAKE_PROBE_LOG: "1" } }));
+    const runs = () => fakeLog(fixture).filter(({ bin }) => bin === "acpx" || bin === "version").length;
+    const before = runs();
+    const refused = await calls.start("Review.");
+    assert.equal(refused.isError, true);
+    assert.equal(JSON.parse(refused.text).error.code, "folder_not_trusted");
+    assert.match(JSON.parse(refused.text).error.message, new RegExp(lead === "claude" ? "Claude Code" : "Codex"));
+    assert.equal(runs(), before, "acpx runs neither the probe nor a reviewer in an untrusted folder");
+    writeTrust(fixture, [fixture.repo]);
+    assert.equal(JSON.parse((await calls.start("Review.")).text).status, "succeeded");
+  }
+});
+
+test("a trust record that is missing, unreadable, or malformed stops a crosscheck, and so does an unknown lead", async () => {
+  const fixture = makeFixture();
+  const bad: Array<[Cli, string | null]> = [
+    ["claude", null], ["claude", "{ not json"], ["claude", "[]"], ["claude", '{"projects":[]}'],
+    ["codex", null], ["codex", "projects = ["], ["codex", 'projects = "x"'],
+    ["codex", `${codexRecord(fixture.dir)}[projects.${JSON.stringify(fixture.repo)}]\ntrust_level = false\n`],
+  ];
+  for (const [cli, contents] of bad) {
+    writeTrust(fixture);
+    setRecord(fixture, cli, contents);
+    const refused = await session(makeContext(fixture, { client: cli === "claude" ? "claude-code" : "codex-mcp-client" })).calls.start("Review.");
+    assert.equal(JSON.parse(refused.text).error.code, "trust_record_unreadable", `${cli}: ${contents}`);
+  }
+  writeTrust(fixture);
+  const unknown = await session(makeContext(fixture, { client: "something-else" })).calls.start("Review.");
+  assert.equal(JSON.parse(unknown.text).error.code, "trust_record_unreadable");
+  assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
+});
+
+test("the committed server refuses an untrusted folder over stdio", async () => {
+  const fixture = makeFixture();
+  writeTrust(fixture, []);
+  const client = await connect(fixture, "claude-code");
+  try {
+    const result = await client.callTool({ name: "crosscheck", arguments: { prompt: "Review." } });
+    assert.equal(JSON.parse(text(result)).error.code, "folder_not_trusted");
+  } finally {
+    await client.close();
+  }
+});
+
+test("trust follows each CLI's own folder rules", () => {
+  const fixture = makeFixture();
+  const sub = join(fixture.repo, "openspec");
+  const plain = join(fixture.dir, "plain");
+  mkdirSync(plain);
+  const both = (trusted: string[]) => {
+    setRecord(fixture, "claude", claudeRecord(...trusted));
+    setRecord(fixture, "codex", codexRecord(...trusted));
+  };
+  both([fixture.repo]);
+  assert.deepEqual([fixture.repo, sub].map((dir) => trustedBy(fixture, "claude", dir)), [true, true]);
+  assert.deepEqual([fixture.repo, sub].map((dir) => trustedBy(fixture, "codex", dir)), [true, true]);
+  both([fixture.dir]);
+  for (const cli of ["claude", "codex"] as const) {
+    assert.equal(trustedBy(fixture, cli, fixture.repo), false, `${cli}: a parent of the repository does not trust it`);
+  }
+  assert.equal(trustedBy(fixture, "claude", plain), true, "Claude trusts a parent outside a repository");
+  assert.equal(trustedBy(fixture, "codex", plain), false, "Codex checks the folder only outside a repository");
+  both([]);
+  assert.equal(trustedBy(fixture, "claude", fixture.repo), false);
+  setRecord(fixture, "claude", JSON.stringify({ projects: { [fixture.repo]: { hasTrustDialogAccepted: false } } }));
+  assert.equal(trustedBy(fixture, "claude", fixture.repo), false);
+  setRecord(fixture, "codex", `${codexRecord(fixture.repo)}[projects.${JSON.stringify(sub)}]\ntrust_level = "untrusted"\n`);
+  assert.deepEqual([fixture.repo, sub].map((dir) => trustedBy(fixture, "codex", dir)), [true, false]);
+});
+
+test("trust compares real paths, so a symlinked folder or record key still matches", () => {
+  const fixture = makeFixture();
+  const link = join(fixture.dir, "link");
+  symlinkSync(fixture.repo, link);
+  for (const [trusted, folder] of [[link, fixture.repo], [fixture.repo, link], [link, link]]) {
+    setRecord(fixture, "claude", claudeRecord(trusted as string));
+    setRecord(fixture, "codex", codexRecord(trusted as string));
+    assert.deepEqual([trustedBy(fixture, "claude", folder as string), trustedBy(fixture, "codex", folder as string)], [true, true]);
+  }
+});
+
+test("conflicting keys for one folder do not trust it, and a symlinked .git does not hide a repository", () => {
+  const fixture = makeFixture();
+  const link = join(fixture.dir, "link");
+  symlinkSync(fixture.repo, link);
+  for (const keys of [[fixture.repo, link], [link, fixture.repo]]) {
+    const projects = Object.fromEntries(keys.map((key) => [key, { hasTrustDialogAccepted: key === link }]));
+    setRecord(fixture, "claude", JSON.stringify({ projects }));
+    setRecord(fixture, "codex", keys.map((key) => `[projects.${JSON.stringify(key)}]\ntrust_level = "${key === link ? "trusted" : "untrusted"}"\n`).join(""));
+    assert.deepEqual([trustedBy(fixture, "claude", fixture.repo), trustedBy(fixture, "codex", fixture.repo)], [false, false]);
+  }
+  const nested = join(fixture.dir, "outer", "nested");
+  mkdirSync(nested, { recursive: true });
+  symlinkSync(join(fixture.repo, ".git"), join(nested, ".git"));
+  setRecord(fixture, "claude", claudeRecord(join(fixture.dir, "outer")));
+  assert.equal(trustedBy(fixture, "claude", nested), false);
+});
+
+test("a linked worktree is trusted through its main checkout, but a copied .git file is not", () => {
+  const fixture = makeFixture();
+  const worktree = join(fixture.dir, "worktree");
+  fixture.git("worktree", "add", "-q", "-b", "side", worktree);
+  setRecord(fixture, "claude", claudeRecord(fixture.repo));
+  setRecord(fixture, "codex", codexRecord(fixture.repo));
+  assert.deepEqual(["claude", "codex"].map((cli) => trustedBy(fixture, cli as Cli, worktree)), [true, true]);
+  const copy = join(fixture.dir, "copy");
+  mkdirSync(copy);
+  writeFileSync(join(copy, ".git"), readFileSync(join(worktree, ".git")));
+  assert.deepEqual(["claude", "codex"].map((cli) => trustedBy(fixture, cli as Cli, copy)), [false, false]);
+  setRecord(fixture, "claude", claudeRecord(worktree));
+  setRecord(fixture, "codex", codexRecord(worktree));
+  assert.deepEqual(["claude", "codex"].map((cli) => trustedBy(fixture, cli as Cli, fixture.repo)), [false, false]);
+});
+
+test("CLAUDE_CONFIG_DIR and CODEX_HOME move each trust record", () => {
+  const fixture = makeFixture();
+  const claudeDir = join(fixture.dir, "claude-config");
+  const codexDir = join(fixture.dir, "codex-home");
+  mkdirSync(claudeDir);
+  mkdirSync(codexDir);
+  writeFileSync(join(claudeDir, ".claude.json"), claudeRecord(fixture.repo));
+  writeFileSync(join(codexDir, "config.toml"), codexRecord(fixture.repo));
+  setRecord(fixture, "claude", claudeRecord());
+  setRecord(fixture, "codex", codexRecord());
+  const env = { ...fixture.env, CLAUDE_CONFIG_DIR: claudeDir, CODEX_HOME: codexDir };
+  assert.deepEqual([checkFolderTrust(fixture.repo, "claude", env).trusted, checkFolderTrust(fixture.repo, "codex", env).trusted], [true, true]);
+  assert.deepEqual([trustedBy(fixture, "claude", fixture.repo), trustedBy(fixture, "codex", fixture.repo)], [false, false]);
 });
