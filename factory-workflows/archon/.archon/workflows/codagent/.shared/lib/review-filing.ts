@@ -61,16 +61,21 @@ function followUpsLeft(dir: string, pages: PageEntry[], round: number): boolean 
     (sharedSources(dir, page).get(choice.item) ?? [choice.item]).includes('failure:follow-up') && asksNoWork([choice])));
 }
 
+// This page and each earlier one whose unfiled issues the person has not taken on.
+function pendingPages(dir: string, page: PageEntry): PageEntry[] {
+  const pages = readPages(dir).filter(entry => entry.round <= page.round);
+  return pages.filter(entry => entry.round === page.round || !followUpsLeft(dir, pages, entry.round));
+}
+
 // A follow-up that could not be filed is tried again each round, until it is filed or the person takes it on, so its failure stays on the page.
 export function fileFollowUps(tools: Tools, input: RoundInput, page: PageEntry): void {
-  const pages = readPages(input.dir).filter(entry => entry.round <= page.round);
-  const pending = pages.filter(entry => entry.round === page.round || !followUpsLeft(input.dir, pages, entry.round));
-  const problems = pending.flatMap(entry => filePageIssues(tools, input, entry, { options: feedbackOptions, round: page.round + 1 }));
+  const problems = pendingPages(input.dir, page).flatMap(entry => filePageIssues(tools, input, entry, { options: feedbackOptions, round: page.round + 1 }));
   if (problems.length > 0) recordStep(input.dir, 'follow-up', { ...fail(problems.map(issue => issue.problem).join('\n')), remaining: 'File the missing issues by hand.' });
 }
 
+// A merge also tries the factory issues an earlier round could not file, since no later round will.
 export function fileAfterMerge(tools: Tools, input: RoundInput, page: PageEntry): string {
-  const issues = filePageIssues(tools, input, page, { options: factoryOptions, round: page.round });
+  const issues = pendingPages(input.dir, page).flatMap(entry => filePageIssues(tools, input, entry, { options: factoryOptions, round: page.round }));
   if (issues.length === 0) return '';
   const file = 'review/unfiled-issues.md';
   writeText(join(input.dir, file), `${issues.map(issue => `## ${issue.title}\n\n${issue.body}`).join('\n\n')}\n`);

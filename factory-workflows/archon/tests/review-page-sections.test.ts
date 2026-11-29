@@ -117,9 +117,9 @@ test.each([false, true])('INTEG-4 merge sends only filing choices with condition
   expect(wait.sent).toEqual([{ action: 'merge', round: 2, head: data.head, answers: [filing] }]);
 });
 
-test('INTEG-4 answered evidence keeps screenshot links and comments without buttons', () => {
+test.each([true, false])('INTEG-4 answered evidence keeps screenshot links and comments without buttons (key evidence: %s)', key => {
   const shot = { kind: 'screenshot', file: 'shot.png', href: 'shot.png', title: 'Form capture', shows: 'Saved settings', round: 0 };
-  const page = render({ ...data, screenshots: [shot], keyEvidence: [shot] }, {
+  const page = render({ ...data, screenshots: [shot], keyEvidence: key ? [shot] : [] }, {
     action: 'feedback', time: '2026-11-28T12:00:00Z', screenshotComments: [{ file: shot.file, round: 0, comment: 'Saved values look right.' }],
   });
   const main = page('main');

@@ -169,3 +169,21 @@ test('INTEG-3 the recap removes decision and dispute codes and includes a passin
     { note: 'Documented the fix.' }, { note: 'The selected acceptance journeys passed.' },
   ]);
 });
+
+test.each(['', 'still refused'])('INTEG-3 a merge retries a factory issue an earlier round could not file (%s)', refusal => {
+  forge.refuseIssues('temporary failure');
+  start(answer('feedback', 1, [choice]));
+  box.write('artifacts/step-results.json', JSON.stringify({ ...JSON.parse(box.read('artifacts/step-results.json')), ...steps }));
+  publish(2, emptyRanking());
+  forge.refuseIssues(refusal);
+  const result = start(answer('merge', 2, []));
+  expect(result.mode).toBe('merged');
+  expect(issues()).toHaveLength(2);
+  if (refusal) {
+    expect(result.reason).toContain('A wasted round');
+    expect(box.read('artifacts/review/unfiled-issues.md')).toContain('It delayed the result.');
+  } else {
+    expect(result.reason).toBe('');
+    expect(saved().answers[0].issue).toContain('/issues/');
+  }
+});

@@ -341,6 +341,12 @@
       thumb.append(node('span', shot.title, 'thumb-label'), mark);
       const entry = node('li');
       entry.append(thumb);
+      if (stored) {
+        const note = node('p', '', 'shot-note');
+        note.dataset.showText = 'true';
+        markComment(shot, note);
+        entry.append(note);
+      }
       list.append(entry);
     }
     return list;

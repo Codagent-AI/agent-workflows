@@ -34,7 +34,7 @@ export class Element {
   };
   prepend(child: Element) { this.children.unshift(child); }
   get textContent(): string { return this.text + this.children.map(child => child.textContent).join(''); }
-  set textContent(value: string) { this.text = value; }
+  set textContent(value: string) { this.text = value; this.children = []; }
   byTag(tag: string): Element[] { return [...(this.tag === tag ? [this] : []), ...this.children.flatMap(child => child.byTag(tag))]; }
   constructor(readonly tag: string) {}
   append(...children: (Element | string)[]) {

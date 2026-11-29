@@ -375,7 +375,7 @@ The page SHALL show the factory items in a section headed "Factory problems", af
 - **THEN** the page has no "Factory problems" section
 
 ### Requirement: Plain words for how acceptance ended
-The page MUST NOT use the word "converge" or any of its forms. It SHALL say how acceptance ended in plain words.
+Apart from command evidence, which shows commands and output as they are, the page MUST NOT use the word "converge" or any of its forms. It SHALL say how acceptance ended in plain words.
 
 #### Scenario: Acceptance did not end ready
 - **WHEN** acceptance ran 3 rounds and the last was not ready
