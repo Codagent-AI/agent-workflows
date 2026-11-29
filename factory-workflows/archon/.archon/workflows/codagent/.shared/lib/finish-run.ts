@@ -11,7 +11,7 @@ import { checklistPath } from './checklist.ts';
 import { evidenceRows } from './evidence.ts';
 import { acceptancePush, checkPush, markReady } from './pull-request.ts';
 import { blank, type CiResult } from './ci.ts';
-import { waitFinalize, finalCi, ciGate, recordFinalize, recordFinalizeCheck, finalizationBlocked, endCiCycle } from './finalize.ts';
+import { waitFinalize, finalCi, ciGate, recordFinalize, recordFinalizeCheck, finalizationBlocked, endCiCycle, postThreadDecisions, postingCheck } from './finalize.ts';
 import { acceptedHead, emptyRanking, stepFailures, humanChecks, inventory, type InventoryInput, itemPrints, printsPath, type Ranking } from './review-inventory.ts';
 import { reviewMedia } from './review-media.ts';
 import { refreshBase } from './review-revisions.ts';
@@ -69,8 +69,20 @@ function latestCi(dir: string, fallback: string): { status: string; ciReport: st
   const latest = readJson<CiResult | null>(join(dir, 'ci/latest.json'), null);
   return latest ? { status: latest.status, ciReport: renderReport(latest) } : { status: fallback, ciReport: '' };
 }
+function ciCycle(input: FinishInputs): number {
+  const previous = Number(input.previous);
+  return Number.isFinite(previous) ? previous + 1 : 1;
+}
+function postDecisionsNode(input: FinishInputs, dir: string) {
+  const result = JSON.parse(input.result);
+  const posted = postThreadDecisions({ tools: defaultTools(), sleep, dir, actions: result.actions });
+  const step = postingCheck(ciCycle(input));
+  if (!posted.ok) recordFinalizeCheck(dir, step, posted);
+  if (posted.skipped) process.stderr.write(`${step} skipped thread decisions:\n${posted.skipped}\n`);
+  return posted;
+}
 function ciNode(input: FinishInputs, dir: string): unknown {
-  const previous = Number(input.previous); const cycle = Number.isFinite(previous) ? previous + 1 : 1;
+  const cycle = ciCycle(input);
   if (input.op === 'end-ci-cycle') return endCiCycle(dir, latestCi(dir, input.status).status, cycle);
   if (input.op === 'ci-cycle-status') {
     const latest = latestCi(dir, input.status);
@@ -235,6 +247,7 @@ function dispatch(input: FinishInputs, dir: string): unknown {
     case 'end-ci-cycle':
     case 'final-ci':
     case 'record-finalize': return ciNode(input, dir);
+    case 'post-thread-decisions': return postDecisionsNode(input, dir);
     case 'mark-ready': return readyNode(input, dir);
     case 'finalize-push':
     case 'push-round': return pushNode(input, dir);
@@ -249,6 +262,7 @@ function recordRoundException(input: FinishInputs, dir: string, failure: CheckRe
 }
 
 function failureOutput(op: string, dir: string) {
+  if (op === 'post-thread-decisions') return { skipped: '' };
   if (op === 'merge-base') return { conflict: false };
   if (op === 'verify-archive-commit') return { archive_state: readText(join(dir, 'archive/state.json')) };
   return {};
@@ -260,6 +274,7 @@ export function finishRun(input: FinishInputs): void {
   catch (error) {
     const failure = fail(String(error));
     recordRoundException(input, dir, failure);
+    if (input.op === 'post-thread-decisions') recordFinalizeCheck(dir, postingCheck(ciCycle(input)), failure);
     if (['wait-finalize-ci', 'final-ci'].includes(input.op)) {
       const result = blank(failure.problems); writeJson(join(dir, 'ci/latest.json'), result);
       recordFinalizeCheck(dir, input.step, failure);

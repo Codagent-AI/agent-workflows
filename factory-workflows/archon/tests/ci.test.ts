@@ -16,8 +16,9 @@ import {
   REPO,
   createSandbox,
   failed,
-  pr,
-  reply,
+  bot,
+  comment,
+  thread,
   ok,
   prView,
   requestOf,
@@ -132,8 +133,8 @@ interface Scenario {
   base?: string;
   units?: unknown[];
   reviews?: unknown[];
-  /** The gh GraphQL answer for comments and threads. */
-  graph?: FakeResponse | string;
+  threads?: ReturnType<typeof thread>[];
+  comments?: ReturnType<typeof comment>[];
   /** Replaces the scenario's own answer to an operation. */
   overrides?: FakeRule[];
 }
@@ -146,20 +147,14 @@ function installForge(scenario: Scenario) {
     rule(['forge', 'pr.merge-state'], ok('pr.merge-state', { mergeable: scenario.mergeable })),
     rule(['forge', 'checks.state'], ok('checks.state', { units: scenario.units ?? [unit('CodeRabbit', 'green', 'success')] })),
     rule(['forge', 'pr.reviews'], ok('pr.reviews', { items: scenario.reviews ?? [] })),
+    rule(['forge', 'pr.threads'], ok('pr.threads', { threads: scenario.threads ?? [] })),
+    rule(['forge', 'workitem.comments'], ok('workitem.comments', { comments: scenario.comments ?? [] })),
   ]);
-}
-
-const EMPTY_GRAPH = JSON.stringify({ data: { repository: { pullRequest: pr({}) } } });
-
-/** Comments and threads are the one read that stays on gh. */
-function installGh(scenario: Scenario): void {
-  const graph = scenario.graph ?? EMPTY_GRAPH;
-  box.fake('gh', [rule(['api', 'graphql'], typeof graph === 'string' ? reply(graph) : graph)]);
 }
 
 function wait(scenario: Scenario, maxMinutes = 1, intervalSeconds = 30) {
   const tools = installForge(scenario);
-  installGh(scenario);
+  box.fake('gh', []);
   let clock = 0;
   const waits: number[] = [];
   const result = waitForCi(
@@ -217,17 +212,9 @@ describe('waitForCi', () => {
       'pr.merge-state': { ref },
       'checks.state': { ref },
       'pr.reviews': { ref },
+      'pr.threads': { ref },
+      'workitem.comments': { subject: { kind: 'pr', ref } },
     });
-  });
-
-  test('reads comments and threads with one gh GraphQL query that asks for the author type', () => {
-    wait({ mergeable: 'clean' });
-    const graphql = box.calls('gh').find(call => call.args[1] === 'graphql');
-    expect(graphql?.args.join(' ')).toContain('__typename');
-    expect(graphql?.args).toContain('owner=owner');
-    expect(graphql?.args).toContain('repo=repo');
-    expect(graphql?.args).toContain('prNumber=7');
-    expect(box.calls('archon').some(call => call.args[1] === 'pr.threads' || call.args[1] === 'workitem.comments')).toBe(false);
   });
 
   test('an unknown mergeable state with no checks is pending', () => {
@@ -253,6 +240,16 @@ describe('waitForCi', () => {
     expect(result.failedLogs).toEqual([{ name: 'build', log: 'error: build broke\n' }]);
     const call = box.calls('archon').find(entry => entry.args[1] === 'checks.logs');
     expect(call && requestOf(call)).toEqual({ repo: REPO, unit: { kind: 'check', id: 'id-build', name: 'build' } });
+  });
+
+  test('logs include the last 100 lines of the first ten failed checks', () => {
+    const units = Array.from({ length: 11 }, (_, n) => unit(`check-${n}`, 'red', 'failure'));
+    const lines = Array.from({ length: 101 }, (_, n) => `line ${n + 1}`);
+    const log = ok('checks.logs', { log: { kind: 'text', text: `${lines.join('\n')}\n` } });
+    const { result } = wait({ mergeable: 'clean', units, overrides: [rule(['forge', 'checks.logs'], log)] });
+    expect(result.failedChecks).toHaveLength(11);
+    expect(result.failedLogs.map(entry => entry.name)).toEqual(units.slice(0, 10).map(entry => entry.unit.name));
+    expect(result.failedLogs[0]?.log).toBe(`${lines.slice(1).join('\n')}\n`);
   });
 
   test('a failed check with no log says why', () => {
@@ -292,7 +289,6 @@ describe('waitForCi', () => {
       ok('checks.state', { units: [unit('build', 'green', 'success')] }),
       ok('checks.state', { units: [unit('build', 'green', 'success'), unit('CodeRabbit', 'pending')] }),
       ok('checks.state', { units: [unit('build', 'green', 'success'), unit('CodeRabbit', 'green', 'success')] }))] });
-    installGh({ mergeable: 'clean' });
     let clock = 0;
     const result = waitForCi(tools, ms => { clock += ms; }, { maxMinutes: 15, intervalSeconds: 30, settleSeconds: 60, now: () => clock });
     expect(result.passedChecks.map(entry => entry.name)).toEqual(['build', 'CodeRabbit']);
@@ -322,28 +318,54 @@ describe('waitForCi', () => {
     expect(result.error).toBe(want);
   });
 
-  test('a human PR comment makes green CI report comments', () => {
-    const graph = JSON.stringify({
-      data: { repository: { pullRequest: pr({ comments: [{ author: user('reviewer'), body: 'Please update this.' }] }) } },
-    });
-    const { result } = wait({ mergeable: 'clean', graph });
+  test('INTEG-1 forge threads and conversation comments are classified and rendered', () => {
+    const reviewer = bot('reviewbot', '42');
+    const finding = comment(reviewer, 'Potential bug');
+    const author = user('pr-author');
+    const marker = comment(author, 'Declined\n<!-- codagent-reply -->');
+    const threads = [
+      thread('user', [comment(author, 'User finding')], { path: 'src/user.ts', line: 7 }),
+      thread('bot', [finding, marker, comment(author, 'Please fix'), comment(bot('reviewbot[bot]', '42'), 'Ack')]),
+      thread('null', [comment({ ...author, type: null }, 'Unknown type')]),
+      thread('missing', [comment({ id: '3', login: 'other' }, 'Missing type')]),
+      thread('old', [finding], { path: 'src/old.ts', outdated: true, line: null }),
+      thread('resolved', [finding], { resolved: true }),
+      thread('marked', [finding, marker]),
+    ];
+    const comments = [comment(author, 'Conversation'), comment(reviewer, 'Bot summary'), marker];
+    const { result } = wait({ mergeable: 'clean', threads, comments });
     expect(result.status).toBe('comments');
-    expect(result.comments?.issueComments).toEqual([{ author: 'reviewer', body: 'Please update this.' }]);
+    expect(result.comments?.unresolvedThreads.map(item => item.id)).toEqual(['user', 'bot', 'null', 'missing', 'old']);
+    expect(result.comments?.deferredThreads.map(item => item.id)).toEqual(['marked']);
+    expect(result.comments?.issueComments).toEqual([{ author: 'pr-author', body: 'Conversation' }]);
+    expect(result.comments?.informationalBotComments).toEqual([{ author: 'reviewbot', body: 'Bot summary' }]);
+    const report = renderReport(result);
+    expect(report).toContain('**pr-author** on `src/user.ts` line 7 (thread `user`): User finding');
+    expect(report).toContain('on `src/old.ts` (outdated) (thread `old`): Potential bug');
+    expect(report).toContain([
+      '(thread `bot`): Potential bug',
+      '  - **pr-author**: Declined',
+      '    <!-- codagent-reply -->',
+      '  - **pr-author**: Please fix',
+      '  - **reviewbot[bot]**: Ack',
+    ].join('\n'));
+    expect(box.calls('gh')).toEqual([]);
   });
 
-  test.each(['reviewThreads', 'comments'])('more than one page of %s is an error, not passed', field => {
-    const page = { reviewThreads: { nodes: [] }, comments: { nodes: [] } } as Record<string, object>;
-    page[field] = { pageInfo: { hasNextPage: true }, nodes: [] };
-    const graph = JSON.stringify({ data: { repository: { pullRequest: { author: user('pr-author'), ...page } } } });
-    const { result } = wait({ mergeable: 'clean', graph });
-    expect(result.status).toBe('error');
-    expect(result.error).toContain('more than 100 review threads or top-level comments');
+  test('INTEG-1 reads more than 100 threads and conversation comments', () => {
+    const feedback = comment(user('pr-author'), 'Please update this.');
+    const threads = Array.from({ length: 101 }, (_, i) => thread(String(i), [feedback]));
+    const comments = Array.from({ length: 101 }, () => feedback);
+    const { result } = wait({ mergeable: 'clean', threads, comments });
+    expect(result.status).toBe('comments');
+    expect(result.comments?.unresolvedThreads).toHaveLength(101);
+    expect(result.comments?.issueComments).toHaveLength(101);
   });
 
-  test('a failed comment fetch is an error', () => {
-    const { result } = wait({ mergeable: 'clean', graph: { status: 1, stderr: 'graphql down\n' } });
+  test.each(['pr.threads', 'workitem.comments'])('INTEG-1 a failed %s read is a CI error', op => {
+    const { result } = wait({ mergeable: 'clean', overrides: [rule(['forge', op], refused('comments unavailable'))] });
     expect(result.status).toBe('error');
-    expect(result.error).toBe('failed to fetch PR comments: graphql down');
+    expect(result.error).toBe(`forge ${op} failed (forge_error): comments unavailable`);
   });
 
   test('head is not moved when local HEAD and the PR head agree', () => {
@@ -432,21 +454,21 @@ describe('renderReport', () => {
   });
 
   test('comments, deferred threads and informational bot comments get their own sections', () => {
-    const unresolved = { file: 'a.ts', line: 4, author: 'bot[bot]', body: 'Unused' };
+    const unresolved = { id: 'open', outdated: false, file: 'a.ts', line: 4, author: 'bot[bot]', body: 'Unused' };
     const text = renderReport({
       ...base(),
       status: 'comments',
       comments: {
         hasComments: true,
         unresolvedThreads: [unresolved],
-        deferredThreads: [{ ...unresolved, line: null, body: 'Later' }],
+        deferredThreads: [{ ...unresolved, id: 'old', outdated: true, line: null, body: 'Later' }],
         issueComments: [{ author: 'reviewer', body: 'Please update this.' }],
         informationalBotComments: [{ author: 'qodo[bot]', body: 'Summary' }],
       },
     });
-    expect(text).toContain('### PR Comments\n- **bot[bot]** on `a.ts` line 4: Unused');
+    expect(text).toContain('### PR Comments\n- **bot[bot]** on `a.ts` line 4 (thread `open`): Unused');
     expect(text).toContain('- **reviewer** (issue comment): Please update this.');
-    expect(text).toContain('### Deferred Threads\n- **bot[bot]** on `a.ts` line ?: Later');
+    expect(text).toContain('### Deferred Threads\n- **bot[bot]** on `a.ts` (outdated) (thread `old`): Later');
     expect(text).toContain('### Informational Bot Comments\n- **qodo[bot]**: Summary');
   });
 

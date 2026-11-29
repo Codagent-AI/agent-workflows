@@ -82,6 +82,7 @@ nodes:
               had_checks: { type: boolean }
               head_moved: { type: boolean }
               report: { type: string }
+              comments_command: { type: string }
             required: [status, had_checks, head_moved, report]
             additionalProperties: false
 
@@ -106,6 +107,7 @@ nodes:
           with:
             ci_status: { from: $wait-ci.output.status, if_skipped: "not run" }
             ci_report: { from: $wait-ci.output.report, if_skipped: "none" }
+            comments_command: { from: $wait-ci.output.comments_command, if_skipped: "" }
             ci_reason: $acceptance-test.output.reason
             evidence_problems: $check-round-evidence.output.problems
           output_format: tester-result

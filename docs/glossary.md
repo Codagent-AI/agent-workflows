@@ -32,7 +32,7 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 - **The fork.** The Codagent-AI fork of Archon: upstream `dev` plus the fork's own changes, some of which the pack needs. [The Archon fork](archon-fork.md) lists them.
 - **Role, alias.** A name such as `@implementor` that a node uses in place of a model. Archon's config binds it to a provider, model and effort. See [Roles and settings](roles-and-settings.md#roles).
 - **Pack settings.** The pack's constants, declared with defaults for an OpenSpec repository. A project overrides them, and a run can override them with `--input`.
-- **Forge.** Archon's plugin for a code host. The pack reaches pull requests through `archon forge`, except for reading comments, which stays on `gh`.
+- **Forge.** Archon's plugin for a code host. The pack reads and updates pull requests and their comments through `archon forge`.
 
 ## Implement
 

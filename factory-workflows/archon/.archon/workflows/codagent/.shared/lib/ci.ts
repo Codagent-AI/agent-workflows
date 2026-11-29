@@ -8,7 +8,7 @@
 import { type PrComments, fetchComments } from './ci-comments.ts';
 import type { Sleep } from './exec.ts';
 import { output } from './exec.ts';
-import { OPS, type PrView, type Repo } from './forge.ts';
+import { OPS, type PrRef, type PrView } from './forge.ts';
 import { type Tools, lookupPr } from './pull-request.ts';
 
 export type CiStatus = 'passed' | 'failed' | 'pending' | 'comments' | 'error';
@@ -46,6 +46,8 @@ export interface CiResult {
   status: CiStatus;
   error: string;
   prUrl: string;
+  prRef?: PrRef;
+  stale?: boolean;
   /** The PR head the checks were read for. */
   headSha: string;
   /** Whether local HEAD or the PR head moved off headSha while CI was read. */
@@ -134,10 +136,8 @@ export const blank = (error: string): CiResult => ({
   elapsedMinutes: 0,
 });
 
-/** The pull request a wait reads. */
 interface Target {
-  repo: Repo;
-  ref: { repo: Repo; number: number };
+  ref: PrRef;
   view: PrView;
 }
 
@@ -161,14 +161,14 @@ const failure = (result: CiResult, error: string): CiResult => ({ ...result, sta
 // Checks register within seconds of a push; none after this long means the branch has no CI.
 const NO_CHECKS_MINUTES = 3;
 
-/** The branch's pull request, or an error result. */
 function findTarget(tools: Tools): Target | CiResult {
   const found = lookupPr(tools);
   if (!found.ok) return blank(found.problem);
   const { view, repo } = found.value;
   if (view === null) return blank('no PR found for the current branch');
-  if (!view.pr.head_revision) return blank('the PR head SHA is missing');
-  return { repo, ref: { repo, number: view.pr.number }, view };
+  const ref = { repo, number: view.pr.number };
+  if (!view.pr.head_revision) return { ...blank('the PR head SHA is missing'), prUrl: view.pr.url, prRef: ref };
+  return { ref, view };
 }
 
 /** The PR's checks, or an error message. A branch with no checks has none. */
@@ -235,12 +235,14 @@ const LOG_LINES = 100;
 /** The last lines of one failed check's log, or why there is none. */
 function failedLog({ tools, target }: Waiter, check: Check): string {
   const read = tools.forge.call<{ log: { kind: string; text?: string; reason?: string } }>(OPS.logs, {
-    repo: target.repo,
+    repo: target.ref.repo,
     unit: check.unit,
   });
   if (!read.ok) return read.problem;
   const { log } = read.value;
-  return log.kind === 'text' ? (log.text ?? '').split('\n').slice(-LOG_LINES).join('\n') : `no log (${log.reason ?? 'unavailable'})`;
+  if (log.kind !== 'text') return `no log (${log.reason ?? 'unavailable'})`;
+  const text = log.text ?? '';
+  return text.split('\n').slice(-(LOG_LINES + Number(text.endsWith('\n')))).join('\n');
 }
 
 /** The files a merge of the PR's head into its base would conflict on. */
@@ -281,16 +283,14 @@ export function waitForCi(tools: Tools, sleep: Sleep, options: WaitOptions): CiR
   const target = findTarget(tools);
   if ('status' in target) return target;
   const { pr } = target.view;
-  const result: CiResult = { ...blank(''), prUrl: pr.url, headSha: pr.head_revision ?? '' };
+  const result: CiResult = { ...blank(''), prUrl: pr.url, prRef: target.ref, headSha: pr.head_revision ?? '' };
   const run: Run = { result };
   const waiter: Waiter = { tools, sleep, options, now, deadline: started + options.maxMinutes * 60_000, noChecksBy: started + NO_CHECKS_MINUTES * 60_000, settleBy: started + (options.settleSeconds ?? 0) * 1000, target };
 
   const problem = pollUntilSettled(waiter, run);
   if (problem !== undefined) return failure(result, problem);
   addFailureDetails(waiter, run);
-  // Stays on gh: the forge's actor record has no account type (bot test needs __typename).
-  const [owner = '', name = ''] = target.repo.path.split('/');
-  const comments = fetchComments(tools.exec, owner, name, target.ref.number);
+  const comments = fetchComments(tools.forge, target.ref);
   if (typeof comments === 'string') return failure(result, comments);
   result.comments = comments;
   result.status = finalStatus(result, comments);

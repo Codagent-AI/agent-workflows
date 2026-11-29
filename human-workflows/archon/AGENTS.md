@@ -10,6 +10,7 @@ human-workflows/archon/
     .claude-plugin/plugin.json
     .codex-plugin/plugin.json     names the skills folder
     skills/implement-change/      runs codagent-implement-change and follows the run
+      empty-config.yaml           uses the install config for each new item run
       wait-run.sh                 waits on one run without model time
 ```
 

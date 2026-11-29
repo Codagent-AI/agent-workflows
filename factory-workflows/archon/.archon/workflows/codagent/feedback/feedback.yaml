@@ -206,6 +206,7 @@ nodes:
         had_checks: { type: boolean }
         head_moved: { type: boolean }
         report: { type: string }
+        comments_command: { type: string }
       required: [status, had_checks, head_moved, report]
       additionalProperties: false
 
@@ -232,6 +233,7 @@ nodes:
     with:
       ci_status: { from: $wait-retest-ci.output.status, if_skipped: not run }
       ci_report: { from: $wait-retest-ci.output.report, if_skipped: none }
+      comments_command: { from: $wait-retest-ci.output.comments_command, if_skipped: "" }
       ci_reason: $retest-journeys.output.reason
       evidence_problems: $check-retest-evidence.output.problems
     output_format: tester-result
