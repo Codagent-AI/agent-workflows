@@ -62,6 +62,8 @@ CI is one job for each sub-project, run when a pull request changes its folder:
 | `archon` | Lint, the script tests, and the dry-run fixtures, on Archon from source at a pinned commit of the fork |
 | `openspec` | Lint, typecheck, the bundle check and the server tests, on Node 26 |
 
+A third job, `changes`, decides which of those two runs. All three are required status checks on `main`.
+
 Agent Validator runs the same checks locally, with cross-agent reviews. Run it before you push. `.validator/config.yml` sets one entry point for each project.
 
 ## How changes are made

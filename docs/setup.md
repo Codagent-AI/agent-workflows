@@ -81,6 +81,10 @@ The folder is read as it is on disk, edits included, and Archon freezes it when 
 
 [Quickstart](quickstart.md#1-clone-the-repository-and-install-the-plugins) has the commands for Claude Code and Codex. Both plugins come from this repository's marketplace.
 
+## What the agents can do
+
+Pack agents run on your machine, in a git worktree of your repository, with no sandbox. A worktree separates files, not commands: they run with your network and environment. Archon runs Claude with permission prompts off (`bypassPermissions`). For Codex it sets the sandbox to `danger-full-access` and the approval policy to `never`. Run the pack only on repositories whose contents you trust the agents with.
+
 ## Permission prompts
 
 Claude Code asks before each call to the define plugin's tools. [Troubleshooting](troubleshooting.md#claude-code-asks-before-every-tool-call) shows how to stop the prompts.

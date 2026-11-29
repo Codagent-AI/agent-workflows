@@ -56,7 +56,6 @@ The groups in use are `Getting Started`, `Guides`, `Configuration`, `Reference`,
 - Prefer tables for compact reference material and ordered lists for procedures.
 - Do not use raw HTML; the docs site Markdown renderer disables embedded HTML.
 - Do not use em dashes.
-- Do not link to the private design documents.
 
 ## Content Expectations
 
