@@ -16,11 +16,17 @@ export function factoryProblems(item: Item, required: RequiredItem[], resting: R
   if (types[0] !== 'Factory' || source.filter(factoryCode).length !== 1 || item.questions?.length || item.journeys?.length) {
     return [`Invalid factory item ${title}: use one factory code, Factory first and no questions or journeys`];
   }
-  return source.filter(code => !factoryCode(code)).flatMap(code => {
+  const represented = new Set<string>();
+  const problems = source.filter(code => !factoryCode(code)).flatMap(code => {
     const row = required.find(expected => expected.item.source.includes(code));
-    const type = row && standInType(row) ? row.item.type : resting[code];
+    const type = row && !standInType(row) ? undefined : row?.item.type ?? resting[code];
+    if (type) represented.add(type);
     return type && types.includes(type) ? [] : [`Invalid factory source ${code} for ${title}`];
   });
+  for (const type of types.slice(1)) {
+    if (!represented.delete(type)) problems.push(`Unrepresented factory type ${type} for ${title}`);
+  }
+  return problems;
 }
 
 interface Shown { round: number; code: string; print: string; sources: string[] }

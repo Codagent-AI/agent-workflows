@@ -64,7 +64,9 @@ test('INTEG-1 enforces inventory minima and requires the test-backed row on the 
   other.notTriedLive[0].tests = '';
   expect(run('check-ranking', other).problems).toContain('Covered feature');
   other.notTriedLive[0] = { ...ranking.notTriedLive[0], source: ['DECIDE-1'] };
-  expect(run('check-ranking', other).problems).toContain('CHECK-1');
+  const invalidSource = run('check-ranking', other).problems;
+  expect(invalidSource).toContain('invalid Not tried live entry Covered feature');
+  expect(invalidSource).toContain('CHECK-1');
   ranking.notTriedLive = [];
   expect(run('check-ranking', ranking).problems).toContain('CHECK-1');
   const coveredItem = inventory(input()).required[0].item;
@@ -83,7 +85,8 @@ test('INTEG-1 factory stand-ins satisfy required sources and invalid factory sha
   const variants: [Item, string][] = [
     [factory('Factory', 'factory:wasted-round', 'DECIDE-1'), 'DECIDE-1'],
     [factory('Factory, Risk', 'factory:wasted-round', 'CHECK-1'), 'CHECK-1'],
-    [factory('Factory, Failure', 'factory:wasted-round', 'failure:finalize'), 'failure:finalize'],
+    [factory('Factory, Failure', 'factory:wasted-round'), 'Unrepresented factory type Failure'],
+    [factory('Factory, Agent decision, Failure', 'factory:wasted-round', 'DECIDE-1'), 'Unrepresented factory type Failure'],
     [factory('Factory, Agent decision', 'DECIDE-1'), 'A wasted round'],
     [factory('Factory, Agent decision', 'factory:one', 'factory:two', 'DECIDE-1'), 'A wasted round'],
     [{ ...ranking.factory[0], questions: [standardQuestion('Factory')] }, 'A wasted round'],
@@ -103,8 +106,11 @@ test('INTEG-1 checks optional questions and fixes missing rows, overlong summari
   const issue = ranking.orange[0];
   issue.questions = [];
   expect(run('check-ranking', ranking).problems).toContain(issue.title);
-  decision.summary = 'A sentence. '.repeat(60);
   decision.questions = [{ prompt: 'Choose', options: [{ id: 'keep', label: 'Keep' }, { id: 'leave', label: 'Leave' }] }];
+  issue.questions = [standardQuestion(issue.type)];
+  expect(run('check-ranking', ranking).problems).toBe(`invalid questions or journeys for ${decision.title}`);
+  issue.questions = [];
+  decision.summary = 'A sentence. '.repeat(60);
   ranking.notTriedLive = [];
   expect(run('check-ranking', ranking).problems).toContain(decision.title);
   expect(run('place-ranking', ranking).ok).toBe(true);
@@ -137,6 +143,9 @@ test('INTEG-1 the late commit exception applies only with review off and no jour
   ranking.orange.push(withCommit.item);
   expect(run('check-ranking', ranking, false).ok).toBe(true);
   expect(run('check-ranking', ranking, true).problems).toContain(withCommit.item.title);
+  expect(run('place-ranking', ranking, false).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(placed.orange.find(item => item.source.includes(sha))).toMatchObject({ source: [sha], questions: [] });
   const decision = ranking.yellow.shift() as Item;
   ranking.orange[2] = { ...withCommit.item, type: 'Late commit, Agent decision',
     source: [sha, ...decision.source], links: [...withCommit.item.links, ...decision.links] };
@@ -154,4 +163,30 @@ test('INTEG-1 fallback splits an overlong first sentence at a word and preserves
   const repaired = [...placed.yellow, ...placed.orange].find(item => item.source.includes('DECIDE-1'));
   expect(repaired?.summary).toBe('word '.repeat(80).trim());
   expect(repaired?.details).toMatch(/^word .*end\n\nPrevious details$/);
+});
+
+test('INTEG-1 a factory stand-in cannot cover a required red finalize failure', () => {
+  box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, finalize: failed }));
+  const ranking = ranked();
+  ranking.notTriedLive = [];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  ranking.red = ranking.red.filter(item => !item.source.includes('failure:finalize'));
+  ranking.factory = [factory('Factory, Failure', 'factory:finalize', 'failure:finalize')];
+  expect(run('check-ranking', ranking).problems).toContain('Invalid factory source failure:finalize');
+});
+
+test('INTEG-1 fallback preserves valid ranker factory stand-ins and Not tried live lines', () => {
+  const ranking = ranked();
+  const standIn = factory('Factory, Agent decision', 'factory:wasted-round', 'DECIDE-1');
+  const list = { feature: 'Whole feature', tests: 'tests/feature.test.ts', source: ['CHECK-1'] };
+  ranking.factory = [standIn];
+  ranking.notTriedLive = [list];
+  ranking.yellow = ranking.yellow.filter(item => !item.source.includes('DECIDE-1'));
+  ranking.red = [];
+  expect(run('check-ranking', ranking).problems).toContain('CHECK-2');
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(placed.factory).toContainEqual(standIn);
+  expect(placed.notTriedLive).toEqual([list]);
+  expect([...placed.red, ...placed.orange, ...placed.yellow].flatMap(item => item.source)).not.toContain('DECIDE-1');
 });

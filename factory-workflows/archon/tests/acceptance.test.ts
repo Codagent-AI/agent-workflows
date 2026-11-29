@@ -92,6 +92,17 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
     expect(checkGate(box.exec, evidence, false)).toMatchObject({ ready: false, fix: true });
     expect(checkGate(box.exec, evidence, true)).toMatchObject({ ready: false, fix: false });
   });
+
+  test('a not-ready acceptance gate reports the rejected tester status', () => {
+    converged();
+    put(ARTIFACTS.roundStatus, 'NOT_READY\n');
+    const result = Bun.spawnSync([process.execPath, scriptPath('acceptance-gate')], {
+      cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: evidence, INPUTS_LAST: 'false' },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ ready: false, fix: true });
+    expect(result.stderr.toString()).toMatch(/Acceptance is not ready:[\s\S]*NOT_READY/);
+  });
 });
 
 describe('finalize (acceptance-gate.sh action finalize)', () => {
@@ -112,7 +123,7 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
     expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     const handoff = read(ARTIFACTS.handoff);
     for (const want of [
-      'did not converge within 3 rounds',
+      "didn't end ready after 3 rounds",
       head,
       "round status is 'NOT_READY'",
       box.path('evidence/acceptance-findings.md'),
@@ -131,7 +142,17 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
       expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
       expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     }
-    expect(read(ARTIFACTS.handoff)).toContain('did not converge within 3 rounds');
+    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
+  });
+
+  test('resuming from a legacy generated handoff preserves the original tester handoff', () => {
+    converged();
+    put(ARTIFACTS.roundStatus, 'NOT_READY\n');
+    put(ARTIFACTS.handoff, '# Acceptance did not converge within 3 rounds\n');
+    put(ARTIFACTS.testerHandoff, 'original tester handoff\n');
+    finalize(box.exec, evidence, '3');
+    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
+    expect(read(ARTIFACTS.testerHandoff)).toBe('original tester handoff\n');
   });
 
   test('reports whether acceptance converged', () => {

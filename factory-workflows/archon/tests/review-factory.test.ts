@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
 import { emptyRanking, inventory, itemPrints, printsPath, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { factoryShown } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
+import { factoryItem, factoryShown } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
 import { publishedItems, readPages } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
 import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
 import { writeJson } from '../.archon/workflows/codagent/.shared/lib/run-files.ts';
@@ -112,4 +112,16 @@ test('INTEG-2 excludes missing, overlong and duplicate acceptance evidence', () 
   for (const bad of ['long.txt', 'missing.txt', 'missing.png', 'shot.png', journey.code]) {
     expect(data.factory[0].details).toContain(bad);
   }
+});
+
+test('INTEG-2 repeated ranker and placement items rest until a new source or diagnostic appears', () => {
+  const standalone = factoryItem('factory:loop', 'Repeated check', 'The run checked twice.', '');
+  const placed = factoryItem('factory:placed', 'Ranking repaired', 'The script placed items.', 'Source missing');
+  const codes = (round: number, items: Item[]) => publish(round, items, []).items
+    .flatMap(item => item.source.filter(source => source.startsWith('factory:')));
+  expect(codes(1, [standalone, placed])).toContain(standalone.source[0]);
+  answer('');
+  expect(codes(2, [standalone, placed])).toEqual([]);
+  const newSource = { ...standalone, type: 'Factory, Agent decision', source: [...standalone.source, 'DECIDE-1'] };
+  expect(codes(3, [newSource, { ...placed, details: 'Tier too low' }])).toEqual(['factory:loop', 'factory:placed']);
 });

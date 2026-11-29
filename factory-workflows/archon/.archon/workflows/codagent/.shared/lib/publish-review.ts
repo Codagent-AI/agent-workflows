@@ -6,10 +6,10 @@ import { type Tools, lookupPr } from './pull-request.ts';
 import { branchCommits, failureTier, restingSources, stepFailures, TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
 import { descriptionLinks, forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
 import { changeSize, journeys, reviewMedia } from './review-media.ts';
-import { description, embeddedJson, type PageEntry, pagesPath, prefix, publishedItems, readPages, sentBlock, updateDescription } from './review-pages.ts';
+import { description, embeddedJson, type PageEntry, pagesPath, prefix, readPages, sentBlock, updateDescription } from './review-pages.ts';
 import { factoryItem, factoryShown, recordFactory, visibleFactory } from './review-factory.ts';
 import { readState } from './review-files.ts';
-import { answersPath, type Choice } from './review-round.ts';
+import { filedIssuesForRound } from './review-filing.ts';
 import { roundReview } from './review.ts';
 import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
 
@@ -55,11 +55,9 @@ function recap(links: LinkContext, round: number, reason: string): ResponseEntry
   if (round === 1) return [];
   const { dir, exec } = links;
   const done = readJson<ResponseEntry[]>(join(dir, `review-response-round-${round - 1}.json`), []).filter(entry => entry.status === 'fixed');
-  const page = readPages(dir).find(entry => entry.round === round - 1);
-  const items = page ? publishedItems(dir, page) : [];
-  const answers = readJson<{ answers?: Choice[] }>(answersPath(dir, round - 1), {}).answers ?? [];
-  const issues = answers.flatMap(choice => choice.issue ? [{ item: choice.item, status: '', note: choice.option === 'file-issue' ? 'Filed a factory issue:' : 'Filed a follow-up issue:',
-    label: items.find(item => item.source.includes(choice.item))?.title || choice.issue, href: choice.issue }] : []);
+  const pages = readPages(dir);
+  const page = pages.find(entry => entry.round === round - 1);
+  const issues = filedIssuesForRound(dir, pages, round);
   const named = done.flatMap(entry => entry.commit ? [entry.commit] : []);
   const commits = page ? branchCommits({ exec, dir, changeFolder: links.folder }, page.head)
     .filter(item => !named.some(sha => item.source[0].startsWith(sha))) : [];
@@ -228,12 +226,23 @@ function saveJourneys(dir: string, round: number, items: Item[]): void {
     chosen.map(item => ({ ...known.find(journey => journey.code === item.code), ...item })));
 }
 
+function recapText(text: string): string {
+  const code = /(?<![\w-])(?:DECIDE|DISPUTE|DP|D)-\d+(?![\w-])/;
+  if (!code.test(text)) return text;
+  return text.replaceAll(new RegExp(code.source, 'g'), '').replace(/\(\s*\)|\[\s*\]|^\s*[:–—]\s*/g, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/ +([.,:;!?])/g, '$1').trim();
+}
+
+function recapEntry(links: LinkContext, entry: ResponseEntry) {
+  const note = recapText(entry.note);
+  if (entry.href) return { note, label: recapText(entry.label ?? '') || entry.href, href: entry.href };
+  if (!entry.commit) return { note };
+  const resolved = resolveTarget(`commit:${entry.commit}`, links);
+  if (!('href' in resolved)) return { note };
+  const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit]) ?? '';
+  return { note, label: recapText(subject) || 'Review fix', href: resolved.href };
+}
+
 function recapLinks(links: LinkContext, options: PublishOptions) {
-  return recap(links, options.round, options.reason ?? '').map(entry => {
-    if (entry.href) return { note: entry.note, label: entry.label, href: entry.href };
-    const resolved = entry.commit ? resolveTarget(`commit:${entry.commit}`, links) : undefined;
-    if (!(resolved && ('href' in resolved))) return { note: entry.note };
-    const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit ?? '']) || 'Review fix';
-    return { note: entry.note, label: subject, href: resolved.href };
-  });
+  return recap(links, options.round, options.reason ?? '').map(entry => recapEntry(links, entry));
 }

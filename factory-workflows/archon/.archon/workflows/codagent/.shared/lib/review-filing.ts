@@ -36,18 +36,18 @@ function issueRequest(folder: string, page: PageEntry, choice: Choice, items: Pa
     return item?.type?.startsWith('Factory') && factoryCode(choice.item) ? factoryIssue(page, choice, item) : undefined;
 }
 
-export function filePageIssues(tools: Tools, input: RoundInput, page: PageEntry, options: Set<string>): RefusedIssue[] {
+export function filePageIssues(tools: Tools, input: RoundInput, page: PageEntry, filing: { options: Set<string>; round: number }): RefusedIssue[] {
   const file = answersPath(input.dir, page.round);
   const saved = readJson<SavedAnswer | null>(file, null);
-  if (!saved?.answers?.some(choice => options.has(choice.option) && !choice.issue)) return [];
+  if (!saved?.answers?.some(choice => filing.options.has(choice.option) && !choice.issue)) return [];
   const items = publishedItems(input.dir, page);
   const problems: RefusedIssue[] = [];
   const answers = saved.answers.map(choice => {
-    if (!options.has(choice.option) || choice.issue) return choice;
+    if (!filing.options.has(choice.option) || choice.issue) return choice;
     const request = issueRequest(input.folder, page, choice, items);
     if (!request) return choice;
     const filed = tools.forge.call<{ workitem: { url: string } }>(OPS.createIssue, request);
-    if (filed.ok) return { ...choice, issue: filed.value.workitem.url };
+    if (filed.ok) return { ...choice, issue: filed.value.workitem.url, issueRound: filing.round };
     problems.push({ title: request.title, body: request.body, problem: `${choice.item}: ${filed.problem}` });
     return choice;
   });
@@ -65,14 +65,27 @@ function followUpsLeft(dir: string, pages: PageEntry[], round: number): boolean 
 export function fileFollowUps(tools: Tools, input: RoundInput, page: PageEntry): void {
   const pages = readPages(input.dir).filter(entry => entry.round <= page.round);
   const pending = pages.filter(entry => entry.round === page.round || !followUpsLeft(input.dir, pages, entry.round));
-  const problems = pending.flatMap(entry => filePageIssues(tools, input, entry, feedbackOptions));
+  const problems = pending.flatMap(entry => filePageIssues(tools, input, entry, { options: feedbackOptions, round: page.round + 1 }));
   if (problems.length > 0) recordStep(input.dir, 'follow-up', { ...fail(problems.map(issue => issue.problem).join('\n')), remaining: 'File the missing issues by hand.' });
 }
 
 export function fileAfterMerge(tools: Tools, input: RoundInput, page: PageEntry): string {
-  const issues = filePageIssues(tools, input, page, factoryOptions);
+  const issues = filePageIssues(tools, input, page, { options: factoryOptions, round: page.round });
   if (issues.length === 0) return '';
   const file = 'review/unfiled-issues.md';
   writeText(join(input.dir, file), `${issues.map(issue => `## ${issue.title}\n\n${issue.body}`).join('\n\n')}\n`);
   return `Could not file ${issues.map(issue => issue.title).join(', ')}. See ${file}.`;
+}
+
+export function filedIssuesForRound(dir: string, pages: PageEntry[], round: number) {
+  return pages.filter(page => page.round < round).flatMap(page => {
+    const saved = readJson<SavedAnswer | null>(answersPath(dir, page.round), null);
+    const choices = saved?.answers?.filter(choice => choice.issue && (choice.issueRound ?? page.round + 1) === round) ?? [];
+    if (choices.length === 0) return [];
+    const items = publishedItems(dir, page);
+    return choices.map(choice => ({
+      item: choice.item, status: '', note: choice.option === 'file-issue' ? 'Filed a factory issue:' : 'Filed a follow-up issue:',
+      label: items.find(item => item.source.includes(choice.item))?.title || choice.issue, href: choice.issue,
+    }));
+  });
 }

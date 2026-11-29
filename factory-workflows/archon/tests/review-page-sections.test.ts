@@ -84,11 +84,14 @@ test('INTEG-4 blocked feedback marks unanswered concerns and sends full feedback
   if (!factory) throw new Error('Missing factory section');
   factory.byTag('input')[0].checked = true;
   factory.byTag('textarea')[0].value = filing.note;
+  const yellowNote = main.byTag('article').find(article => article.id === 'yellow-1')?.byTag('textarea')[0];
+  if (!yellowNote) throw new Error('Missing questionless note');
+  yellowNote.value = note.note;
   send?.onclick?.();
   await readNextTick();
   expect(wait.sent).toHaveLength(1);
   expect(wait.sent[0]).toMatchObject({ action: 'feedback', round: 2, head: data.head,
-    answers: expect.arrayContaining([filing, { ...note, note: '' }]),
+    answers: expect.arrayContaining([filing, note, { ...note, item: 'sha', note: '' }]),
   });
 });
 
@@ -123,4 +126,15 @@ test('INTEG-4 answered evidence keeps screenshot links and comments without butt
   expect(main.byTag('a').some(anchor => anchor.href === shot.href)).toBe(true);
   expect(main.textContent).toContain('Saved values look right.');
   expect(main.byTag('button')).toHaveLength(0);
+});
+
+test('INTEG-4 Not tried live follows key evidence and the full acceptance gallery', () => {
+  const shot = { kind: 'screenshot', file: 'shot.png', href: 'shot.png', title: 'Form capture', shows: 'Saved settings', round: 0 };
+  const command = { kind: 'command', file: 'run.txt', title: 'Command proof', shows: 'Passed check', round: 0, command: 'test', excerpt: 'passed' };
+  const page = render({ ...data, screenshots: [shot], commands: [command], keyEvidence: [shot] });
+  const main = page('main');
+  expect(main.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'not-tried-live', 'concerns', 'factory-problems']);
+  const gallery = main.children[1].children.find(child => child.id === 'acceptance-evidence');
+  expect(gallery?.byTag('img')).toHaveLength(1);
+  expect(gallery?.byTag('pre').map(entry => entry.textContent)).toEqual([command.excerpt]);
 });

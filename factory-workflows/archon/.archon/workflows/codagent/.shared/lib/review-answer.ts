@@ -8,8 +8,10 @@ export interface Choice {
   detail?: string;
   other?: string;
   note?: string;
-  /** The follow-up issue the workflow filed for this choice. */
+  /** The issue the workflow filed for this choice. */
   issue?: string;
+  /** The review round whose page first reports the filed issue. */
+  issueRound?: number;
 }
 
 export interface ReviewAnswer {
