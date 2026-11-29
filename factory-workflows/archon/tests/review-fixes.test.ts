@@ -105,3 +105,40 @@ test.each(['', 'permission denied'])('externally merged PR handles late feedback
     box.dispose();
   }
 });
+
+test.each(['plain', 'structured'])('external merge completes the saved Merge after an unrelated %s reply', reply => {
+  const box = createSandbox();
+  try {
+    const forge = reviewPublisher(box);
+    forge.heads(page.head);
+    forge.refused('refused: approval required');
+    const item = factoryItem(choice.item, 'Missing output', 'A file was not found.', 'output.txt');
+    box.write('artifacts/review/pages.json', JSON.stringify([page]));
+    box.write(`artifacts/${page.file}`, `<script type="application/json" id="page-data">${embeddedJson({ factory: [item] })}</script>${sentBlock(null)}`);
+    box.write('artifacts/step-results.json', JSON.stringify({ archive: { ok: true }, finalize: { ok: true } }));
+    const answers = reply === 'structured' ? [choice] : [];
+    const envelope = { round: page.round, head: page.head };
+    const input = { dir: box.path('artifacts'), folder: 'openspec/changes/demo' };
+    const start = (answerText: string) => startRound(forge.tools, { ...input, text: answerText });
+    const savedAnswer = () => JSON.parse(box.read('artifacts/review-answers-round-1.json'));
+    const savedPage = () => JSON.parse(box.read('artifacts/review/pages.json'))[0];
+    expect(start(JSON.stringify({ ...envelope, action: 'merge', answers })).mode).toBe('stale');
+    expect(savedPage().status).toBe('Merge refused');
+    forge.merged();
+    const text = reply === 'plain' ? 'Merged it by hand' : JSON.stringify({
+      ...envelope, action: 'feedback', answers: [], screenshotComments: [],
+    });
+    expect(start(text)).toMatchObject({ mode: 'merged', reason: '' });
+    expect(savedPage().status).toBe('merged');
+    expect(savedAnswer().action).toBe('merge');
+    expect(forge.body).toContain(' · merged');
+    const issueCalls = () => forge.seen.filter(call => call.op === 'workitem.create');
+    expect(issueCalls()).toHaveLength(answers.length);
+    if (answers.length > 0) expect(savedAnswer().answers[0]).toMatchObject({ ...choice, issue: expect.stringContaining('/issues/') });
+    start(text);
+    expect(issueCalls()).toHaveLength(answers.length);
+    expect(forge.seen.filter(call => call.op === 'pr.merge')).toHaveLength(1);
+  } finally {
+    box.dispose();
+  }
+});

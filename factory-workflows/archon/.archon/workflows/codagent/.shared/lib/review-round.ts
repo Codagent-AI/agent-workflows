@@ -216,11 +216,12 @@ export function startRound(tools: Tools, input: RoundInput) {
 function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {
   const page = pages.at(-1) as PageEntry;
   const { answer, saved } = chosen;
-  const pending = answer ?? saved;
-  if (pending?.action === 'merge' || pending?.answers?.some(choice => choice.option === 'file-issue')) {
-    if (answer) recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
+  const hasFactoryChoices = (reply?: ReviewAnswer | null) => reply?.answers?.some(choice => choice.option === 'file-issue');
+  if (answer && (answer.action === 'merge' || hasFactoryChoices(answer))) {
+    recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
     return merged(tools, input, pages, page);
   }
+  if (saved?.action === 'merge' || (!answer && hasFactoryChoices(saved))) return merged(tools, input, pages, page);
   return finish(input, page, 'merged');
 }
 
