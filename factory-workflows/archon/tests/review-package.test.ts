@@ -14,7 +14,7 @@ import { disputeQuestion, standardQuestion } from '../.archon/workflows/codagent
 import { createSandbox, type Sandbox, rule, ok, failed, prView, reviewPublisher, scriptPath } from './helpers.ts';
 let box: Sandbox; let accepted: string;
 const folder = 'openspec/changes/demo';
-const item = (type = 'Failure', source = 'I-1'): Item => ({ type, title: `Concern for ${source}`, detail: 'specific evidence', links: [{ label: 'Source', target: type === 'Late commit' ? `commit:${source}` : 'file.txt' }], source: [source], questions: [standardQuestion(type)] });
+const item = (type = 'Failure', source = 'I-1'): Item => ({ type, title: `Concern for ${source}`, summary: 'specific evidence', links: [{ label: 'Source', target: type === 'Late commit' ? `commit:${source}` : 'file.txt' }], source: [source], questions: [standardQuestion(type)] });
 const required = (): RequiredItem[] => [{ tier:'red', item:item() },{tier:'orange',item:item('Dispute','DP-01')}];
 beforeEach(() => {
   box=createSandbox();accepted=box.head();
@@ -29,7 +29,7 @@ const inv=()=>inventory({exec:box.exec,dir:box.path('artifacts'),changeFolder:fo
 test('INT-009 accepted head fallback and openspec-only commit exclusion',()=>{
   box.git('add','openspec');box.commit('logs');expect(inv().later_commits).toEqual([]);
   const changed=box.commitFix();expect(inv().later_commits.map(i=>i.source[0])).toEqual([changed]);
-  expect(inv().later_commits[0].detail).toContain('1 file changed');expect(inv().accepted_head).toBe(accepted);
+  expect(inv().later_commits[0].details).toContain('1 file changed');expect(inv().accepted_head).toBe(accepted);
   box.write('artifacts/acceptance-tested-revision.txt',changed);expect(inv().accepted_head).toBe(changed);
   box.write('artifacts/acceptance-round-status.txt',`READY ${accepted}\n`);expect(inv().accepted_head).toBe(accepted);
 });
@@ -43,7 +43,7 @@ test.each(['omit','lower','duplicate','empty','unknown'])('INT-009 rejects %s ra
   if(kind==='omit')ranking.red=[];
   if(kind==='lower'){ranking.yellow=ranking.red;ranking.red=[];}
   if(kind==='duplicate')Object.assign(ranking, { white: [item()] });
-  if(kind==='empty')ranking.red[0].detail='';
+  if(kind==='empty')ranking.red[0].summary='';
   if(kind==='unknown')ranking.red[0].type='Unknown';
   expect(checkRanking(ranking,required()).ok).toBe(false);
 });
@@ -53,22 +53,22 @@ test('INT-009 discretionary PR style disputes retain yellow and merged types are
 });
 test('INT-009 placement fills omissions corrects floors and names uncovered late commits',()=>{
   box.commitFix();const source=inv();const ranking=emptyRanking();Object.assign(ranking, { white: [item()] });
-  const placed=placeRanking(ranking,source.required);expect(checkRanking(placed,source.required).ok).toBe(true);
+  const placed=placeRanking(ranking,source.required);expect(checkRanking(placed,source.required, undefined, true).ok).toBe(true);
   const late = placed.orange.find(i=>i.type==='Late commit');
   if (!late) throw new Error('missing late commit');
-  expect(late.detail).toContain('still needs review'); expect(late.detail).toContain('Tests: none named.');
-  late.detail='Tests: test';expect(checkRanking(placed,source.required).ok).toBe(false);
+  expect(late.summary).toContain('still needs review'); expect(late.details).toContain('Tests: none named.');
+  late.details='Tests: test';expect(checkRanking(placed,source.required, undefined, true).ok).toBe(false);
 });
 test('INT-009 a late commit sized without openspec/ passes, and placement keeps its detail as written',()=>{
   const sha=box.commitFix();const source=inv();
-  const own={...item('Late commit',sha),title:`Commit ${sha.slice(0,7)} after acceptance`,detail:'Size: 7 files changed, 9 insertions(+)\n\nTests: none cover it.'};
+  const own={...item('Late commit',sha),title:`Commit ${sha.slice(0,7)} after acceptance`,summary:'Size: 7 files changed, 9 insertions(+)\n\nTests: none cover it.'};
   const ranking=emptyRanking();ranking.orange=[own];ranking.red=[item('Failure','I-1')];
   const late = source.required.filter(row => row.item.type === 'Late commit');
   expect(checkRanking(ranking, late).ok).toBe(true);
   expect(checkRanking({ ...ranking, orange: [{ ...own, links: ranking.red[0].links }] }, late).problems).toContain('needs a commit link');
   expect(checkRanking({ ...ranking, orange: [{ ...own, links: [] }] }, late).problems).toContain('missing links');
   const placed=placeRanking(ranking,source.required);
-  expect(placed.orange.find(entry=>entry.source.includes(sha))?.detail).toBe(own.detail);
+  expect(placed.orange.find(entry=>entry.source.includes(sha))?.summary).toBe(own.summary);
 });
 test.each(['write','readback'])('INT-009 package %s failure throws',kind=>{
   const tools=box.forgeTools([rule(['forge','pr.view'],ok('pr.view',prView({ head_revision: box.head() }))),rule(['forge','pr.edit-body'],kind==='write'?failed('permission','refused'):ok('pr.edit-body',{}))]);
@@ -77,21 +77,21 @@ test.each(['write','readback'])('INT-009 package %s failure throws',kind=>{
 test('INT-009 wrong source type is rejected and deterministic placement repairs it',()=>{
   const ranking=emptyRanking();ranking.red=[item('Agent decision')];
   expect(checkRanking(ranking,[required()[0]]).problems).toContain('wrong type');
-  expect(checkRanking(placeRanking(ranking,[required()[0]]),[required()[0]]).ok).toBe(true);
+  expect(checkRanking(placeRanking(ranking,[required()[0]]),[required()[0]], undefined, true).ok).toBe(true);
 });
 test('INT-009 grouped late commits retain every size tests and merged symptom after placement',()=>{
   const source=inv();const one=box.commitFix('first change');const two=box.commitFix('second\nchange\nwith more lines');
   const commits=inventory({exec:box.exec,dir:box.path('artifacts'),changeFolder:folder}).required.filter(row=>row.item.type==='Late commit');
-  const ranking=emptyRanking();ranking.yellow=[{...item('Late commit, Agent decision','D-01'),title:'Grouped changes',detail:'Original symptom: integration changed.\nTests: regression.',source:[one,two,'D-01']}];
-  const placed=placeRanking(ranking,[...source.required,...commits]);expect(checkRanking(placed,[...source.required,...commits]).ok).toBe(true);
-  const group=placed.orange.find(entry=>entry.source.includes(one)&&entry.source.includes(two));expect(group?.detail).toContain('Original symptom');expect(group?.detail).toContain('Tests: regression.');
-  for(const expected of commits){expect(group?.detail).toContain(expected.item.title);expect(group?.detail).toContain(expected.item.detail.split('\n')[0]);}
+  const ranking=emptyRanking();ranking.yellow=[{...item('Late commit, Agent decision','D-01'),title:'Grouped changes',summary:'Original symptom: integration changed.\nTests: regression.',source:[one,two,'D-01']}];
+  const placed=placeRanking(ranking,[...source.required,...commits]);expect(checkRanking(placed,[...source.required,...commits], undefined, true).ok).toBe(true);
+  const group=placed.orange.find(entry=>entry.source.includes(one)&&entry.source.includes(two));expect(group?.summary).toContain('Original symptom');expect(group?.summary).toContain('Tests: regression.');
+  for(const expected of commits){expect(group?.details).toContain(expected.item.title);expect(group?.details).toContain(expected.item.details?.split('\n')[0] ?? '');}
 });
 test('INT-009 merge conflict resolution is inventoried and OpenSpec-only merges are excluded',()=>{
   const base=box.head();box.git('checkout','-qb','side');box.commitFix('side');box.git('checkout','feature');box.commitFix('main');
   const merge=box.exec('git',['merge','side','--no-ff','-m','merge']);expect(merge.status).not.toBe(0);
   box.write('file.txt','product conflict resolution');box.git('add','file.txt');const merged=box.commit('merge resolved');
-  const found=inv().later_commits.find(entry=>entry.source.includes(merged));expect(found).toBeDefined();expect(found?.detail).toContain('1 file changed');
+  const found=inv().later_commits.find(entry=>entry.source.includes(merged));expect(found).toBeDefined();expect(found?.details).toContain('1 file changed');
   box.git('checkout','-qb','spec-side');box.write('openspec/specs/new/spec.md','spec');box.git('add','openspec/specs/new/spec.md');box.commit('spec');box.git('checkout','feature');box.git('merge','spec-side','--no-ff','-m','spec merge');
   expect(inv().later_commits.map(entry=>entry.source[0])).not.toContain(box.head());expect(base).toBe(accepted);
 });
@@ -101,8 +101,8 @@ test('INT-009 actual blocked acceptance is linked to its numbered committed deci
   const result=Bun.spawnSync([process.execPath,file],{cwd:box.dir,env:{...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_BLOCKED:'true',INPUTS_FIX:'true',INPUTS_REASON:'choose the fallback'}});
   expect(result.exitCode).toBe(0);expect(commitLogs(box.exec,box.path('artifacts'),'demo').ok).toBe(true);
   const failure=stepFailures(box.path('artifacts')).find(entry=>entry.source.includes('failure:acceptance'));
-  expect(failure?.failLine).toContain('Acceptance did not converge');
-  expect(failure?.detail).not.toContain('choose the fallback');
+  expect(failure?.failLine).toContain("Acceptance didn't end ready");
+  expect(failure?.summary).not.toContain('choose the fallback');
   const context = { base: 'https://github.com/owner/repo', head: box.head(), dir: box.path('artifacts'), folder, exec: box.exec };
   expect(resolveTarget('log:DECIDE-1', context)).toMatchObject({ href: expect.stringContaining('decision-log.md#L1-L3') });
 });
@@ -216,13 +216,13 @@ test.each(['archive', 'finalize'])('INT-010 %s failure hides Merge and wait-off 
   expect(data.red[0].source).toContain(`failure:${step}`);
   expect(data.red[0].questions[0].options[0].id).toBe('fix');
 });
-test('INT-010 later description refusal reports a red item while a first refusal throws', () => {
+test('INT-010 later description refusal reports an orange item while a first refusal throws', () => {
   steps(); const forge = publisher();
   forge.denyDescription();
   expect(() => publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, options)).toThrow('Description edit refused');
   expect(box.exists(pageFile(1))).toBe(false);
   publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, round: 2 });
-  expect(dataBlock(box.read(pageFile(2))).red[0].source).toEqual(['failure:description']);
+  expect(dataBlock(box.read(pageFile(2))).orange[0].source).toEqual(['failure:description']);
 });
 test('INT-010 stale publish returns the current wait and preserves page and index', () => {
   steps(); const forge = publisher();
@@ -441,7 +441,7 @@ test('INT-009 a cited file in passing finalize CI changes an unverified row floo
   box.write(`${folder}/checklist.md`, `| ID | Behavior | Evidence | Status |\n|---|---|---|---|\n| CHECK-1 | feature | tests/example.test.ts | not verified |\n| CHECK-2 | unknown | tests/standalone.test.ts | not verified |\n| CHECK-3 | Python | [smoke](src/test_smoke.py) | not verified |\n| CHECK-4 | Go | cmd/launch_test.go | not verified |\n| CHECK-5 | plan only | ${folder}/test-plan.md | not verified |\n`);
   steps();
   box.write('artifacts/ci/latest.json', JSON.stringify({ status: 'passed', headSha: box.head(), hadChecks: true, passedChecks: [{ name: 'Matrix checks (node 22)' }] }));
-  expect(inv().required.filter(row => row.item.source[0].startsWith('CHECK-')).map(row => row.tier)).toEqual(['yellow', 'red', 'yellow', 'yellow', 'red']);
+  expect(inv().required.filter(row => row.item.source[0].startsWith('CHECK-')).map(row => row.tier)).toEqual(['list', 'red', 'list', 'list', 'red']);
   steps({ finalize: failedStep });
   expect(inv().required.filter(row => row.item.source[0].startsWith('CHECK-')).map(row => row.tier)).toEqual(['red', 'red', 'red', 'red', 'red']);
 });
@@ -462,28 +462,28 @@ test('INT-007 Retest selects journeys from a red Late commit and ignores an unse
 });
 test('ranked step failures keep their details and fallback supplies a plain linked-or-linkless failure', () => {
   steps({ finalize: failedStep, acceptance: { ...failedStep, push: true } }); const forge = publisher();
-  const ranked = { ...item('Failure', 'failure:acceptance'), title: 'Acceptance stopped', links: [], detail: 'Testing stopped before the last case.' };
+  const ranked = { ...item('Failure', 'failure:acceptance'), title: 'Acceptance stopped', links: [], summary: 'Testing stopped before the last case.' };
   const ranking = { ...emptyRanking(), red: [ranked] };
   const failures = inv().required.filter(row => row.item.type === 'Failure' && row.item.failLine);
   expect(checkRanking(ranking, failures).problems).toContain('failure:finalize');
   expect(checkRanking({ ...ranking, red: [ranked, { ...ranked, title: 'Duplicate' }] }, failures).problems).toContain('duplicate failed step');
-  expect(checkRanking({ ...ranking, red: [], orange: [ranked] }, failures).problems).toContain('invalid or duplicate');
+  expect(checkRanking({ ...ranking, red: [], orange: [ranked] }, failures).problems).toContain('failure:finalize');
   expect(checkRanking({ ...ranking, red: [{ ...ranked, source: ['failure:not-failed'] }] }, failures).problems).toContain('invalid or duplicate');
-  const decision = { ...item('Agent decision', 'D-01'), detail: 'The setup requires export permission.' };
+  const decision = { ...item('Agent decision', 'D-01'), summary: 'The setup requires export permission.' };
   const placed = placeRanking({ ...ranking, orange: [{ ...decision, source: ['failure:acceptance', 'D-01'] }] }, failures);
   expect(placed.orange).toEqual([]);
   expect(placed.red.filter(entry => entry.source.includes('failure:acceptance'))).toHaveLength(1);
   expect(placed.red[0].source).toEqual(['failure:acceptance', 'D-01']);
-  expect(placed.red[0].detail).toContain(decision.detail);
-  expect(placeRanking({ ...ranking, red: [], orange: [ranked] }, failures).red[0].detail).toBe(ranked.detail);
+  expect(placed.red[0].details).toContain(decision.summary);
+  expect(placeRanking({ ...ranking, red: [], orange: [ranked] }, failures).orange[0].summary).toBe(ranked.summary);
   publishPackage(forge.tools, { dir: dir(), folder, ranking: placed }, options);
   const data = dataBlock(box.read(pageFile(1)));
   const acceptance = data.red.find((entry: Item) => entry.source.includes('failure:acceptance'));
-  expect(acceptance.detail).toContain(ranked.detail);
+  expect(acceptance.summary).toContain(ranked.summary);
   expect(acceptance.failLine).toContain('because the push failed');
   const finalize = data.red.find((entry: Item) => entry.source.includes('failure:finalize'));
   expect(finalize).toMatchObject({ links: [], failLine: 'Finalize did not pass.', questions: [standardQuestion('Failure')] });
-  expect(finalize.detail).not.toContain(failedStep.problems);
+  expect(finalize.summary).not.toContain(failedStep.problems);
   expect(forge.body).toContain('2 red items');
 });
 test('rules refusal stays in the description after same-round CLI feedback and a new publish', () => {

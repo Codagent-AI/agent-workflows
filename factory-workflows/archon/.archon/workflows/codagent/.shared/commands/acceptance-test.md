@@ -21,7 +21,11 @@ Acceptance is exploratory. You decide what to exercise; nobody hands you a list 
 
 Round index 0 is the change's first acceptance pass. Apply the coverage floor: exercise every user-visible requirement or scenario that the approved specs add or modify at least once, then explore beyond that floor where risk is highest. Seam sizing and the step ceiling bound only the exploration beyond the floor, never the floor itself. Record the floor items and your exploration budget and rationale before testing, list any floor item you could not exercise as a limitation with its reason, and name what else you deliberately did not exercise.
 
-Every later round follows a fix, and a fix is itself a change. Reproduce each prior finding against the fix, then diff the worktree against the SHA in `acceptance-tested-revision.txt`, size that diff the same way, and explore it; the coverage floor does not apply again. If that file is missing or names an unresolvable SHA, report an impediment and explore the change as a whole. Do not re-run your previous pass or derive scope from what you tested before, and treat your prior exploration log as history rather than as coverage. A diff with no tracked product change sizes to zero steps: proceed directly to the end of this step, unless `$ARTIFACTS_DIR/acceptance-retest-reason.txt` exists. That file is the implementor's reason for retesting without a product change, such as a repaired test environment or a result that may have been flaky; recheck what it names.
+In each acceptance round, read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and recheck what it names, regardless of other changes. In a later round, reproduce earlier findings and size exploration from these branch revisions. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. When the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
+
+$INPUTS.scope_reason
+
+$INPUTS.own_changes
 
 Do not fix defects, modify tracked files, commit, push, or change the pull request; the workflow fixes and pushes in separate steps. Append product, scope, or design ambiguity to the assumptions ledger instead of deciding it.
 
@@ -268,16 +272,7 @@ pixel density, such as a device scale factor of 2, so a person can read them whe
 
 ## After a fix
 
-A fix is a change. Apply this same method to it: read `<evidence-directory>/acceptance-tested-revision.txt`,
-diff the current worktree against that SHA, size the result by seams moved, and explore that. The
-coverage floor does not apply again. Do not re-run the previous pass, and do not derive the new scope
-from what was tested before.
-
-If that file is missing, or names a SHA that does not resolve in this repository, report it as an
-impediment and explore the change as a whole rather than guessing a base.
-
-Read the prior exploration log as history, meaning "this area already behaves this way," never as
-coverage, meaning "this area is signed off." An empty diff sizes to zero steps.
+Use the round scope above. Read the prior exploration log as history and reproduce earlier findings. The coverage floor does not apply again.
 
 ## Out of scope
 

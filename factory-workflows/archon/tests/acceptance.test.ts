@@ -92,6 +92,17 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
     expect(checkGate(box.exec, evidence, false)).toMatchObject({ ready: false, fix: true });
     expect(checkGate(box.exec, evidence, true)).toMatchObject({ ready: false, fix: false });
   });
+
+  test('a not-ready acceptance gate reports the rejected tester status', () => {
+    converged();
+    put(ARTIFACTS.roundStatus, 'NOT_READY\n');
+    const result = Bun.spawnSync([process.execPath, scriptPath('acceptance-gate')], {
+      cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: evidence, INPUTS_LAST: 'false' },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ ready: false, fix: true });
+    expect(result.stderr.toString()).toMatch(/Acceptance is not ready:[\s\S]*NOT_READY/);
+  });
 });
 
 describe('finalize (acceptance-gate.sh action finalize)', () => {
@@ -112,7 +123,7 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
     expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     const handoff = read(ARTIFACTS.handoff);
     for (const want of [
-      'did not converge within 3 rounds',
+      "didn't end ready after 3 rounds",
       head,
       "round status is 'NOT_READY'",
       box.path('evidence/acceptance-findings.md'),
@@ -131,7 +142,7 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
       expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
       expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     }
-    expect(read(ARTIFACTS.handoff)).toContain('did not converge within 3 rounds');
+    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
   });
 
   test('reports whether acceptance converged', () => {
@@ -285,7 +296,7 @@ test.each([true, false])('acceptance preserves its final round count after a fai
   put('acceptance-round-number.txt', '2');
   if (push) endAcceptance(evidence, 'push refused', true);
   finalize(box.exec, evidence, '3');
-  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : 'Acceptance did not converge after 3 rounds.';
+  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";
   expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(3);
   expect(stepFailures(evidence)[0].failLine).toBe(line);
   put('acceptance-round-number.txt', '3');
@@ -377,7 +388,7 @@ test.each([false, true])('log sync restores a committed duplicate without a comm
 
 test('a decision grouped with a spec-change dispute needs a shared question', () => {
   const own = disputeQuestion('');
-  const dispute = { type: 'Dispute', title: 'Default export', detail: 'Change the spec.', specChange: true,
+  const dispute = { type: 'Dispute', title: 'Default export', summary: 'Change the spec.', specChange: true,
     links: [{ label: 'Source', target: 'file.txt' }], source: ['DISPUTE-1'], questions: [own] };
   const required = [{ tier: 'red' as const, item: dispute }];
   const item = { ...dispute, source: ['DISPUTE-1', 'DECIDE-1'] };

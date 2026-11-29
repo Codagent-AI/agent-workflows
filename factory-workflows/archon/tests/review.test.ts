@@ -7,7 +7,6 @@ import {
   handedOff, handoff, reopenRequested, renderResult, settled, startCycle, type Defect, type FindingState, type ReviewState,
 } from '../.archon/workflows/codagent/.shared/lib/review.ts';
 import { collectReview, initialChoice, missingAnswers, sizeTotals } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
-import { applyRewrite, flagItems, passingRewrite, readerItems, readerNotes } from '../.archon/workflows/codagent/.shared/lib/review-reader.ts';
 import { markReviewRoundDone, pendingReviewRound, reviewedCommits } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
 import { followUp, settleQuestions } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
 import { createSandbox, outputSchema, packNodes, scriptPath, type Sandbox } from './helpers.ts';
@@ -430,9 +429,9 @@ test('late commits gain a review round option, follow-ups get the workflow wordi
   const ask = (...codes: string[]) => ({ prompt: codes.join(' '), options: codes.map(id => ({ id, label: id })) }); const { orange, yellow } = settleQuestions({ red: [], orange: [{ type: 'Late commit', questions: [ask('keep', 'fix')] }, { type: 'Late commit, Agent decision', questions: [ask('a', 'b', 'c', 'd'), ask('retest', 'leave')] }],
     yellow: [{ type: 'Risk', questions: [ask('accept', 'try')] }, { type: 'Risk', questions: [ask('fix', 'accept')] }] });
   const ids = (items: typeof orange) => items.map(item => item.questions?.map(question => question.options.map(option => option.id).join(' ')));
-  expect([ids(orange), ids(yellow)]).toEqual([[['keep fix review-round'], ['a b c d', 'review-round keep', 'retest leave'], ['fix accept']], [['accept try']]]);
+  expect([ids(orange), ids(yellow)]).toEqual([[['keep fix review-round'], ['a b c d', 'review-round keep', 'retest leave'], ['accept try'], ['fix accept']], []]);
   const off = settleQuestions({ red: [], orange: [{ type: 'Late commit', questions: [ask('review-round', 'keep'), ask('a', 'review-round', 'b')] }], yellow: [{ type: 'Late commit', questions: [ask('accept', 'leave')] }] }, false);
-  expect([ids(off.orange), ids(off.yellow)]).toEqual([[['keep leave', 'a b']], [['accept leave']]]); const later = { prompt: 'Later?', options: [{ id: 'follow-up', label: 'Define a follow-up change', detail: 'Records it' }, { id: 'drop', label: 'Drop it' }] }; expect(settleQuestions({ red: [{ type: 'Dispute', questions: [later] }], orange: [], yellow: [] }).red[0].questions?.[0].options).toEqual([followUp, later.options[1]]);
+  expect([ids(off.orange), ids(off.yellow)]).toEqual([[['a b'], ['accept leave']], []]); const later = { prompt: 'Later?', options: [{ id: 'follow-up', label: 'Define a follow-up change', detail: 'Records it' }, { id: 'drop', label: 'Drop it' }] }; expect(settleQuestions({ red: [{ type: 'Dispute', questions: [later] }], orange: [], yellow: [] }).red[0].questions?.[0].options).toEqual([followUp, later.options[1]]);
 });
 
 test('unanswered red and orange questions count plain blanks and empty Other, with yellow optional', () => {
@@ -465,30 +464,4 @@ test('collects choice values, notes and nonblank screenshot comments with the ac
 test('change size totals combine both languages and all change columns', () => {
   expect(sizeTotals([{ files: 3, added: 5, modified: 3, removed: 2 }, { files: 1, added: 7, modified: 1, removed: 6 }]))
     .toEqual({ files: 4, added: 12, modified: 4, removed: 8 });
-});
-
-test('the reader check renders page items, flags unclear ones and rewrites only their wording', () => {
-  const question = { prompt: 'Keep the floor?', source: 'DISPUTE-1', options: [{ id: 'keep', label: 'Keep', detail: 'As built' }, { id: 'follow-up', label: 'Follow-up', detail: '' }] };
-  const item = { type: 'Dispute', title: 'Checker floor', detail: 'The floor is low.', source: ['DISPUTE-1'], links: [{ label: 'What was disputed', target: 'log:DISPUTE-1' }], questions: [question] };
-  const ranking = { red: [], orange: [item], yellow: [{ ...item, type: 'Agent decision', title: 'Clear item', source: ['DECIDE-2'] }], evidence: '' };
-  const page = readerItems(ranking);
-  expect(page).toContain('## Item 1\n\n### Checker floor');
-  expect(page).toContain('## Item 2\n\n### Clear item');
-  expect(page).toContain('- Keep: As built\n- Follow-up\n\nLinks on GitHub: What was disputed');
-  expect(page).not.toMatch(/DISPUTE-1|log:|Dispute|Agent decision/);
-  const answer = { asks: 'Whether to keep it', options: [{ label: 'Keep', does: 'Keeps it' }, { label: 'Follow-up', does: 'Later' }], if_wrong: 'Bad things' };
-  const flags = flagItems(ranking, { items: [{ number: 1, ...answer, options: [], if_wrong: ' ', unclear: ['floor'] }, { number: 2, ...answer, unclear: [] }, { number: 9, ...answer, unclear: ['x'] }] });
-  expect(flags).toEqual([{ number: 1, title: 'Checker floor', unclear: ['floor'], missing: ['what each option would do', 'what happens if the choice is wrong'] }]);
-  expect([flagItems(ranking, { items: [{ number: 1, ...answer, unclear: [] }] }).map(flag => flag.number), flagItems(ranking, {})]).toEqual([[2], []]);
-  expect(readerNotes(flags)).toBe('Item 1: Checker floor\n- Could not understand: "floor"\n- Could not tell what each option would do\n- Could not tell what happens if the choice is wrong');
-  const wording = { prompt: 'Keep the minimum?', options: [{ id: 'keep', label: 'Keep it', detail: 'Plain' }, { id: 'follow-up', label: 'Later', detail: 'After merge' }] };
-  const next = applyRewrite(ranking, [{ number: 1, title: 'Plain title', detail: 'Plain detail', questions: [wording], links: ['Why it was argued'] }, { number: 2, title: 'Not flagged', detail: 'x', questions: [wording] }], [1]);
-  expect(next.orange[0]).toEqual({ ...item, title: 'Plain title', detail: 'Plain detail', questions: [{ ...wording, options: [wording.options[0], question.options[1]], source: 'DISPUTE-1' }], links: [{ label: 'Why it was argued', target: 'log:DISPUTE-1' }] });
-  expect(applyRewrite(ranking, [{ number: 1, title: 'Plain title', detail: 'Plain detail', questions: [wording], links: ['a', 'b'] }], [1]).orange[0].links).toEqual(item.links);
-  expect(next.yellow[0].title).toBe('Clear item');
-  const reordered = { ...wording, options: [...wording.options].reverse() };
-  expect(applyRewrite(ranking, [{ number: 1, title: 'Plain title', detail: 'Plain detail', questions: [reordered] }], [1]).orange[0]).toEqual(item);
-  const both = [{ number: 1, title: 'Plain title', detail: 'Plain detail', questions: [wording] }, { number: 2, title: 'Breaks the check', detail: 'x', questions: [wording] }];
-  const kept = passingRewrite(ranking, both, [1, 2], candidate => candidate.yellow[0].title !== 'Breaks the check');
-  expect([kept.orange[0].title, kept.yellow[0].title, passingRewrite(ranking, both, [1, 2], () => false)]).toEqual(['Plain title', 'Clear item', ranking]);
 });

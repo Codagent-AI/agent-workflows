@@ -418,7 +418,7 @@ test('the fixed finalize line comes from final check names, without the raw prob
   const failure = stepFailures(box.path('artifacts'))[0];
   expect(failure.failLine).toContain('Verify export');
   expect(failure.failLine).toContain('before merging');
-  expect(failure.detail).not.toContain('/tmp/raw output');
+  expect(failure.summary).not.toContain('/tmp/raw output');
 });
 
 test('late logs sync into the archive in one commit and preserve unrelated staged work', () => {

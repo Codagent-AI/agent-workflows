@@ -1,50 +1,18 @@
+import { answersPath, type ReviewAnswer, type RoundInput, type SavedAnswer } from './review-answer.ts';
+export { answersPath, type Choice, type ReviewAnswer } from './review-answer.ts';
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { retainedChangeFolder } from './archive.ts';
-import { fail } from './check.ts';
+import { fileAfterMerge, fileFollowUps } from './review-filing.ts';
 import { OPS, type PrView } from './forge.ts';
 import type { Tools } from './pull-request.ts';
-import { description, type PageEntry, type PageItem, pagesPath, publishedItems, readPages, sentBlock, sharedSources, updateDescription, viewNumber } from './review-pages.ts';
+import { description, type PageEntry, pagesPath, readPages, sentBlock, updateDescription, viewNumber } from './review-pages.ts';
 import { descriptionLinks, forgeBase } from './review-links.ts';
-import { asksNoWork, followUp } from './review-questions.ts';
-import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
-
-export interface Choice {
-  item: string;
-  question: number;
-  option: string;
-  label?: string;
-  detail?: string;
-  other?: string;
-  note?: string;
-  /** The follow-up issue the workflow filed for this choice. */
-  issue?: string;
-}
-
-export interface ReviewAnswer {
-  action: 'merge' | 'feedback';
-  round: number;
-  head: string;
-  answers?: Choice[];
-  screenshotComments?: { file: string; round: number; comment: string }[];
-  commandComments?: { ref: string; round: number; comment: string }[];
-  note?: string;
-}
-
-interface SavedAnswer extends ReviewAnswer {
-  time: string;
-}
-
-interface RoundInput {
-  dir: string;
-  folder: string;
-  text: string;
-}
+import { readJson, readText, type StepResult, writeJson, writeText } from './run-files.ts';
 
 type Mode = 'first' | 'feedback' | 'refused' | 'stale' | 'merged' | 'closed';
 
 export const outcomesPath = (dir: string) => join(dir, 'review/outcome.json');
-export const answersPath = (dir: string, round: number) => join(dir, `review-answers-round-${round}.json`);
 export const responsePath = (dir: string, round: number) => join(dir, `review-response-round-${round}.json`);
 export const roundFailures = ['merge-base', 'follow-up', 'address-feedback', 'check-response', 'description', 'logs'];
 
@@ -64,20 +32,31 @@ function plainAnswer(text: string, current: { round: number; head: string }): Re
   return { ...current, action: 'feedback', note: text };
 }
 
-export function parseAnswer(text: string, page: PageEntry): ReviewAnswer | undefined {
+function structuredAnswer(page: { round: number; head: string }, answer: Partial<ReviewAnswer>): ReviewAnswer | undefined {
+  if (answer.action === 'merge') {
+    const answers = Array.isArray(answer.answers) ? answer.answers.filter(choice => choice?.option === 'file-issue') : [];
+    return { ...page, action: 'merge', ...(answers.length > 0 ? { answers } : {}) };
+  }
+  if (answer.action === 'feedback' && Array.isArray(answer.answers) && Array.isArray(answer.screenshotComments)) {
+    const commandComments = Array.isArray(answer.commandComments) ? answer.commandComments.filter(Boolean) : undefined;
+    return { ...page, action: 'feedback', answers: answer.answers.filter(Boolean),
+      screenshotComments: answer.screenshotComments.filter(Boolean), ...(commandComments && { commandComments }) };
+  }
+  return undefined;
+}
+
+export function parseAnswer(text: string, page: PageEntry, saved?: SavedAnswer | null): ReviewAnswer | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
   const current = { round: page.round, head: page.head };
   const answer = pageAnswer(trimmed);
-  if (!answer) return plainAnswer(text, current);
-  if (answer.round !== current.round || answer.head !== current.head) return undefined;
-  if (answer.action === 'merge') return { ...current, action: 'merge' };
-  if (answer.action === 'feedback' && Array.isArray(answer.answers) && Array.isArray(answer.screenshotComments)) {
-    const commandComments = Array.isArray(answer.commandComments) ? answer.commandComments.filter(Boolean) : undefined;
-    return { ...current, action: 'feedback', answers: answer.answers.filter(Boolean),
-      screenshotComments: answer.screenshotComments.filter(Boolean), ...(commandComments && { commandComments }) };
+  if (!answer) {
+    const plain = plainAnswer(text, current);
+    const answers = saved?.answers?.filter(choice => choice.option === 'file-issue');
+    return plain && (answers?.length ?? 0) > 0 ? { ...plain, answers } : plain;
   }
-  return undefined;
+  if (answer.round !== current.round || answer.head !== current.head) return undefined;
+  return structuredAnswer(current, answer);
 }
 
 function results(dir: string) {
@@ -142,55 +121,6 @@ function clearRound(dir: string, round: number): void {
   if (!snapshotted) writeJson(marker, { round });
 }
 
-const logFiles: [RegExp, string][] = [[/^(?:DISPUTE|DP)-\d+$/, 'dispute-log.md'], [/^(?:DECIDE|D)-\d+$/, 'decision-log.md']];
-
-// The decision or dispute log entry for a source code, if it has one.
-function logEntry(folder: string, code: string): string {
-  const file = logFiles.find(([pattern]) => pattern.test(code))?.[1];
-  const blocks = file ? readText(join(folder, file)).split(/^(?=## )/m) : [];
-  return blocks.find(block => block.startsWith(`## ${code}:`))?.trim() ?? '';
-}
-
-function followUpIssue(input: RoundInput, page: PageEntry, choice: Choice, item?: PageItem) {
-  const pr = `${page.ref.repo.path}#${page.ref.number}`;
-  const marker = `<!-- codagent follow-up: ${pr} ${choice.item} -->`;
-  const parts = [`Left for later in review round ${page.round} of ${pr}.`, item?.detail, logEntry(retainedChangeFolder(input.folder), choice.item), choice.note];
-  return { repo: page.ref.repo, title: item?.title || choice.item, body: [marker, ...parts.filter(Boolean)].join('\n\n'), marker };
-}
-
-// Each follow-up answer files an issue for its item. The marker lets a resumed round find the issue it filed instead of filing another.
-function filePageFollowUps(tools: Tools, input: RoundInput, page: PageEntry): string[] {
-  const file = answersPath(input.dir, page.round);
-  const saved = readJson<SavedAnswer | null>(file, null);
-  if (!saved?.answers?.some(choice => choice.option === followUp.id && !choice.issue)) return [];
-  const items = publishedItems(input.dir, page);
-  const problems: string[] = [];
-  const answers = saved.answers.map(choice => {
-    if (choice.option !== followUp.id || choice.issue) return choice;
-    const request = followUpIssue(input, page, choice, items.find(item => item.source.includes(choice.item)));
-    const filed = tools.forge.call<{ workitem: { url: string } }>(OPS.createIssue, request);
-    if (filed.ok) return { ...choice, issue: filed.value.workitem.url };
-    problems.push(`${choice.item}: ${filed.problem}`);
-    return choice;
-  });
-  writeJson(file, { ...saved, answers });
-  return problems;
-}
-
-/** Whether a page after this round answered the follow-up failure without asking for work, leaving its missing issues to the person. */
-function followUpsLeft(dir: string, pages: PageEntry[], round: number): boolean {
-  return pages.some(page => page.round > round && (readJson<SavedAnswer | null>(answersPath(dir, page.round), null)?.answers ?? []).some(choice =>
-    (sharedSources(dir, page).get(choice.item) ?? [choice.item]).includes('failure:follow-up') && asksNoWork([choice])));
-}
-
-// A follow-up that could not be filed is tried again each round, until it is filed or the person takes it on, so its failure stays on the page.
-function fileFollowUps(tools: Tools, input: RoundInput, page: PageEntry): void {
-  const pages = readPages(input.dir).filter(entry => entry.round <= page.round);
-  const pending = pages.filter(entry => entry.round === page.round || !followUpsLeft(input.dir, pages, entry.round));
-  const problems = pending.flatMap(entry => filePageFollowUps(tools, input, entry));
-  if (problems.length > 0) recordStep(input.dir, 'follow-up', { ...fail(problems.join('\n')), remaining: 'File the missing follow-up issues by hand.' });
-}
-
 function begin(tools: Tools, input: RoundInput, page: PageEntry): ReturnType<typeof roundOutput> {
   clearRound(input.dir, page.round);
   fileFollowUps(tools, input, page);
@@ -213,7 +143,8 @@ function readPr(tools: Tools, page: PageEntry): PrView {
 function merged(tools: Tools, input: RoundInput, pages: PageEntry[], page: PageEntry) {
   page.status = 'merged';
   writeJson(pagesPath(input.dir), pages);
-  const outcome = finish(input, page, 'merged');
+  const reason = fileAfterMerge(tools, input, page);
+  const outcome = finish(input, page, 'merged', reason);
   try {
     const links = { base: forgeBase(page.ref.repo), head: page.head, dir: input.dir, folder: retainedChangeFolder(input.folder), exec: tools.exec };
     updateDescription(tools, readPr(tools, page), description(descriptionLinks(readText(join(input.dir, 'pr-body.md')), links), pages));
@@ -270,14 +201,24 @@ export function startRound(tools: Tools, input: RoundInput) {
   const pages = readPages(input.dir);
   const page = pages.at(-1);
   if (!page) return roundOutput(input, 1, 'first');
+  const outcome = readJson<{ mode: 'merged' | 'closed'; reason: string } | null>(outcomesPath(input.dir), null);
+  if (outcome) return roundOutput(input, page.round, outcome.mode, outcome.reason);
   const saved = readJson<SavedAnswer | null>(answersPath(input.dir, page.round), null);
   if (resumePending(page, saved)) return begin(tools, input, page);
-  const answer = parseAnswer(input.text, page);
-  if (!answer && (!saved || page.status !== 'current')) return roundOutput(input, page.round, 'stale', page.reason);
+  const answer = parseAnswer(input.text, page, saved);
+  if (!answer && (!(saved && ['current', 'merged'].includes(page.status)))) return roundOutput(input, page.round, 'stale', page.reason);
   const view = readPr(tools, page);
-  if (view.pr.state === 'merged') return saved?.action === 'merge' ? merged(tools, input, pages, page) : finish(input, page, 'merged');
+  if (view.pr.state === 'merged') return finishExistingMerge(tools, input, pages, answer);
   if (view.pr.state === 'closed') return finish(input, page, 'closed', `Pull request #${view.pr.number} was closed.`);
   return applyAnswer(tools, input, pages, { answer, saved });
+}
+
+// A merge made outside the page still marks the page merged and files the saved "File issue" choices.
+function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], answer?: ReviewAnswer) {
+  const page = pages.at(-1) as PageEntry;
+  const filesIssues = answer?.answers?.some(choice => choice.option === 'file-issue');
+  if (answer && (answer.action === 'merge' || filesIssues)) recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
+  return merged(tools, input, pages, page);
 }
 
 function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {

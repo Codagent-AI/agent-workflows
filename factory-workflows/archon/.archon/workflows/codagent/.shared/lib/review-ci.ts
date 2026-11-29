@@ -11,8 +11,9 @@ export function passedFinalizeChecks(exec: Exec, ci: Partial<CiResult>): boolean
   return Boolean(head && ci.headSha === head && ci.status === 'passed' && ci.hadChecks && ci.passedChecks?.length);
 }
 
-export function citesExistingTest(exec: Exec, text: string): boolean {
-  const paths = text.match(/[\w./-]+\.[\w]+/g) ?? [];
+export function citesExistingTest(exec: Exec, evidence = ''): boolean {
+  if (/\b(?:outside CI|not run (?:by|in) CI|excluded from CI)\b/i.test(evidence)) return false;
+  const paths = evidence.match(/[\w./-]+\.[\w]+/g) ?? [];
   return paths.map(path => path.replace(/^\.\//, '')).some(path =>
     isTestPath(path) && output(exec, 'git', ['cat-file', '-t', `HEAD:${path}`]) === 'blob');
 }

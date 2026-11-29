@@ -5,5 +5,5 @@ import { checkGate } from '../lib/acceptance.ts';
 import { runCommand } from '../lib/exec.ts';
 
 const gate = checkGate(runCommand, artifactsDir(), required(process.env.INPUTS_LAST, 'last') === 'true');
-if (gate.reasons) process.stderr.write(`acceptance has not converged:\n${gate.reasons}\n`);
+if (gate.reasons) process.stderr.write(`Acceptance is not ready:\n${gate.reasons}\n`);
 process.stdout.write(`${JSON.stringify(gate)}\n`);

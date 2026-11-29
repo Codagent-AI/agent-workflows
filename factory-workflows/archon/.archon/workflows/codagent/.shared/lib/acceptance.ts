@@ -111,7 +111,7 @@ export function checkProgress(exec: Exec, evidenceDir: string, fix: boolean): Pr
   return { progressed, push: progressed };
 }
 
-export const GENERATED_HEADING = '# Acceptance did not converge within';
+const GENERATED_HEADING = "# Acceptance didn't end ready after";
 
 export interface Finalized {
   /** Whether acceptance converged: the run's verdict. */
@@ -160,7 +160,7 @@ export function finalize(exec: Exec, evidenceDir: string, rounds: string): Final
   const testerHandoff = join(evidenceDir, ARTIFACTS.testerHandoff);
   // A rerun must not move its own earlier handoff over the tester's, so only a handoff
   // without the generated heading is kept as the tester's.
-  if (nonEmptyFile(handoff) && !(readFileSync(handoff, 'utf8').split('\n')[0] ?? '').startsWith(GENERATED_HEADING)) {
+  if (nonEmptyFile(handoff) && !readFileSync(handoff, 'utf8').startsWith(GENERATED_HEADING)) {
     renameSync(handoff, testerHandoff);
   }
   if (!acceptance) recordAcceptanceFailure(evidenceDir, reasons.join('\n'));

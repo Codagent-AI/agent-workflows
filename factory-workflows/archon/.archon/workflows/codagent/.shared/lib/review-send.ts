@@ -44,14 +44,18 @@ export function initialChoice(tier: string, recommended: string, answered: boole
   return tier === 'yellow' ? recommended : '';
 }
 
+interface ExtraChoice { item: string; question: number; option: string; note: string }
+
 export function collectReview(input: {
   action: 'feedback' | 'merge'; round: number; head: string;
   rows: { item: string; question: number; required: boolean; option: string; other: string; note: string; options?: { id: string; label: string; detail?: string }[] }[];
   screenshots: { file: string; round: number }[]; commands?: { file: string; round: number }[]; comments: ReadonlyMap<string, string>;
   note?: string;
+  extra?: ExtraChoice[]; filing?: ExtraChoice[];
 }) {
   const answer = { action: input.action, round: input.round, head: input.head };
-  if (input.action === 'merge') return answer;
+  const filing = input.filing ?? [];
+  if (input.action === 'merge') return filing.length > 0 ? { ...answer, answers: filing } : answer;
   const comments = (entries: { file: string; round: number }[]) =>
     [...new Map(entries.map(entry => [entry.file, entry])).values()].flatMap(({ file, round }) => {
       const comment = input.comments.get(file);
@@ -63,7 +67,7 @@ export function collectReview(input: {
     const chosen = options.find(option => option.id === id);
     return chosen ? { label: chosen.label, detail: chosen.detail ?? '' } : {};
   };
-  return { ...answer, answers: [...input.rows.map(({ required, options, ...choice }) => ({ ...choice, ...wording(options, choice.option) })), ...note],
+  return { ...answer, answers: [...input.rows.map(({ required, options, ...choice }) => ({ ...choice, ...wording(options, choice.option) })), ...input.extra ?? [], ...filing, ...note],
     screenshotComments: comments(input.screenshots),
     commandComments: comments(input.commands ?? []).map(({ file, round, comment }) => ({ ref: file, round, comment })) };
 }

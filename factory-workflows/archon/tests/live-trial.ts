@@ -33,7 +33,9 @@ function output(command: string[]): string {
   const [program = '', ...args] = command;
   const result = spawnSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   if (result.status !== 0) {
-    throw new Error(`${command.join(' ')} failed`);
+    // With --json, archon reports a refused launch on stdout, so keep it in the error.
+    const printed = result.stdout?.trim();
+    throw new Error(`${command.join(' ')} failed${printed ? `:\n${printed}` : ''}`);
   }
   return result.stdout.trim();
 }

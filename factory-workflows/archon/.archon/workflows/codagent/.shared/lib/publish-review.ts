@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { output, sleep as pause } from './exec.ts';
 import { remoteOf } from './forge.ts';
 import { type Tools, lookupPr } from './pull-request.ts';
-import { branchCommits, restingSources, stepFailures, type Item, type Ranking } from './review-inventory.ts';
+import { branchCommits, failureTier, restingSources, stepFailures, TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
 import { descriptionLinks, forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
 import { changeSize, journeys, reviewMedia } from './review-media.ts';
-import { description, embeddedJson, type PageEntry, pagesPath, prefix, publishedItems, readPages, sentBlock, updateDescription } from './review-pages.ts';
-import { standardQuestion } from './review-questions.ts';
+import { description, embeddedJson, type PageEntry, pagesPath, prefix, readPages, sentBlock, updateDescription } from './review-pages.ts';
+import { factoryItem, factoryShown, mediaProblemDetails, recordFactory, visibleFactory } from './review-factory.ts';
 import { readState } from './review-files.ts';
-import { answersPath, type Choice } from './review-round.ts';
+import { filedIssuesForRound } from './review-filing.ts';
 import { roundReview } from './review.ts';
 import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
 
@@ -55,11 +55,9 @@ function recap(links: LinkContext, round: number, reason: string): ResponseEntry
   if (round === 1) return [];
   const { dir, exec } = links;
   const done = readJson<ResponseEntry[]>(join(dir, `review-response-round-${round - 1}.json`), []).filter(entry => entry.status === 'fixed');
-  const page = readPages(dir).find(entry => entry.round === round - 1);
-  const items = page ? publishedItems(dir, page) : [];
-  const answers = readJson<{ answers?: Choice[] }>(answersPath(dir, round - 1), {}).answers ?? [];
-  const issues = answers.flatMap(choice => choice.issue ? [{ item: choice.item, status: '', note: 'Filed a follow-up issue:',
-    label: items.find(item => item.source.includes(choice.item))?.title || choice.issue, href: choice.issue }] : []);
+  const pages = readPages(dir);
+  const page = pages.find(entry => entry.round === round - 1);
+  const issues = filedIssuesForRound(dir, pages, round);
   const named = done.flatMap(entry => entry.commit ? [entry.commit] : []);
   const commits = page ? branchCommits({ exec, dir, changeFolder: links.folder }, page.head)
     .filter(item => !named.some(sha => item.source[0].startsWith(sha))) : [];
@@ -90,25 +88,49 @@ function matchedHead(tools: Tools, head: string, sleep: typeof pause) {
   }
 }
 
-function redConcerns(ranking: Ranking, failures: Item[]): Item[] {
-  const red = ranking.red.map(item => {
-    const lines = failures.filter(failure => item.source.includes(failure.source[0])).map(failure => failure.failLine);
-    return lines.length > 0? { ...item, failLine: lines.join(' ') } : item;
-  });
-  const missing = failures.filter(failure => !red.some(item => item.source.includes(failure.source[0])));
-  return [...missing, ...red];
+function withFailures(ranking: Ranking, failures: Item[]): Ranking {
+  const placed = { ...ranking };
+  const covered = new Set(ranking.factory?.flatMap(item => item.source) ?? []);
+  for (const tier of TIERS) {
+    placed[tier] = ranking[tier].map(item => {
+      const lines = failures.filter(failure => item.source.includes(failure.source[0]));
+      for (const failure of lines) covered.add(failure.source[0]);
+      return lines.length > 0 ? { ...item, failLine: lines.map(failure => failure.failLine).join(' ') } : item;
+    });
+  }
+  for (const failure of failures) {
+    const code = failure.source[0];
+    const minimum = failureTier(code);
+    if (!covered.has(code)) placed[minimum === 'any' ? 'red' : minimum].unshift(failure);
+  }
+  return placed;
+}
+
+function publicationRanking(source: PackageSource, round: number, media: ReturnType<typeof reviewMedia>) {
+  const { dir, ranking } = source;
+  const problems = mediaProblemDetails(dir, media.problems);
+  const factory = (ranking.factory ?? []).filter(item => !item.source.includes('factory:review-media'));
+  if (problems) factory.push(factoryItem('factory:review-media', 'Some acceptance evidence could not be shown',
+    'The run excluded evidence it could not display. That leaves less evidence to review.', problems));
+  const history = factoryShown(dir);
+  const required = readJson<RequiredItem[]>(join(dir, 'review/required.json'), []);
+  const open = new Set(required.flatMap(row => row.item.source));
+  const resting = new Set(history.flatMap(entry => entry.sources.filter(code => !open.has(code))));
+  return withFailures({ ...ranking, notTriedLive: ranking.notTriedLive ?? [], factory: visibleFactory(factory, history, { round, resting }) },
+    openFailures(dir, stepFailures(dir)));
 }
 
 export function publishPackage(tools: Tools, source: PackageSource,
   options: PublishOptions = { round: 1, wait: false, run: '', archonUrl: '' }, sleep = pause) {
-  const { dir, folder, ranking } = source;
+  const { dir, folder } = source;
   if (options.stale) return { ...currentPage(dir, options.reason), succeeded: false };
   const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']) ?? '';
   const { repo, view } = matchedHead(tools, head, sleep);
   const links = { base: forgeBase(repo), head, dir, folder, exec: tools.exec };
   const blocked = blockedSteps(dir);
   const failures = stepFailures(dir);
-  const redCount = redConcerns(ranking, openFailures(dir, failures)).length;
+  const media = reviewMedia(dir);
+  const redCount = publicationRanking(source, options.round, media).red.length;
   const entries = readPages(dir).filter(entry => entry.round < options.round);
   const newPage: PageEntry = { round: options.round, file: `review-page-round-${options.round}.html`, head,
     message: `${prefix(options.round)} Review the page and answer with feedback or merge.`,
@@ -123,13 +145,15 @@ export function publishPackage(tools: Tools, source: PackageSource,
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
   }
-  const rendered = renderPage(source, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title, summary });
+  const published = publicationRanking(source, options.round, media);
+  const rendered = renderPage({ ...source, ranking: published }, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title, summary });
   const html = rendered.html;
   writeText(join(dir, newPage.file), html);
   writeText(join(dir, 'review-page.html'), html);
   writeJson(pagesPath(dir), entries);
   writeText(join(dir, 'review-package.md'), description(summary, entries));
-  writeJson(join(dir, 'review-attention.json'), ranking);
+  writeJson(join(dir, 'review-attention.json'), published);
+  recordFactory(dir, options.round, published.factory);
   return { succeeded: rendered.succeeded, page: newPage.file, message: newPage.message };
 }
 
@@ -166,8 +190,8 @@ function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntr
     const entry = [...screenshots, ...commands].find(candidate => candidate.file === pick.file);
     return entry ? [{ ...entry, ...pick }] : [];
   });
-  const failures = stepFailures(dir, media.problems);
-  const red = redConcerns(ranking, openFailures(dir, failures));
+  const failures = stepFailures(dir);
+  const red = ranking.red;
   const orange = [...ranking.orange].sort((a, b) => Number(b.type.includes('Late commit')) - Number(a.type.includes('Late commit')));
   const yellow = ranking.yellow;
   const visible = (items: Item[]) => items.map(item => ({
@@ -176,7 +200,7 @@ function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntr
       return 'href' in resolved ? [{ label, href: resolved.href }] : [];
     }),
     evidence: commands.find(command => command.file === item.evidence),
-    questions: item.questions?.length ? item.questions : [standardQuestion(item.type)],
+    questions: item.questions ?? [],
   }));
   newPage.state = stateLine(failures, red.length, blockedSteps(dir));
   const remote = remoteOf(exec);
@@ -187,7 +211,8 @@ function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntr
     logs: { decisions: logUrl(links, 'decision'), disputes: logUrl(links, 'dispute') },
     acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), wait: options.wait, merge: options.mergeAllowed,
     summary: options.summary, recap: recapLinks(links, options), size, screenshots, commands, keyEvidence: picks, acceptanceRecaps: acceptanceRecaps(media),
-    red: visible(red), orange: visible(orange), yellow: visible(yellow) });
+    red: visible(red), orange: visible(orange), yellow: visible(yellow),
+    factory: visible(ranking.factory), notTriedLive: ranking.notTriedLive });
   saveJourneys(dir, options.round, [...red, ...orange, ...yellow]);
   return { html, succeeded: failures.length === 0 };
 }
@@ -201,12 +226,23 @@ function saveJourneys(dir: string, round: number, items: Item[]): void {
     chosen.map(item => ({ ...known.find(journey => journey.code === item.code), ...item })));
 }
 
+function recapText(text: string): string {
+  const code = /(?<![\w-])(?:DECIDE|DISPUTE|DP|D)-\d+(?![\w-])/;
+  if (!code.test(text)) return text;
+  return text.replaceAll(new RegExp(code.source, 'g'), '').replace(/\(\s*\)|\[\s*\]|^\s*[:–—]\s*/g, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/ +([.,:;!?])/g, '$1').trim();
+}
+
+function recapEntry(links: LinkContext, entry: ResponseEntry) {
+  const note = recapText(entry.note);
+  if (entry.href) return { note, label: recapText(entry.label ?? '') || entry.href, href: entry.href };
+  if (!entry.commit) return { note };
+  const resolved = resolveTarget(`commit:${entry.commit}`, links);
+  if (!('href' in resolved)) return { note };
+  const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit]) ?? '';
+  return { note, label: recapText(subject) || 'Review fix', href: resolved.href };
+}
+
 function recapLinks(links: LinkContext, options: PublishOptions) {
-  return recap(links, options.round, options.reason ?? '').map(entry => {
-    if (entry.href) return { note: entry.note, label: entry.label, href: entry.href };
-    const resolved = entry.commit ? resolveTarget(`commit:${entry.commit}`, links) : undefined;
-    if (!(resolved && ('href' in resolved))) return { note: entry.note };
-    const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit ?? '']) || 'Review fix';
-    return { note: entry.note, label: subject, href: resolved.href };
-  });
+  return recap(links, options.round, options.reason ?? '').map(entry => recapEntry(links, entry));
 }

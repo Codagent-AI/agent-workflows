@@ -19,7 +19,6 @@ import { bindDisputeQuestions, checkRanking, placeRanking } from './review-packa
 import { settleRepeats } from './review-repeats.ts';
 import { settleQuestions } from './review-questions.ts';
 import { currentPage, publishPackage } from './publish-review.ts';
-import { flagItems, pageItems, passingRewrite, readerItems, readerNotes, type Flag } from './review-reader.ts';
 import { outcomesPath, startRound } from './review-round.ts';
 import { readPages } from './review-pages.ts';
 import { abortMerge, checkResponse, finishMerge, mergeBase, recordRetest } from './review-work.ts';
@@ -102,7 +101,7 @@ export function rankingForPublication(input: InventoryInput, review = true): Ran
   const saved = readJson<Ranking | null>(join(input.dir, 'review-attention.json'), null);
   if (saved) return saved;
   const inv = inventory(input);
-  return settleQuestions(placeRanking(emptyRanking(), inv.required, inv.context), review);
+  return settleQuestions(placeRanking(emptyRanking(), inv.required, { ...inv.context, review }), review);
 }
 function publishNode(input: FinishInputs, dir: string) {
   if (input.mode === 'stale') return { ...currentPage(dir, input.reason), succeeded: false };
@@ -129,48 +128,11 @@ function rankingNode(input: FinishInputs, dir: string): unknown {
   const inv = inventory({ exec: runCommand, dir, changeFolder: input.folder });
   const ranking = JSON.parse(input.result) as Ranking;
   if (input.op === 'place-ranking') {
-    writeJson(join(dir, 'review-attention.json'), settleQuestions(settleRepeats(placeRanking(ranking, inv.required, inv.context), inv.context.answered), input.review)); return pass();
+    writeJson(join(dir, 'review-attention.json'), settleQuestions(settleRepeats(placeRanking(ranking, inv.required, { ...inv.context, review: input.review }), inv.context.answered), input.review)); return pass();
   }
-  const checked = checkRanking(ranking, inv.required, inv.context);
+  const checked = checkRanking(ranking, inv.required, { ...inv.context, review: input.review });
   if (checked.ok) writeJson(join(dir, 'review-attention.json'), settleQuestions(settleRepeats(bindDisputeQuestions(ranking, inv.required), inv.context.answered), input.review));
   return checked;
-}
-// The reader check never fails its node: without a usable result the page publishes the ranking it has.
-const skipped = (step: string, error: unknown) => process.stderr.write(`reader check: ${step} skipped: ${String(error)}\n`);
-function prepareReader(input: FinishInputs, dir: string, ranking: Ranking | null) {
-  const skip = { ready: false, items: '', proposal: '' };
-  if (!ranking || pageItems(ranking).length === 0) return skip;
-  try {
-    const items = join(dir, 'review/reader-items.md');
-    writeText(items, `${readerItems(ranking)}\n`);
-    return { ready: true, items, proposal: join(input.folder, 'proposal.md') };
-  } catch (error) { skipped('prepare-reader', error); return skip; }
-}
-function flagReader(input: FinishInputs, dir: string, ranking: Ranking | null) {
-  try {
-    const reader = JSON.parse(input.result);
-    if (!Array.isArray(reader?.items)) skipped('flag-items', 'the reader returned no items');
-    const flags = ranking ? flagItems(ranking, reader) : [];
-    writeJson(join(dir, 'review/reader-flags.json'), flags);
-    return { flagged: flags.length > 0, notes: readerNotes(flags) };
-  } catch (error) { skipped('flag-items', error); return { flagged: false, notes: '' }; }
-}
-// A rewrite changes wording only, so it is checked as leniently as the ranking it rewrites.
-function applyReaderRewrite(input: FinishInputs, dir: string, ranking: Ranking | null): CheckResult {
-  if (!ranking) return fail('no ranking to rewrite');
-  const flagged = readJson<Flag[]>(join(dir, 'review/reader-flags.json'), []).map(flag => flag.number);
-  const inv = inventory({ exec: runCommand, dir, changeFolder: input.folder });
-  const next = passingRewrite(ranking, JSON.parse(input.result).items, flagged, candidate => checkRanking(candidate, inv.required, inv.context, true).ok);
-  if (next === ranking) return fail('no rewrite passed the ranking check');
-  writeJson(join(dir, 'review/ranking-before-rewrite.json'), ranking);
-  writeJson(join(dir, 'review-attention.json'), next);
-  return pass();
-}
-function readerNode(input: FinishInputs, dir: string): unknown {
-  const ranking = readJson<Ranking | null>(join(dir, 'review-attention.json'), null);
-  if (input.op === 'prepare-reader') return prepareReader(input, dir, ranking);
-  if (input.op === 'flag-items') return flagReader(input, dir, ranking);
-  return applyReaderRewrite(input, dir, ranking);
 }
 function readyNode(input: FinishInputs, dir: string): CheckResult {
   if (input.push) checkPush(acceptancePush(runCommand, 'CI wait repair'), true, input.blocked ? input.reason : '');
@@ -192,7 +154,7 @@ export function pushRecheck(dir: string, strict = false, reason = ''): CheckResu
   const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
   return checkPush(acceptancePush(runCommand, 'checklist recheck'), strict || steps.acceptance?.push === true, reason);
 }
-/** A run that stops after acceptance publishes no package; it succeeds when acceptance converged. */
+/** A run that stops after acceptance publishes no package; it succeeds when acceptance ended ready. */
 export function endedAfterAcceptance(dir: string): { succeeded: boolean } {
   return { succeeded: stepFailures(dir).length === 0 };
 }
@@ -234,9 +196,6 @@ function dispatch(input: FinishInputs, dir: string): unknown {
     case 'push-recheck': return pushRecheck(dir, input.strict, input.blocked ? input.reason : '');
     case 'publish-review-package': return input.finish === false ? endedAfterAcceptance(dir) : publishNode(input, dir);
     case 'prepare-ranking': return prepareRanking(input, dir);
-    case 'prepare-reader':
-    case 'flag-items':
-    case 'apply-rewrite': return readerNode(input, dir);
     case 'commit-logs': return commitLogs(runCommand, dir, input.name);
     case 'sync-logs': return syncLogs(runCommand, dir, input.folder, input.name);
     case 'archive-change':

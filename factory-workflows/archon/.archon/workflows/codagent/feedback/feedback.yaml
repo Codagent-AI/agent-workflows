@@ -184,6 +184,8 @@ nodes:
       acceptance_round: $prepare-retest.output.round
       acceptance_rounds: $prepare-retest.output.round
       journeys: $INPUTS.journeys
+      own_changes: ""
+      scope_reason: ""
     output_format: tester-result
 
   # Runs only if the tester finished the retest. Waits up to 15 minutes for CI on the pushed head,

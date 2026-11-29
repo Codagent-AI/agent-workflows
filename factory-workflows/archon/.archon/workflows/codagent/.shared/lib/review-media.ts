@@ -64,14 +64,15 @@ function readCommand(folder: string, entry: CommandManifest, problems: ManifestP
   }
 }
 
-function distinctCommandEntries(entries: CommandEvidence[], manifest: string, problems: ManifestProblem[]): CommandEvidence[] {
+function distinctEntries<T>(entries: T[], key: (entry: T) => string, manifest: string, problems: ManifestProblem[]): T[] {
   const seen = new Set<string>();
   return entries.filter(entry => {
-    if (seen.has(entry.file)) {
-      problems.push({ path: manifest, detail: `Duplicate command output ${basename(entry.file)}. Use a separate file for each entry.` });
+    const id = key(entry);
+    if (seen.has(id)) {
+      problems.push({ path: manifest, detail: `Duplicate ${id}. Use a separate record for each entry.` });
       return false;
     }
-    seen.add(entry.file);
+    seen.add(id);
     return true;
   });
 }
@@ -83,7 +84,7 @@ export function commands(dir: string, problems: ManifestProblem[] = []): Command
     if (!existsSync(manifest)) return [];
     const entries = manifestEntries<CommandManifest>(manifest, ['title', 'shows', 'revision', 'command', 'excerpt', 'output'], problems)
       .flatMap(entry => readCommand(folder, entry, problems));
-    return distinctCommandEntries(entries, manifest, problems);
+    return distinctEntries(entries, entry => `command output ${basename(entry.file)}`, manifest, problems);
   });
 }
 
@@ -99,7 +100,12 @@ export function screenshots(dir: string, problems: ManifestProblem[] = []): Scre
     const manifest = join(folder, 'manifest.json');
     if (!(existsSync(manifest) || containsScreenshots(folder))) return [];
     const entries = manifestEntries<Omit<Screenshot, 'round'>>(manifest, ['file', 'title', 'shows', 'revision', 'alt'], problems);
-    return entries.filter(entry => basename(entry.file) === entry.file && screenshotExtension.test(entry.file) && existsSync(join(folder, entry.file)))
+    const valid = entries.filter(entry => {
+      if (basename(entry.file) === entry.file && screenshotExtension.test(entry.file) && existsSync(join(folder, entry.file))) return true;
+      problems.push({ path: manifest, detail: `Screenshot ${entry.file} is missing or invalid.` });
+      return false;
+    });
+    return distinctEntries(valid, entry => `screenshot ${entry.file}`, manifest, problems)
       .map(entry => ({ ...entry, file: `acceptance-screenshots/${name}/${entry.file}`, round: Number(name.slice(6)) }));
   });
 }
@@ -109,7 +115,7 @@ export function journeys(dir: string, problems: ManifestProblem[] = []): (Journe
   if (!existsSync(root)) return [];
   return readdirSync(root).filter(file => /^round-\d+\.json$/.test(file)).flatMap(file => {
     const entries = manifestEntries<Journey>(join(root, file), ['code', 'title', 'scenario', 'repeat'], problems);
-    return entries.map(journey => ({ ...journey, artifact: `acceptance-journeys/${file}` }));
+    return distinctEntries(entries, entry => `journey ${entry.code}`, join(root, file), problems).map(journey => ({ ...journey, artifact: `acceptance-journeys/${file}` }));
   });
 }
 

@@ -313,7 +313,20 @@ describe('merged workflow contracts', () => {
     expect(node('finalize-push').node.depends_on).toBeUndefined();
     expect(node('record-finalize').node.depends_on).toContain('finalize-push');
     expect(schema('rank-review')).toEqual(schema('repair-ranking'));
-    expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'evidence', 'keyEvidence'] });
+    expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'factory', 'notTriedLive', 'evidence', 'keyEvidence'] });
+  });
+
+  test('INTEG-6 ranking schema and acceptance round data flow directly to their consumers', () => {
+    const rank = schema('rank-review');
+    expect(rank).toMatchObject({ properties: { red: { items: { required: expect.arrayContaining(['summary', 'details']) } },
+      factory: { type: 'array' }, notTriedLive: { type: 'array' } } });
+    expect(rank).not.toHaveProperty('properties.red.items.properties.detail');
+    expect(rank).toEqual(schema('repair-ranking'));
+    const removed = ['prepare-reader', 'read-review', 'flag-items', 'rewrite-items', 'apply-rewrite'];
+    expect(nodes.map(entry => entry.id).some(id => removed.includes(id))).toBe(false);
+    expect(node('acceptance-test').node.with?.own_changes).toEqual('$reset-round-evidence.output.own_changes');
+    expect(node('retest-journeys').node.with?.own_changes).toEqual('');
+    expect(node('acceptance-fix').node.with?.ci_report).toEqual({ from: '$wait-ci.output.report', if_skipped: 'none' });
   });
 
   test('each handoff reads the evidence problems of the round its tester just ran', () => {

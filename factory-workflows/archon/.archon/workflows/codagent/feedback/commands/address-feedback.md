@@ -21,3 +21,5 @@ Apply a targeted spec edit only when the reviewer selected its spec-edit option.
 For each response entry, add requestedFindings as an array of the IDs of previously logged review findings that the reviewer explicitly asks you to fix. Interpret the chosen option, Other text, notes, and CLI or UI prose together. Resolve references through that item and the decision and dispute logs. Leave the array empty if no fix was requested.
 
 Mark a decision entry that only records the reviewer’s answer with `Settled in review round <n>` using the answered round. Commit your changes and leave the push to the workflow.
+
+The workflow handles filing for a file-issue choice. A filed factory issue and a blank note need no code change or response. Address a filled note as feedback.
