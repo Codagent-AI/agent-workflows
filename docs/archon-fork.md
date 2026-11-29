@@ -24,6 +24,7 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
   - Upstream: nothing matching. The same design issue is related.
 - **Reusable workflow blocks.** `codagent-implement-change` is a short workflow that includes one block per phase, such as the checklist, acceptance and the review package. A block continues the implementor's session that its caller passes it, names a shared output schema instead of copying it, and finds commands and scripts that several blocks share in the pack's `.shared/` folder.
   - Fork pull request: [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15).
+  - Upstream: proposed as three pull requests, one per part, each of which applies to upstream on its own: [Blocks in a workflow pack can share command prompts](https://github.com/coleam00/Archon/pull/6478), [A packaged workflow can name a shared output schema](https://github.com/coleam00/Archon/pull/6479) and [An included block can continue its caller's agent session](https://github.com/coleam00/Archon/pull/6480). None is merged yet.
 
 ## Other changes
 
