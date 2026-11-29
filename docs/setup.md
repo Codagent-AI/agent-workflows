@@ -16,8 +16,8 @@ Each part has its own requirements. You need the first three rows to define a ch
 | Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
 | Finishing a define on a branch | `git` with push access to the remote, and `gh`, signed in. Define pushes the branch, then opens the pull request with `gh`. |
-| The `codagent-archon` plugin | Archon, set up as below, with its `archon-cli` skill. A clone of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
-| The pack (the run itself) | Archon from the fork. `bun`. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. `gh`, signed in: the run reads the pull request's comments with it, and its agents reply to and resolve review threads with it. |
+| The `codagent-archon` plugin | Archon, set up as below, with the default database store and the `archon-cli` skill. A clone of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
+| The pack (the run itself) | Archon from the fork. `bun`. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. |
 | Size count on the review page (optional) | `cloc` on the host that runs the workflow. Without it the page says the count is unavailable. |
 
 You don't need both Claude Code and Codex. The crosscheck runs every configured reviewer that is not on your session's CLI, so a second signed-in CLI gives you a review from another vendor.
@@ -53,7 +53,7 @@ Update the fork by pulling `dev`. Pin the commit you run if you need runs to be 
 
 ## The forge plugin
 
-The pack reads and writes pull requests through Archon's forge plugin for your git host, run as `archon forge`. Before any agent spends, the run checks that the plugin and its credential are there, and refuses to start if they are not.
+The pack reads and writes pull requests through Archon's forge plugin for your git host, run as `archon forge`. Before any agent spends, the run checks the plugin's operations and credential. The plugin needs to read comments and review threads, reply to and resolve threads, and report author types. Use GitHub forge plugin 0.15 or later. Update an installed plugin with `archon plugin update`.
 
 - From a source checkout of Archon, and in Docker, the GitHub forge plugin runs from source with your `gh` login. Nothing to install.
 - With a release binary, install it once:

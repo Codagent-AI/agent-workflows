@@ -4,7 +4,7 @@ import type { Check, CiResult } from './ci.ts';
 
 const checkLine = (check: Check): string => `- **${check.name}** (${check.detail})`;
 const threadLine = (thread: Thread): string =>
-  `- **${thread.author}** on \`${thread.file}\` line ${String(thread.line ?? '?')}: ${thread.body}`;
+  `- **${thread.author}** on \`${thread.file}\` ${thread.outdated ? '(outdated)' : `line ${String(thread.line ?? '?')}`} (thread \`${thread.id}\`): ${thread.body}`;
 const commentLine = (comment: Comment, kind = ''): string => `- **${comment.author}**${kind}: ${comment.body}`;
 
 /** The report as Markdown, for the tester to read. */

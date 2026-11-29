@@ -5,7 +5,7 @@ A Claude Code and Codex plugin for running the Codagent pack's Archon workflows 
 ## Requirements
 
 - Archon, set up as the [Setup page](../../docs/setup.md#set-up-archon) says: `archon setup`, then Archon's own `archon-cli` skill installed with `archon skill add`. This plugin relies on that skill for general Archon use and does not repeat it.
-- What the pack needs to run, listed in [Setup](../../docs/setup.md#requirements): Archon from the fork, `bun`, the providers your role bindings name, signed in, `git` with push access to the target repository, `gh` signed in, the forge plugin for your git host, and the `openspec` CLI.
+- What the pack needs to run, listed in [Setup](../../docs/setup.md#requirements): Archon from the fork with its database store, `bun`, the providers your role bindings name, signed in, `git` with push access to the target repository, the forge plugin for your git host, and the `openspec` CLI.
 - A clone of this repository, which holds the pack the run reads.
 - `jq` on `PATH`.
 

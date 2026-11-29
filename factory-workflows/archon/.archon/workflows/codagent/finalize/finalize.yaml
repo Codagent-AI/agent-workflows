@@ -277,10 +277,33 @@ nodes:
             op: finalize-push
           output_format: check
 
+        # Posts the fixer's decisions only after a successful push.
+        - id: post-thread-decisions
+          depends_on: [fix-pr, push-ci-fix, recheck-push-ci-fix]
+          trigger_rule: none_failed_min_one_success
+          when: >-
+            $fix-pr.output.blocked == 'false' && $push-ci-fix.output.ok == 'true' ||
+            $fix-pr.output.blocked == 'false' && $recheck-push-ci-fix.output.ok == 'true'
+          script: finish
+          runtime: bun
+          timeout: 1200000
+          with:
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            result: $fix-pr.output
+            op: post-thread-decisions
+          output_format:
+            type: object
+            properties:
+              ok: { type: boolean }
+              problems: { type: string }
+              skipped: { type: string }
+            required: [ok, problems, skipped]
+            additionalProperties: false
+
         # Ends the cycle and tells the loop whether to stop: it stops when CI is done or a repair
         # was blocked.
         - id: end-ci-cycle
-          depends_on: [ci-cycle-status, fix-pr, push-ci-fix, recheck-push-ci-fix]
+          depends_on: [ci-cycle-status, fix-pr, push-ci-fix, recheck-push-ci-fix, post-thread-decisions]
           trigger_rule: none_failed_min_one_success
           script: finish
           runtime: bun

@@ -250,30 +250,21 @@ export const prView = (record: Record<string, unknown> = {}, extra: Record<strin
 /** The request an archon call carried in its data file. */
 export const requestOf = (call: FakeCall): Record<string, unknown> => JSON.parse(call.files.data) as Record<string, unknown>;
 
-// Pull request comment fixtures in the shape of the GraphQL reply.
-export type Author = { login: string; __typename: 'User' | 'Bot' } | null;
-export const user = (login: string): Author => ({ login, __typename: 'User' });
-export const bot = (login: string): Author => ({ login, __typename: 'Bot' });
+// Comment fixtures in the forge's shape.
+type Author = { id: string; login: string; type?: 'user' | 'bot' | null } | null;
+export const user = (login: string) => ({ id: login, login, type: 'user' as const });
+export const bot = (login: string, id = login) => ({ id, login, type: 'bot' as const });
 
-export interface RawComment {
-  author: Author;
-  body: string;
-  path?: string;
-  line?: number | null;
-  originalLine?: number | null;
-}
-export const inline = (author: Author, body: string, path = 'openspec/foo.md', line = 3): RawComment => ({
-  author,
-  body,
-  path,
-  line,
-  originalLine: null,
+interface RawComment { author: Author; body: string; }
+export const comment = (author: Author, body: string): RawComment => ({ author, body });
+export const thread = (id: string, comments: RawComment[], fields: { resolved?: boolean; outdated?: boolean; path?: string | null; line?: number | null } = {}) => ({
+  id, comments, resolved: false, outdated: false, path: 'openspec/foo.md', line: 3, ...fields,
 });
-export const pr = (options: { threads?: { isResolved: boolean; comments: RawComment[] }[]; comments?: RawComment[] }) => ({
-  author: user('pr-author'),
-  reviewThreads: { nodes: (options.threads ?? []).map(t => ({ isResolved: t.isResolved, comments: { nodes: t.comments } })) },
-  comments: { nodes: options.comments ?? [] },
-});
+
+export const emptyCommentReads = () => [
+  rule(['forge', 'pr.threads'], ok('pr.threads', { threads: [] })),
+  rule(['forge', 'workitem.comments'], ok('workitem.comments', { comments: [] })),
+];
 
 /** Forge answers for publishing review pages: the description it was last given, merges that can be refused, and filed issues. */
 export function reviewPublisher(box: Sandbox) {
