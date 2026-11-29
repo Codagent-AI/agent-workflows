@@ -29,7 +29,7 @@ Paul changes the pack (`factory-workflows/archon`) in one Claude session, from d
 
 1. **Define.** Paul writes the change with the `define-openspec-change` plugin's `define` skill. It lands in `openspec/changes/<name>`.
 2. **Implement.** When Paul says so, run it with the `codagent-archon` plugin's `implement-change` skill, with this checkout as the pack. The pack on main builds the change on its own branch, archives it, and marks its PR ready for review, then waits at a review page. The PR description holds the summary, the run's state and links to the page and logs. The page holds the ranked items.
-3. **Human verification.** Help Paul verify the PR. Walk through the review page's ranked items, the change's decision and dispute logs, and any human-only checks in the change's test plan. Change the implementation branch only when he asks.
+3. **Review.** When the run waits at its review page, give Paul the page's URL. He reviews the run and sends his feedback from the page. Change the implementation branch only when he asks.
 4. **Evals.** Run the reps Paul asks for (default 1) with the `archon-fly-eval` skill, setting `agent_workflows_ref` to the implementation branch. Paul rates reps first, and only then do you report scores.
 5. Paul merges the pack PR.
 

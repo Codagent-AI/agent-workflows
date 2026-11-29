@@ -20,7 +20,6 @@ This page is for people who used Agent Runner's `openspec:change` workflow and t
 | Agent Validator | Stays standalone. The pack has its own code review and relies on the repository's CI. |
 | OpenSpec | Stays: 1.17 or later (tested with 1.17.0 and 2.2.0) |
 | `plan-tasks` and `review-tasks` | Not ported. The change workflow no longer uses them. The implementor plans a checklist of how each behavior is verified instead. |
-| A Rust rewrite of Agent Runner | Dropped, as a recommendation rather than a decision. Archon took over the engine instead. |
 | Agent Factory | Retired. Archon plus the pack is the factory now. |
 
 ## Define
