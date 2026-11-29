@@ -110,9 +110,9 @@ This format structures your thinking — it is not a gate. If you cannot complet
 
 # Review task
 
-Review only the changed code in $INPUTS.files for $INPUTS.place. The range starts at $INPUTS.start and ends at $INPUTS.end. For acceptance's first review, diff the start revision against the working tree, including tracked uncommitted changes; for before-PR and finalize, diff start..end. For feedback, inspect the supplied revisions individually. Use `git show <sha>` for ordinary commits and `git show --remerge-diff <sha>` for merge resolutions. The list includes commits imported from the PR head and excludes imported base commits. An empty list means there are no product revisions to inspect. Exclude `$INPUTS.change_dir/` throughout. Do not repeat the inspection audit against the definition or checklist, and do not review style. Inspect only: change no file, commit, branch or worktree state. Do not run tests or Agent Validator.
+Review only the changed code in $INPUTS.files for $INPUTS.place. The range starts at $INPUTS.start and ends at $INPUTS.end. For before-PR and finalize, diff start..end. For acceptance and feedback, inspect the supplied revisions individually. In acceptance, also inspect the tracked uncommitted files with `git diff HEAD`. Use `git show <sha>` for ordinary commits and `git show --remerge-diff <sha>` for merge resolutions. The list includes commits imported from the PR head and excludes imported base commits. An empty list means there are no product revisions to inspect. Exclude `$INPUTS.change_dir/` throughout. Do not repeat the inspection audit against the definition or checklist, and do not review style. Inspect only: change no file, commit, branch or worktree state. Do not run tests or Agent Validator.
 
-Feedback revisions, empty outside feedback:
+Acceptance and feedback revisions:
 $INPUTS.feedback_revisions
 
 Already handed-off findings (title, file, line):

@@ -1,11 +1,9 @@
 name: codagent-review-package
 description: >-
   Building block of codagent-implement-change. Rank what the reviewer should
-  look at, check the ranking with one repair, and rewrite the items a fresh
-  reader finds unclear.
+  look at and check the ranking with one repair.
 
-# Flow: a reviewer ranks what the person should look at, the ranking is checked with one repair, then
-# a fresh reader reads the items and the ones it finds unclear are rewritten by the ranker.
+# The reviewer ranks what the person should see. The workflow checks the ranking and allows one repair.
 inputs:
   change_name: { required: true }
   change_folder: { required: true, description: The change folder record-archive returns. }
@@ -48,6 +46,7 @@ nodes:
       later_commits: $prepare-ranking.output.later_commits
       answers_file: $INPUTS.answers_file
       review_round: $INPUTS.round
+      review: $INPUTS.review
     output_format: &ranking
       type: object
       properties:
@@ -58,7 +57,8 @@ nodes:
             properties:
               type: { type: string }
               title: { type: string }
-              detail: { type: string }
+              summary: { type: string }
+              details: { type: string }
               source:
                 type: array
                 items: { type: string }
@@ -101,7 +101,7 @@ nodes:
                   additionalProperties: false
               evidence: { type: string }
               repeats: { type: string }
-            required: [type, title, detail, source, questions, journeys, links, evidence, repeats]
+            required: [type, title, summary, details, source, questions, journeys, links, evidence, repeats]
             additionalProperties: false
         orange:
           type: array
@@ -109,6 +109,21 @@ nodes:
         yellow:
           type: array
           items: *ranked-item
+        factory:
+          type: array
+          items: *ranked-item
+        notTriedLive:
+          type: array
+          items:
+            type: object
+            properties:
+              feature: { type: string }
+              tests: { type: string }
+              source:
+                type: array
+                items: { type: string }
+            required: [feature, tests, source]
+            additionalProperties: false
         evidence: { type: string }
         keyEvidence:
           type: array
@@ -120,7 +135,7 @@ nodes:
               shows: { type: string }
             required: [file, title, shows]
             additionalProperties: false
-      required: [red, orange, yellow, evidence, keyEvidence]
+      required: [red, orange, yellow, factory, notTriedLive, evidence, keyEvidence]
       additionalProperties: false
 
   # Checks the ranking against the required items and saves it if it passes.
@@ -186,133 +201,4 @@ nodes:
       step: place-ranking
       review: $INPUTS.review
       op: place-ranking
-    output_format: check
-
-  # Writes the items as plain text for the reader. Skipped when there are no items.
-  - id: prepare-reader
-    depends_on: [check-ranking, recheck-ranking, place-ranking]
-    trigger_rule: none_failed_min_one_success
-    script: finish
-    runtime: bun
-    timeout: 1200000
-    with:
-      op: prepare-reader
-      change_folder: $INPUTS.change_folder
-    output_format:
-      type: object
-      properties:
-        ready: { type: boolean }
-        items: { type: string }
-        proposal: { type: string }
-      required: [ready, items, proposal]
-      additionalProperties: false
-
-  # A fresh reader reads the items and the proposal and says what each item asks and where it is
-  # unclear, without editing the checkout.
-  - id: read-review
-    depends_on: [prepare-reader]
-    trigger_rule: none_failed_min_one_success
-    when: "$prepare-reader.output.ready == 'true'"
-    model: ['@reviewer', medium]
-    context: fresh
-    mutates_checkout: false
-    command: read-review
-    with:
-      items: $prepare-reader.output.items
-      proposal: $prepare-reader.output.proposal
-    output_format:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              number: { type: integer }
-              asks: { type: string }
-              options:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    label: { type: string }
-                    does: { type: string }
-                  required: [label, does]
-                  additionalProperties: false
-              if_wrong: { type: string }
-              unclear:
-                type: array
-                items: { type: string }
-            required: [number, asks, options, if_wrong, unclear]
-            additionalProperties: false
-      required: [items]
-      additionalProperties: false
-
-  # Marks the items the reader found unclear. It never fails: without a usable reader result the
-  # page keeps the ranking it has.
-  - id: flag-items
-    depends_on: [read-review]
-    trigger_rule: none_failed_min_one_success
-    when: "$prepare-reader.output.ready == 'true'"
-    script: finish
-    runtime: bun
-    timeout: 1200000
-    with:
-      op: flag-items
-      change_folder: $INPUTS.change_folder
-      result: $read-review.output
-    output_format:
-      type: object
-      properties:
-        flagged: { type: boolean }
-        notes: { type: string }
-      required: [flagged, notes]
-      additionalProperties: false
-
-  # Runs only when items were flagged. The ranker rewrites their wording using the reader's notes,
-  # without editing the checkout.
-  - id: rewrite-items
-    depends_on: [flag-items]
-    trigger_rule: none_failed_min_one_success
-    when: "$flag-items.output.flagged == 'true'"
-    model: ['@reviewer', medium]
-    context: { resume: rank-review }
-    mutates_checkout: false
-    command: rewrite-items
-    with:
-      items: $prepare-reader.output.items
-      notes: $flag-items.output.notes
-    output_format:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              number: { type: integer }
-              title: { type: string }
-              detail: { type: string }
-              questions: *questions
-              links:
-                type: array
-                items: { type: string }
-            required: [number, title, detail, questions, links]
-            additionalProperties: false
-      required: [items]
-      additionalProperties: false
-
-  # Puts the rewrites into the ranking when they pass the same check, and keeps the old wording
-  # otherwise.
-  - id: apply-rewrite
-    depends_on: [rewrite-items]
-    trigger_rule: none_failed_min_one_success
-    when: "$flag-items.output.flagged == 'true'"
-    script: finish
-    runtime: bun
-    timeout: 1200000
-    with:
-      op: apply-rewrite
-      change_folder: $INPUTS.change_folder
-      result: $rewrite-items.output
     output_format: check

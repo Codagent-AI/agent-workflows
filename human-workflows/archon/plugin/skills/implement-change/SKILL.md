@@ -75,7 +75,7 @@ Check that the host which continues an answered run has bun, the forge and provi
 
 For an existing change or PR, use the Archon CLI skill to list runs in the target repository and inspect the most recent runs of `codagent-implement-change`. Match the run's change input or the PR number and repository in its `pull-request.json` artifact. Verify it has `review-page.html` and give its fixed URL. Use the numbered page links in the PR if helpful to locate the run.
 
-With `stop_after: acceptance`, report whether acceptance converged and the draft PR, and summarize any open findings from the handoff. With `review_wait: false`, report the outcome, PR and review page. On merge or external close, report the final state and the PR URL. Investigate any failed, lost or stalled run as described below.
+With `stop_after: acceptance`, report whether acceptance converged and the draft PR, and summarize any open findings from the handoff. With `review_wait: false`, report the outcome, PR and review page. On merge or external close, report the final state and the PR URL. After a merge, name each factory issue the run could not file and point to its title and body in `review/unfiled-issues.md`. Investigate any failed, lost or stalled run as described below.
 
 ## 5. A failed or stuck run
 

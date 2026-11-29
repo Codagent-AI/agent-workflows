@@ -8,10 +8,8 @@ import { feedbackScope, markReviewRoundDone, refreshBase } from '../.archon/work
 import { numberLog } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
 import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
-import { runInNewContext } from 'node:vm';
 import { collectReview, displayExcerpt, sendReview } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
 import { reviewMedia } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
-import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
 
 test.each(['feedback', 'merge'])('INT-011 sends one %s answer for the current occurrence', async action => {
   const sent: { url: string; init?: RequestInit }[] = [];
@@ -53,70 +51,7 @@ test.each(['round-12', 'no wait', '409', 'file', 'offline', 'offline after GET']
   expect(mock.calls()).toBe(expectedCalls[scenario] ?? 1);
 });
 
-class Element {
-  id = '';
-  className = '';
-  private text = '';
-  value = '';
-  href = '';
-  scrollLeft = 0;
-  scrollTop = 0;
-  clientWidth = 0; style: Record<string, string> = {}; disabled = false;
-  onclick?: () => void;
-  showModal() {}
-  focus() {}
-  scrollIntoView() {}
-  hidden = false;
-  children: Element[] = [];
-  dataset: Record<string, string> = {};
-  listeners = new Map<string, () => void>();
-  classList = {
-    add: (name: string) => { this.className += ` ${name}`; },
-    contains: (name: string) => this.className.split(' ').includes(name),
-    toggle: (name: string, value = !this.classList.contains(name)) => {
-      this.className = [...this.className.split(' ').filter(part => part && part !== name), ...(value ? [name] : [])].join(' ');
-      return value;
-    },
-  };
-  prepend(child: Element) { this.children.unshift(child); }
-  get textContent(): string { return this.text + this.children.map(child => child.textContent).join(''); }
-  set textContent(value: string) { this.text = value; }
-  byTag(tag: string): Element[] { return [...(this.tag === tag ? [this] : []), ...this.children.flatMap(child => child.byTag(tag))]; }
-  constructor(readonly tag: string) {}
-  append(...children: (Element | string)[]) {
-    for (const child of children) {
-      if (child instanceof Element) this.children.push(child);
-      else { const text = new Element('#text'); text.textContent = child; this.children.push(text); }
-    }
-  }
-  appendChild(child: Element) { this.append(child); return child; }
-  replaceChildren(...children: Element[]) { this.children = children; }
-  setAttribute() {}
-  addEventListener(event: string, handler: () => void) { this.listeners.set(event, handler); }
-  querySelector() { return undefined; } querySelectorAll(tag: string) { return this.byTag(tag); }
-  createTHead() { return this.appendChild(new Element('thead')); }
-  createTBody() { return this.appendChild(new Element('tbody')); }
-  insertRow() { return this.appendChild(new Element('tr')); }
-  find(className: string): Element | undefined {
-    return this.className.split(' ').includes(className) ? this
-      : this.children.map(child => child.find(className)).find(Boolean);
-  }
-}
-
-function render(data: unknown, stored: unknown = null) {
-  const selectors = new Map<string, Element>();
-  const querySelector = (key: string) => {
-    if (!selectors.has(key)) selectors.set(key, new Element(key));
-    return selectors.get(key) as Element;
-  };
-  querySelector('#page-data').textContent = JSON.stringify(data);
-  querySelector('#sent-answers').textContent = JSON.stringify(stored);
-  const html = pageHtml(data);
-  const script = html.split('<script>').at(-1)?.split('</script>')[0] ?? '';
-  runInNewContext(script, { URL, location: { href: 'file:///review.html' }, window: { addEventListener() {}, removeEventListener() {} },
-    document: { querySelector, createElement: (tag: string) => new Element(tag), body: querySelector('body') } });
-  return querySelector;
-}
+import { type Element, render } from './review-dom.ts';
 
 test('dynamic review markup lays out concerns, zooms the screenshot viewer and sorts the size table', () => {
   const data = { title: 'Review title', round: 2, run: 'run-1', head: 'head', codes: {},
@@ -124,7 +59,7 @@ test('dynamic review markup lays out concerns, zooms the screenshot viewer and s
     disputes: '', keyEvidence: [], wait: true, orange: [], yellow: [],
     screenshots: [{ href: 'one.png', file: 'one.png', round: 0, title: 'Start', shows: 'Before' }, { href: 'two.png', file: 'two.png', round: 2, title: 'Retest', shows: 'After' }],
     size: [{ language: 'Go', files: 1, added: 2, modified: 3, removed: 4 }, { language: 'TypeScript', files: 2, added: 9, modified: 0, removed: 1 }],
-    red: [{ type: 'Failure', title: 'Item title', source: ['CHECK-1'], detail: 'Details',
+    red: [{ type: 'Failure', title: 'Item title', source: ['CHECK-1'], summary: 'Details',
       questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix' }, { id: 'leave', label: 'Leave' }] }] }] };
   const querySelector = render(data);
   const main = querySelector('main');
@@ -163,7 +98,7 @@ test('placing a dispute grouped with a late commit retains a separate Retest que
   const commit = 'a'.repeat(40);
   const journey = { code: 'JOURNEY-1', title: 'Launch', commit };
   const shared = { prompt: 'Keep this integration?', options: [{ id: 'keep', label: 'Keep' }, { id: 'remove', label: 'Remove' }] };
-  const item = { type: 'Dispute, Late commit', questions: [shared], title: 'Shared issue', detail: 'One cause', links: [{ label: 'Source', target: 'file.txt' }],
+  const item = { type: 'Dispute, Late commit', questions: [shared], title: 'Shared issue', summary: 'One cause', links: [{ label: 'Source', target: 'file.txt' }],
     source: ['DISPUTE-1', commit], journeys: [journey] };
   const expected = { ...item, type: 'Dispute', source: ['DISPUTE-1'], journeys: [],
     specChange: true, questions: [disputeQuestion('')] };
@@ -191,7 +126,7 @@ test('review submission calls a receiver-sensitive fetch for both actions', asyn
 
 test('grouped spec-change disputes keep separate exact questions and answer sources', () => {
   const disputes = ['Change the default.', ''].map((edit, index) => ({
-    tier: 'red' as const, item: { type: 'Dispute', title: `Dispute ${index + 1}`, detail: 'A spec change',
+    tier: 'red' as const, item: { type: 'Dispute', title: `Dispute ${index + 1}`, summary: 'A spec change',
       links: [{ label: 'Source', target: 'file.txt' }], source: [`DISPUTE-${index + 1}`], specChange: true, questions: [disputeQuestion(edit)] },
   }));
   const grouped = { ...disputes[0].item, title: 'Shared cause', source: ['DISPUTE-2', 'DISPUTE-1'] };
@@ -312,10 +247,8 @@ test('invalid evidence manifests preserve usable entries and become a named revi
     expect(result.context.media).toEqual(['acceptance-screenshots/round-1/one.png']);
     expect(result.context.journeys).toEqual(['JOURNEY-2']);
     const failures = stepFailures(input.dir);
-    expect(failures).toHaveLength(1);
-    expect(failures[0].source).toEqual(['failure:review-media']);
-    expect(failures[0].links).toEqual([]);
-    expect(failures[0].failLine).toContain('acceptance evidence');
+    expect(failures).toHaveLength(0);
+    expect(reviewMedia(input.dir).problems).toHaveLength(4);
   } finally {
     box.dispose();
   }
@@ -364,17 +297,15 @@ test('missing screenshot manifests are reported only when a round contains a sup
 
     box.write(`${root}/round-3/capture.JPEG`, 'image');
     const failures = stepFailures(dir);
-    expect(failures).toHaveLength(1);
-    expect(failures[0].source).toEqual(['failure:review-media']);
+    expect(failures).toHaveLength(0);
     expect(reviewMedia(dir).problems.map(problem => problem.path)).toEqual([box.path(`${root}/round-3/manifest.json`)]);
-    expect(failures[0].detail).not.toContain('manifest.json');
   } finally {
     box.dispose();
   }
 });
 
 test('malformed ranking collections are reported and repaired', () => {
-  const item = { type: 'Risk', title: 'Coverage', detail: 'Missing check', links: [{ label: 'Source', target: 'file.txt' }], source: ['CHECK-1'] };
+  const item = { type: 'Risk', title: 'Coverage', summary: 'Missing check', links: [{ label: 'Source', target: 'file.txt' }], source: ['CHECK-1'] };
   const malformed = [
     { journeys: {} }, { journeys: [null] }, { questions: {} }, { questions: [null] },
     { questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix', detail: {} }, { id: 'leave', label: 'Leave' }] }] },
@@ -392,7 +323,7 @@ test('malformed ranking collections are reported and repaired', () => {
 test('promoted yellow late commits preserve journeys and gain a Retest choice', () => {
   const commit = 'a'.repeat(40);
   const journey = { code: 'JOURNEY-1', title: 'Launch', commit };
-  const item = { type: 'Late commit', title: commit, detail: '1 file changed\nTests: none named.', links: [{ label: 'Commit', target: `commit:${commit}` }], source: [commit] };
+  const item = { type: 'Late commit', title: commit, summary: '1 file changed\nTests: none named.', links: [{ label: 'Commit', target: `commit:${commit}` }], source: [commit] };
   const raw = { ...emptyRanking(), yellow: [{ ...item, links: [{ label: 'Commit', target: `commit:${commit}` }], journeys: [journey] }] };
   const context = { media: [], commands: [], dismissed: [], journeys: [journey.code], commits: [commit] };
   const placed = placeRanking(raw, [{ tier: 'orange', item }], context);
@@ -408,7 +339,7 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   const href = `${forgeBase}/blob/${head}/file.txt#L2`;
   const red = { type: 'Failure', title: 'The `verify` command fails', source: ['failure:acceptance'], failLine: 'Acceptance stopped.',
     questions: [{ source: 'hidden-id', prompt: 'How should export work?', options: [{ id: 'fix', label: 'Fix' }, { id: 'leave', label: 'Leave' }] }],
-    detail: `Coverage:\n- **Test** \`verify\`\n* </script><img onerror=x>\n\n[allowed](${href}) [other](https://example.test/) [lookalike](https://github.com/owner/repo-lookalike/blob/${head}/file.txt) [local](file:///tmp/private)`,
+    summary: `Coverage:\n- **Test** \`verify\`\n* </script><img onerror=x>\n\n[allowed](${href}) [other](https://example.test/) [lookalike](https://github.com/owner/repo-lookalike/blob/${head}/file.txt) [local](file:///tmp/private)`,
     evidence: command, links: [] };
   const yellow = { ...red, type: 'Agent decision', title: 'Use the default', evidence: undefined, failLine: undefined,
     source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }], answered: { round: 1, answer: 'File a follow-up issue.', issue: `${forgeBase}/issues/3` } };
@@ -444,7 +375,7 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   expect(main.find('links')?.byTag('a').map(anchor => anchor.textContent)).toEqual(['What changed', 'Why']);
   expect(main.find('links-label')?.textContent).toBe('On GitHub');
   const concern = main.find('item-body');
-  expect(concern?.children.map(child => child.className)).toEqual(['tags', '', 'fail-line', 'prose', 'cmd', 'ask']);
+  expect(concern?.children.map(child => child.className)).toEqual(['tags', '', 'fail-line', 'prose', 'item-more', 'ask']);
   expect(concern?.find('ask')?.textContent).not.toContain('hidden-id');
   expect(concern?.find('prose')?.children.slice(0, 2).map(child => child.tag)).toEqual(['p', 'ul']);
   expect(concern?.find('prose')?.textContent).toContain('</script><img');
@@ -452,7 +383,7 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   expect(concern?.find('prose')?.byTag('strong')).toHaveLength(1);
   expect(page('.rail > ol').byTag('code').map(code => code.textContent)).toEqual(['verify']);
   expect(main.byTag('pre').map(entry => entry.textContent)).toEqual(Array(3).fill(displayExcerpt(command.excerpt)));
-  expect(main.byTag('details')).toHaveLength(1);
+  expect(main.byTag('details')).toHaveLength(2);
   const key = main.children[1];
   const gallery = key.find('all-shots');
   expect(gallery?.children[0].textContent).toBe('All acceptance evidence (1 screenshot, 1 command)');
@@ -462,7 +393,9 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   expect(key.find('cmd-head')?.byTag('p')[0].textContent).toBe(command.shows);
   expect(key.find('cmd-head')?.find('comment-btn')).toBeDefined();
   expect(key.find('prompt')?.textContent).toBe('$');
-  const comments = [key.byTag('textarea')[0], main.byTag('details')[0].byTag('textarea')[0]];
+  const commandComment = main.find('cmd-row')?.byTag('textarea')[0];
+  if (!commandComment) throw new Error('Missing command comment');
+  const comments = [key.byTag('textarea')[0], commandComment];
   expect(comments[0].hidden).toBe(true);
   main.children[1].find('comment-btn')?.onclick?.();
   expect(comments[0].hidden).toBe(false);
@@ -470,7 +403,7 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   comments[0].listeners.get('input')?.();
   expect(comments[1].value).toBe(comments[0].value);
   expect(comments[1].hidden).toBe(false);
-  expect(main.byTag('details')[0].classList.contains('has-comment')).toBe(true);
+  expect(main.find('cmd-row')?.classList.contains('has-comment')).toBe(true);
   const answer = collectReview({ action: 'feedback', round: 2, head: data.head, rows: [], screenshots: [],
     commands: [command, command], comments: new Map([[file, comments[1].value]]) });
   expect('commandComments' in answer && answer.commandComments).toEqual([{ ref: file, round: 1, comment: comments[0].value }]);
@@ -485,8 +418,8 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
 });
 test('fallback groups a checklist row with an uncommitted archive under its failure concern', () => {
   const folder = 'openspec/changes/archive/2026-11-26-demo';
-  const archive = { type: 'Failure', title: 'Archive did not pass', detail: 'Repair the archive.', links: [], source: ['failure:archive'] };
-  const row = { type: 'Risk', title: 'Exports preserve options', detail: 'Acceptance did not verify this.',
+  const archive = { type: 'Failure', title: 'Archive did not pass', summary: 'Repair the archive.', links: [], source: ['failure:archive'] };
+  const row = { type: 'Risk', title: 'Exports preserve options', summary: 'Acceptance did not verify this.',
     links: [{ label: 'The checklist row', target: `${folder}/checklist.md#L3` }], source: ['CHECK-1'] };
   const context = { media: [], commands: [], journeys: [], commits: [], dismissed: [],
     links: { folder, base: 'https://github.com/owner/repo', head: 'abc', dir: 'run',
@@ -495,6 +428,6 @@ test('fallback groups a checklist row with an uncommitted archive under its fail
   const ranking = placeRanking(emptyRanking(), required, context);
   expect(ranking.red).toHaveLength(1);
   expect(ranking.red[0].source).toEqual(['failure:archive', 'CHECK-1']);
-  expect(ranking.red[0].detail).toContain(row.title);
+  expect(ranking.red[0].details).toContain(row.title);
   expect(ranking.red[0]).toMatchObject({ links: [], unlinkedSources: ['CHECK-1'] });
 });

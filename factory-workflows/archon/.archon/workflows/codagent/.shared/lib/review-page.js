@@ -6,6 +6,8 @@
   const status = document.querySelector('#send-status');
   const actions = document.querySelector('#send-actions');
   const rows = [];
+  const notes = [];
+  const factoryChoices = [];
   const comments = new Map((stored?.screenshotComments ?? []).map(comment => [comment.file, comment.comment]));
   const commands = data.commands ?? [];
   const tierNames = { red: 'High', orange: 'Medium', yellow: 'Low' };
@@ -87,7 +89,7 @@
     return block;
   }
 
-  function section(id, title, inContents = true) {
+  function section(id, title, count) {
     const block = node('section');
     block.id = id;
     const heading = node('div', '', 'section-head');
@@ -95,10 +97,8 @@
     block.append(heading);
     panels.append(block);
     const sectionLink = node('li');
-    if (inContents) {
-      sectionLink.append(link(title, '#' + id));
-      contents.append(sectionLink);
-    }
+    sectionLink.append(link(count === undefined ? title : `${title} (${count})`, '#' + id));
+    contents.append(sectionLink);
     return { block, sectionLink };
   }
 
@@ -152,7 +152,8 @@
     };
     openComments.add(field);
     field.addEventListener('input', () => { comments.set('#summary', field.value); });
-    footer.append(edit, field);
+    if (!stored) footer.append(edit);
+    footer.append(field);
     refresh();
     return footer;
   }
@@ -254,7 +255,8 @@
   }
 
   function shotButton(shot, className) {
-    const control = button('', className, () => showShot(shot));
+    const control = stored ? link('', shot.href) : button('', className, () => showShot(shot));
+    control.className = className;
     const image = node('img');
     image.src = shot.href;
     image.alt = shot.alt || shot.title;
@@ -320,8 +322,10 @@
     cap.append(node('b', entry.title), inline(node(collapsible ? 'span' : 'p'), entry.shows));
     const { footer, edit } = commandComment(entry, card);
     header.append(cap);
-    if (collapsible) footer.prepend(edit);
-    else header.append(edit);
+    if (!stored) {
+      if (collapsible) footer.prepend(edit);
+      else header.append(edit);
+    }
     const command = node('div', '', 'cmd-line');
     command.append(node('span', '$', 'prompt'), node('code', entry.command));
     card.append(header, command, node('pre', displayExcerpt(entry.excerpt), 'excerpt'), footer);
@@ -489,12 +493,9 @@
     }).join(', ');
   }
 
-  function concern(item, tier, number, id) {
-    const entry = node('article', '', 'item');
-    entry.id = id;
-    const body = node('div', '', 'item-body');
+  function itemText(body, item, tier) {
     const tags = node('div', '', 'tags');
-    tags.append(node('span', tierNames[tier], 'tier ' + tier));
+    if (tier) tags.append(node('span', tierNames[tier], 'tier ' + tier));
     for (const kind of item.type.split(',')) tags.append(node('span', kind.trim(), 'kind'));
     body.append(tags, inline(node('h3'), item.title));
     if (item.failLine) body.append(node('p', item.failLine, 'fail-line'));
@@ -503,17 +504,82 @@
       if (item.answered.issue) earlier.append(' ', link('The issue filed for it', item.answered.issue));
       body.append(earlier);
     }
-    body.append(prose(item.detail));
-    if (item.evidence) body.append(commandEvidence(item.evidence));
-    const ask = node('div', '', 'ask');
-    item.questions.forEach((question, offset) => ask.append(questionField(item, question, offset, tier, id, number)));
-    body.append(ask);
+    body.append(prose(item.summary ?? item.detail ?? ''));
+    if (item.details || item.evidence) {
+      const more = node('details', '', 'item-more');
+      more.append(node('summary', 'More'));
+      if (item.details) more.append(prose(item.details));
+      if (item.evidence) more.append(commandEvidence(item.evidence));
+      body.append(more);
+    }
+  }
+
+  function itemLinks(body, item) {
     if (item.links?.length) {
       const links = node('div', '', 'links');
       links.append(node('span', 'On GitHub', 'links-label'));
       for (const source of item.links) links.append(link(source.label, source.href));
       body.append(links);
     }
+  }
+
+  function itemNote(code, option) {
+    const field = node('textarea', '', 'note');
+    field.placeholder = 'Add a note (optional)';
+    field.setAttribute('aria-label', 'Note');
+    field.value = stored?.answers?.find(choice => choice.item === code && choice.option === option)?.note ?? '';
+    field.disabled = Boolean(stored) || !data.wait;
+    openComments.add(field);
+    return field;
+  }
+
+  function renderNotTriedLive() {
+    if (!data.notTriedLive?.length) return;
+    const { block } = section('not-tried-live', 'Not tried live', data.notTriedLive.length);
+    const list = node('ul');
+    for (const line of data.notTriedLive) list.append(inline(node('li'), `${line.feature} — ${line.tests}`));
+    block.append(list);
+  }
+
+  function renderFactory() {
+    if (!data.factory?.length) return;
+    const { block } = section('factory-problems', 'Factory problems', data.factory.length);
+    for (const item of data.factory) {
+      const card = node('article', '', 'item');
+      const body = node('div', '', 'item-body');
+      itemText(body, item);
+      itemLinks(body, item);
+      const code = item.source.find(source => source.startsWith('factory:'));
+      const box = node('input');
+      box.type = 'checkbox';
+      box.checked = Boolean(stored?.answers?.some(choice => choice.item === code && choice.option === 'file-issue'));
+      box.disabled = Boolean(stored) || !data.wait;
+      const label = node('label', '', 'opt');
+      label.append(box, 'File issue');
+      const note = itemNote(code, 'file-issue');
+      factoryChoices.push({ code, box, note });
+      body.append(label, note);
+      card.append(body);
+      block.append(card);
+    }
+  }
+
+  function concern(item, tier, number, id) {
+    const entry = node('article', '', 'item');
+    entry.id = id;
+    const body = node('div', '', 'item-body');
+    itemText(body, item, tier);
+    const ask = node('div', '', 'ask');
+    if (item.questions.length) {
+      item.questions.forEach((question, offset) => ask.append(questionField(item, question, offset, tier, id, number)));
+    } else {
+      const code = item.source.find(source => !item.unlinkedSources?.includes(source)) ?? item.source[0];
+      const note = itemNote(code, 'note');
+      notes.push({ code, note });
+      ask.append(note);
+    }
+    body.append(ask);
+    itemLinks(body, item);
     entry.append(node('div', number, 'n'), body);
     return entry;
   }
@@ -558,9 +624,13 @@
 
   async function send(action) {
     if (sending || sent) return;
-    const answer = collectReview({ action, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
+    const extra = notes.map(({ code, note }) => ({ item: code, question: 0, option: 'note', note: note.value }));
+    const filing = factoryChoices.filter(({ box }) => box.checked)
+      .map(({ code, note }) => ({ item: code, question: 0, option: 'file-issue', note: note.value }));
+    const answer = collectReview({ action, extra, filing, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
     sending = true;
     for (const row of rows) row.field.disabled = true;
+    for (const { box } of factoryChoices) box.disabled = true;
     for (const comment of openComments) comment.disabled = true;
     for (const button of actions.querySelectorAll('button')) button.disabled = true;
     const result = await sendReview({ address: location.href, run: data.run, round: data.round, answer, fetch: (url, options) => window.fetch(url, options) });
@@ -568,10 +638,11 @@
     if (result.kind === 'sent') {
       sent = true;
       status.textContent = `${recordText({ ...answer, time: Date.now() })} ${result.message}`;
-      if (action === 'merge') status.textContent += ' Page answers were not sent.';
+      if (action === 'merge' && filing.length === 0) status.textContent += ' Page answers were not sent.';
       return;
     }
     for (const row of rows) row.field.disabled = false;
+    for (const { box } of factoryChoices) box.disabled = false;
     for (const comment of openComments) comment.disabled = false;
     updateStatus();
     if (feedback) feedback.disabled = false;
@@ -590,7 +661,9 @@
     const counts = tierCounts(tier => tier === 'yellow' ? 0 : data[tier].length);
     if (!counts) { void send('merge'); return; }
     const dialog = node('dialog', '', 'confirm');
-    dialog.append(node('h3', 'Merge pull request?'), node('p', `Open concerns: ${counts}. Answers on this page will not be sent.`));
+    const issues = factoryChoices.filter(({ box }) => box.checked).length;
+    dialog.append(node('h3', 'Merge pull request?'), node('p',
+      `Open concerns: ${counts}. Other answers will not be sent. ${issues} factory ${issues === 1 ? 'issue' : 'issues'} will be filed.`));
     const cancel = node('button', 'Cancel', 'merge');
     const confirm = node('button', 'Merge', 'send');
     cancel.onclick = () => dialog.close();
@@ -636,7 +709,9 @@
   if (stored) document.body.classList.add('answered');
   renderSummary();
   renderEvidence();
+  renderNotTriedLive();
   renderConcerns();
+  renderFactory();
   let mergeButton;
   if (stored) {
     status.textContent = recordText(stored);

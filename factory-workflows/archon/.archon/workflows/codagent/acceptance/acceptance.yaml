@@ -44,7 +44,9 @@ nodes:
             properties:
               round: { type: integer }
               last: { type: boolean }
-            required: [round, last]
+              own_changes: { type: string }
+              scope_reason: { type: string }
+            required: [round, last, own_changes, scope_reason]
             additionalProperties: false
 
         # A fresh tester session tests the change against its acceptance journeys and records evidence.
@@ -60,6 +62,8 @@ nodes:
             acceptance_round: $reset-round-evidence.output.round
             acceptance_rounds: $INPUTS.rounds
             journeys: ""
+            own_changes: $reset-round-evidence.output.own_changes
+            scope_reason: $reset-round-evidence.output.scope_reason
           output_format: tester-result
 
         # Runs only when the tester says the change is ready for CI: waits for the pull request's checks
@@ -138,6 +142,7 @@ nodes:
           with:
             change_name: $INPUTS.change_name
             acceptance_round: $reset-round-evidence.output.round
+            ci_report: { from: $wait-ci.output.report, if_skipped: "none" }
             acceptance_fix_scope: $INPUTS.acceptance_fix_scope
             artifact_validation_instruction: $INPUTS.artifact_validation_instruction
           output_format: implementor-result

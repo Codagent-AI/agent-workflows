@@ -2,7 +2,7 @@ import { artifactsDir, required } from '../lib/check.ts';
 import { join } from 'node:path';
 import { readJson, readText } from '../lib/run-files.ts';
 import { responsePath } from '../lib/review-round.ts';
-import { feedbackScope, reviewRoundStart } from '../lib/review-revisions.ts';
+import { feedbackScope, refreshBase, reviewRoundStart } from '../lib/review-revisions.ts';
 import { runCommand } from '../lib/exec.ts';
 import { checkoutStart } from '../lib/checkout.ts';
 import { git, head, readState, saveState, script } from '../lib/review-files.ts';
@@ -34,8 +34,14 @@ function requestedFixes(path: string, folder: string, dir: string): string {
 
 function reviewScope(mode: string, dir: string, range: { start: string; end: string; changeDir: string }) {
   if (mode === 'feedback') return feedbackScope(runCommand, dir, range.start, range.end);
-  const diff = mode === 'acceptance' ? range.start : `${range.start}..${range.end}`;
-  return { files: git(['diff', '--name-only', diff, '--', '.', `:(exclude)${range.changeDir}`]) };
+  const paths = ['--', '.', `:(exclude)${range.changeDir}`];
+  if (mode === 'acceptance') {
+    refreshBase(runCommand, dir);
+    const { files, revisions } = feedbackScope(runCommand, dir, range.start, range.end);
+    const uncommitted = git(['diff', '--name-only', 'HEAD', ...paths]);
+    return { revisions, files: [...new Set([files, uncommitted].flatMap(list => list.split('\n')).filter(Boolean))].join('\n') };
+  }
+  return { files: git(['diff', '--name-only', `${range.start}..${range.end}`, ...paths]) };
 }
 
 function verifyStart(start: string): void {

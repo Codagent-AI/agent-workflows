@@ -307,3 +307,6 @@ body { margin: 0; }
 .story { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rail a > span:last-child, .item h3 { overflow-wrap: anywhere; }
 .thumb-mark { color: var(--accent); }
+
+#factory-problems .item { grid-template-columns: minmax(0, 1fr); }
+.item-more { margin-block: 12px; }

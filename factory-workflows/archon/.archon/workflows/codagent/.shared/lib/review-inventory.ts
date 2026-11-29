@@ -11,25 +11,27 @@ import type { LinkContext, TargetLink } from './review-links.ts';
 import { type PageEntry, readPages, sharedSources } from './review-pages.ts';
 import { answersPath, type Choice } from './review-round.ts';
 import { citesExistingTest, passedFinalizeChecks } from './review-ci.ts';
+import { factorySourcesShown } from './review-factory.ts';
 import type { CiResult } from './ci.ts';
 export const TIERS = ['red', 'orange', 'yellow'] as const;
 export type Tier = typeof TIERS[number];
-export interface Item { type: string; title: string; detail: string; links: TargetLink[]; evidence?: string; failLine?: string; source: string[]; unlinkedSources?: string[]; questions?: Question[]; journeys?: LateJourney[]; specChange?: boolean;
+export interface Item { type: string; title: string; summary: string; details?: string; links: TargetLink[]; evidence?: string; failLine?: string; source: string[]; unlinkedSources?: string[]; questions?: Question[]; journeys?: LateJourney[]; specChange?: boolean;
   /** The source of an earlier answered item the ranker matched this one to, and the answer that item got. */
   repeats?: string; answered?: Omit<Answered, 'source'>; }
 /** A source an earlier page asked about whose latest answer asked for no work. */
 export interface Answered { source: string; round: number; answer: string; issue?: string }
-export interface Ranking { red: Item[]; orange: Item[]; yellow: Item[]; evidence: string; keyEvidence?: KeyEvidence[]; }
-export interface RequiredItem { tier: Tier; item: Item; }
-export interface Inventory { accepted_head: string; later_commits: Item[]; required: RequiredItem[]; context: { media: string[]; commands: string[]; links: LinkContext; journeys: string[]; commits: string[]; dismissed: string[]; answered: Answered[] }; }
+export interface NotTriedLive { feature: string; tests: string; source: string[] }
+export interface Ranking { factory: Item[]; notTriedLive: NotTriedLive[]; red: Item[]; orange: Item[]; yellow: Item[]; evidence: string; keyEvidence?: KeyEvidence[]; }
+export interface RequiredItem { tier: Tier | 'list' | 'any'; item: Item; tests?: string; }
+export interface Inventory { accepted_head: string; later_commits: Item[]; required: RequiredItem[]; context: { media: string[]; commands: string[]; links: LinkContext; journeys: string[]; commits: string[]; dismissed: string[]; checklist: string[]; restingFactory: Record<string, string>; answered: Answered[] }; }
 export interface InventoryInput { exec: Exec; dir: string; changeFolder: string; }
-export const emptyRanking = (): Ranking => ({ red: [], orange: [], yellow: [], evidence: '' });
+export const emptyRanking = (): Ranking => ({ red: [], orange: [], yellow: [], factory: [], notTriedLive: [], evidence: '' });
 export function humanChecks(folder: string) {
   const plan = readText(join(folder, 'test-plan.md'));
   const section = /^## Human-Only Testing[^\S\n]*\n([\s\S]*?)(?=^## (?!#)|(?![\s\S]))/mi.exec(plan)?.[1] ?? '';
   return [...section.matchAll(/^### ((?:HUMAN|HT)-\d+):\s*(.+)$/gm)].map(([, code, title]) => ({ code, title }));
 }
-function checklistItems(input: InventoryInput): RequiredItem[] {
+function checklistItems(input: InventoryInput) {
   const path = `${input.changeFolder}/checklist.md`;
   const text = readText(path);
   const table = tableBlocks(text).find(block => rawCells(block.header).includes('Status'));
@@ -38,29 +40,30 @@ function checklistItems(input: InventoryInput): RequiredItem[] {
   const finalize = readJson<Partial<CiResult>>(join(input.dir, 'ci/latest.json'), {});
   const steps = readJson<Record<string, StepResult>>(join(input.dir, 'step-results.json'), {});
   const checked = steps.finalize?.ok && passedFinalizeChecks(input.exec, finalize);
-  return table.rows.filter(row => !isSeparatorRow(row)).flatMap(row => {
+  const rows = table.rows.filter(row => !isSeparatorRow(row));
+  const items: RequiredItem[] = rows.flatMap(row => {
     const cells = rawCells(row);
     const cell = (name: string) => cells[columns.indexOf(name)];
     const status = cell('Status');
     if (status === 'verified') return [];
     const failed = status === 'failed';
-    const ciEvidence = status === 'not verified' && checked && citesExistingTest(input.exec, cells.join(' '));
+    const evidence = cell('Evidence');
+    const ciEvidence = status === 'not verified' && checked && citesExistingTest(input.exec, evidence);
     const line = text.split('\n').indexOf(row) + 1;
-    return [{ tier: ciEvidence ? 'yellow' as const : 'red' as const, item: {
+    return [{ tier: ciEvidence ? 'list' as const : 'red' as const, tests: evidence, item: {
       type: failed ? 'Failure' : 'Risk', title: cell('Behavior'),
-      detail: failed ? 'This failed in acceptance.' : 'Acceptance did not verify this.',
+      summary: failed ? 'This failed in acceptance.' : 'Acceptance did not verify this.',
       links: [{ label: 'The checklist row', target: `${path}#L${line}` }], source: [cell('ID')],
     } }];
   });
+  return { items, codes: rows.map(row => rawCells(row)[columns.indexOf('ID')]) };
 }
-
 // A spec-change dispute needs an answer, so it is at least orange. The ranking raises it to red only when the gap should block the merge.
 function logTier(kind: string, title: string, specChange: boolean): Tier {
   if (specChange) return 'orange';
   if (kind === 'decision' || title.startsWith('PR comment')) return 'yellow';
   return 'orange';
 }
-
 function logItem(kind: 'decision' | 'dispute', code: string, title: string, body: string): RequiredItem {
   const decision = kind === 'decision';
   const specChange = !decision && /\bspec-change\b/i.test(body);
@@ -68,11 +71,10 @@ function logItem(kind: 'decision' | 'dispute', code: string, title: string, body
   return { tier: logTier(kind, title, specChange), item: {
     type: decision ? 'Agent decision' : 'Dispute', specChange, title,
     questions: specChange ? [disputeQuestion(edit)] : undefined,
-    detail: decision ? 'An agent decided this on its own. It is still open.' : 'This dispute is still open.',
+    summary: decision ? 'An agent decided this on its own. It is still open.' : 'This dispute is still open.',
     links: [{ label: decision ? 'How the agent decided' : 'What was disputed', target: `log:${code}` }], source: [code],
   } };
 }
-
 function logItems(folder: string, kind: 'decision' | 'dispute'): RequiredItem[] {
   const text = readText(join(folder, `${kind}-log.md`));
   const pattern = kind === 'decision' ? /^(?:DECIDE|D)-\d+$/ : /^(?:DISPUTE|DP)-\d+$/;
@@ -84,16 +86,15 @@ function logItems(folder: string, kind: 'decision' | 'dispute'): RequiredItem[] 
 }
 
 const failures: Record<string, [string, string]> = {
-  acceptance: ['Acceptance did not converge', 'Review what remains untested before merging.'],
+  acceptance: ["Acceptance didn't end ready", 'Review what remains untested before merging.'],
   archive: ['The archive did not pass', 'Repair the archive before merging.'],
   finalize: ['Finalize did not pass', 'Resolve the final checks before merging.'],
   retest: ['The retest did not pass', 'Review the behavior the retest could not verify.'],
   'merge-base': ['Merging in the base branch needs a person', 'Merge the current base before proceeding.'],
-  'follow-up': ['A follow-up issue could not be filed', 'File the issue by hand for each follow-up answer without one.'],
+  'follow-up': ['An issue could not be filed', 'Review the issue that still needs to be filed.'],
   'address-feedback': ['Addressing the feedback was blocked', 'Review which feedback still needs action.'],
   'check-response': ['The response to the feedback failed its check', 'Correct the rejected responses.'],
   description: ['The pull request description was not updated', 'Retry updating the pull request description.'],
-  'review-media': ['Some acceptance evidence could not be shown', 'Review the remaining evidence for those behaviors.'],
 };
 
 function acceptanceFailureLine(result: StepResult, title: string): string {
@@ -111,17 +112,21 @@ function failureLine(step: string, result: StepResult, title: string): string {
   return `${title}.`;
 }
 
-export function stepFailures(dir: string, mediaProblems = reviewMedia(dir).problems): Item[] {
+export function stepFailures(dir: string): Item[] {
   const results = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
   const failed = { ok: false, problems: '', remaining: '' };
   if (readText(join(dir, 'acceptance-preparation-status.txt')).trim() === 'ACCEPTANCE_FAILED') results.acceptance ??= failed;
-  if (mediaProblems.length > 0) results['review-media'] = failed;
-  return Object.entries(failures).flatMap(([step, [title, detail]]) => {
+  return Object.entries(failures).flatMap(([step, [title, summary]]) => {
     const result = results[step];
     if (!result || result.ok) return [];
-    return [{ type: 'Failure', title, detail, failLine: failureLine(step, result, title),
+    return [{ type: 'Failure', title, summary, failLine: failureLine(step, result, title),
       links: [], source: [`failure:${step}`], questions: [standardQuestion('Failure')] }];
   });
+}
+
+export function failureTier(source: string): 'any' | Tier {
+  if (source === 'failure:acceptance') return 'any';
+  return ['failure:follow-up', 'failure:description'].includes(source) ? 'orange' : 'red';
 }
 
 export function acceptedHead(input: InventoryInput): string {
@@ -148,7 +153,7 @@ function lateCommit(exec: Exec, sha: string): Item[] {
     if (files === undefined) throw new Error(`could not inspect ${sha}`);
     if (files.split('\n').filter(Boolean).every(file => file.startsWith('openspec/'))) return [];
     const size = output(exec, 'git', ['show', ...flags, '--format=', '--shortstat', sha]) ?? '';
-    return [{ type: 'Late commit', title: output(exec, 'git', ['show', '-s', '--format=%s', sha]) || 'Changes after acceptance', detail: `This change landed after acceptance and still needs review.\n${size}\nTests: none named.`, links: [{ label: 'Commit after acceptance', target: `commit:${sha}` }], source: [sha] }];
+    return [{ type: 'Late commit', title: output(exec, 'git', ['show', '-s', '--format=%s', sha]) || 'Changes after acceptance', summary: 'This change landed after acceptance and still needs review.', details: `${size}\nTests: none named.`, links: [{ label: 'Commit after acceptance', target: `commit:${sha}` }], source: [sha] }];
 }
 type ResponseStatus = { item: string; status: string };
 
@@ -194,14 +199,13 @@ export const printsPath = (dir: string, round: number) => join(dir, 'review', `p
 
 function stepProblems(dir: string, step: string | undefined): unknown {
   if (!step) return '';
-  if (step === 'review-media') return reviewMedia(dir).problems;
   return readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {})[step]?.problems ?? '';
 }
 
 /** What an item says, with the problems behind a failed step. A later page shows an item answered with no work again only when this changes. */
 export function itemPrint(dir: string, item: Item): string {
   const problems = stepProblems(dir, /^failure:(.+)$/.exec(item.source[0] ?? '')?.[1]);
-  return JSON.stringify([item.type, item.title, item.detail, item.failLine ?? '', problems]);
+  return JSON.stringify([item.type, item.title, item.summary, item.details ?? '', item.failLine ?? '', problems]);
 }
 
 export const itemPrints = (dir: string, items: Item[]) => Object.fromEntries(items.flatMap(item => item.source.map(source => [source, itemPrint(dir, item)])));
@@ -223,7 +227,7 @@ const answeredSources = (dir: string, page: PageEntry) => new Map([...sourceChoi
 
 function answeredEntry(source: string, round: number, choices: Choice[]): Answered {
   const issue = choices.find(choice => choice.issue)?.issue;
-  const answer = choices.map(choice => choice.label || choice.option).join('; ');
+  const answer = choices.map(choice => choice.label || (choice.option === 'note' ? 'Accepted' : choice.option)).join('; ');
   return { source, round, answer, ...(issue ? { issue } : {}) };
 }
 
@@ -245,8 +249,10 @@ function answerStates(dir: string, items: Item[]): Map<string, AnswerState> {
   const now = itemPrints(dir, items);
   const states = new Map<string, AnswerState>();
   for (const page of readPages(dir)) {
+    const answers = answeredSources(dir, page);
+    for (const source of factorySourcesShown(dir, page.round)) answers.set(source, true);
     const then = readJson<Record<string, string>>(printsPath(dir, page.round), {});
-    for (const [source, rests] of answeredSources(dir, page)) {
+    for (const [source, rests] of answers) {
       if (then[source] === undefined) states.delete(source);
       else states.set(source, { rests, same: then[source] === now[source], changed: now[source] !== undefined && then[source] !== now[source] });
     }
@@ -271,10 +277,10 @@ export function inventory(input: InventoryInput): Inventory {
   const commits = laterCommits(input, head);
   const statuses = responseStatuses(dir);
   const media = reviewMedia(dir);
-  const checklist = checklistItems(input);
+  const { items: checklist, codes } = checklistItems(input);
   const legacy = readText(join(changeFolder, 'test-plan.md')).match(/\bAT-\d+\b/g) ?? [];
   const required = [...checklist, ...logItems(changeFolder, 'decision'), ...logItems(changeFolder, 'dispute'),
-    ...commits.map(item => ({ tier: 'orange' as const, item })), ...stepFailures(dir, media.problems).map(item => ({ tier: 'red' as const, item }))];
+    ...commits.map(item => ({ tier: 'orange' as const, item })), ...stepFailures(dir).map(item => ({ tier: failureTier(item.source[0]), item }))];
   // Failed rows, step failures and commits still waiting for their review round stay whatever the response says,
   // but not after the person reviewing asked for no work on them and nothing about them changed.
   const kept = new Set([...checklist.filter(row => row.tier === 'red').map(row => row.item.source[0]), ...pendingReviewRound(dir)]);
@@ -286,7 +292,9 @@ export function inventory(input: InventoryInput): Inventory {
   const commands = media.commands.map(command => command.file);
   return { accepted_head: head, later_commits: commits.filter(item => !dismissed.includes(item.source[0])),
     required: required.filter(row => !row.item.source.some(source => dismissed.includes(source))),
-    context: { dismissed, answered: answeredItems(dir), media: [...media.shots.map(shot => shot.file), ...commands], commands,
+    context: { dismissed, checklist: codes, restingFactory: Object.fromEntries(required.filter(row => dismissed.includes(row.item.source[0]) &&
+      (['Agent decision', 'Dispute'].includes(row.item.type) || row.item.source[0] === 'failure:acceptance'))
+      .map(row => [row.item.source[0], row.item.type])), answered: answeredItems(dir), media: [...media.shots.map(shot => shot.file), ...commands], commands,
       links: { exec, dir, folder: changeFolder, base: '', head: output(exec, 'git', ['rev-parse', 'HEAD']) ?? '', bases: baseRevisions(exec, dir) },
       journeys: [...media.journeys.map(journey => journey.code), ...legacy], commits: commits.map(item => item.source[0]) } };
 }

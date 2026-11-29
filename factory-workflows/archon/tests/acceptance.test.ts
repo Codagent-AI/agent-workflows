@@ -285,7 +285,7 @@ test.each([true, false])('acceptance preserves its final round count after a fai
   put('acceptance-round-number.txt', '2');
   if (push) endAcceptance(evidence, 'push refused', true);
   finalize(box.exec, evidence, '3');
-  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : 'Acceptance did not converge after 3 rounds.';
+  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";
   expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(3);
   expect(stepFailures(evidence)[0].failLine).toBe(line);
   put('acceptance-round-number.txt', '3');
@@ -377,7 +377,7 @@ test.each([false, true])('log sync restores a committed duplicate without a comm
 
 test('a decision grouped with a spec-change dispute needs a shared question', () => {
   const own = disputeQuestion('');
-  const dispute = { type: 'Dispute', title: 'Default export', detail: 'Change the spec.', specChange: true,
+  const dispute = { type: 'Dispute', title: 'Default export', summary: 'Change the spec.', specChange: true,
     links: [{ label: 'Source', target: 'file.txt' }], source: ['DISPUTE-1'], questions: [own] };
   const required = [{ tier: 'red' as const, item: dispute }];
   const item = { ...dispute, source: ['DISPUTE-1', 'DECIDE-1'] };
