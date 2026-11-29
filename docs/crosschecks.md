@@ -48,6 +48,8 @@ The plugin's tools do the work:
 | `get_crosscheck` | Waits another 50 seconds or so and returns the result. |
 | `cancel_crosscheck` | Stops every running reviewer. |
 
+The wait is 50 seconds to stay under the 60 seconds Codex allows a tool call by default.
+
 Each reviewer gets exactly the prompt your agent wrote, on its standard input, with no text added. Your session's variables are removed from the reviewer's environment.
 
 Rules:

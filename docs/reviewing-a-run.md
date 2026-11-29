@@ -29,7 +29,7 @@ In this order:
 
 1. **Header.** The round, the repository, a link to the pull request, the head the page shows, the run, links to the committed decision and dispute logs, and the number of concerns.
 2. **Description.** The change summary and a size count by language, from `cloc`, for the pull request against its base. Lock files aren't counted. From round 2, it opens with "Since round n", a list of what the last round did: the answers that got work done, the follow-up issues filed, its other commits, the base merge and the retest. It also names each finding the round's code reviews made and what became of it: fixed, on this page, or left as minor. Answers that needed nothing done aren't listed.
-3. **Key evidence.** Up to five screenshots or command outputs the ranking picked, each with a title and a line on what it shows. A command shows its command and an excerpt of up to 20 lines. The full output stays in the run.
+3. **Key evidence.** Up to five screenshots or command outputs the ranking picked, each with a title and a line on what it shows. A command shows its command and an excerpt of up to 20 lines. The full output stays in the run. A line of JSON wider than 100 characters shows indented, one field to a line, when only its spacing changes. Other long lines, and the command, wrap instead of scrolling sideways. A quote taller than its box scrolls down inside it.
 4. **All acceptance evidence,** grouped by acceptance round. Each screenshot opens in a viewer that fits the width, and zooms with buttons, ctrl and the scroll wheel, or a pinch. Fit returns it to the width.
 5. **Concerns.** High, then Medium, then Low, numbered across the page.
 
