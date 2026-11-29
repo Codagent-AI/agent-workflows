@@ -27,6 +27,7 @@ Paths are relative to this folder, `factory-workflows/archon/`.
   review-cycle/                      codagent-review-cycle: one review with its fix rounds
   draft-pr/                          codagent-draft-pr: the tail review and the draft pull request
   acceptance/                        codagent-acceptance: the acceptance rounds
+  review-rounds/                     codagent-review-rounds: the review rounds, until the review ends
   feedback/                          codagent-feedback: a review round's answer and retest
   archive/                           codagent-archive: archiving the change
   finalize/                          codagent-finalize: ready for review, and CI

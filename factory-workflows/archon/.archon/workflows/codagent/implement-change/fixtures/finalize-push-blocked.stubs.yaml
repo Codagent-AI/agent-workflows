@@ -60,7 +60,7 @@ acceptance__push-recheck: {"ok":true,"problems":""}
 exec-code: true
 fixture:
   expect: failed
-  fail-node: [finalize__recheck-finalize-push, review-rounds]
+  fail-node: [finalize__recheck-finalize-push, review-rounds__review-rounds]
   reached:
     - finalize__repair-finalize-push
   inputs:

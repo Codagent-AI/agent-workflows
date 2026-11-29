@@ -305,7 +305,8 @@ describe('merged workflow contracts', () => {
   test('post-round push gates both finish routes and feedback log sync precedes the finalize push', () => {
     // A node that depends on an include waits on the block's last nodes, which `done` joins here.
     expect(node('done', 'acceptance').node.depends_on).toEqual(['push-recheck', 'recheck-push-recheck']);
-    for (const id of ['end-after-acceptance', 'review-rounds']) expect(node(id).node.depends_on).toEqual(['acceptance']);
+    const parent = nodes.filter(entry => entry.via === undefined);
+    for (const id of ['end-after-acceptance', 'review-rounds']) expect(packNode(parent, id).node.depends_on).toEqual(['acceptance']);
     expect(node('sync-logs').node.depends_on).toEqual(['archive']);
     expect(node('record-archive').node.depends_on).toContain('archive-change');
     expect(node('finalize').node.depends_on).toContain('sync-logs');

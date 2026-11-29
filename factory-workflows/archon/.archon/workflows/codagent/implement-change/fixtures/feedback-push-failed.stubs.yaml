@@ -61,7 +61,7 @@ sync-logs: {"ok":true,"problems":""}
 exec-code: true
 fixture:
   expect: failed
-  fail-node: [feedback__recheck-push-round, review-rounds]
+  fail-node: [feedback__recheck-push-round, review-rounds__review-rounds]
   reached:
     - feedback__repair-push-round
   inputs:

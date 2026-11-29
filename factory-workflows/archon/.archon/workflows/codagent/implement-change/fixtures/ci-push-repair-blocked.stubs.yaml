@@ -65,7 +65,7 @@ acceptance__push-recheck: {"ok":true,"problems":""}
 exec-code: true
 fixture:
   expect: failed
-  fail-node: [recheck-push-ci-fix, finalize__ci-cycles, review-rounds]
+  fail-node: [recheck-push-ci-fix, finalize__ci-cycles, review-rounds__review-rounds]
   reached:
     - ci-fix-review__hand-off-review
     - repair-push-ci-fix

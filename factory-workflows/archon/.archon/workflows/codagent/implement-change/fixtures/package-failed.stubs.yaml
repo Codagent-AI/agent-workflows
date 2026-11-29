@@ -62,4 +62,4 @@ fixture:
     review_wait: "false"
     change_name: valid-change
     review_strategy: builtin
-  fail-node: [publish-review-package, review-rounds]
+  fail-node: [publish-review-package, review-rounds__review-rounds]
