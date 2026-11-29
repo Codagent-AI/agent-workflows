@@ -54,6 +54,7 @@ Every check is a TypeScript script node run by bun. Agents read the two `.shared
 - Agents and scripts share the `$ARTIFACTS_DIR` files "What a run writes" below lists. Rename one only everywhere at once.
 - With any change to a check, a repair, or a branch condition, add or change a fixture. With any change to `.shared/lib/`, add or change a bun test. Before committing, run both test layers and the lint as the Tests section below describes. None of them makes model calls. Keep the code within the lint limits by restructuring it; do not raise a limit or add a suppression comment.
 - Add tests to the existing fixtures and `tests/*.test.ts`. Do not add a test suite or CI job.
+- When a test file has no room for new cases under the lint's 500-line limit, add a new `tests/<name>.test.ts` file for them. `bun test tests/` runs it with the rest, so it is not a new suite. Never remove, shorten or leave out tests to fit a file under the limit. Remove a test only for a reason that applies anyway, such as testing static content.
 - Test only what "What to test" below says to test.
 - A live trial (Live trials, below) is available for testing a pack change with real agents. Start one only when the user allows it, in the change's test plan or in conversation, and clean it up when the run stops.
 - Only `PROVENANCE.md` names the projects the pack was ported from.
