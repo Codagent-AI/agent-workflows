@@ -1,9 +1,10 @@
 The workflow has finished the CI step of this acceptance round.
 
 - CI status: $INPUTS.ci_status (`not run` means the workflow did not wait for CI, because you reported it was not ready: $INPUTS.ci_reason)
+- Comment re-read command: `$INPUTS.comments_command` (empty without a pull request)
 - CI report: `$INPUTS.ci_report` (none when CI was not run)
 
-Finish the pass now by following the instructions below. The report stands in for a CI wait's result: it lists failed checks with their logs, merge conflicts, blocking reviews, actionable PR comments, deferred threads, informational bot comments, passing checks, and checks still running. The script that wrote it did not judge comment meaning. If an informational bot comment says its review of the current head is still pending or in progress, read the pull request's comments again once with `gh pr view --comments`; if that review is still unfinished, treat the status as `pending`, unless failed checks, a conflict or blocking reviews make it `failed`, or actionable feedback makes it `comments`.
+Finish the pass now by following the instructions below. The report stands in for a CI wait's result: it lists failed checks with their logs, merge conflicts, blocking reviews, actionable PR comments, deferred threads, informational bot comments, passing checks, and checks still running. The script that wrote it did not judge comment meaning. If an informational bot comment says its review of the current head is still pending or in progress, run the comment re-read command above once if present; if that review is still unfinished, treat the status as `pending`, unless failed checks, a conflict or blocking reviews make it `failed`, or actionable feedback makes it `comments`.
 
 ## Fix evidence records
 

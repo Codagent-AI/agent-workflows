@@ -12,6 +12,8 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 - **Change, change folder.** One proposed piece of work. Its proposal, specs, design and test plan sit in `openspec/changes/<name>/`. Define writes it, and the factory builds it.
 - **`define-openspec-change`.** The plugin that runs a define inside Claude Code or Codex. You start it with a slash command in Claude Code, or a skill in Codex.
 - **Step.** One of define's five stages: proposal, specs, design, test-plan and approach-review.
+- **Step file.** A file in the plugin's `steps/` folder, named after its step. The server adds it after the step's own prompt. It holds the step's process: when to ask, when to write and what to write.
+- **OpenSpec guidance.** What `openspec instructions` reports for an artifact: its instruction, template and the project's rules. The proposal, specs and design steps add it to the prompt. It governs the artifact's format. The step and its step file govern the process.
 - **Lead.** The agent in your own session that works through the steps with you.
 - **Tool server.** The plugin's small Node program, which the CLI talks to over MCP. Its `next_step` tool checks the current step and returns the next step's prompt. Its `crosscheck`, `get_crosscheck` and `cancel_crosscheck` tools run and follow reviews.
 - **Crosscheck.** A review by one or more agents, often on other vendors' CLIs, of your proposal and approach, or of anything else you ask, through acpx. See [Crosschecks](crosschecks.md).
@@ -30,7 +32,7 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 - **The fork.** The Codagent-AI fork of Archon: upstream `dev` plus the fork's own changes, some of which the pack needs. [The Archon fork](archon-fork.md) lists them.
 - **Role, alias.** A name such as `@implementor` that a node uses in place of a model. Archon's config binds it to a provider, model and effort. See [Roles and settings](roles-and-settings.md#roles).
 - **Pack settings.** The pack's constants, declared with defaults for an OpenSpec repository. A project overrides them, and a run can override them with `--input`.
-- **Forge.** Archon's plugin for a code host. The pack reaches pull requests through `archon forge`, except for reading comments, which stays on `gh`.
+- **Forge.** Archon's plugin for a code host. The pack reads and updates pull requests and their comments through `archon forge`.
 
 ## Implement
 

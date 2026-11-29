@@ -16,6 +16,8 @@ Archon does not know that two runs are about the same change:
 
 Archon's items are made for this. A run started for an item belongs to it, and Archon lists an item's runs.
 
+The skill also stops following a run at its review page. It gives the person the page and then watches nothing, so it does not know when the person submits the page, and does not report the next round's page or the merge.
+
 These are worth doing before the first release for three reasons:
 
 - they are small;
@@ -32,12 +34,17 @@ These are worth doing before the first release for three reasons:
 - **A script posts the fixer's replies.**
   - The CI report carries each thread's id.
   - The finalize fixer records one decision per thread: fixed or declined, with its reply.
-  - A script then posts each reply with `pr.thread.reply`, adds the pack's reply marker, and resolves with `pr.thread.resolve` only the threads marked fixed.
+  - After the push, a script resolves the threads marked fixed with `pr.thread.resolve`, and posts each declined thread's reply with `pr.thread.reply`, ending it with the pack's reply marker.
+  - Nothing is posted for a cycle whose fixer reported it was blocked.
   - The pack's own code no longer runs `gh`. A `gh` login stays one of the ways to give the forge its credential.
 - **Each run is on its change's item.**
   - The `implement-change` skill starts every run with the change name as its item.
   - Before it launches, the skill reads the item's runs. If any run on the change is still open, including one waiting at its review page, the skill refuses and names that run. This holds whatever the workflow's name.
   - To find a change's latest review page, the skill reads the item's runs. It keeps the recent-runs scan for runs on no item and for lookup by pull request.
+- **The skill follows the run through review.**
+  - After it gives the review page, the skill keeps watching the run with its wait script.
+  - When the person submits the page, or answers from Archon's CLI or UI, the skill says what the answer was and watches the next round.
+  - It gives each new round's page, and stops watching when the run ends, reporting the merged or closed pull request.
 
 ## Capabilities
 
@@ -50,7 +57,7 @@ These are worth doing before the first release for three reasons:
   - comments are read through the forge, bots are told apart by the actor's type, and there is no page limit;
   - the CI report carries thread ids.
 - `pull-request-finalization`: the fixer records a decision per thread, and a script posts the replies and resolves the fixed threads through the forge.
-- `review-response`: the skill finds a change's latest page through the change's item first.
+- `review-response`: the skill finds a change's latest page through the change's item first, and follows the run through each review round until it ends.
 
 ## Technical Approach
 
@@ -60,16 +67,17 @@ These are worth doing before the first release for three reasons:
   - The forge gives an outdated thread no line, where GraphQL gave `originalLine`.
 - The forge check reads `actor.self` and refuses when the read succeeds without a `type`.
   - A GitHub App token can't read `actor.self`, and the check passes in that case.
-- The fixer's thread decisions are a file the agent writes, which a script node in finalize's loop posts. This follows the pack's rule that scripts own the pull request's state. Archon's own delivery workflow does the same in `sdlc/deliver/scripts/threads.ts`.
+- The fixer's thread decisions are part of the result it already returns, which a script node in finalize's loop posts. This follows the pack's rule that scripts own the pull request's state. Archon's own delivery workflow does the same in `sdlc/deliver/scripts/threads.ts`.
 - The skill launches with `--item <change-name>` and `--no-wait`.
   - With `--detach`, Archon acknowledges a launch before it checks the item, and the child then cancels the run. So the skill's own check comes first, and `--no-wait` is the backstop for a launch at nearly the same moment.
   - A launch that comes back cancelled because the item was held is reported as held.
   - Archon holds an item against the same workflow name only. The skill's check covers every run on the item, so the installed pack's new workflow name does not open a gap.
 - The design records two Archon item behaviors that do not change what the skill does:
-  - A fresh run on an item reuses the `--config` file of the item's last run. The skill passes none.
+  - A fresh run on an item reuses the `--config` file of the item's last run. The skill passes an empty one, so the run reads the install's config.
   - A merge through `archon forge pr.merge` records the pull request's base, the default branch, as the item's landing branch.
 - Items need Archon's database store, which is its default. A launch under the file store fails, and the docs say the plugin needs the database store.
-- A failed item read is an error, never an empty history.
+- A failed item read is an error, never an empty history. The skill registers the repository with `archon project add` before it reads, so an unregistered repository is not mistaken for a failed read.
+- The skill's wait script, `wait-run.sh`, gets a mode that waits while the run is paused at its review page and returns when the pause is answered. It reads what the answer was from the item. The skill then starts the ordinary wait again, which returns at the next page or the end. Each return wakes the agent; the waits themselves use no model time.
 - Launches that do not use the skill, such as evaluation launches, are not affected, and no run's end state changes.
 
 ## Out of Scope
@@ -87,14 +95,15 @@ These are worth doing before the first release for three reasons:
 - Pack code, all under `factory-workflows/archon/.archon/workflows/codagent/`:
   - `.shared/lib/ci-comments.ts`, `.shared/lib/ci.ts` and `.shared/lib/ci-report.ts`;
   - the forge check in `.shared/lib/forge.ts`;
-  - a new script that posts the fixer's replies;
-  - its node in `implement-change/implement-change.yaml`.
-- Agent instructions: `implement-change/commands/fix-pr.md`, `acceptance-handoff.md` and `repair-ci-wait.md`.
-- The launch skill: `human-workflows/archon/plugin/skills/implement-change/SKILL.md`, with the plugin's version bump.
+  - a new finish step that posts the fixer's replies, and its node in the CI loop of `finalize/finalize.yaml`;
+  - the CI wait's output in `acceptance/acceptance.yaml` and `feedback/feedback.yaml`, for the handoff's re-read.
+- Agent instructions: `finalize/commands/fix-pr.md`, `finalize/commands/repair-ci-wait.md` and `.shared/commands/acceptance-handoff.md`.
+- The launch skill: `human-workflows/archon/plugin/skills/implement-change/SKILL.md` and its `wait-run.sh`. The plugin's version does not change.
 - Docs:
   - the forge section of `factory-workflows/archon/AGENTS.md`;
   - `docs/glossary.md`;
   - `docs/setup.md`, where `gh` leaves the pack's requirements. It stays for define's finish.
+  - `human-workflows/archon/README.md`, which lists `gh` among the pack's requirements.
 - Archon's attention list:
   - A failed or stopped run now leaves its change listed as stopped in `archon workflow attention` and Archon's UI, until another run starts on the change.
   - A recorded merge clears it.

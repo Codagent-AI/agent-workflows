@@ -61,7 +61,7 @@ Codex differs from Claude Code in three ways:
 
 ### Logs
 
-The plugin writes private logs under `$TMPDIR/define-openspec-change-<uid>/`, outside your repository. Each crosscheck keeps each reviewer's prompt, acpx command, output and answer there.
+The plugin writes private logs under `$TMPDIR/define-openspec-change-<uid>/`, outside your repository. Each crosscheck keeps each reviewer's prompt, acpx command, output and answer there. The same folder holds `events.jsonl`, which gets one JSON line for each event of a define.
 
 ## Implementing
 

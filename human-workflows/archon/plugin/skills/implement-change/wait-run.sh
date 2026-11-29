@@ -1,16 +1,9 @@
 #!/bin/bash
-# Waits on one Archon run until it stops for a reason someone must act on, then
-# prints a summary. Meant to run as a background command; it costs no model time.
+# Waits on one Archon run in the background without model time.
 #
-# Usage: wait-run.sh <run-id> <launch-checkout> [--out FILE] [--max-hours N] [--stall-minutes N]
-#
-# Keeps waiting while the run is pending or running, and while it is parked on a
-# provider usage limit (Archon resumes those by itself). Stops when the run ends,
-# pauses for an answer, loses its owner, has a tool call stalled longer than
-# --stall-minutes, or the wait itself fails three times in a row.
-#
-# Exit: 0 stopped (read the summary), 1 the wait or read kept failing, 2 timed out
-# with the run still live.
+# Usage: wait-run.sh <run-id> <launch-checkout> [--out FILE] [--max-hours N]
+#        [--stall-minutes N] [--answer --pause ID] [--quiet-continuation]
+# Exit 0 with STOPPED or ANSWERED, 1 after repeated read errors, 2 at the time limit.
 
 set -u
 
@@ -19,26 +12,34 @@ cwd=${2:?launch checkout}
 shift 2
 out=""
 max_hours=24
-# Past Archon's two stall messages (30 minutes apart, from 30 minutes of silence), so the
-# engine asks the agent before this wait stops for an investigation.
+# Give Archon's two stall messages time to reach the agent.
 stall_minutes=65
+answer_mode=false
+pause=""
+quiet_continuation=false
 while [ $# -gt 0 ]; do
   case $1 in
     --out) out=$2; shift 2 ;;
     --max-hours) max_hours=$2; shift 2 ;;
     --stall-minutes) stall_minutes=$2; shift 2 ;;
+    --answer) answer_mode=true; shift ;;
+    --pause) pause=$2; shift 2 ;;
+    --quiet-continuation) quiet_continuation=true; shift ;;
     *) echo "unknown option: $1" >&2; exit 64 ;;
   esac
 done
+if "$answer_mode" && [ -z "$pause" ]; then
+  echo '--answer needs --pause ID' >&2
+  exit 64
+fi
 
 archon=$(command -v archon) || { echo "archon not found on PATH" >&2; exit 1; }
 jq=$(command -v jq) || { echo "jq not found on PATH" >&2; exit 1; }
 [ -n "$out" ] || out=${TMPDIR:-/tmp}/archon-run-$run_id.json
 wait_out=${out%.json}-wait.json
 
-tmp=$(mktemp -d)
+tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
-
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
 failures=0
@@ -52,75 +53,161 @@ fail_once() {
   sleep 60
 }
 
-stop() {
-  log "STOPPED $1"
-  $jq -r '"run: \(.id)",
+# Match Archon's occurrence ID, including its fallback for an old attention wait.
+occurrence='.metadata.wait | .pauseId // (
+  if .nodeId == null then ""
+  elif .owner == "loop_group" then "legacy:" + .nodeId + "." + .bodyWaitId
+  else "legacy:" + .nodeId end
+)'
+
+finish() {
+  log "$*"
+  "$jq" -r --arg occurrence "$("$jq" -r "$occurrence" "$out")" '"run: \(.id)",
           "workflow: \(.workflow_name // "unknown")",
           "status: \(.status // "unknown")",
           "outcome: \(.outcome // "none")",
           "reason: \(.reason // "")",
-          "artifacts: \(.terminal_record.artifacts.root // "unknown")"' "$out"
-  $jq -r 'select(.attention != null) | "attention: \(.attention | tojson)"' "$wait_out" 2>/dev/null
+          "artifacts: \(.terminal_record.artifacts.root // "unknown")",
+          "pause: \($occurrence)",
+          "wait message: \(.metadata.wait.message // "" | tojson)"' "$out"
+  if [ -f "$tmp/wait.json" ]; then
+    "$jq" -r 'select(.attention != null) | "attention: \(.attention | tojson)"' "$wait_out"
+    echo "last wait result: $wait_out"
+  fi
   echo "run record: $out"
-  echo "last wait result: $wait_out"
   exit 0
 }
 
-deadline=$(($(date +%s) + max_hours * 3600))
-last=""
-log "watching run $run_id from $cwd"
-while :; do
-  now=$(date +%s)
-  if [ "$now" -ge "$deadline" ]; then
-    log "TIMEOUT run $run_id is still live after ${max_hours}h"
-    exit 2
+read_run() {
+  if ! "$archon" workflow get "$run_id" --cwd "$cwd" --json >"$tmp/get.json" 2>"$tmp/get.err" ||
+    ! status=$("$jq" -er '.status | strings' "$tmp/get.json" 2>>"$tmp/get.err"); then
+    fail_once "get failed" "$tmp/get.err"
+    return 1
   fi
-  window=$((deadline - now))
-  [ "$window" -gt 1800 ] && window=1800
+  cp "$tmp/get.json" "$out"
+}
+
+answer_kind() {
+  if ! "$archon" workflow runs --item-of "$run_id" --json >"$tmp/item.json" 2>"$tmp/item.err"; then
+    if "$jq" -e '.error == "not_found"' "$tmp/item.json" >/dev/null 2>&1; then
+      echo unknown
+      return
+    fi
+    return 1
+  fi
+  "$jq" -r --arg run "$run_id" --arg pause "$pause" '
+    [.answers[] | select(.kind == "attention" and .runId == $run and .occurrence == $pause)]
+    | sort_by(.at) | last | .answer.text
+    | if . == null then "unknown"
+      else
+        . as $text | ((try (fromjson | objects | .action) catch null) // "") as $action
+        | if $action == "merge" or ($text | gsub("^\\s+|\\s+$"; "") | ascii_downcase) == "merge" then "merge"
+          elif $action == "feedback" then "feedback"
+          else "note" end
+      end' "$tmp/item.json" 2>>"$tmp/item.err"
+}
+
+poll_answer() {
+  current=$("$jq" -r "$occurrence" "$out")
+  case $status in
+    paused)
+      if ! "$jq" -e --arg current "$current" --arg pause "$pause" '
+        ($current != "" and $current != $pause) or
+        ($current == $pause and .metadata.wait.answeredAt != null)' "$out" >/dev/null; then
+        failures=0
+        sleep 60
+        return
+      fi ;;
+    pending | running | completed | failed | cancelled) ;;
+    *) finish "STOPPED unknown status '$status'" ;;
+  esac
+  if ! answer=$(answer_kind); then
+    fail_once "item answer read failed" "$tmp/item.err"
+    return
+  fi
+  if [ "$answer" = unknown ] && [[ "$status" = failed || "$status" = cancelled ]]; then
+    finish "STOPPED $status"
+  fi
+  finish "ANSWERED $answer"
+}
+
+answered_at() {
+  "$jq" -r 'if .status == "paused" then .metadata.wait.answeredAt // empty else empty end' "$out"
+}
+
+wait_for_continuation() {
+  answered_seconds=$("$jq" -nr --arg at "$1" '$at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601')
+  if ! "$quiet_continuation" && [ -n "$answered_seconds" ] && [ "$(date +%s)" -ge "$((answered_seconds + 600))" ]; then
+    finish "STOPPED not-continued"
+  fi
+  failures=0
+  sleep 60
+}
+
+poll_run() {
+  answered=$(answered_at)
+  if [ -n "$answered" ]; then
+    wait_for_continuation "$answered"
+    return
+  fi
 
   "$archon" workflow wait "$run_id" --cwd "$cwd" --json --timeout "$window" >"$tmp/wait.json" 2>"$tmp/wait.err"
   rc=$?
   if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
     fail_once "wait failed (exit $rc)" "$tmp/wait.err"
-    continue
+    return
   fi
-  if ! "$archon" workflow get "$run_id" --cwd "$cwd" --json >"$tmp/get.json" 2>"$tmp/get.err"; then
-    fail_once "get failed" "$tmp/get.err"
-    continue
-  fi
-  failures=0
-  cp "$tmp/get.json" "$out"
   cp "$tmp/wait.json" "$wait_out"
-
-  status=$($jq -r '.status // "unknown"' "$tmp/get.json")
-  result=$($jq -r '.result // ""' "$tmp/wait.json" 2>/dev/null)
-  kind=$($jq -r '.attention.kind // ""' "$tmp/wait.json" 2>/dev/null)
-  line="status=$status${kind:+ attention=$kind}"
-  [ "$line" != "$last" ] && log "$line"
-  last=$line
-
+  read_run || return
+  failures=0
+  answered=$(answered_at)
+  if [ -n "$answered" ]; then
+    wait_for_continuation "$answered"
+    return
+  fi
+  result=$("$jq" -r '.result // ""' "$wait_out")
+  kind=$("$jq" -r '.attention.kind // ""' "$wait_out")
   case $status in
     completed | failed | cancelled)
-      stop "$status" ;;
+      finish "STOPPED $status" ;;
     pending | running)
-      [ "$result" = owner_lost ] && stop "owner_lost: the run's process is gone but its status is still $status"
+      [ "$result" = owner_lost ] && finish "STOPPED owner_lost: the run's process is gone but its status is still $status"
       if [ "$kind" = stalled_tool_calls ]; then
-        stalled_ms=$($jq '[.attention.calls[]?.stalledForMs // 0] | max // 0' "$tmp/wait.json")
+        stalled_ms=$("$jq" '[.attention.calls[]?.stalledForMs // 0] | max // 0' "$wait_out")
         if [ "$stalled_ms" -ge $((stall_minutes * 60000)) ]; then
-          stop "stalled: a tool call has been silent for $((stalled_ms / 60000)) minutes"
+          finish "STOPPED stalled: a tool call has been silent for $((stalled_ms / 60000)) minutes"
         fi
       fi
-      # A wait on an active run with attention returns at once, so pause between reads.
+      # Active attention can make workflow wait return immediately.
       [ "$rc" -eq 0 ] && sleep 60
       ;;
     paused)
       if [ "$kind" = usage_limit ]; then
         sleep 300
       else
-        stop "paused${kind:+ ($kind)}: the run is waiting for an answer"
+        finish "STOPPED paused${kind:+ ($kind)}: the run is waiting for an answer"
       fi
       ;;
     *)
-      stop "unknown status '$status'" ;;
+      finish "STOPPED unknown status '$status'" ;;
   esac
+}
+
+deadline=$(($(date +%s) + max_hours * 3600))
+log "watching run $run_id from $cwd"
+while :; do
+  window=$((deadline - $(date +%s)))
+  if [ "$window" -le 0 ]; then
+    log "TIMEOUT run $run_id is still live after ${max_hours}h"
+    exit 2
+  fi
+  # A pause can be answered between get and wait. Bound that wait so the
+  # continuation notice can still arrive on time.
+  [ "$window" -gt 60 ] && window=60
+  read_run || continue
+  if "$answer_mode"; then
+    poll_answer
+  else
+    poll_run
+  fi
 done

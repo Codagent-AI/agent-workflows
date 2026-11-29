@@ -1,7 +1,7 @@
 # review-handoff Specification
 
 ## Purpose
-Defines the review package the `codagent-implement-change` workflow writes into the pull request when its acceptance rounds end: the decision and dispute logs, the testing evidence summary, and the ranked "Review first" section that a script checks before it leads the description.
+Defines the review package the `codagent-implement-change` workflow writes into the pull request when its acceptance rounds end: the decision and dispute logs, and the ranked items on the review page, which a script checks before the page is written.
 
 ## Requirements
 

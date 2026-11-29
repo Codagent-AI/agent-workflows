@@ -16,13 +16,12 @@ import { spawnSync } from 'node:child_process';
 import { ciGate, finalCi, finalizeProblems, waitFinalize, recordFinalize, recordFinalizeCheck } from '../.archon/workflows/codagent/.shared/lib/finalize.ts';
 import { blank, type CiResult } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
 import { markReady, acceptancePush } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed, scriptPath } from './helpers.ts';
+import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed, scriptPath, emptyCommentReads } from './helpers.ts';
 let box: Sandbox;
 beforeEach(()=>{box=createSandbox();});afterEach(()=>box.dispose());
 function report(): CiResult { return {...blank(''),status:'passed',headSha:box.head(),mergeable:'clean'}; }
 function tools() {
-  box.fake('gh',[rule(['api','graphql'],reply(JSON.stringify({data:{repository:{pullRequest:{}}}})))]);
-  const result=box.forgeTools([rule(['forge','pr.view'],ok('pr.view',prView({head_revision:box.head(),is_draft:false}))),rule(['forge','checks.state'],ok('checks.state',{units:[]})),rule(['forge','pr.reviews'],ok('pr.reviews',{items:[]})),rule(['forge','pr.merge-state'],ok('pr.merge-state',{mergeable:'clean'}))]);
+  const result=box.forgeTools([...emptyCommentReads(),rule(['forge','pr.view'],ok('pr.view',prView({head_revision:box.head(),is_draft:false}))),rule(['forge','checks.state'],ok('checks.state',{units:[]})),rule(['forge','pr.reviews'],ok('pr.reviews',{items:[]})),rule(['forge','pr.merge-state'],ok('pr.merge-state',{mergeable:'clean'}))]);
   box.git('push','--set-upstream','origin','feature');return result;
 }
 test.each(['passed','failed','comments','pending','error'])('INT-010 CI gate handles %s and stops after three cycles',status=>{

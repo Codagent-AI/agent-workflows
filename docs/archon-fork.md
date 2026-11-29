@@ -24,6 +24,10 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
   - Upstream: nothing matching. The same design issue is related.
 - **Reusable workflow blocks.** `codagent-implement-change` is a short workflow that includes one block per phase, such as the checklist, acceptance and the review package. A block continues the implementor's session that its caller passes it, names a shared output schema instead of copying it, and finds commands and scripts that several blocks share in the pack's `.shared/` folder.
   - Fork pull request: [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15).
+  - Upstream: proposed as three pull requests, one per part, each of which applies to upstream on its own: [Blocks in a workflow pack can share command prompts](https://github.com/coleam00/Archon/pull/6478), [A packaged workflow can name a shared output schema](https://github.com/coleam00/Archon/pull/6479) and [An included block can continue its caller's agent session](https://github.com/coleam00/Archon/pull/6480). None is merged yet.
+- **Resuming an answered review round.** Each answer on the review page lets the pack's review loop run one more round. If that round failed or was stopped and you resumed the run, upstream Archon didn't run the round again: the loop ended on the previous round's results, and the steps after it went on with them. The fork runs the round again.
+  - Fork pull request: [A resumed loop_group re-runs an answered round that failed](https://github.com/Codagent-AI/Archon/pull/17).
+  - Upstream: reported in [A resumed loop_group skips an answered round that failed and keeps the previous round's output](https://github.com/coleam00/Archon/issues/6481), with the same fix proposed in [A resumed loop_group re-runs an answered round that failed](https://github.com/coleam00/Archon/pull/6482). Not merged yet.
 
 ## Other changes
 
@@ -32,6 +36,7 @@ The pack doesn't need these, but they are in the fork.
 - **Cleanup keeps recently finished runs.** Upstream's `archon workflow cleanup` already keeps a run whose start or latest active phase is recent. The fork also keeps a run that finished recently, so a long run isn't deleted just after it ends. [fix: age workflow run cleanup by completed_at](https://github.com/Codagent-AI/Archon/pull/6). Upstream has no issue for it.
 - **Rerun a finished step on resume.** `archon workflow resume <run-id> --rerun <node-id>` runs that step, and every step after it, fresh instead of replaying its saved result. It's for an operator who has fixed what a step stopped on. [Rerun a finished node on workflow resume](https://github.com/Codagent-AI/Archon/pull/10). The upstream issue [targeted re-execution](https://github.com/coleam00/Archon/issues/2746) asks for this.
 - **Page paths on Windows.** The pages above get forward-slash paths on Windows, so they open there. [fix: name artifact pages with forward slashes on Windows](https://github.com/Codagent-AI/Archon/pull/13).
+- **Local-only by default.** With no `HOST` set, `archon serve` listens on 127.0.0.1 instead of every interface, unless Archon's login gates the API. Without the login, anyone on your network could reach the API and answer or approve your runs, review page included. To open the review page from another device, set `HOST=0.0.0.0` (the Docker image already does), and know that Archon's login needs Postgres. Startup logs the address and why. [fix: serve on localhost by default unless the login gates the API](https://github.com/Codagent-AI/Archon/pull/16). Upstream has no issue for it.
 
 ## In progress
 
