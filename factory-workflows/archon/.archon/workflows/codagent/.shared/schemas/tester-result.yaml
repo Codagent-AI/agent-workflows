@@ -1,0 +1,8 @@
+# What every tester step returns. A tester's handoff continues its session and
+# returns the same schema, so it reuses the session's prompt cache.
+type: object
+properties:
+  ready: { type: boolean }
+  reason: { type: string }
+required: [ready, reason]
+additionalProperties: false

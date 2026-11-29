@@ -4,7 +4,7 @@ The `codagent` workflow pack for the [Archon](https://github.com/coleam00/Archon
 
 This folder is the workflow source Archon reads: pass it to `--workflow-source`. `PROVENANCE.md` says where the workflows came from.
 
-The entry point is `codagent-implement-change`. It includes `codagent-check-definition` and `codagent-commit-definition`.
+The entry point is `codagent-implement-change`. It runs each phase as a block it includes, such as `codagent-checklist` and `codagent-acceptance`; the blocks are not run on their own.
 
 ```bash
 archon workflow run codagent-implement-change \

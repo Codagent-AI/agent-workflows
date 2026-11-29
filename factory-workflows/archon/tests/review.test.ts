@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import {
   activeFindings, addFindings, applyActions, applyVerdicts, currentCycle, emptyState, findingText,
   handedOff, handoff, reopenRequested, renderResult, settled, startCycle, type Defect, type FindingState, type ReviewState,
@@ -10,9 +10,8 @@ import { collectReview, initialChoice, missingAnswers, sizeTotals } from '../.ar
 import { applyRewrite, flagItems, passingRewrite, readerItems, readerNotes } from '../.archon/workflows/codagent/.shared/lib/review-reader.ts';
 import { markReviewRoundDone, pendingReviewRound, reviewedCommits } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
 import { followUp, settleQuestions } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
-import { createSandbox, type Sandbox } from './helpers.ts';
+import { createSandbox, outputSchema, packNodes, scriptPath, type Sandbox } from './helpers.ts';
 
-const scripts = resolve(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts');
 const defect = (overrides: Partial<Defect> = {}): Defect => ({ title: 'Handle missing config', file: 'file.txt',
   line: 0, severity: 'high', category: 'error-handling', problem: 'Missing config crashes', fix: 'Catch missing file', ...overrides });
 function cycle(state: ReviewState, round = 0): void {
@@ -183,11 +182,8 @@ interface OutputSchema {
   type: 'object' | 'boolean' | 'string' | 'integer';
   properties?: Record<string, OutputSchema>; required?: string[]; additionalProperties?: boolean;
 }
-interface ScriptNode { script?: string; output_format?: OutputSchema; loop_group?: { nodes: ScriptNode[] } }
-const workflow = Bun.YAML.parse(readFileSync(join(scripts, '../implement-change.yaml'), 'utf8')) as { nodes: ScriptNode[] };
-const flattenNodes = (entries: ScriptNode[]): ScriptNode[] => entries.flatMap(entry => [entry, ...flattenNodes(entry.loop_group?.nodes ?? [])]);
-const outputSchemas = new Map(flattenNodes(workflow.nodes).filter(entry => entry.script && entry.output_format)
-  .map(entry => [entry.script, entry.output_format]));
+const outputSchemas = new Map(packNodes().filter(entry => entry.node.script && entry.node.output_format)
+  .map(entry => [entry.node.script as string, outputSchema(entry) as OutputSchema]));
 function checkOutput(schema: OutputSchema, value: Record<string, unknown>): void {
   const properties = schema.properties ?? {};
   expect(schema.additionalProperties).toBe(false);
@@ -219,7 +215,7 @@ function run(name: string, inputs: Record<string, unknown> = {}, fails = false):
   const env: NodeJS.ProcessEnv = { ...process.env, ARTIFACTS_DIR: artifacts };
   for (const [key, value] of Object.entries(inputs)) env[`INPUTS_${key.toUpperCase()}`] =
     typeof value === 'string' ? value : JSON.stringify(value);
-  const output = spawnSync(process.execPath, [join(scripts, `${name}.ts`)], { cwd: box.dir, env, encoding: 'utf8' });
+  const output = spawnSync(process.execPath, [scriptPath(name)], { cwd: box.dir, env, encoding: 'utf8' });
   if (fails) { expect(output.status).toBe(1); return { error: output.stderr }; }
   expect(output.stderr).toBe(''); expect(output.status).toBe(0);
   const parsed = JSON.parse(output.stdout) as Record<string, unknown>;
@@ -245,7 +241,8 @@ describe('INT-009 review scripts against real git', () => {
     const start = box.head(); box.commitFix('changed\n');
     box.write('openspec/changes/demo/proposal.md', 'definition'); box.git('add', '.'); box.commit('definition');
     const prepared = prepare('initial', start);
-    expect(Object.keys(prepared).sort()).toEqual(['end', 'files', 'findings', 'handed_off', 'needed', 'start']);
+    expect(Object.keys(prepared).sort()).toEqual(['end', 'files', 'findings', 'handed_off', 'needed', 'requested', 'revisions', 'start']);
+    expect(prepared).toMatchObject({ requested: '', revisions: '' });
     expect(prepared.needed).toBe(true); expect(prepared.files).toBe('file.txt');
     const bad: [string, string][] = [['', 'could not read where the node started'],
       [JSON.stringify({ kind: 'not_git' }), 'the checkout is not_git'], [observation('0'.repeat(40)), 'cannot read start revision']];

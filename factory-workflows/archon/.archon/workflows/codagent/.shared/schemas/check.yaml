@@ -1,0 +1,6 @@
+type: object
+properties:
+  ok: { type: boolean }
+  problems: { type: string }
+required: [ok, problems]
+additionalProperties: false

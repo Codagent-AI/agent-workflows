@@ -1,7 +1,7 @@
 // Shared fixtures for the check-module tests: temp git repos, fake archon/openspec binaries
 // and a no-op Sleep. Nothing here reaches a forge or the network.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -311,4 +311,100 @@ export function reviewPublisher(box: Sandbox) {
   return { tools, seen, heads: (...values: string[]) => { reportedHeads = values; }, get body() { return body; }, close: () => { state = 'closed'; },
     merged: () => { state = 'merged'; }, refused: (reason: string, wasMerged = false) => { mergeProblem = reason; mergedOnError = wasMerged; },
     denyDescription: () => { refuse = 'Description edit refused'; }, refuseIssues: (problem: string) => { issueProblem = problem; } };
+}
+
+const WORKFLOWS = join(import.meta.dir, '../.archon/workflows/codagent');
+
+/** The path of a workflow script by file name, found in `.shared/scripts` or any block's `scripts` folder. */
+export function scriptPath(name: string): string {
+  const file = name.endsWith('.ts') ? name : `${name}.ts`;
+  const found = readdirSync(WORKFLOWS, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => join(WORKFLOWS, entry.name, 'scripts', file))
+    .filter(path => existsSync(path));
+  if (found.length !== 1) throw new Error(`Expected one script named ${file}, found ${found.length}: ${found.join(', ')}`);
+  return found[0];
+}
+
+/** The fields of a workflow node that the tests read. */
+export interface BlockNode {
+  id: string;
+  include?: string;
+  model?: string[];
+  context?: string | { resume: string };
+  output_format?: unknown;
+  depends_on?: string[];
+  script?: string;
+  timeout?: number;
+  when?: string;
+  with?: Record<string, unknown>;
+  loop_group?: { max_iterations: number; on_exhausted?: string; nodes: BlockNode[] };
+}
+
+interface BlockFile {
+  returns?: string | { node: string };
+  nodes: BlockNode[];
+}
+
+export interface PackNode {
+  id: string;
+  /** The node as written in its block file. */
+  node: BlockNode;
+  /** The block file that holds the node, without its `codagent-` prefix. */
+  block: string;
+  /** The include node that brought the node's block in; the parent's own nodes have none. */
+  via?: PackNode;
+}
+
+const parseYaml = (file: string): BlockFile => Bun.YAML.parse(readFileSync(file, 'utf8')) as BlockFile;
+const walk = (entries: BlockNode[]): BlockNode[] =>
+  entries.flatMap(entry => [entry, ...walk(entry.loop_group?.nodes ?? [])]);
+
+/**
+ * Every node of a workflow, with each `include:` followed (recursively) to the block file whose
+ * name matches. An include is listed too, and the nodes of its block carry it as `via`.
+ */
+export function packNodes(name = 'implement-change'): PackNode[] {
+  const expand = (block: string, via?: PackNode): PackNode[] => {
+    const workflow = parseYaml(join(WORKFLOWS, block, `${block}.yaml`));
+    return walk(workflow.nodes).flatMap(node => {
+      const entry: PackNode = { id: node.id, node, block, via };
+      return node.include === undefined ? [entry] : [entry, ...expand(String(node.include).replace(/^codagent-/, ''), entry)];
+    });
+  };
+  return expand(name);
+}
+
+/** The one node with an id, optionally the copy that came in through the include with the id `via`. */
+export function packNode(nodes: PackNode[], id: string, via?: string): PackNode {
+  const found = nodes.filter(entry => entry.id === id && (via === undefined || entry.via?.id === via));
+  if (found.length !== 1) throw new Error(`Expected one node ${id}${via ? ` via ${via}` : ''}, found ${found.length}`);
+  return found[0];
+}
+
+/** The node a `resume:` or `with: { implementor: }` name stands for, seen from an entry's own scope. */
+export function sessionNode(nodes: PackNode[], entry: PackNode, name: string): PackNode {
+  if (name.startsWith('$INPUTS.')) {
+    if (!entry.via) throw new Error(`${entry.id} reads ${name} without an include`);
+    return sessionNode(nodes, entry.via, String(entry.via.node.with?.[name.slice('$INPUTS.'.length)]));
+  }
+  const found = nodes.filter(other => other.id === name && other.block === entry.block && other.via === entry.via);
+  if (found.length !== 1) throw new Error(`Expected one node ${name} beside ${entry.id}, found ${found.length}`);
+  if (found[0].node.include === undefined) return found[0];
+  // An include stands for the `returns:` node of its block.
+  const block = String(found[0].node.include).replace(/^codagent-/, '');
+  const returns = parseYaml(join(WORKFLOWS, block, `${block}.yaml`)).returns;
+  return packNode(nodes.filter(other => other.via === found[0]), typeof returns === 'string' ? returns : (returns?.node ?? ''));
+}
+
+/** The session a node resumes, or undefined when it starts a fresh one. */
+export function resumedSession(nodes: PackNode[], entry: PackNode): PackNode | undefined {
+  const context = entry.node.context;
+  return typeof context === 'object' ? sessionNode(nodes, entry, String(context.resume)) : undefined;
+}
+
+/** A node's output schema: inline, or the named file in `.shared/schemas`. */
+export function outputSchema(entry: PackNode): unknown {
+  const format = entry.node.output_format;
+  return typeof format === 'string' ? Bun.YAML.parse(readFileSync(join(WORKFLOWS, '.shared/schemas', `${format}.yaml`), 'utf8')) : format;
 }

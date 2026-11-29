@@ -1,0 +1,169 @@
+name: codagent-review-cycle
+description: >-
+  Building block of codagent-implement-change. A fresh reviewer reviews one range
+  of the change, the implementor fixes the findings in its own session, the
+  reviewer re-reviews the fixes, and the findings left open are handed off.
+
+# The implementor session is the caller's: each fix continues it, so the fixes
+# share the implementor's context and prompt cache.
+# Flow: prepare-review picks the range to review and whether a review is needed at all. A fresh
+# reviewer reviews it. While findings stay open, the implementor fixes them in its own session and the
+# reviewer re-reviews the fixes, up to fix_rounds times. Whatever is still open is handed off.
+
+inputs:
+  implementor:
+    session: true
+    description: The implementor session that fixes the findings.
+  place: { required: true, description: "before-pr, acceptance, feedback or finalize." }
+  mode: { required: true, description: "How prepare-review picks the range." }
+  start: { required: true }
+  round: { required: true }
+  answers_file: { required: true }
+  change_dir: { required: true }
+  handoff_dir: { required: true, description: "The change folder hand-off-review reads, or empty." }
+  fix_rounds: { required: true, description: "1 for one fix round, 3 for up to three." }
+
+nodes:
+  # Works out the range of commits to review and which findings are already handed off, and decides
+  # whether a review is needed at all.
+  - id: prepare-review
+    script: prepare-review
+    runtime: bun
+    with: &range
+      place: $INPUTS.place
+      mode: $INPUTS.mode
+      answers_file: $INPUTS.answers_file
+      start: $INPUTS.start
+      change_dir: $INPUTS.change_dir
+      round: $INPUTS.round
+    output_format: review-range
+
+  # A fresh reviewer reads the range and lists findings, without editing the checkout. Skipped when
+  # there is nothing to review.
+  - id: review-change
+    depends_on: [prepare-review]
+    when: "$prepare-review.output.needed == 'true'"
+    model: ['@reviewer', medium]
+    context: fresh
+    mutates_checkout: false
+    command: review-change
+    with:
+      place: $INPUTS.place
+      requested: $prepare-review.output.requested
+      feedback_revisions: $prepare-review.output.revisions
+      change_dir: $INPUTS.change_dir
+      start: $prepare-review.output.start
+      end: $prepare-review.output.end
+      files: $prepare-review.output.files
+      handed_off: $prepare-review.output.handed_off
+    # The review and its re-reviews share one schema, so a re-review that
+    # continues the reviewer's session reuses its prompt cache.
+    output_format: review-output
+
+  # Records the reviewer's findings in the review state, and says whether any are left to fix.
+  - id: record-review
+    depends_on: [prepare-review, review-change]
+    trigger_rule: none_failed_min_one_success
+    script: record-review
+    runtime: bun
+    with:
+      <<: *range
+      needed: $prepare-review.output.needed
+      end: $prepare-review.output.end
+      review_name: review-change
+      result: { from: $review-change.output, if_skipped: "" }
+    output_format: review-settled
+
+  # The fix loop, run only while findings are open: up to three rounds, or one when fix_rounds is 1.
+  # It ends early when a round leaves nothing open or the implementor is blocked.
+  - id: review-fixes
+    depends_on: [record-review]
+    when: "$record-review.output.settled == 'false'"
+    loop_group:
+      max_iterations: 3
+      on_exhausted: complete
+      until_bash: 'stop=$end-review-round.output.stop; [ "$stop" = true ] || [ $INPUTS.fix_rounds = 1 ]'
+      nodes:
+        # The implementor fixes the open findings in its own session, or declines to fix some with a reason.
+        - id: fix-review-findings
+          model: ['@implementor', large]
+          context: { resume: $INPUTS.implementor }
+          command: fix-review-findings
+          with:
+            place: $INPUTS.place
+            findings: $record-review.output.findings
+          output_format: implementor-result
+
+        # Records what the implementor did with each finding and the range its fixes cover.
+        - id: record-review-fixes
+          depends_on: [fix-review-findings]
+          script: record-review-fixes
+          runtime: bun
+          with:
+            place: $INPUTS.place
+            review_name: fix-review-findings
+            result: $fix-review-findings.output
+          output_format:
+            type: object
+            properties:
+              blocked: { type: boolean }
+              start: { type: string }
+              end: { type: string }
+              findings: { type: string }
+            required: [blocked, start, end, findings]
+            additionalProperties: false
+
+        # The reviewer continues its own session to check the fixes against the findings. Skipped when the
+        # implementor was blocked.
+        - id: re-review
+          depends_on: [record-review-fixes]
+          when: "$record-review-fixes.output.blocked == 'false'"
+          model: ['@reviewer', medium]
+          context: { resume: review-change }
+          mutates_checkout: false
+          command: re-review
+          with:
+            place: $INPUTS.place
+            change_dir: $INPUTS.change_dir
+            start: $record-review-fixes.output.start
+            end: $record-review-fixes.output.end
+            findings: $record-review-fixes.output.findings
+          output_format: review-output
+
+        # Records the re-review and decides whether to stop: the round stops the loop when the implementor
+        # was blocked or no findings remain open.
+        - id: end-review-round
+          depends_on: [record-review-fixes, re-review]
+          trigger_rule: none_failed_min_one_success
+          script: end-review-round
+          runtime: bun
+          with:
+            place: $INPUTS.place
+            blocked: $record-review-fixes.output.blocked
+            end: $record-review-fixes.output.end
+            review_name: re-review
+            result: { from: $re-review.output, if_skipped: "" }
+          output_format:
+            type: object
+            properties:
+              stop: { type: boolean }
+              findings: { type: string }
+            required: [stop, findings]
+            additionalProperties: false
+
+  # Saves the findings still open as the hand-off, and commits any changes to the change's decision and
+  # dispute logs.
+  - id: hand-off-review
+    depends_on: [record-review, review-fixes]
+    trigger_rule: none_failed_min_one_success
+    script: hand-off-review
+    runtime: bun
+    with:
+      place: $INPUTS.place
+      change_dir: $INPUTS.handoff_dir
+    output_format:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+      additionalProperties: false

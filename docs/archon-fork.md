@@ -22,6 +22,8 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
 - **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. While the run is paused at a wait that names a page, the fork serves that page with access to the run's attention and answer addresses, and to no others. HTML in the run's files that no wait names gets no such access. A browser keeps the access a page loaded with, so a tab opened during a wait that named it can still answer a later wait of the same run. The pack declares those pages with `wait.pages`. Upstream Archon's wait schema rejects that field at load time. This builds on the previous change.
   - Fork pull request: [Let an attention wait name the pages that may answer it](https://github.com/Codagent-AI/Archon/pull/8).
   - Upstream: nothing matching. The same design issue is related.
+- **Reusable workflow blocks.** `codagent-implement-change` is a short workflow that includes one block per phase, such as the checklist, acceptance and the review package. A block continues the implementor's session that its caller passes it, names a shared output schema instead of copying it, and finds commands and scripts that several blocks share in the pack's `.shared/` folder.
+  - Fork pull request: [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15).
 
 ## Other changes
 
@@ -34,4 +36,3 @@ The pack doesn't need these, but they are in the fork.
 ## In progress
 
 - **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Running the fork from source, as Setup describes, needs bun anyway. [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12), a draft.
-- **Reusable workflow blocks.** A pack author writes a shared step once: a command file, an output schema named instead of copied, and an included block that continues the caller's agent session. A coming rewrite of the pack's workflows uses it. [Workflow blocks can reuse caller sessions, output schemas, and commands](https://github.com/Codagent-AI/Archon/pull/15), a draft.

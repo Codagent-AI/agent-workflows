@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { ciGate, finalCi, finalizeProblems, waitFinalize, recordFinalize, recordFinalizeCheck } from '../.archon/workflows/codagent/.shared/lib/finalize.ts';
 import { blank, type CiResult } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
 import { markReady, acceptancePush } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed } from './helpers.ts';
+import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed, scriptPath } from './helpers.ts';
 let box: Sandbox;
 beforeEach(()=>{box=createSandbox();});afterEach(()=>box.dispose());
 function report(): CiResult { return {...blank(''),status:'passed',headSha:box.head(),mergeable:'clean'}; }
@@ -55,7 +55,7 @@ test('INT-010 final report reuse avoids waiting; pending or moved heads wait aga
 test('INT-010 cycle status and record-finalize scripts use saved reports across cycles',()=>{
   const api=tools();box.write('artifacts/ci/latest.json',JSON.stringify(report()));
   expect(recordFinalize(api,box.path('artifacts')).ok).toBe(true);
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_OP:'ci-cycle-status',INPUTS_STATUS:'',ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   box.write('artifacts/ci/latest.json',JSON.stringify({...report(),status:'pending'}));
   for(let i=0;i<3;i++){
@@ -69,7 +69,7 @@ test('INT-010 cycle gate reads the saved wait result, so comments reach fix-pr w
   tools();
   const comments={...report(),status:'comments' as const,comments:{hasComments:true,unresolvedThreads:[],deferredThreads:[],issueComments:[{author:'reviewer',body:'name the file in the error'}],informationalBotComments:[]}};
   box.write('artifacts/ci/latest.json',JSON.stringify(comments));
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_STATUS:'',INPUTS_PREVIOUS:'0',ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   const run=(op:string)=>{const r=spawnSync(process.execPath,[script],{cwd:box.dir,encoding:'utf8',env:{...env,INPUTS_OP:op}});expect(r.status).toBe(0);return JSON.parse(r.stdout);};
   const gate=run('ci-cycle-status');
@@ -97,7 +97,7 @@ test('INT-012 forge preflight requests pr.ready and reports its absence before a
 });
 test('INT-010 a blocked CI fix still pushes and remains a reportable finalize failure',()=>{
   const api=tools();box.write('artifacts/ci/latest.json',JSON.stringify(report()));
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   const run=(op:string,extra={})=>{
     const r=spawnSync(process.execPath,[script],{cwd:box.dir,encoding:'utf8',env:{...env,INPUTS_OP:op,...extra}});
@@ -175,7 +175,7 @@ test('INT-007 finish entry point resumes a saved feedback response and reports t
   const html = '<script type="application/json" id="sent-answers">null</script>';
   box.write('artifacts/review-page-round-1.html', html);
   box.write('artifacts/review-page.html', html);
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const run = (op: string, answer = '') => {
     const response = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
       ...process.env, ARTIFACTS_DIR: box.path('artifacts'), ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
@@ -220,7 +220,7 @@ test.each(['check-response', 'finish-merge', 'record-retest'])('round entry poin
     'check-response': 'review-answers-round-1.json', 'finish-merge': 'review/merge-targets.json', 'record-retest': 'review/retested-commits.json',
   };
   box.write(`artifacts/${files[op]}`, 'not json');
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const result = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: dir, INPUTS_ROUND: '2', INPUTS_STATUS: 'true', INPUTS_OP: op,
   } });
@@ -282,7 +282,7 @@ test.each([
 test('acceptance recheck stops on a failed push and the post-round node retries without repair', () => {
   const dir = box.path('artifacts');
   const script = (name: string, env: Record<string, string> = {}) =>
-    Bun.spawnSync([process.execPath, join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts', name)], {
+    Bun.spawnSync([process.execPath, scriptPath(name)], {
       cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: dir, ...env },
     });
   const initial = script('acceptance-push.ts', { INPUTS_STRICT: 'false' });
@@ -379,7 +379,7 @@ test('INT-010 cloc nonzero exit is an unavailable count after a good merge base'
 
 test.each([['ACCEPTANCE_COMPLETE',true],['ACCEPTANCE_FAILED',false]] as const)('stop_after acceptance: %s ends the run without a package, succeeded %s',(status,succeeded)=>{
   const dir=box.path('artifacts');box.write('artifacts/acceptance-preparation-status.txt',`${status}\n`);box.write('artifacts/acceptance-handoff.md','Acceptance did not converge.');
-  const finish=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const finish=scriptPath('finish');
   const run=(op:string)=>Bun.spawnSync([process.execPath,finish],{cwd:box.dir,env:{...process.env,ARTIFACTS_DIR:dir,INPUTS_OP:op,INPUTS_STEP:op,INPUTS_STOP_AFTER:'acceptance'}});
   const ended=run('end-after-acceptance');expect(ended.exitCode).toBe(0);expect(JSON.parse(ended.stdout.toString()).ok).toBe(true);
   const published=run('end-run');expect(published.exitCode).toBe(0);
@@ -393,7 +393,7 @@ test('a person-only acceptance push stops the rounds without failing the script'
     rule(['config'], { status: 1 }),
     rule(['fetch'], { status: 128, stderr: 'fatal: Authentication failed for origin' }),
   ]);
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/acceptance-push.ts');
+  const script = scriptPath('acceptance-push');
   const run = Bun.spawnSync([process.execPath, script], { cwd: box.dir,
     env: { ...process.env, ARTIFACTS_DIR: box.path('artifacts'), INPUTS_STRICT: 'false' } });
   expect(run.exitCode).toBe(0);

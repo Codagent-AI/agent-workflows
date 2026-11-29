@@ -1,12 +1,12 @@
-import { artifactsDir, required } from '../../.shared/lib/check.ts';
+import { artifactsDir, required } from '../lib/check.ts';
 import { join } from 'node:path';
-import { readJson, readText } from '../../.shared/lib/run-files.ts';
-import { responsePath } from '../../.shared/lib/review-round.ts';
-import { feedbackScope, reviewRoundStart } from '../../.shared/lib/review-revisions.ts';
-import { runCommand } from '../../.shared/lib/exec.ts';
-import { checkoutStart } from '../../.shared/lib/checkout.ts';
-import { git, head, readState, saveState, script } from '../../.shared/lib/review-files.ts';
-import { activeFindings, findingText, handedOff, reopenRequested, startCycle, type Place, type ReviewState } from '../../.shared/lib/review.ts';
+import { readJson, readText } from '../lib/run-files.ts';
+import { responsePath } from '../lib/review-round.ts';
+import { feedbackScope, reviewRoundStart } from '../lib/review-revisions.ts';
+import { runCommand } from '../lib/exec.ts';
+import { checkoutStart } from '../lib/checkout.ts';
+import { git, head, readState, saveState, script } from '../lib/review-files.ts';
+import { activeFindings, findingText, handedOff, reopenRequested, startCycle, type Place, type ReviewState } from '../lib/review.ts';
 
 // The first range starts where the implementor checklist started, which Archon records as a checkout
 // observation; later ranges start at the last reviewed revision. A feedback range starts at the reviewed
@@ -62,6 +62,9 @@ script(() => {
     saveState(dir, state);
   }
   const needed = mode === 'tail' ? start !== end : scope.files !== '' || activeFindings(state).length > 0;
-  return { needed, start, end, ...scope,
+  // Only a feedback review is told what the reviewer requested.
+  const feedback = mode === 'feedback';
+  return { needed, start, end, revisions: '', ...scope,
+    requested: feedback ? findingText(state) : '',
     findings: findingText(state), handed_off: handedOff(state) };
 });

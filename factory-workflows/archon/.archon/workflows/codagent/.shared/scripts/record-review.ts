@@ -1,8 +1,8 @@
-import { artifactsDir } from '../../.shared/lib/check.ts';
-import { runCommand } from '../../.shared/lib/exec.ts';
-import { readState, recordReviewed, saveHandoff, saveResult, script } from '../../.shared/lib/review-files.ts';
-import { markReviewed, markReviewRoundDone } from '../../.shared/lib/review-revisions.ts';
-import { currentCycle, findingText, settled } from '../../.shared/lib/review.ts';
+import { artifactsDir } from '../lib/check.ts';
+import { runCommand } from '../lib/exec.ts';
+import { readState, recordReviewed, saveHandoff, saveResult, script } from '../lib/review-files.ts';
+import { markReviewed, markReviewRoundDone } from '../lib/review-revisions.ts';
+import { currentCycle, findingText, settled } from '../lib/review.ts';
 
 script(() => {
   const dir = artifactsDir();
