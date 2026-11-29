@@ -6,6 +6,10 @@ description: >-
 
 # The implementor session is the caller's: each fix continues it, so the fixes
 # share the implementor's context and prompt cache.
+# Flow: prepare-review picks the range to review and whether a review is needed at all. A fresh
+# reviewer reviews it. While findings stay open, the implementor fixes them in its own session and the
+# reviewer re-reviews the fixes, up to fix_rounds times. Whatever is still open is handed off.
+
 inputs:
   implementor:
     session: true
@@ -20,6 +24,8 @@ inputs:
   fix_rounds: { required: true, description: "1 for one fix round, 3 for up to three." }
 
 nodes:
+  # Works out the range of commits to review and which findings are already handed off, and decides
+  # whether a review is needed at all.
   - id: prepare-review
     script: prepare-review
     runtime: bun
@@ -32,6 +38,8 @@ nodes:
       round: $INPUTS.round
     output_format: review-range
 
+  # A fresh reviewer reads the range and lists findings, without editing the checkout. Skipped when
+  # there is nothing to review.
   - id: review-change
     depends_on: [prepare-review]
     when: "$prepare-review.output.needed == 'true'"
@@ -52,6 +60,7 @@ nodes:
     # continues the reviewer's session reuses its prompt cache.
     output_format: review-output
 
+  # Records the reviewer's findings in the review state, and says whether any are left to fix.
   - id: record-review
     depends_on: [prepare-review, review-change]
     trigger_rule: none_failed_min_one_success
@@ -65,6 +74,8 @@ nodes:
       result: { from: $review-change.output, if_skipped: "" }
     output_format: review-settled
 
+  # The fix loop, run only while findings are open: up to three rounds, or one when fix_rounds is 1.
+  # It ends early when a round leaves nothing open or the implementor is blocked.
   - id: review-fixes
     depends_on: [record-review]
     when: "$record-review.output.settled == 'false'"
@@ -73,6 +84,7 @@ nodes:
       on_exhausted: complete
       until_bash: 'stop=$end-review-round.output.stop; [ "$stop" = true ] || [ $INPUTS.fix_rounds = 1 ]'
       nodes:
+        # The implementor fixes the open findings in its own session, or declines to fix some with a reason.
         - id: fix-review-findings
           model: ['@implementor', large]
           context: { resume: $INPUTS.implementor }
@@ -82,6 +94,7 @@ nodes:
             findings: $record-review.output.findings
           output_format: implementor-result
 
+        # Records what the implementor did with each finding and the range its fixes cover.
         - id: record-review-fixes
           depends_on: [fix-review-findings]
           script: record-review-fixes
@@ -100,6 +113,8 @@ nodes:
             required: [blocked, start, end, findings]
             additionalProperties: false
 
+        # The reviewer continues its own session to check the fixes against the findings. Skipped when the
+        # implementor was blocked.
         - id: re-review
           depends_on: [record-review-fixes]
           when: "$record-review-fixes.output.blocked == 'false'"
@@ -115,6 +130,8 @@ nodes:
             findings: $record-review-fixes.output.findings
           output_format: review-output
 
+        # Records the re-review and decides whether to stop: the round stops the loop when the implementor
+        # was blocked or no findings remain open.
         - id: end-review-round
           depends_on: [record-review-fixes, re-review]
           trigger_rule: none_failed_min_one_success
@@ -134,6 +151,8 @@ nodes:
             required: [stop, findings]
             additionalProperties: false
 
+  # Saves the findings still open as the hand-off, and commits any changes to the change's decision and
+  # dispute logs.
   - id: hand-off-review
     depends_on: [record-review, review-fixes]
     trigger_rule: none_failed_min_one_success

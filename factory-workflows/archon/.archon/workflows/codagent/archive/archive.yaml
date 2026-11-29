@@ -3,6 +3,9 @@ description: >-
   Building block of codagent-implement-change. Archive the change in an
   isolated commit and verify it, with one repair of each.
 
+# Flow: archive the change, verify the archive commit, then record the result. The archive and the
+# verification each get one repair by the implementor and a re-check. When the change needs no
+# archiving, only the final record step runs.
 inputs:
   implementor: { session: true, description: The implementor session the archive repairs continue }
   change_name: { required: true }
@@ -14,13 +17,15 @@ inputs:
 returns: record-archive
 
 nodes:
-  # The caller's round has started, its feedback is pushed and its logs are committed.
-  # record-archive depends on this node, so it runs when nothing needs archiving.
+  # The caller's round has started, its feedback is pushed and its logs are committed. The record
+  # step depends on this node, so it runs even when nothing needs archiving.
   - id: begin
     trigger_rule: none_failed_min_one_success
     script: join
     runtime: bun
 
+  # Validates the change and moves it into the archive, committing the move. Runs only when the
+  # change still needs archiving.
   - id: archive-change
     depends_on: [begin]
     when: "$INPUTS.archive_needed == 'true'"
@@ -35,6 +40,8 @@ nodes:
       round: $INPUTS.round
     output_format: check
 
+  # Runs only when archiving failed. The implementor fixes the change's spec deltas so they match
+  # the current specs, without committing.
   - id: repair-archive-delta
     depends_on: [archive-change]
     trigger_rule: none_failed_min_one_success
@@ -49,6 +56,7 @@ nodes:
       answers_file: $INPUTS.answers_file
     output_format: implementor-result
 
+  # Archives again after the delta repair, and fails if the repair was blocked.
   - id: rearchive-change
     depends_on: [repair-archive-delta]
     trigger_rule: none_failed_min_one_success
@@ -65,6 +73,8 @@ nodes:
       op: archive-change
     output_format: check
 
+  # Checks that the archive commit exists and holds only the archive and its spec changes. Runs only
+  # after an archive that succeeded, first time or after repair.
   - id: verify-archive-commit
     depends_on: [archive-change, rearchive-change]
     trigger_rule: none_failed_min_one_success
@@ -86,6 +96,8 @@ nodes:
       required: [ok, problems, archive_state]
       additionalProperties: false
 
+  # Runs only when the archive commit failed verification. The implementor stages and commits just
+  # the archive paths.
   - id: repair-archive-commit
     depends_on: [verify-archive-commit]
     trigger_rule: none_failed_min_one_success
@@ -100,6 +112,7 @@ nodes:
       problems: $verify-archive-commit.output.problems
     output_format: implementor-result
 
+  # Verifies the archive commit again after the repair, and fails if the repair was blocked.
   - id: recheck-archive-commit
     depends_on: [repair-archive-commit]
     trigger_rule: none_failed_min_one_success
@@ -116,6 +129,8 @@ nodes:
       op: verify-archive-commit
     output_format: *archive-check
 
+  # Records the archive result and returns the change folder, which is the archive folder if the
+  # change was archived.
   - id: record-archive
     depends_on: [begin, archive-change, rearchive-change, verify-archive-commit, recheck-archive-commit]
     trigger_rule: none_failed_min_one_success

@@ -9,6 +9,7 @@ inputs:
   change_dir: { required: true }
 
 nodes:
+  # Checks that the proposal, specifications, design and test plan meet the conformance rules.
   - id: validate-definition
     script: validate-definition
     runtime: bun
@@ -26,9 +27,9 @@ nodes:
       required: [ok, problems]
       additionalProperties: false
 
-  # Up to three repairs. Each starts a fresh session and is given the problems
-  # again; the recheck after it ends the loop once the definition is valid, and
-  # exhausting the loop fails the run.
+  # Up to three repairs. Each starts a fresh implementor session and is given the problems again.
+  # The recheck after it ends the loop once the definition is valid, and exhausting the loop fails
+  # the run. Runs only when the first check found problems.
   - id: definition-repairs
     depends_on: [validate-definition]
     when: "$validate-definition.output.ok == 'false'"
@@ -37,6 +38,8 @@ nodes:
       on_exhausted: fail
       until_bash: 'ok=$definition-recheck.output.ok; [ "$ok" = true ]'
       nodes:
+        # The implementor corrects only the reported conformance problems in the definition, without
+        # changing its intent.
         - id: repair-definition
           model: ['@implementor', large]
           context: fresh
@@ -54,6 +57,8 @@ nodes:
             required: [blocked, reason]
             additionalProperties: false
 
+        # Validates the definition again after the repair. A repair that reported itself blocked
+        # fails here.
         - id: definition-recheck
           depends_on: [repair-definition]
           script: validate-definition
@@ -66,8 +71,9 @@ nodes:
             reason: $repair-definition.output.reason
           output_format: *check
 
-  # The block's success sink. A node that depends on an include waits on the block's
-  # sinks, and the loop above is skipped when the definition is already valid.
+  # A final strict validation. It is also the block's success sink: a node that depends on an
+  # include waits on the block's sinks, and the repair loop is skipped when the definition is
+  # already valid.
   - id: verify-definition
     depends_on: [validate-definition, definition-repairs]
     trigger_rule: none_failed_min_one_success

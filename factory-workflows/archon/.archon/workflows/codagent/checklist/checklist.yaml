@@ -10,11 +10,10 @@ inputs:
 returns: implementor-checklist
 
 nodes:
-  # The implementor's session starts here and owns the whole change: its
-  # checklist, the implementation, and fixes. Every step on it returns this one
-  # schema, since a step whose schema differs from the step before it misses the
-  # provider's prompt cache. A step returns the fields it does not use empty, and
-  # the check after each step stops the run when it reports itself blocked.
+  # The implementor writes the checklist of how each spec behavior is verified, and nothing else.
+  # Its session starts here and owns the whole change: the checklist, the implementation and fixes.
+  # Every step on it returns this one schema, since a step whose schema differs from the step before
+  # it misses the provider's prompt cache. A step returns the fields it does not use empty.
   - id: implementor-checklist
     model: ['@implementor', large]
     context: fresh
@@ -24,6 +23,7 @@ nodes:
       change_dir: $INPUTS.change_dir
     output_format: implementor-result
 
+  # Stops the run when the implementor reported itself blocked.
   - id: check-implementor-checklist-not-blocked
     depends_on: [implementor-checklist]
     script: check-not-blocked
@@ -32,6 +32,8 @@ nodes:
       blocked: $implementor-checklist.output.blocked
       reason: $implementor-checklist.output.reason
 
+  # Checks that the step left only the checklist behind, with no commits and no other changes, and
+  # commits the checklist so implementation starts from a committed one.
   - id: check-implementor-checklist
     depends_on: [check-implementor-checklist-not-blocked]
     script: check-implementor-checklist
@@ -41,6 +43,9 @@ nodes:
       change_name: $INPUTS.change_name
       start: $implementor-checklist.execution.checkoutStart
 
+  # Checks that the committed checklist is a table with an ID column and rows of the right width,
+  # and saves a copy as the plan. Later checks compare the checklist with the copy, so
+  # implementation cannot change a planned row.
   - id: verify-checklist
     depends_on: [check-implementor-checklist]
     script: verify-checklist
@@ -52,6 +57,8 @@ nodes:
       reason: ""
     output_format: check
 
+  # The implementor, in its own session, completes and commits the checklist. Runs only when the
+  # checklist failed the check.
   - id: repair-checklist
     depends_on: [verify-checklist]
     when: "$verify-checklist.output.ok == 'false'"
@@ -64,6 +71,7 @@ nodes:
       problems: $verify-checklist.output.problems
     output_format: implementor-result
 
+  # Checks the checklist again after the repair. A repair that reported itself blocked fails here.
   - id: recheck-checklist
     depends_on: [repair-checklist]
     script: verify-checklist
@@ -75,8 +83,8 @@ nodes:
       reason: $repair-checklist.output.reason
     output_format: check
 
-  # The caller waits on the block's last nodes, and recheck-checklist is skipped
-  # when the checklist passes the first check.
+  # The caller waits on the block's last nodes, and the recheck is skipped when the checklist passes
+  # the first check, so this join ends the block.
   - id: done
     depends_on: [verify-checklist, recheck-checklist]
     trigger_rule: none_failed_min_one_success

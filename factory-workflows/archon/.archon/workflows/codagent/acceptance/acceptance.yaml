@@ -4,6 +4,12 @@ description: >-
   fix, a review and a push, then a recheck of the checklist rows still not
   verified.
 
+# Flow: up to `rounds` acceptance rounds, then a recheck of the checklist rows still not verified.
+# Each round: an independent tester tests, CI runs, the tester hands off, and a gate checks whether the
+# round converged. If not, the implementor fixes, the fix is reviewed (when review is on), pushed and
+# checked, and the next round retests. The last round has no fix, so no fix goes untested. After the
+# rounds, the status is written, unverified checklist rows are rechecked and that commit is pushed.
+
 inputs:
   implementor:
     session: true
@@ -16,12 +22,8 @@ inputs:
   acceptance_fix_scope: { required: true }
 
 nodes:
-  # Each round runs the independent tester, waits for CI, has the tester hand
-  # off, then checks convergence. A round that does not converge is followed by
-  # the implementor's fix, a push, and a PR check, and the next round retests. The
-  # last round ends at the gate, so no fix is ever left untested.
-  # max_iterations is the ceiling for acceptance_rounds; the gate ends the
-  # rounds at acceptance_rounds.
+  # The acceptance rounds, with a ceiling of ten iterations. They stop when a round has nothing to
+  # push or the run is ended early.
   - id: acceptance-rounds
     loop_group:
       # The ceiling for acceptance_rounds, which must equal validate-inputs' max_rounds in setup.yaml.
@@ -29,8 +31,8 @@ nodes:
       on_exhausted: complete
       until_bash: 'push=$check-acceptance-progress.output.push; [ "$push" = false ] || [ -f "$ARTIFACTS_DIR/acceptance-stop.txt" ]'
       nodes:
-        # The gate must judge only evidence written in this round, so the
-        # previous round's status and handoff are cleared.
+        # Starts the round: numbers it and clears the previous round's status and handoff, so the gate
+        # judges only this round's evidence.
         - id: reset-round-evidence
           script: reset-round-evidence
           runtime: bun
@@ -45,9 +47,8 @@ nodes:
             required: [round, last]
             additionalProperties: false
 
-        # The tester's session for the round. The handoff continues it and returns
-        # the same schema, so it reads the provider's prompt cache: `ready` means
-        # ready for CI here, and the round ready in the handoff.
+        # A fresh tester session tests the change against its acceptance journeys and records evidence.
+        # Its session is the round's: the handoff continues it.
         - id: acceptance-test
           depends_on: [reset-round-evidence]
           model: ['@tester', medium]
@@ -61,6 +62,8 @@ nodes:
             journeys: ""
           output_format: tester-result
 
+        # Runs only when the tester says the change is ready for CI: waits for the pull request's checks
+        # and reports how they ended.
         - id: wait-ci
           depends_on: [acceptance-test]
           when: "$acceptance-test.output.ready == 'true'"
@@ -82,8 +85,8 @@ nodes:
             required: [status, had_checks, head_moved, report]
             additionalProperties: false
 
-        # Reads the round's evidence records as the review page will, so the handoff can
-        # correct one the page would leave out.
+        # Reads the round's evidence records as the review page will, so the handoff can correct one the
+        # page would leave out.
         - id: check-round-evidence
           depends_on: [acceptance-test]
           script: check-round-evidence
@@ -92,6 +95,8 @@ nodes:
             round: $reset-round-evidence.output.round
           output_format: evidence-problems
 
+        # The tester continues its session, takes the CI result and any evidence problems into account,
+        # and writes the round's final status and handoff.
         - id: acceptance-handoff
           depends_on: [acceptance-test, wait-ci, check-round-evidence]
           trigger_rule: none_failed_min_one_success
@@ -105,6 +110,8 @@ nodes:
             evidence_problems: $check-round-evidence.output.problems
           output_format: tester-result
 
+        # Decides whether the round converged. A round that did not converge goes to a fix, unless it is
+        # the last, which ends the rounds with its findings for the handoff.
         - id: acceptance-gate
           depends_on: [acceptance-handoff]
           script: acceptance-gate
@@ -113,14 +120,16 @@ nodes:
             last: $reset-round-evidence.output.last
           output_format: acceptance-gate
 
-        # The tester has read any retest reason; a stale one must not keep the
-        # rounds going after the next fix.
+        # Runs only when a fix follows: clears the tester's retest reason, which has now been read, so a
+        # stale one cannot keep the rounds going.
         - id: clear-retest-reason
           depends_on: [acceptance-gate]
           when: "$acceptance-gate.output.fix == 'true'"
           script: clear-retest-reason
           runtime: bun
 
+        # The implementor fixes what the tester found, in its own session, within the allowed fix scope.
+        # A fix that cannot proceed reports it is blocked.
         - id: acceptance-fix
           depends_on: [clear-retest-reason]
           model: ['@implementor', large]
@@ -133,6 +142,8 @@ nodes:
             artifact_validation_instruction: $INPUTS.artifact_validation_instruction
           output_format: implementor-result
 
+        # Checks the fix made progress. A blocked fix ends the run with its reason, and a fix that changed
+        # nothing and gave no retest reason ends the rounds.
         - id: check-acceptance-progress
           depends_on: [acceptance-gate, acceptance-fix]
           trigger_rule: none_failed_min_one_success
@@ -150,6 +161,7 @@ nodes:
             required: [progressed, push]
             additionalProperties: false
 
+        # Runs only when review is on and there is a fix to push: one review of the fix with one fix round.
         - id: acceptance-review
           depends_on: [check-acceptance-progress]
           when: "$INPUTS.review == 'true' && $check-acceptance-progress.output.push == 'true'"
@@ -165,6 +177,7 @@ nodes:
             handoff_dir: ""
             fix_rounds: 1
 
+        # Pushes the round's fixes, when the progress check says there is something to push.
         - id: acceptance-push
           depends_on: [check-acceptance-progress, acceptance-review]
           trigger_rule: none_failed_min_one_success
@@ -185,6 +198,8 @@ nodes:
             required: [ok, problems, person]
             additionalProperties: false
 
+        # Runs only when the push failed and no person is needed to resolve it: the implementor repairs
+        # the push.
         - id: repair-acceptance-push
           depends_on: [acceptance-push]
           when: "$acceptance-push.output.ok == 'false' && $acceptance-push.output.person != 'true'"
@@ -197,6 +212,7 @@ nodes:
             problems: $acceptance-push.output.problems
           output_format: implementor-result
 
+        # Pushes again after the repair. A failure now ends acceptance with the problem reported.
         - id: recheck-acceptance-push
           depends_on: [repair-acceptance-push]
           script: acceptance-push
@@ -209,8 +225,8 @@ nodes:
             reason: $repair-acceptance-push.output.reason
           output_format: *acceptance-push-result
 
-        # The push does not change the pull request's draft state; a refusal by the forge
-        # fails the run, since no agent can resolve it.
+        # Puts the pull request back to draft after a successful push. A refusal by the forge fails the
+        # run, since no agent can resolve it.
         - id: restore-draft-pr
           depends_on: [acceptance-push, recheck-acceptance-push]
           trigger_rule: none_failed_min_one_success
@@ -223,6 +239,7 @@ nodes:
             reason: ""
           output_format: check
 
+        # Checks the pull request's title, description and state are still right after the push.
         - id: verify-acceptance-pr
           depends_on: [restore-draft-pr]
           script: check-draft-pr
@@ -236,6 +253,7 @@ nodes:
             reason: ""
           output_format: pr-check
 
+        # Runs only when the pull request check failed: the implementor fixes the pull request.
         - id: repair-acceptance-pr
           depends_on: [verify-acceptance-pr]
           when: "$verify-acceptance-pr.output.ok == 'false'"
@@ -247,6 +265,7 @@ nodes:
             problems: $verify-acceptance-pr.output.problems
           output_format: implementor-result
 
+        # Checks the pull request again, pushing first. This time a failure ends the run.
         - id: recheck-acceptance-pr
           depends_on: [repair-acceptance-pr]
           script: check-draft-pr
@@ -261,8 +280,8 @@ nodes:
             reason: $repair-acceptance-pr.output.reason
           output_format: pr-check
 
-  # Writes the status and the handoff and reads both back, failing the run when either
-  # is wrong.
+  # Writes the acceptance status and, when acceptance did not converge, a short handoff. It reads
+  # both back and fails the run when either is wrong.
   - id: write-acceptance-status
     depends_on: [acceptance-rounds]
     script: write-acceptance-status
@@ -278,8 +297,8 @@ nodes:
       required: [ready, status, message]
       additionalProperties: false
 
-  # Before the stop point, so a run that stops after acceptance has it too: the implementor
-  # reruns the checks of the rows still not verified and the workflow pushes its commit.
+  # Lists the checklist rows still not verified. Runs before the stop point, so a run that stops
+  # after acceptance gets the recheck too.
   - id: list-unverified
     depends_on: [write-acceptance-status]
     script: finish
@@ -296,6 +315,7 @@ nodes:
       required: [rows]
       additionalProperties: false
 
+  # Runs only when rows remain: the implementor reruns the checks for those rows.
   - id: recheck-unverified
     depends_on: [list-unverified]
     when: "$list-unverified.output.rows != ''"
@@ -308,6 +328,7 @@ nodes:
       rows: $list-unverified.output.rows
     output_format: implementor-result
 
+  # Pushes the recheck's commit, if there is one.
   - id: push-recheck
     depends_on: [list-unverified, recheck-unverified]
     trigger_rule: none_failed_min_one_success
@@ -319,6 +340,7 @@ nodes:
       strict: false
     output_format: check
 
+  # Runs only when that push failed: the implementor fixes the cause.
   - id: repair-push-recheck
     depends_on: [push-recheck]
     when: "$push-recheck.output.ok == 'false'"
@@ -331,6 +353,7 @@ nodes:
       problems: $push-recheck.output.problems
     output_format: implementor-result
 
+  # Pushes again after the repair. This time a failure ends the run.
   - id: recheck-push-recheck
     depends_on: [repair-push-recheck]
     script: finish
@@ -342,8 +365,8 @@ nodes:
       reason: $repair-push-recheck.output.reason
     output_format: check
 
-  # The caller waits on the block's last nodes, and recheck-push-recheck is skipped when
-  # the push passes the first check.
+  # Joins the block's last nodes for the caller. The second push check is skipped when the first
+  # passed.
   - id: done
     depends_on: [push-recheck, recheck-push-recheck]
     trigger_rule: none_failed_min_one_success

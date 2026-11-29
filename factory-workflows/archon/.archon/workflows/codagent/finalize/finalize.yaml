@@ -4,6 +4,10 @@ description: >-
   mark the pull request ready, and run up to three CI cycles, each fix reviewed
   before it is pushed.
 
+# Flow: push the logs and the archive, mark the pull request ready, run up to three CI cycles, then
+# wait for CI one last time and record the result. Each cycle waits for CI, and if checks failed the
+# implementor fixes them, a reviewer reviews the fix, and the fix is pushed. The loop ends when CI
+# is done or the three cycles are used. Pushes and CI waits that fail get one repair each.
 inputs:
   implementor: { session: true, description: The implementor session the repairs and CI fixes continue }
   change_name: { required: true }
@@ -12,7 +16,7 @@ inputs:
   review: { required: true }
 
 nodes:
-  # Push the logs and the archive, with one repair of the push.
+  # Pushes the logs and the archive to the pull request.
   - id: finalize-push
     script: finish
     runtime: bun
@@ -25,6 +29,7 @@ nodes:
       op: finalize-push
     output_format: check
 
+  # Runs only when the push failed. The implementor repairs the cause.
   - id: repair-finalize-push
     depends_on: [finalize-push]
     trigger_rule: none_failed_min_one_success
@@ -39,6 +44,7 @@ nodes:
       problems: $finalize-push.output.problems
     output_format: implementor-result
 
+  # Pushes again after the repair, strictly: a blocked or failed repair fails the run.
   - id: recheck-finalize-push
     depends_on: [repair-finalize-push]
     trigger_rule: none_failed_min_one_success
@@ -57,6 +63,7 @@ nodes:
       op: finalize-push
     output_format: check
 
+  # Takes the pull request out of draft. Runs only if the push worked.
   - id: mark-ready
     depends_on: [finalize-push, recheck-finalize-push]
     trigger_rule: none_failed_min_one_success
@@ -71,8 +78,8 @@ nodes:
       op: mark-ready
     output_format: check
 
-  # Up to three CI cycles. Each waits for CI, repairs a CI wait that errored, has a fix
-  # made for failing checks, reviews it and pushes it.
+  # Up to three CI cycles. Each waits for CI, repairs a CI wait that errored, has a fix made for
+  # failing checks, reviews it and pushes it. Ends early once CI is done.
   - id: ci-cycles
     depends_on: [mark-ready]
     when: "$mark-ready.output.ok == 'true'"
@@ -81,6 +88,8 @@ nodes:
       on_exhausted: complete
       until_bash: 'done=$end-ci-cycle.output.done; [ "$done" = true ]'
       nodes:
+        # Waits for CI on the pull request's current head and saves its report. If an earlier repair
+        # was blocked, it records that and returns an error without waiting.
         - id: wait-finalize-ci
           depends_on: []
           trigger_rule: none_failed_min_one_success
@@ -106,6 +115,7 @@ nodes:
             required: [status, had_checks, head_moved, report, ci_report, cycle]
             additionalProperties: false
 
+        # Runs only when the CI wait errored. The implementor repairs what broke it.
         - id: repair-ci-wait
           depends_on: [wait-finalize-ci]
           trigger_rule: all_success
@@ -119,6 +129,8 @@ nodes:
             problems: $wait-finalize-ci.output.ci_report
           output_format: implementor-result
 
+        # Pushes the repair and marks the pull request ready again, since the repair may have
+        # changed its state.
         - id: mark-ready-after-repair
           depends_on: [repair-ci-wait]
           trigger_rule: all_success
@@ -136,6 +148,7 @@ nodes:
             op: mark-ready
           output_format: check
 
+        # Waits for CI again after the repair.
         - id: rewait-finalize-ci
           depends_on: [mark-ready-after-repair]
           trigger_rule: all_success
@@ -153,6 +166,8 @@ nodes:
             op: wait-finalize-ci
           output_format: *ci-result
 
+        # Reads the CI result the cycle saved and decides whether CI is done, or checks failed and
+        # need a fix. Also notes the head the fix review starts from.
         - id: ci-cycle-status
           depends_on: [wait-finalize-ci, rewait-finalize-ci]
           trigger_rule: none_failed_min_one_success
@@ -177,6 +192,7 @@ nodes:
             required: [done, fix, cycle, ci_report, head]
             additionalProperties: false
 
+        # Runs only when CI failed. The implementor fixes the failing checks and review comments.
         - id: fix-pr
           depends_on: [ci-cycle-status]
           trigger_rule: none_failed_min_one_success
@@ -191,8 +207,9 @@ nodes:
             change_folder: $INPUTS.change_folder
           output_format: implementor-result
 
-        # A fresh reviewer reviews the cycle's fix, with one fix round, before it is pushed,
-        # so a CI fix is not left to the person as a late commit.
+        # A fresh reviewer reviews the cycle's fix, with one fix round, before it is pushed, so a CI
+        # fix is not left to the person as a late commit. Runs only when review is on and the fix
+        # was not blocked.
         - id: ci-fix-review
           depends_on: [fix-pr]
           when: "$INPUTS.review == 'true' && $ci-cycle-status.output.fix == 'true' && $fix-pr.output.blocked == 'false'"
@@ -208,6 +225,7 @@ nodes:
             handoff_dir: $INPUTS.change_folder
             fix_rounds: 1
 
+        # Pushes the CI fix. Runs only in a cycle that made a fix.
         - id: push-ci-fix
           depends_on: [fix-pr, ci-fix-review]
           trigger_rule: none_failed_min_one_success
@@ -225,6 +243,7 @@ nodes:
             op: finalize-push
           output_format: check
 
+        # Runs only when the push failed. The implementor repairs the cause.
         - id: repair-push-ci-fix
           depends_on: [push-ci-fix]
           trigger_rule: all_success
@@ -239,6 +258,7 @@ nodes:
             problems: $push-ci-fix.output.problems
           output_format: implementor-result
 
+        # Pushes again after the repair, strictly: a blocked or failed repair fails the run.
         - id: recheck-push-ci-fix
           depends_on: [repair-push-ci-fix]
           trigger_rule: all_success
@@ -257,6 +277,8 @@ nodes:
             op: finalize-push
           output_format: check
 
+        # Ends the cycle and tells the loop whether to stop: it stops when CI is done or a repair
+        # was blocked.
         - id: end-ci-cycle
           depends_on: [ci-cycle-status, fix-pr, push-ci-fix, recheck-push-ci-fix]
           trigger_rule: none_failed_min_one_success
@@ -277,7 +299,8 @@ nodes:
             required: [done, fix, cycle]
             additionalProperties: false
 
-  # The final CI wait, with one repair of a wait that errored.
+  # The final CI wait, after the cycles, with one repair of a wait that errored. Runs only if the
+  # pull request was marked ready.
   - id: final-ci
     depends_on: [mark-ready, ci-cycles]
     trigger_rule: none_failed_min_one_success
@@ -292,6 +315,7 @@ nodes:
       op: final-ci
     output_format: *ci-result
 
+  # Runs only when the final wait errored. The implementor repairs what broke it.
   - id: repair-final-wait
     depends_on: [final-ci]
     trigger_rule: none_failed_min_one_success
@@ -305,6 +329,7 @@ nodes:
       problems: $final-ci.output.ci_report
     output_format: implementor-result
 
+  # Pushes the repair and marks the pull request ready again.
   - id: mark-ready-after-final-repair
     depends_on: [repair-final-wait]
     trigger_rule: none_failed_min_one_success
@@ -322,6 +347,7 @@ nodes:
       op: mark-ready
     output_format: check
 
+  # Waits for CI again after the repair.
   - id: recheck-final-ci
     depends_on: [mark-ready-after-final-repair]
     trigger_rule: none_failed_min_one_success
@@ -338,7 +364,9 @@ nodes:
       op: final-ci
     output_format: *ci-result
 
-  # finalize-push always runs first, so the result is recorded whatever the CI cycles did.
+  # Records whether finalizing succeeded, listing any failed check, blocking review or unresolved
+  # comment. The `finalize-push` step always runs first, so the result is recorded whatever the CI
+  # cycles did.
   - id: record-finalize
     depends_on: [finalize-push, final-ci, recheck-final-ci, mark-ready]
     trigger_rule: none_failed_min_one_success

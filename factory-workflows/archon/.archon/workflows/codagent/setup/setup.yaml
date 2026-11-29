@@ -14,6 +14,8 @@ inputs:
 returns: validate-inputs
 
 nodes:
+  # Checks every input before any agent runs, and returns the change folder, the number of
+  # acceptance rounds and whether the run reviews and finishes.
   - id: validate-inputs
     script: validate-inputs
     runtime: bun
@@ -45,6 +47,7 @@ nodes:
     with:
       review_wait: $INPUTS.review_wait
 
+  # Validates the approved definition, with repairs for reported problems.
   - id: check-definition
     depends_on: [check-forge]
     include: codagent-check-definition
@@ -52,8 +55,8 @@ nodes:
       change_name: $INPUTS.change_name
       change_dir: $validate-inputs.output.change_dir
 
-  # Without a planning step, commit the approved definition here so the
-  # checklist and implementation commits start from a committed definition.
+  # Commits the approved definition, so the checklist and implementation commits start from a
+  # committed definition, and requires a clean worktree.
   - id: commit-definition
     depends_on: [check-definition]
     include: codagent-commit-definition

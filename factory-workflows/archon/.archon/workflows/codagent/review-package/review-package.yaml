@@ -4,6 +4,8 @@ description: >-
   look at, check the ranking with one repair, and rewrite the items a fresh
   reader finds unclear.
 
+# Flow: a reviewer ranks what the person should look at, the ranking is checked with one repair, then
+# a fresh reader reads the items and the ones it finds unclear are rewritten by the ranker.
 inputs:
   change_name: { required: true }
   change_folder: { required: true, description: The change folder record-archive returns. }
@@ -12,7 +14,8 @@ inputs:
   review: { required: true }
 
 nodes:
-  # Rank what the reviewer should look at.
+  # Gathers what the ranking needs: the required items, evidence files, human checks and the commits
+  # since acceptance.
   - id: prepare-ranking
     script: finish
     runtime: bun
@@ -30,6 +33,8 @@ nodes:
       required: [accepted_head, later_commits]
       additionalProperties: false
 
+  # The reviewer ranks the items into red, orange and yellow tiers, with questions for the person,
+  # without editing the checkout.
   - id: rank-review
     trigger_rule: none_failed_min_one_success
     depends_on: [prepare-ranking]
@@ -118,7 +123,7 @@ nodes:
       required: [red, orange, yellow, evidence, keyEvidence]
       additionalProperties: false
 
-  # Check the ranking, with one repair.
+  # Checks the ranking against the required items and saves it if it passes.
   - id: check-ranking
     depends_on: [rank-review]
     trigger_rule: none_failed_min_one_success
@@ -134,6 +139,7 @@ nodes:
       op: check-ranking
     output_format: check
 
+  # Runs only when the ranking failed its check. The reviewer corrects it in the same session.
   - id: repair-ranking
     depends_on: [check-ranking]
     trigger_rule: none_failed_min_one_success
@@ -147,6 +153,7 @@ nodes:
       problems: $check-ranking.output.problems
     output_format: *ranking
 
+  # Checks the repaired ranking.
   - id: recheck-ranking
     depends_on: [repair-ranking]
     trigger_rule: none_failed_min_one_success
@@ -163,6 +170,8 @@ nodes:
       op: check-ranking
     output_format: check
 
+  # Runs only when the repair still failed. Places the required items in the ranking itself so none
+  # is lost.
   - id: place-ranking
     depends_on: [recheck-ranking]
     trigger_rule: none_failed_min_one_success
@@ -179,7 +188,7 @@ nodes:
       op: place-ranking
     output_format: check
 
-  # A fresh reader reads the items, and the ones it finds unclear are rewritten.
+  # Writes the items as plain text for the reader. Skipped when there are no items.
   - id: prepare-reader
     depends_on: [check-ranking, recheck-ranking, place-ranking]
     trigger_rule: none_failed_min_one_success
@@ -198,6 +207,8 @@ nodes:
       required: [ready, items, proposal]
       additionalProperties: false
 
+  # A fresh reader reads the items and the proposal and says what each item asks and where it is
+  # unclear, without editing the checkout.
   - id: read-review
     depends_on: [prepare-reader]
     trigger_rule: none_failed_min_one_success
@@ -237,6 +248,8 @@ nodes:
       required: [items]
       additionalProperties: false
 
+  # Marks the items the reader found unclear. It never fails: without a usable reader result the
+  # page keeps the ranking it has.
   - id: flag-items
     depends_on: [read-review]
     trigger_rule: none_failed_min_one_success
@@ -256,6 +269,8 @@ nodes:
       required: [flagged, notes]
       additionalProperties: false
 
+  # Runs only when items were flagged. The ranker rewrites their wording using the reader's notes,
+  # without editing the checkout.
   - id: rewrite-items
     depends_on: [flag-items]
     trigger_rule: none_failed_min_one_success
@@ -287,6 +302,8 @@ nodes:
       required: [items]
       additionalProperties: false
 
+  # Puts the rewrites into the ranking when they pass the same check, and keeps the old wording
+  # otherwise.
   - id: apply-rewrite
     depends_on: [rewrite-items]
     trigger_rule: none_failed_min_one_success

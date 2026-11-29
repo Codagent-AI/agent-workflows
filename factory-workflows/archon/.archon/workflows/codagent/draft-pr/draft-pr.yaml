@@ -4,6 +4,10 @@ description: >-
   given a tail review, then the draft pull request is written in a fresh session,
   published and checked, with one repair.
 
+# Flow: check the tree is clean (with one repair), optionally review the branch's tail, then write the
+# pull request in a fresh session, publish it as a draft and check it. A failed check reruns the
+# writer once and publishes and checks again.
+
 inputs:
   implementor:
     session: true
@@ -14,6 +18,7 @@ inputs:
   start: { required: true, description: "Where the implementor checklist started, as Archon recorded it." }
 
 nodes:
+  # Checks the working tree has no leftover changes before the pull request opens.
   - id: verify-clean-for-pr
     script: verify-clean-for-pr
     runtime: bun
@@ -23,6 +28,7 @@ nodes:
       reason: ""
     output_format: check
 
+  # Runs only when the tree was not clean: the implementor commits or removes what is left.
   - id: repair-clean-for-pr
     depends_on: [verify-clean-for-pr]
     when: "$verify-clean-for-pr.output.ok == 'false'"
@@ -34,6 +40,7 @@ nodes:
       problems: $verify-clean-for-pr.output.problems
     output_format: implementor-result
 
+  # Runs after the repair and checks the tree again. This time a failure ends the run.
   - id: recheck-clean-for-pr
     depends_on: [repair-clean-for-pr]
     script: verify-clean-for-pr
@@ -44,6 +51,7 @@ nodes:
       reason: $repair-clean-for-pr.output.reason
     output_format: check
 
+  # Runs only when review is on: works out the range of commits no review has covered yet.
   - id: prepare-tail-review
     depends_on: [verify-clean-for-pr, recheck-clean-for-pr]
     trigger_rule: none_failed_min_one_success
@@ -59,6 +67,8 @@ nodes:
       round: 0
     output_format: review-range
 
+  # A fresh reviewer reads the unreviewed tail and lists findings, without editing the checkout.
+  # Skipped when there is nothing left to review.
   - id: tail-review
     depends_on: [prepare-tail-review]
     when: "$INPUTS.review == 'true' && $prepare-tail-review.output.needed == 'true'"
@@ -77,6 +87,7 @@ nodes:
       handed_off: $prepare-tail-review.output.handed_off
     output_format: review-output
 
+  # Records the tail review's findings so they are handed off with the pull request.
   - id: record-tail-review
     depends_on: [prepare-tail-review, tail-review]
     trigger_rule: none_failed_min_one_success
@@ -132,7 +143,7 @@ nodes:
       reason: ""
     output_format: pr-check
 
-  # Runs open-draft-pr's step again in its session.
+  # Runs only when the pull request failed its check: the writer fixes the title or description.
   - id: reopen-draft-pr
     depends_on: [verify-draft-pr]
     when: "$verify-draft-pr.output.ok == 'false'"
@@ -142,6 +153,7 @@ nodes:
     with: *change
     output_format: repair
 
+  # Publishes the rewritten title and description the same way.
   - id: publish-reopened-draft-pr
     depends_on: [reopen-draft-pr]
     script: publish-draft-pr
@@ -152,6 +164,7 @@ nodes:
       reason: $reopen-draft-pr.output.reason
     output_format: check
 
+  # Checks the pull request again. This time a failure ends the run.
   - id: recheck-draft-pr
     depends_on: [publish-reopened-draft-pr]
     script: check-draft-pr

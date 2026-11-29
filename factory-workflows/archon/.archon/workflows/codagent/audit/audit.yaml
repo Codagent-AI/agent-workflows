@@ -4,6 +4,10 @@ description: >-
   implementation, the implementor resolves the findings, and the evidence, the
   working tree and the commits are checked and repaired before the session report.
 
+# The reviewer audits, then the implementor resolves the findings in its own session. Each later
+# check (evidence, clean tree, commits) follows one pattern: a check, a repair by the implementor
+# that runs only when the check failed, and a strict recheck. The session report comes last.
+
 inputs:
   change_name: { required: true }
   change_dir: { required: true }
@@ -14,6 +18,8 @@ inputs:
 returns: session-report
 
 nodes:
+  # The reviewer inspects the implementation against the definition and the checklist, without
+  # running anything, and lists findings.
   - id: audit
     model: ['@reviewer', large]
     context: fresh
@@ -23,6 +29,8 @@ nodes:
       change_dir: $INPUTS.change_dir
     output_type: findings
 
+  # The implementor, resuming its session, fixes each finding, reruns the affected checks and
+  # updates the checklist rows.
   - id: resolve-findings
     depends_on: [audit]
     model: ['@implementor', large]
@@ -35,6 +43,7 @@ nodes:
       findings: $audit.output
     output_format: implementor-result
 
+  # Stops the run when the implementor reported itself blocked.
   - id: check-findings-not-blocked
     depends_on: [resolve-findings]
     script: check-not-blocked
@@ -43,8 +52,8 @@ nodes:
       blocked: $resolve-findings.output.blocked
       reason: $resolve-findings.output.reason
 
-  # As check-evidence, after the findings are fixed: a planned row may change
-  # only where an audit finding names its ID.
+  # Checks the checklist evidence again after the fixes: rows may be added, and a planned row may
+  # change only where an audit finding names its ID.
   - id: recheck-evidence
     depends_on: [check-findings-not-blocked]
     script: recheck-evidence
@@ -57,6 +66,8 @@ nodes:
       reason: ""
     output_format: check
 
+  # Up to two repairs of the evidence, ending once the recheck passes. Exhausting the loop fails the
+  # run. Runs only when the evidence check failed.
   - id: evidence-repairs-after-review
     depends_on: [recheck-evidence]
     when: "$recheck-evidence.output.ok == 'false'"
@@ -65,6 +76,8 @@ nodes:
       on_exhausted: fail
       until_bash: 'ok=$evidence-recheck-after-review.output.ok; [ "$ok" = true ]'
       nodes:
+        # The implementor completes the checklist rows the check named, saves the output and commits
+        # the checklist.
         - id: complete-evidence-after-review
           model: ['@implementor', large]
           context: { resume: resolve-findings }
@@ -73,6 +86,8 @@ nodes:
             change_name: $INPUTS.change_name
             change_dir: $INPUTS.change_dir
           output_format: implementor-result
+        # Checks the evidence again after the repair, and fails the loop when the repair reported
+        # itself blocked.
         - id: evidence-recheck-after-review
           depends_on: [complete-evidence-after-review]
           script: recheck-evidence
@@ -85,6 +100,7 @@ nodes:
             strict: false
           output_format: check
 
+  # Checks that tracked files have no uncommitted changes.
   - id: check-clean
     depends_on: [recheck-evidence, evidence-repairs-after-review]
     trigger_rule: none_failed_min_one_success
@@ -96,6 +112,8 @@ nodes:
       reason: ""
     output_format: check
 
+  # The implementor commits the files related to the change, or reports why it cannot. Runs only
+  # when tracked files were left uncommitted.
   - id: repair-clean
     depends_on: [check-clean]
     when: "$check-clean.output.ok == 'false'"
@@ -108,6 +126,7 @@ nodes:
       problems: $check-clean.output.problems
     output_format: implementor-result
 
+  # Checks the tree again after the repair. A repair that reported itself blocked fails here.
   - id: recheck-clean
     depends_on: [repair-clean]
     script: check-clean
@@ -118,6 +137,7 @@ nodes:
       reason: $repair-clean.output.reason
     output_format: check
 
+  # Checks that the implementation left at least one commit since the implement step started.
   - id: verify-implementation-commits
     depends_on: [check-clean, recheck-clean]
     trigger_rule: none_failed_min_one_success
@@ -130,6 +150,8 @@ nodes:
       reason: ""
     output_format: check
 
+  # The implementor commits the work that is in the tree, or implements the change if there is none.
+  # Runs only when no commit was found.
   - id: repair-implementation-commits
     depends_on: [verify-implementation-commits]
     when: "$verify-implementation-commits.output.ok == 'false'"
@@ -143,6 +165,7 @@ nodes:
       problems: $verify-implementation-commits.output.problems
     output_format: implementor-result
 
+  # Checks the commits again after the repair. A repair that reported itself blocked fails here.
   - id: recheck-implementation-commits
     depends_on: [repair-implementation-commits]
     script: verify-implementation-commits
@@ -154,8 +177,9 @@ nodes:
       reason: $repair-implementation-commits.output.reason
     output_format: check
 
-  # The agent writes $ARTIFACTS_DIR/session-report.md, which the acceptance
-  # tester reads.
+  # The implementor writes its session report, with every unverified row and every recorded
+  # decision, which the acceptance tester reads. It runs after the commits check passes or is
+  # repaired.
   - id: session-report
     depends_on: [verify-implementation-commits, recheck-implementation-commits]
     trigger_rule: none_failed_min_one_success
