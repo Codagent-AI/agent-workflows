@@ -11,6 +11,7 @@ import { Gate } from "./gate.js";
 import { Reviewer } from "./reviewer.js";
 import { readState, StateError, writeState } from "./state.js";
 import type { StepId } from "./steps.js";
+import { checkFolderTrust } from "./trust.js";
 import { compareTrees, snapshotTree, type TreeSnapshot } from "./worktree.js";
 import { ACPX_REQUIREMENT, OPENSPEC_REQUIREMENT, VersionCheck } from "./version.js";
 
@@ -129,18 +130,25 @@ export class CrosscheckManager {
   }
 
   private async planStart(cwd: string | null, changeName?: string): Promise<StartPlan | ToolText> {
-    const unavailable = await this.acpx.refusal(cwd ?? this.context.cwd, this.context.env);
+    // The version probe runs in the plugin folder, not the session folder, which is not yet known to be trusted.
+    const unavailable = await this.acpx.refusal(this.context.pluginRoot, this.context.env);
     if (unavailable) {
       return errorText("crosscheck_not_configured", unavailable);
     }
-    const entries = resolveCrosscheck(detectLead(this.context.clientName(), this.context.env), this.context.env);
+    const lead = detectLead(this.context.clientName(), this.context.env);
+    const entries = resolveCrosscheck(lead, this.context.env);
     if (typeof entries === "string") {
       return errorText("crosscheck_not_configured", entries);
     }
     if (cwd === null) {
       return errorText("session_folder_unavailable", "Crosscheck needs the session's working folder.");
     }
-    return this.resolveFolder(cwd, entries, changeName);
+    const plan = await this.resolveFolder(cwd, entries, changeName);
+    if ("text" in plan) {
+      return plan;
+    }
+    const trust = checkFolderTrust(plan.root, lead, this.context.env);
+    return trust.trusted ? plan : errorText(trust.code, trust.message);
   }
 
   private async resolveFolder(cwd: string, entries: CrosscheckChoice[], changeName?: string): Promise<StartPlan | ToolText> {

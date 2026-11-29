@@ -41,12 +41,12 @@ The system SHALL run the lead's own entry when no entry on another CLI is availa
 - **WHEN** only the lead's CLI is configured or available
 - **THEN** the review runs on the lead's CLI in a separate session
 
-### Requirement: An unknown lead runs every available entry
-The system SHALL run every available entry when the lead cannot be told.
+### Requirement: An unknown lead is not trusted
+The system SHALL stop `crosscheck` when the lead cannot be told, because it cannot know which CLI's trust record to read.
 
 #### Scenario: Unknown lead
 - **WHEN** the client name is neither Claude nor Codex and the Claude environment marker is not set
-- **THEN** every available entry runs
+- **THEN** `crosscheck` is refused with the code `trust_record_unreadable` and no reviewer starts
 
 ### Requirement: Start refuses without a usable crosscheck
 The system SHALL refuse `start` when the config is missing or invalid, no entry is available, or acpx 0.23 or later is not on `PATH`.
@@ -69,6 +69,32 @@ The system SHALL refuse `crosscheck` when the config is missing or invalid, no e
 #### Scenario: Missing acpx
 - **WHEN** `crosscheck` is called and acpx is not on `PATH` or is older than 0.23
 - **THEN** the call is refused with the code `crosscheck_not_configured` and names acpx and the version it needs
+
+### Requirement: A crosscheck runs only in a folder the session's CLI trusts
+The system SHALL start no reviewer unless the session's CLI already trusts the folder the reviewers run in, the session's git repository root (or the session folder outside a repository). This holds whether or not the folder has an `.acpxrc.json`. The system SHALL use each CLI's own rule for what counts as trusted, comparing real paths, and SHALL add no setting of its own.
+
+- Claude Code: `projects[<path>].hasTrustDialogAccepted` is `true` in `.claude.json`, in `CLAUDE_CONFIG_DIR` or the home folder, for the folder or a parent up to the repository root (any parent outside a repository), or for the main checkout of a linked worktree.
+- Codex: `trust_level` in the `[projects."<path>"]` table of `config.toml`, in `CODEX_HOME` or `~/.codex`, for the folder, then the repository root, then the main checkout of a linked worktree. The first one that has a level decides, and only `trusted` counts.
+
+#### Scenario: A trusted folder
+- **WHEN** `crosscheck` is called and the session's CLI trusts the folder
+- **THEN** the reviewers start as usual
+
+#### Scenario: An untrusted folder
+- **WHEN** `crosscheck` is called and the session's CLI does not trust the folder
+- **THEN** the call is refused with the code `folder_not_trusted`, no reviewer starts, and the message says to trust the folder in the CLI first and then run the crosscheck again
+
+#### Scenario: A repository with an .acpxrc.json
+- **WHEN** the folder holds an `.acpxrc.json` and the session's CLI does not trust it
+- **THEN** the call is refused the same way, and the file is not read
+
+#### Scenario: A trust record that cannot be used
+- **WHEN** the CLI's trust record is missing, cannot be read, or is not valid
+- **THEN** the call is refused with the code `trust_record_unreadable`, names the record, and no reviewer starts
+
+#### Scenario: A linked worktree
+- **WHEN** the folder is a linked git worktree whose own records name the main checkout, and the CLI trusts the main checkout
+- **THEN** the folder counts as trusted, and a `.git` file copied from a worktree does not
 
 ### Requirement: Refusals point to the setup skill
 The system SHALL name the `setup` skill in a refusal caused by the crosscheck config or by acpx.

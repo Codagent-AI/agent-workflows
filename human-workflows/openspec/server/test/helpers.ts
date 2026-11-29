@@ -180,6 +180,15 @@ export function writeConfig(fixture: Fixture, text: string | null): void {
   }
 }
 
+/** Writes the fixture's Claude Code and Codex trust records, trusting each folder in `trusted` (the repo and its parent by default). */
+export function writeTrust(fixture: Fixture, trusted: string[] = [fixture.repo, fixture.dir]): void {
+  const home = defined(fixture.env.HOME, "HOME");
+  const projects = Object.fromEntries(trusted.map((dir) => [dir, { hasTrustDialogAccepted: true }]));
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ projects }));
+  mkdirSync(join(home, ".codex"), { recursive: true });
+  writeFileSync(join(home, ".codex", "config.toml"), trusted.map((dir) => `[projects.${JSON.stringify(dir)}]\ntrust_level = "trusted"\n`).join("\n"));
+}
+
 /** Every event the server logged under `base`, across the per-repository log folders. */
 function readEvents(base: string): Array<Record<string, unknown>> {
   if (!existsSync(base)) return [];
@@ -207,7 +216,7 @@ export function fakeCall(fixture: Fixture, bin: string): ReturnType<typeof fakeL
 
 /**
  * A temp git repo with fake openspec, codex, claude, and gh first on PATH, an isolated git config,
- * and a crosscheck config in its own HOME (`config: null` for none).
+ * a crosscheck config in its own HOME (`config: null` for none), and trust records that trust the repo and the folder around it.
  */
 export function makeFixture(options: { remote?: boolean; branch?: string; config?: string | null } = {}): Fixture {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "define-openspec-change-test-")));
@@ -275,6 +284,7 @@ export function makeFixture(options: { remote?: boolean; branch?: string; config
     fixture.remote = remote;
   }
   writeConfig(fixture, options.config === undefined ? DEFAULT_CONFIG : options.config);
+  writeTrust(fixture);
   return fixture;
 }
 
