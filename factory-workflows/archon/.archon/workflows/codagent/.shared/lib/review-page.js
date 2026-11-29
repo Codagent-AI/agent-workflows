@@ -555,7 +555,7 @@
       box.checked = Boolean(stored?.answers?.some(choice => choice.item === code && choice.option === 'file-issue'));
       box.disabled = Boolean(stored) || !data.wait;
       const label = node('label', '', 'opt');
-      label.append(box, 'File issue');
+      label.append(box, 'File issue (public, in Codagent-AI/agent-workflows)');
       const note = itemNote(code, 'file-issue');
       factoryChoices.push({ code, box, note });
       body.append(label, note);

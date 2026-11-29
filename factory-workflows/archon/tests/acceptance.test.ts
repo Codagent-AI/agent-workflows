@@ -145,16 +145,6 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
     expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
   });
 
-  test('resuming from a legacy generated handoff preserves the original tester handoff', () => {
-    converged();
-    put(ARTIFACTS.roundStatus, 'NOT_READY\n');
-    put(ARTIFACTS.handoff, '# Acceptance did not converge within 3 rounds\n');
-    put(ARTIFACTS.testerHandoff, 'original tester handoff\n');
-    finalize(box.exec, evidence, '3');
-    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
-    expect(read(ARTIFACTS.testerHandoff)).toBe('original tester handoff\n');
-  });
-
   test('reports whether acceptance converged', () => {
     converged();
     expect(finalize(box.exec, evidence, '3').ready).toBe(true);

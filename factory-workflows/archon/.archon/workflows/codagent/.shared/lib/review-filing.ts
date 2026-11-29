@@ -80,7 +80,7 @@ export function fileAfterMerge(tools: Tools, input: RoundInput, page: PageEntry)
 export function filedIssuesForRound(dir: string, pages: PageEntry[], round: number) {
   return pages.filter(page => page.round < round).flatMap(page => {
     const saved = readJson<SavedAnswer | null>(answersPath(dir, page.round), null);
-    const choices = saved?.answers?.filter(choice => choice.issue && (choice.issueRound ?? page.round + 1) === round) ?? [];
+    const choices = saved?.answers?.filter(choice => choice.issue && choice.issueRound === round) ?? [];
     if (choices.length === 0) return [];
     const items = publishedItems(dir, page);
     return choices.map(choice => ({

@@ -530,7 +530,7 @@ The ranking agent MAY match a decision or dispute to an earlier item whose lates
 - **THEN** the script ignores the match
 
 ### Requirement: Factory items report what the run did wrong
-The ranking agent SHALL write a factory item, of type Factory, for each thing the run itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
+The ranking agent SHALL write a factory item, of type Factory, for each thing the run itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. Since its issue is public, a factory item MUST NOT include private details of the run's repository, such as its code, file contents or log output. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
 
 #### Scenario: Wasted round
 - **WHEN** an acceptance round was repeated without fixing the merge conflict that stopped it

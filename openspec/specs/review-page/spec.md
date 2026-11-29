@@ -364,7 +364,7 @@ The page SHALL show the ranking's "Not tried live" list in its own section after
 - **THEN** the page has no "Not tried live" section
 
 ### Requirement: A "Factory problems" section
-The page SHALL show the factory items in a section headed "Factory problems", after the concerns, each shown open with no tier. Each SHALL show its type tags, Factory first, its title, its summary, its details under "More" when it has any, its links, and a "File issue" box, unchecked when the page opens, with an optional note that goes into the issue's body. The section SHALL be left out when there are no factory items.
+The page SHALL show the factory items in a section headed "Factory problems", after the concerns, each shown open with no tier. Each SHALL show its type tags, Factory first, its title, its summary, its details under "More" when it has any, its links, and a "File issue" box that says the issue is public in `Codagent-AI/agent-workflows`, unchecked when the page opens, with an optional note that goes into the issue's body. The section SHALL be left out when there are no factory items.
 
 #### Scenario: Factory item shown
 - **WHEN** the ranking has one factory item
