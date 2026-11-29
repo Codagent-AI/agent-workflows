@@ -37,8 +37,7 @@ When the item's runs cannot be read, the skill SHALL stop and report the error, 
 
 #### Scenario: First run in a repository
 - **WHEN** Archon has not yet registered the repository
-- **THEN** the skill launches the run, and the launch registers the repository
-<!-- deferred-to-design: how the skill tells an unregistered repository from a failed read -->
+- **THEN** the skill registers the repository and launches the run
 
 #### Scenario: First run on a change
 - **WHEN** no run has named the change's item yet
