@@ -1,0 +1,166 @@
+name: codagent-audit
+description: >-
+  Building block of codagent-implement-change. The reviewer audits the
+  implementation, the implementor resolves the findings, and the evidence, the
+  working tree and the commits are checked and repaired before the session report.
+
+inputs:
+  change_name: { required: true }
+  change_dir: { required: true }
+  artifact_validation_instruction: { required: true }
+  start: { required: true, description: "Where the implement step started, as Archon recorded it." }
+  implementor: { session: true, description: The implementor session that implemented the change. }
+
+returns: session-report
+
+nodes:
+  - id: audit
+    model: ['@reviewer', large]
+    context: fresh
+    command: audit
+    with: &change
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+    output_type: findings
+
+  - id: resolve-findings
+    depends_on: [audit]
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: resolve-findings
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      artifact_validation_instruction: $INPUTS.artifact_validation_instruction
+      findings: $audit.output
+    output_format: implementor-result
+
+  - id: check-findings-not-blocked
+    depends_on: [resolve-findings]
+    script: check-not-blocked
+    runtime: bun
+    with:
+      blocked: $resolve-findings.output.blocked
+      reason: $resolve-findings.output.reason
+
+  # As check-evidence, after the findings are fixed: a planned row may change
+  # only where an audit finding names its ID.
+  - id: recheck-evidence
+    depends_on: [check-findings-not-blocked]
+    script: recheck-evidence
+    runtime: bun
+    with:
+      change_dir: $INPUTS.change_dir
+      findings: $audit.output
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  - id: evidence-repairs-after-review
+    depends_on: [recheck-evidence]
+    when: "$recheck-evidence.output.ok == 'false'"
+    loop_group:
+      max_iterations: 2
+      on_exhausted: fail
+      until_bash: 'ok=$evidence-recheck-after-review.output.ok; [ "$ok" = true ]'
+      nodes:
+        - id: complete-evidence-after-review
+          model: ['@implementor', large]
+          context: { resume: resolve-findings }
+          command: complete-evidence
+          with:
+            change_name: $INPUTS.change_name
+            change_dir: $INPUTS.change_dir
+          output_format: implementor-result
+        - id: evidence-recheck-after-review
+          depends_on: [complete-evidence-after-review]
+          script: recheck-evidence
+          runtime: bun
+          with:
+            change_dir: $INPUTS.change_dir
+            findings: $audit.output
+            blocked: $complete-evidence-after-review.output.blocked
+            reason: $complete-evidence-after-review.output.reason
+            strict: false
+          output_format: check
+
+  - id: check-clean
+    depends_on: [recheck-evidence, evidence-repairs-after-review]
+    trigger_rule: none_failed_min_one_success
+    script: check-clean
+    runtime: bun
+    with:
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  - id: repair-clean
+    depends_on: [check-clean]
+    when: "$check-clean.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: resolve-findings }
+    command: repair-clean
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      problems: $check-clean.output.problems
+    output_format: implementor-result
+
+  - id: recheck-clean
+    depends_on: [repair-clean]
+    script: check-clean
+    runtime: bun
+    with:
+      strict: true
+      blocked: $repair-clean.output.blocked
+      reason: $repair-clean.output.reason
+    output_format: check
+
+  - id: verify-implementation-commits
+    depends_on: [check-clean, recheck-clean]
+    trigger_rule: none_failed_min_one_success
+    script: verify-implementation-commits
+    runtime: bun
+    with:
+      start: $INPUTS.start
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  - id: repair-implementation-commits
+    depends_on: [verify-implementation-commits]
+    when: "$verify-implementation-commits.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: resolve-findings }
+    command: repair-implementation-commits
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      start: $INPUTS.start
+      problems: $verify-implementation-commits.output.problems
+    output_format: implementor-result
+
+  - id: recheck-implementation-commits
+    depends_on: [repair-implementation-commits]
+    script: verify-implementation-commits
+    runtime: bun
+    with:
+      start: $INPUTS.start
+      strict: true
+      blocked: $repair-implementation-commits.output.blocked
+      reason: $repair-implementation-commits.output.reason
+    output_format: check
+
+  # The agent writes $ARTIFACTS_DIR/session-report.md, which the acceptance
+  # tester reads.
+  - id: session-report
+    depends_on: [verify-implementation-commits, recheck-implementation-commits]
+    trigger_rule: none_failed_min_one_success
+    model: ['@implementor', large]
+    context: { resume: resolve-findings }
+    command: session-report
+    with: *change
+    output_format: implementor-result

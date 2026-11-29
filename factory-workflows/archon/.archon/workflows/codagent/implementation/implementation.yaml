@@ -1,0 +1,110 @@
+name: codagent-implementation
+description: >-
+  Building block of codagent-implement-change. The implementor builds the change
+  in the checklist's session, and the implementation is continued until a judge
+  finds it complete.
+
+inputs:
+  change_name: { required: true }
+  change_dir: { required: true }
+  artifact_validation_instruction: { required: true }
+  implementor: { session: true, description: The implementor session the checklist started. }
+
+returns: implement
+
+nodes:
+  - id: implement
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: implement
+    with: &change-and-validation
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      artifact_validation_instruction: $INPUTS.artifact_validation_instruction
+    output_format: implementor-result
+
+  - id: save-implementor-response
+    depends_on: [implement]
+    script: save-implementor-response
+    runtime: bun
+    with:
+      result: $implement.output
+
+  - id: complete-implementation
+    depends_on: [save-implementor-response]
+    loop_group:
+      max_iterations: 12
+      on_exhausted: fail
+      until_bash: 'done=$check-completion-verdict.output.done; [ "$done" = true ]'
+      nodes:
+        - id: check-completion
+          script: check-completion
+          runtime: bun
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $implement.execution.checkoutStart
+            blocked: $LOOP_PREV.continue-implementation.output.blocked
+            initial_blocked: $implement.output.blocked
+            previous: $LOOP_PREV.check-completion-verdict.output.iteration
+          output_format:
+            type: object
+            properties:
+              complete: { type: boolean }
+              judge: { type: boolean }
+              iteration: { type: integer }
+              start: { type: string }
+            required: [complete, judge, iteration, start]
+            additionalProperties: false
+        - id: judge-completion
+          depends_on: [check-completion]
+          when: "$check-completion.output.judge == 'true'"
+          model: ['@tester', medium]
+          context: fresh
+          command: judge-completion
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $check-completion.output.start
+            change_name: $INPUTS.change_name
+          output_format:
+            type: object
+            properties:
+              verdict: { type: string, enum: [blocked, continue, fix-record, complete] }
+              reason: { type: string }
+              remaining: { type: string }
+            required: [verdict, reason, remaining]
+            additionalProperties: false
+        - id: check-completion-verdict
+          depends_on: [check-completion, judge-completion]
+          trigger_rule: none_failed_min_one_success
+          script: check-completion-verdict
+          runtime: bun
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $implement.execution.checkoutStart
+            iteration: $check-completion.output.iteration
+            result: { from: $judge-completion.output, if_skipped: "" }
+          output_format:
+            type: object
+            properties:
+              done: { type: boolean }
+              verdict: { type: string }
+              remaining: { type: string }
+              iteration: { type: integer }
+            required: [done, verdict, remaining, iteration]
+            additionalProperties: false
+        - id: continue-implementation
+          depends_on: [check-completion-verdict]
+          when: "$check-completion-verdict.output.verdict == 'continue'"
+          model: ['@implementor', large]
+          context: { resume: implement }
+          command: continue-implementation
+          with:
+            <<: *change-and-validation
+            remaining: $check-completion-verdict.output.remaining
+          output_format: implementor-result
+        - id: save-continue-response
+          depends_on: [continue-implementation]
+          script: save-implementor-response
+          runtime: bun
+          with:
+            result: $continue-implementation.output

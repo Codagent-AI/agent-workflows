@@ -1,0 +1,84 @@
+name: codagent-checklist
+description: >-
+  Building block of codagent-implement-change. The implementor writes a checklist
+  of how each spec behavior is verified, and the checklist is checked and repaired.
+
+inputs:
+  change_name: { required: true }
+  change_dir: { required: true }
+
+returns: implementor-checklist
+
+nodes:
+  # The implementor's session starts here and owns the whole change: its
+  # checklist, the implementation, and fixes. Every step on it returns this one
+  # schema, since a step whose schema differs from the step before it misses the
+  # provider's prompt cache. A step returns the fields it does not use empty, and
+  # the check after each step stops the run when it reports itself blocked.
+  - id: implementor-checklist
+    model: ['@implementor', large]
+    context: fresh
+    command: implementor-checklist
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+    output_format: implementor-result
+
+  - id: check-implementor-checklist-not-blocked
+    depends_on: [implementor-checklist]
+    script: check-not-blocked
+    runtime: bun
+    with:
+      blocked: $implementor-checklist.output.blocked
+      reason: $implementor-checklist.output.reason
+
+  - id: check-implementor-checklist
+    depends_on: [check-implementor-checklist-not-blocked]
+    script: check-implementor-checklist
+    runtime: bun
+    with:
+      change_dir: $INPUTS.change_dir
+      change_name: $INPUTS.change_name
+      start: $implementor-checklist.execution.checkoutStart
+
+  - id: verify-checklist
+    depends_on: [check-implementor-checklist]
+    script: verify-checklist
+    runtime: bun
+    with:
+      change_dir: $INPUTS.change_dir
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  - id: repair-checklist
+    depends_on: [verify-checklist]
+    when: "$verify-checklist.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: implementor-checklist }
+    command: repair-checklist
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      problems: $verify-checklist.output.problems
+    output_format: implementor-result
+
+  - id: recheck-checklist
+    depends_on: [repair-checklist]
+    script: verify-checklist
+    runtime: bun
+    with:
+      change_dir: $INPUTS.change_dir
+      strict: true
+      blocked: $repair-checklist.output.blocked
+      reason: $repair-checklist.output.reason
+    output_format: check
+
+  # The caller waits on the block's last nodes, and recheck-checklist is skipped
+  # when the checklist passes the first check.
+  - id: done
+    depends_on: [verify-checklist, recheck-checklist]
+    trigger_rule: none_failed_min_one_success
+    script: join
+    runtime: bun

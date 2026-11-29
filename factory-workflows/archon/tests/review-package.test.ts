@@ -1,5 +1,5 @@
 import { commitLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { join } from 'node:path'; import { mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { inventory, emptyRanking, itemPrints, stepFailures, type Item, type Ranking, type RequiredItem } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
@@ -11,7 +11,7 @@ import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-rou
 import { checkResponse, recordRetest } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
 import { resolveTarget } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
 import { disputeQuestion, standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
-import { createSandbox, type Sandbox, rule, ok, failed, prView, reviewPublisher } from './helpers.ts';
+import { createSandbox, type Sandbox, rule, ok, failed, prView, reviewPublisher, scriptPath } from './helpers.ts';
 let box: Sandbox; let accepted: string;
 const folder = 'openspec/changes/demo';
 const item = (type = 'Failure', source = 'I-1'): Item => ({ type, title: `Concern for ${source}`, detail: 'specific evidence', links: [{ label: 'Source', target: type === 'Late commit' ? `commit:${source}` : 'file.txt' }], source: [source], questions: [standardQuestion(type)] });
@@ -97,7 +97,7 @@ test('INT-009 merge conflict resolution is inventoried and OpenSpec-only merges 
 });
 test('INT-009 actual blocked acceptance is linked to its numbered committed decision',()=>{
   box.write('artifacts/decision-log.md','## Fallback choice\nQuestion: choose the fallback.\nRequirement: approved fallback.\nDecision pending from user: choose.\n');
-  const file=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/check-acceptance-progress.ts');
+  const file=scriptPath('check-acceptance-progress');
   const result=Bun.spawnSync([process.execPath,file],{cwd:box.dir,env:{...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_BLOCKED:'true',INPUTS_FIX:'true',INPUTS_REASON:'choose the fallback'}});
   expect(result.exitCode).toBe(0);expect(commitLogs(box.exec,box.path('artifacts'),'demo').ok).toBe(true);
   const failure=stepFailures(box.path('artifacts')).find(entry=>entry.source.includes('failure:acceptance'));

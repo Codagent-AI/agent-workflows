@@ -17,10 +17,22 @@ Paths are relative to this folder, `factory-workflows/archon/`.
 
 ```
 .archon/workflows/codagent/          the codagent pack
-  implement-change/                  codagent-implement-change: the workflow, commands/, scripts/, fixtures/
+  implement-change/                  codagent-implement-change: the workflow and its fixtures/
+  setup/                             codagent-setup: inputs, forge, and the definition checked and committed
   check-definition/                  codagent-check-definition
   commit-definition/                 codagent-commit-definition
+  checklist/                         codagent-checklist: the implementor's checklist
+  implementation/                    codagent-implementation: implementing until complete
+  audit/                             codagent-audit: the reviewer's audit and its repairs
+  review-cycle/                      codagent-review-cycle: one review with its fix rounds
+  draft-pr/                          codagent-draft-pr: the tail review and the draft pull request
+  acceptance/                        codagent-acceptance: the acceptance rounds
+  feedback/                          codagent-feedback: a review round's answer and retest
+  archive/                           codagent-archive: archiving the change
+  finalize/                          codagent-finalize: ready for review, and CI
+  review-package/                    codagent-review-package: ranking and the review reader
   .pack/pack.yaml                    the pack settings and their defaults
+  .shared/commands/, scripts/, schemas/  commands, scripts and output schemas several blocks use
   .shared/lib/                       TypeScript modules the scripts share
   .shared/implement-change.md        how the implementor works and tests
   .shared/verify-behavior.md         how the checklist is written and evidenced
@@ -34,7 +46,7 @@ Every check is a TypeScript script node run by bun. Agents read the two `.shared
 
 ## Rules
 
-- Keep the pack under `.archon/workflows/codagent/`. A workflow's commands, scripts and fixtures sit in its own folder. Modules several scripts import go in `.shared/lib/`, and documents several agent nodes read go in `.shared/`, read through `$PACK_DIR`.
+- Keep the pack under `.archon/workflows/codagent/`. A workflow's or block's commands, scripts and fixtures sit in its own folder. Commands, scripts and output schemas several blocks use go in `.shared/commands/`, `.shared/scripts/` and `.shared/schemas/`. Modules several scripts import go in `.shared/lib/`, and documents several agent nodes read go in `.shared/`, read through `$PACK_DIR`.
 - Write checks as TypeScript script nodes run by bun, importing from `.shared/lib/`. No shell scripts, and nothing specific to one provider.
 - Every agent node names a role alias with a tier fallback (`['@implementor', large]`), never a provider, model or effort, and sets `context` explicitly.
 - A `context: fresh` node's command starts with the autonomy preamble ("You are running autonomously with no human in the loop...").

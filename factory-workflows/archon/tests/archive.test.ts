@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { archiveChange, verifyArchive, recordArchive, archiveMessage } from '../.archon/workflows/codagent/.shared/lib/archive.ts';
 import { commitLogs, numberLog } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { createSandbox, type Sandbox } from './helpers.ts';
+import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
 let box: Sandbox;
 const active = 'openspec/changes/demo'; const archived = 'openspec/changes/archive/2026-11-16-demo';
-const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+const script = scriptPath('finish');
 beforeEach(() => {
   box = createSandbox(); box.write(`${active}/proposal.md`, 'approved'); box.write('openspec/specs/widget/spec.md', 'old');
   box.git('add', 'openspec'); box.commit('definition'); box.write('artifacts/keep', 'artifacts');

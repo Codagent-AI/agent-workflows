@@ -3,12 +3,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ARTIFACTS } from '../../.shared/lib/artifacts.ts';
-import { artifactsDir, required } from '../../.shared/lib/check.ts';
-import { renderReport } from '../../.shared/lib/ci-report.ts';
-import { waitForCi } from '../../.shared/lib/ci.ts';
-import { sleep } from '../../.shared/lib/exec.ts';
-import { defaultTools } from '../../.shared/lib/forge.ts';
+import { ARTIFACTS } from '../lib/artifacts.ts';
+import { artifactsDir, required } from '../lib/check.ts';
+import { renderReport } from '../lib/ci-report.ts';
+import { waitForCi } from '../lib/ci.ts';
+import { sleep } from '../lib/exec.ts';
+import { defaultTools } from '../lib/forge.ts';
 
 const round = required(process.env.INPUTS_ROUND, 'round');
 const result = waitForCi(defaultTools(), sleep, {

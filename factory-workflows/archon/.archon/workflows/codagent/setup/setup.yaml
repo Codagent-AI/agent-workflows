@@ -1,0 +1,62 @@
+name: codagent-setup
+description: >-
+  Building block of codagent-implement-change. Checks the run's inputs, the pack
+  settings and the forge, then checks and commits the approved definition.
+
+inputs:
+  change_name: { required: true }
+  acceptance_rounds: { required: true }
+  acceptance_fix_scope: { required: true }
+  review_strategy: { required: true }
+  stop_after: { required: true }
+  review_wait: { required: true }
+
+returns: validate-inputs
+
+nodes:
+  - id: validate-inputs
+    script: validate-inputs
+    runtime: bun
+    with:
+      change_name: $INPUTS.change_name
+      acceptance_rounds: $INPUTS.acceptance_rounds
+      acceptance_fix_scope: $INPUTS.acceptance_fix_scope
+      review_strategy: $INPUTS.review_strategy
+      stop_after: $INPUTS.stop_after
+      review_wait: $INPUTS.review_wait
+      # The acceptance loop's literal ceiling, which must equal acceptance-rounds' max_iterations in acceptance.yaml.
+      max_rounds: 10
+    output_format:
+      type: object
+      properties:
+        change_dir: { type: string }
+        artifact_validation_instruction: { type: string }
+        rounds: { type: integer }
+        review: { type: boolean }
+        finish: { type: boolean }
+      required: [change_dir, artifact_validation_instruction, rounds, review, finish]
+      additionalProperties: false
+
+  # The forge plugin and its credential are checked before any agent spends.
+  - id: check-forge
+    depends_on: [validate-inputs]
+    script: check-forge
+    runtime: bun
+    with:
+      review_wait: $INPUTS.review_wait
+
+  - id: check-definition
+    depends_on: [check-forge]
+    include: codagent-check-definition
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $validate-inputs.output.change_dir
+
+  # Without a planning step, commit the approved definition here so the
+  # checklist and implementation commits start from a committed definition.
+  - id: commit-definition
+    depends_on: [check-definition]
+    include: codagent-commit-definition
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $validate-inputs.output.change_dir

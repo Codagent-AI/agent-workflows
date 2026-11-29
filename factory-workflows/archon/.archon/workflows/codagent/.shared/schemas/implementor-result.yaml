@@ -1,0 +1,18 @@
+# What every implementor step returns. One schema for the whole implementor
+# session, so each step reuses the session's prompt cache.
+type: object
+properties:
+  blocked: { type: boolean }
+  reason: { type: string }
+  actions:
+    type: array
+    items:
+      type: object
+      properties:
+        id: { type: string }
+        action: { type: string, enum: [fixed, declined, replied] }
+        note: { type: string }
+      required: [id, action, note]
+      additionalProperties: false
+required: [blocked, reason, actions]
+additionalProperties: false

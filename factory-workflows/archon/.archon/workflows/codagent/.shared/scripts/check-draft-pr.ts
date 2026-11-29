@@ -4,14 +4,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { ARTIFACTS } from '../../.shared/lib/artifacts.ts';
-import { artifactsDir, required, runCheck } from '../../.shared/lib/check.ts';
-import { runCommand, sleep } from '../../.shared/lib/exec.ts';
-import { defaultTools } from '../../.shared/lib/forge.ts';
-import { readJson } from '../../.shared/lib/run-files.ts';
-import { acceptancePush, checkDraftPr } from '../../.shared/lib/pull-request.ts';
+import { ARTIFACTS } from '../lib/artifacts.ts';
+import { artifactsDir, required, runCheck } from '../lib/check.ts';
+import { runCommand, sleep } from '../lib/exec.ts';
+import { defaultTools } from '../lib/forge.ts';
+import { readJson } from '../lib/run-files.ts';
+import { acceptancePush, checkDraftPr } from '../lib/pull-request.ts';
 
-import { endAcceptance } from '../../.shared/lib/finish-run.ts';
+import { endAcceptance } from '../lib/finish-run.ts';
 
 function pushRepair(): boolean {
   if (process.env.INPUTS_PUSH !== 'true' || process.env.INPUTS_BLOCKED === 'true') return true;

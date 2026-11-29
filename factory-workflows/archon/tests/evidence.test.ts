@@ -6,7 +6,7 @@ import { checkEvidence, evidenceRows, manualTestIds } from '../.archon/workflows
 import { planProblems, namedByFinding } from '../.archon/workflows/codagent/.shared/lib/checklist-plan.ts';
 import { rawCells } from '../.archon/workflows/codagent/.shared/lib/checklist.ts';
 import { displayExcerpt } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
-import { type Sandbox, createSandbox } from './helpers.ts';
+import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;
 beforeEach(() => {
@@ -357,8 +357,8 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
   expect(media.problems.map(problem => problem.path)).toEqual(expect.arrayContaining([
     box.path(`${base}/missing.txt`), box.path(`${base}/long.txt`), box.path(`${base}/manifest.json`),
   ]));
-  const script = '../.archon/workflows/codagent/implement-change/scripts/finish.ts';
-  const result = Bun.spawnSync([process.execPath, new URL(script, import.meta.url).pathname], { cwd: box.dir, env: {
+  const script = scriptPath('finish');
+  const result = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: input.dir, INPUTS_OP: 'prepare-ranking', INPUTS_CHANGE_FOLDER: input.changeFolder,
   } });
   expect(result.exitCode).toBe(0);
@@ -382,8 +382,8 @@ test("a round's evidence problems name only that round's bad records, and the ch
   ].join('\n');
   expect(roundProblems(dir, 1)).toBe(problems);
   expect(roundProblems(dir, 2)).toBe('none');
-  const script = '../.archon/workflows/codagent/implement-change/scripts/check-round-evidence.ts';
-  const result = Bun.spawnSync([process.execPath, new URL(script, import.meta.url).pathname], {
+  const script = scriptPath('check-round-evidence');
+  const result = Bun.spawnSync([process.execPath, script], {
     cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: dir, INPUTS_ROUND: '1' },
   });
   expect(result.exitCode).toBe(0);
