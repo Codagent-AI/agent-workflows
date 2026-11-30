@@ -40,4 +40,5 @@ The pack doesn't need these, but they are in the fork.
 
 ## In progress
 
+- **Waiting on a parent its sub-run resumed.** When a sub-run finishes, the process that ran it continues the paused parent in place. Upstream Archon gives the parent no live owner while it runs there, so `archon workflow wait` on the parent reports `owner_lost` although the parent is still running. The fork publishes the parent's owner before the parent runs. [A parent resumed by its finishing sub-run publishes its live owner](https://github.com/Codagent-AI/Archon/pull/19), open. Upstream has no issue for it yet.
 - **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Running the fork from source, as Setup describes, needs bun anyway. [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12), a draft.
