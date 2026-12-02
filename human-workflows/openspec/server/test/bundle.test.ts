@@ -114,7 +114,7 @@ test("E2E-1: the bundle returns fetched guidance over stdio from CLAUDE_PROJECT_
   }
 });
 
-test("E2E-1: a reviewer server exposes no tools", async () => {
+test("E2E-1: a reviewer server exposes no tools and the Codex manifest forwards marker and wait", async () => {
   const fixture = makeFixture();
   const client = await connect(fixture, "codex-mcp-client", fixture.repo, { DEFINE_OPENSPEC_CHANGE_CHILD: "1" });
   try {
@@ -122,6 +122,10 @@ test("E2E-1: a reviewer server exposes no tools", async () => {
   } finally {
     await client.close();
   }
+  const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".codex-mcp.json"), "utf8"));
+  const variables = manifest.mcpServers.define.env_vars;
+  assert.ok(variables.includes("DEFINE_OPENSPEC_CHANGE_CHILD"));
+  assert.ok(variables.includes("DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS"));
 });
 
 test("an internal error shows its message and omits the stack", async () => {
@@ -358,6 +362,28 @@ for (const [level, code] of [
     }
   });
 }
+
+test("a duplicate Codex denial prevents trust through the main checkout", (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+  const worktree = join(fixture.dir, "worktree");
+  fixture.git("worktree", "add", "-q", "-b", "side", worktree);
+  const folder = join(worktree, "nested");
+  mkdirSync(folder);
+  const link = join(fixture.dir, "link");
+  symlinkSync(folder, link);
+  const trustedMain = codexRecord(fixture.repo);
+  const unset = `[projects.${JSON.stringify(folder)}]\n`;
+  const untrusted = `[projects.${JSON.stringify(link)}]\ntrust_level = "untrusted"\n`;
+
+  setRecord(fixture, "codex", trustedMain + unset);
+  assert.equal(trustedBy(fixture, "codex", folder), true);
+  for (const duplicates of [unset + untrusted, untrusted + unset]) {
+    setRecord(fixture, "codex", trustedMain + duplicates);
+    const result = checkFolderTrust(folder, "codex", fixture.env);
+    assert.equal(result.trusted ? undefined : result.code, "folder_not_trusted");
+  }
+});
 
 test("a linked worktree is trusted through its main checkout, but a copied .git file is not", () => {
   const fixture = makeFixture();
