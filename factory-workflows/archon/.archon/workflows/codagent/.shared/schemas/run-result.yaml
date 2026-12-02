@@ -1,6 +1,7 @@
 type: object
 properties:
+  outcome: { type: string, enum: [succeeded, failed, needs_attention] }
   succeeded: { type: boolean }
   reason: { type: string }
-required: [succeeded, reason]
+required: [outcome, succeeded, reason]
 additionalProperties: false

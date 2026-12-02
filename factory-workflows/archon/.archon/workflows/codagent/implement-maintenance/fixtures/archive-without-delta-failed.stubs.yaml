@@ -52,7 +52,7 @@ review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passe
 review-package__check-ranking: {"ok":true,"problems":""}
 start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/upgrade-vite","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":false,"reason":"archive failed"}
+end-run: {"outcome":"failed","succeeded":false,"reason":"archive failed"}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
 checklist__done: ""

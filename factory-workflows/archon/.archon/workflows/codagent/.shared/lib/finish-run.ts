@@ -161,11 +161,18 @@ export function endedAfterAcceptance(dir: string): { succeeded: boolean } {
   return { succeeded: stepFailures(dir).length === 0 };
 }
 export function endRun(dir: string): { succeeded: boolean; reason: string } {
-  const triage = readJson<{ verdict?: string; reason?: string }>(join(dir, ARTIFACTS.triage), {});
-  if (triage.verdict === 'stop') return { succeeded: false, reason: `TRIAGE_STOPPED: ${triage.reason}` };
   const outcome = readJson<{ mode?: string; reason?: string }>(outcomesPath(dir), {});
   return { succeeded: outcome.mode ? outcome.mode === 'merged' : endedAfterAcceptance(dir).succeeded, reason: outcome.reason ?? '' };
 }
+export function endMaintenanceRun(dir: string) {
+  const triage = readJson<{ verdict?: string; reason?: string }>(join(dir, ARTIFACTS.triage), {});
+  if (triage.verdict === 'stop') {
+    return { outcome: 'needs_attention', succeeded: false, reason: `TRIAGE_STOPPED: ${triage.reason}` };
+  }
+  const result = endRun(dir);
+  return { ...result, outcome: result.succeeded ? 'succeeded' : 'failed' };
+}
+
 function roundNode(input: FinishInputs, dir: string): unknown {
   const round = input.round ?? 1;
   switch (input.op) {
@@ -173,6 +180,7 @@ function roundNode(input: FinishInputs, dir: string): unknown {
       if (!readText(join(dir, 'review/accepted-head.txt'))) writeText(join(dir, 'review/accepted-head.txt'), acceptedHead({ exec: runCommand, dir, changeFolder: input.folder }));
       return startRound(defaultTools(), { dir, folder: input.folder, text: input.answer ?? '' });
     case 'end-run': return endRun(dir);
+    case 'end-maintenance-run': return endMaintenanceRun(dir);
     case 'merge-base': {
       const merged = mergeBase(defaultTools(), dir);
       if (!merged.ok) recordStep(dir, 'merge-base', { ...merged, remaining: 'Merge the current remote branch tips.' });
@@ -245,7 +253,7 @@ export function finishRun(input: FinishInputs): void {
       process.stdout.write(`${JSON.stringify({ status: 'error', had_checks: false, head_moved: false, report: '', ci_report: failure.problems, cycle: 0 })}\n`); return;
     }
     if (input.op === 'record-finalize') recordStep(dir, 'finalize', { ...failure, remaining: 'Repair finalization before merging.' });
-    if (['prepare-ranking', 'publish-review-package', 'start-round', 'end-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
+    if (['prepare-ranking', 'publish-review-package', 'start-round', 'end-run', 'end-maintenance-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
     const extra = failureOutput(input.op, dir);
     process.stdout.write(`${JSON.stringify({ ...failure, ...extra })}\n`);
   }

@@ -3,7 +3,7 @@ description: >-
   Triage an issue or a text request and deliver the resulting maintenance change
   through the codagent review workflow.
 
-returns: { node: end-run, outcome: succeeded, ends: [succeeded] }
+returns: { node: end-run, outcome: outcome, ends: [succeeded] }
 
 inputs:
   target: { required: true, description: 'An issue URL, #N in the checkout repository, or plain text.' }
@@ -116,5 +116,5 @@ nodes:
     runtime: bun
     with:
       stop_after: $INPUTS.stop_after
-      op: end-run
+      op: end-maintenance-run
     output_format: run-result

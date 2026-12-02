@@ -40,7 +40,7 @@ implementation__save-implementor-response: "saved"
 check-completion: {"complete":true,"judge":false,"iteration":1,"start":"1111111111111111111111111111111111111111"}
 check-completion-verdict: {"done":true,"verdict":"","remaining":"","iteration":1}
 end-after-acceptance: {"ok":true,"problems":""}
-end-run: {"succeeded":true,"reason":""}
+end-run: {"outcome":"succeeded","succeeded":true,"reason":""}
 checklist__done: ""
 draft-pr__done: ""
 acceptance__done: ""

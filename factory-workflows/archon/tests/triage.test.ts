@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
+import { endMaintenanceRun, endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
 import { changeFolders, checkTriage } from '../.archon/workflows/codagent/.shared/lib/triage.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
 
@@ -102,9 +102,19 @@ test('accepts a stop that preserves an already empty change folder', () => {
   expect(box.exists(folder)).toBe(true);
 });
 
-test('finish preserves the entire triage stop reason and ordinary run outcomes', () => {
-  expect(endRun(artifactDir())).toEqual({ succeeded: true, reason: '' });
+test('maintenance finish publishes needs attention and preserves the full triage reason', () => {
+  expect(endMaintenanceRun(artifactDir())).toEqual({ outcome: 'succeeded', succeeded: true, reason: '' });
   const reason = 'Add the expected behavior. '.repeat(12).trimEnd();
   expect(check({ ...stop, reason }).ok).toBe(true);
-  expect(endRun(artifactDir())).toEqual({ succeeded: false, reason: `TRIAGE_STOPPED: ${reason}` });
+  expect(endMaintenanceRun(artifactDir())).toEqual({
+    outcome: 'needs_attention', succeeded: false, reason: `TRIAGE_STOPPED: ${reason}`,
+  });
+  expect(endRun(artifactDir())).toEqual({ succeeded: true, reason: '' });
+});
+
+test('maintenance finish preserves an ordinary failed outcome and its reason', () => {
+  box.write('artifacts/review/outcome.json', JSON.stringify({ mode: 'closed', reason: 'Closed without merge' }));
+  expect(endMaintenanceRun(artifactDir())).toEqual({
+    outcome: 'failed', succeeded: false, reason: 'Closed without merge',
+  });
 });

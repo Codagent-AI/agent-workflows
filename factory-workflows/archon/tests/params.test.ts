@@ -272,6 +272,17 @@ describe('merged workflow contracts', () => {
     expect(readdirSync(pack)).not.toContain('verify-change');
   });
 
+  test('maintenance maps terminal needs attention without ending its item', () => {
+    const entry = load('implement-maintenance');
+    const finish = packNode(packNodes('implement-maintenance'), 'end-run');
+    expect(finish.node.with?.op).toBe('end-maintenance-run');
+    expect(entry.returns).toEqual({ node: 'end-run', outcome: 'outcome', ends: ['succeeded'] });
+    expect(outputSchema(finish)).toMatchObject({
+      properties: { outcome: { enum: ['succeeded', 'failed', 'needs_attention'] } },
+      required: expect.arrayContaining(['outcome']),
+    });
+  });
+
   const entries = ['implement-change', 'implement-maintenance'];
   test.each(entries)('%s agents declare approved roles, fallback tiers and context', entry => {
     const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium' };

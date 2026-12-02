@@ -48,10 +48,10 @@ function checkTriageStop(archon: string[], repo: string, env: NodeJS.ProcessEnv)
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const { outcome, completedOutcome, trace } = JSON.parse(result.stdout) as StopTrace;
   assert.equal(outcome, 'completed');
-  assert.equal(completedOutcome, 'failed');
+  assert.equal(completedOutcome, 'needs_attention');
   const end = trace.find(node => node.nodeId === 'end-run');
   assert.equal(end?.state, 'completed');
-  assert.deepEqual(JSON.parse(end.output ?? ''), { succeeded: false, reason: `TRIAGE_STOPPED: ${stubs['triage__triage-agent'].reason}` });
+  assert.deepEqual(JSON.parse(end.output ?? ''), { outcome: 'needs_attention', succeeded: false, reason: `TRIAGE_STOPPED: ${stubs['triage__triage-agent'].reason}` });
   const stopIndex = trace.findIndex(node => node.nodeId === 'triage__check-triage');
   assert.notEqual(stopIndex, -1);
   const required = new Set(['triage__done', 'end-run']);

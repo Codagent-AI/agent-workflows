@@ -65,7 +65,7 @@ finish() {
   "$jq" -r --arg occurrence "$("$jq" -r "$occurrence" "$out")" '"run: \(.id)",
           "workflow: \(.workflow_name // "unknown")",
           "status: \(.status // "unknown")",
-          "outcome: \(.outcome // "none")",
+          "outcome: \(.completed_outcome // .outcome // "none")",
           "reason: \(.reason // "")",
           "artifacts: \(.terminal_record.artifacts.root // "unknown")",
           "pause: \($occurrence)",

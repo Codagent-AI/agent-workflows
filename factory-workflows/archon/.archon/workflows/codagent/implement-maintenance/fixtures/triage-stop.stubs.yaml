@@ -5,7 +5,7 @@ setup__read-work-item: {"work_item_file": "work-item.md", "source_url": ""}
 triage__triage-agent: {"verdict": "stop", "reason": "The report needs the expected behavior.", "change_name": ""}
 fixture:
   expect: completed
-  authored: failed
+  authored: needs_attention
   reached:
     - triage__check-triage
     - triage__done
