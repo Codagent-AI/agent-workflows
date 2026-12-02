@@ -3,7 +3,18 @@ description: Decide whether maintenance can proceed, then validate and commit it
 returns: check-triage
 
 nodes:
+  - id: snapshot-triage
+    script: snapshot-triage
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        change_folders: { type: string }
+      required: [change_folders]
+      additionalProperties: false
+
   - id: triage-agent
+    depends_on: [snapshot-triage]
     model: ['@reviewer', large]
     context: fresh
     command: triage
@@ -22,6 +33,7 @@ nodes:
     runtime: bun
     with:
       start: $triage-agent.execution.checkoutStart
+      change_folders: $snapshot-triage.output.change_folders
       verdict: $triage-agent.output.verdict
       reason: $triage-agent.output.reason
       change_name: $triage-agent.output.change_name

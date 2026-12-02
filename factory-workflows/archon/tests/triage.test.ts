@@ -1,7 +1,8 @@
+import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
-import { checkTriage } from '../.archon/workflows/codagent/.shared/lib/triage.ts';
+import { changeFolders, checkTriage } from '../.archon/workflows/codagent/.shared/lib/triage.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;
@@ -15,7 +16,9 @@ const folder = 'openspec/changes/upgrade-vite';
 const proceed = { verdict: 'proceed', reason: 'Locally verifiable', changeName: 'upgrade-vite' };
 const stop = { verdict: 'stop', reason: 'Add the expected behavior.', changeName: '' };
 const artifactDir = () => box.path('artifacts');
-const check = (result = proceed) => checkTriage(box.exec, artifactDir(), { commit: start, dirtyPaths: new Set() }, result);
+const checkout = () => ({ commit: start, dirtyPaths: new Set<string>(), changeFolders: changeFolders() });
+const check = (result = proceed, before: ReturnType<typeof checkout> = { ...checkout(), changeFolders: [] }) =>
+  checkTriage(box.exec, artifactDir(), before, result);
 
 function writeDefinition(path = folder) {
   box.write(`${path}/.openspec.yaml`, 'schema: spec-driven\nskip_specs: true\n');
@@ -63,7 +66,7 @@ test.each([
 });
 
 test('rejects an already dirty start rather than attributing existing paths to triage', () => {
-  const dirtyStart = { commit: start, dirtyPaths: new Set(['file.txt']) };
+  const dirtyStart = { ...checkout(), dirtyPaths: new Set(['file.txt']) };
   expect(checkTriage(box.exec, artifactDir(), dirtyStart, stop)).toMatchObject({
     ok: false, problem: expect.stringContaining('clean worktree'),
   });
@@ -83,6 +86,20 @@ test('rejects invalid verdict, empty reason and invalid change name', () => {
 test('rejects a stop that leaves changes', () => {
   writeDefinition();
   expect(check(stop)).toMatchObject({ ok: false, problem: expect.stringContaining('stop must leave no') });
+});
+
+test('rejects a stop that leaves a new empty change folder', () => {
+  const before = checkout();
+  mkdirSync(folder, { recursive: true });
+  expect(box.git('status', '--porcelain', '--untracked-files=all')).toBe('');
+  expect(check(stop, before)).toMatchObject({ ok: false, problem: expect.stringContaining('openspec/changes') });
+  expect(box.exists('artifacts/triage.json')).toBe(false);
+});
+
+test('accepts a stop that preserves an already empty change folder', () => {
+  mkdirSync(folder, { recursive: true });
+  expect(check(stop, checkout()).ok).toBe(true);
+  expect(box.exists(folder)).toBe(true);
 });
 
 test('finish preserves the entire triage stop reason and ordinary run outcomes', () => {

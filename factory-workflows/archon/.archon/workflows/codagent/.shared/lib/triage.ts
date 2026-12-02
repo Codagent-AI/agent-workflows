@@ -10,6 +10,7 @@ import { changeDir, changeNameProblems, validationInstruction } from './params.t
 import { writeJson } from './run-files.ts';
 import { head } from './worktree.ts';
 
+interface TriageStart extends CheckoutStart { changeFolders: string[] }
 interface TriageResult { verdict: string; reason: string; changeName: string }
 interface TriageOutput {
   verdict: string;
@@ -21,6 +22,16 @@ interface TriageOutput {
 // The definition repair may fill empty documents later, but triage owns the folder shape.
 const definitionFiles = ['.openspec.yaml', 'proposal.md', 'design.md', 'test-plan.md'];
 const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+
+/** Git omits empty directories, so record the change folders separately before triage. */
+export function changeFolders(): string[] {
+  const root = 'openspec/changes';
+  if (!stat(root)?.isDirectory()) return [];
+  return readdirSync(root, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name)
+    .sort();
+}
 
 function definitionProblem(folder: string): string | undefined {
   if (!['openspec', 'openspec/changes', folder].every(path => stat(path)?.isDirectory())) {
@@ -59,11 +70,15 @@ function checkoutProblem(exec: Exec, start: CheckoutStart): string | undefined {
   return undefined;
 }
 
-function stopProblem(name: string, paths: string[]): string | undefined {
-  return name || paths.length > 0 ? 'triage stop must leave no change folder or changed file' : undefined;
+function stopProblem(name: string, paths: string[], before: string[]): string | undefined {
+  if (name || paths.length > 0) return 'triage stop must leave no change folder or changed file';
+  if (changeFolders().join('\0') !== before.join('\0')) {
+    return 'triage stop changed the directories under openspec/changes';
+  }
+  return undefined;
 }
 
-export function checkTriage(exec: Exec, dir: string, start: CheckoutStart, result: TriageResult): Reply<TriageOutput> {
+export function checkTriage(exec: Exec, dir: string, start: TriageStart, result: TriageResult): Reply<TriageOutput> {
   const { verdict, reason, changeName } = result;
   if (verdict !== 'proceed' && verdict !== 'stop') return problem('triage must return stop or proceed');
   if (!reason.trim()) return problem('triage must give a reason');
@@ -75,7 +90,7 @@ export function checkTriage(exec: Exec, dir: string, start: CheckoutStart, resul
   const folder = verdict === 'proceed' ? changeDir(changeName) : '';
   const invalidResult = verdict === 'proceed'
     ? proceedProblem(exec, changeName, folder, paths)
-    : stopProblem(changeName, paths);
+    : stopProblem(changeName, paths, start.changeFolders);
   if (invalidResult) return problem(invalidResult);
 
   writeJson(join(dir, ARTIFACTS.triage), { verdict, reason });
