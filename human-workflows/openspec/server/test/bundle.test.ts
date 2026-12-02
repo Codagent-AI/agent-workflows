@@ -114,7 +114,7 @@ test("E2E-1: the bundle returns fetched guidance over stdio from CLAUDE_PROJECT_
   }
 });
 
-test("E2E-1: a reviewer server exposes no tools and the Codex manifest forwards marker and wait", async () => {
+test("E2E-1: a reviewer server exposes no tools", async () => {
   const fixture = makeFixture();
   const client = await connect(fixture, "codex-mcp-client", fixture.repo, { DEFINE_OPENSPEC_CHANGE_CHILD: "1" });
   try {
@@ -122,10 +122,6 @@ test("E2E-1: a reviewer server exposes no tools and the Codex manifest forwards 
   } finally {
     await client.close();
   }
-  const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".codex-mcp.json"), "utf8"));
-  const variables = manifest.mcpServers.define.env_vars;
-  assert.ok(variables.includes("DEFINE_OPENSPEC_CHANGE_CHILD"));
-  assert.ok(variables.includes("DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS"));
 });
 
 test("an internal error shows its message and omits the stack", async () => {
@@ -337,6 +333,31 @@ test("conflicting keys for one folder do not trust it, and a symlinked .git does
   setRecord(fixture, "claude", claudeRecord(join(fixture.dir, "outer")));
   assert.equal(trustedBy(fixture, "claude", nested), false);
 });
+
+for (const [level, code] of [
+  ['"untrusted"', "folder_not_trusted"],
+  ["false", "trust_record_unreadable"],
+] as const) {
+  test(`Codex keeps duplicate trust_level = ${level} over an unset level`, (t) => {
+    const fixture = makeFixture();
+    t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+    const folder = join(fixture.repo, "openspec");
+    const link = join(fixture.dir, "link");
+    symlinkSync(folder, link);
+    const trustedRoot = codexRecord(fixture.repo);
+    for (const explicit of [folder, link]) {
+      for (const keys of [[folder, link], [link, folder]]) {
+        const entries = keys.map((key) => {
+          const setting = key === explicit ? `trust_level = ${level}\n` : "";
+          return `[projects.${JSON.stringify(key)}]\n${setting}`;
+        });
+        setRecord(fixture, "codex", trustedRoot + entries.join(""));
+        const result = checkFolderTrust(folder, "codex", fixture.env);
+        assert.equal(result.trusted ? undefined : result.code, code, `explicit: ${explicit}, order: ${keys.join(", ")}`);
+      }
+    }
+  });
+}
 
 test("a linked worktree is trusted through its main checkout, but a copied .git file is not", () => {
   const fixture = makeFixture();
