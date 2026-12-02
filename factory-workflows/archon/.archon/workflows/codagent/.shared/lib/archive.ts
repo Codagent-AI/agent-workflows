@@ -125,7 +125,8 @@ function noSpecDelta(name: string): boolean {
   }
 }
 
-const noDeltaFailure = (input: ArchiveInput) => join(input.dir, `archive/no-delta-failure-${input.round ?? 1}.txt`);
+// The recorder reads the current attempt, independently of its round binding.
+const noDeltaFailure = (input: ArchiveInput) => join(input.dir, 'archive/no-delta-failure.txt');
 
 /** The archive graph handles a no-delta failure in its report without asking for a delta repair. */
 export function archiveStep(input: ArchiveInput): CheckResult {
