@@ -69,7 +69,7 @@ Agent Validator runs the same checks locally, with cross-agent reviews. Run it b
 ## How changes are made
 
 1. **Define.** Write the change with the `define` skill. It lands in `openspec/changes/<name>`.
-2. **Implement.** Run it with the `codagent-archon` plugin's `implement-change` skill, with your clone as the pack. The pack builds the change on its own branch, archives it, and publishes the review page.
+2. **Implement.** Run it with the `codagent-archon` plugin's `implement-on-archon` skill, with your clone as the pack. The pack builds the change on its own branch, archives it, and publishes the review page.
 3. **Review.** You review the pull request from its review page, and merge it.
 
 Every pull request merges to `main` on its own. Bring `main` into a branch with a merge, not a rebase.

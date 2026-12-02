@@ -1,0 +1,6 @@
+type: object
+properties:
+  succeeded: { type: boolean }
+  reason: { type: string }
+required: [succeeded, reason]
+additionalProperties: false

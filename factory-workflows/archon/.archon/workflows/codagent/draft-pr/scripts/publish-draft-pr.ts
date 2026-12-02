@@ -9,6 +9,7 @@ import { artifactsDir, fail, runCheck } from '../../.shared/lib/check.ts';
 import { output } from '../../.shared/lib/exec.ts';
 import { defaultTools, type Repo } from '../../.shared/lib/forge.ts';
 import { publishDraftPr } from '../../.shared/lib/pull-request.ts';
+import { description } from '../../.shared/lib/review-pages.ts';
 import { descriptionLinks, forgeBase } from '../../.shared/lib/review-links.ts';
 
 /** A file the agent wrote, or '' when it did not. */
@@ -26,6 +27,9 @@ runCheck(() => {
   const tools = defaultTools();
   const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']) ?? '';
   // The change is not archived yet, so its paths resolve at the head as written.
-  const link = (text: string, repo: Repo) => descriptionLinks(text, { base: forgeBase(repo), head, dir: artifactsDir(), folder: '', exec: tools.exec });
+  const dir = artifactsDir();
+  const link = (text: string, repo: Repo) => description(descriptionLinks(text, {
+    base: forgeBase(repo), head, dir, folder: '', exec: tools.exec,
+  }), [], dir);
   return publishDraftPr(tools, { title: written(ARTIFACTS.prTitle), block, link });
 });

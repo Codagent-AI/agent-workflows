@@ -2,6 +2,8 @@ You are running autonomously with no human in the loop. Do not stop to ask for c
 
 The approved definition artifacts for OpenSpec change "$INPUTS.change_name" did not pass deterministic validation. Correct only the reported conformance problems in the proposal, specifications, design, or `test-plan.md` under `$INPUTS.change_dir/`. Preserve the approved product intent and testing obligations, do not create implementation tasks or start implementing, and do not broaden or redesign the change.
 
+For a maintenance definition whose `.openspec.yaml` declares `skip_specs: true`, preserve the declaration and leave specs alone. Keep repairs inside the change folder and let the workflow commit the definition.
+
 For agent-acceptance classifications, use exactly `Required` when the flow always applies or `Conditional: <condition>` when it applies only under a stated condition. Do not add sentence-ending punctuation to the classification value.
 
 <validation-output>

@@ -1,3 +1,4 @@
+import { ARTIFACTS } from './artifacts.ts';
 import { join } from 'node:path';
 import { OPS, type PrView, type Repo } from './forge.ts';
 import { type Tools, markBlock, spliceBody } from './pull-request.ts';
@@ -55,10 +56,15 @@ function pageEntry(page: PageEntry): string {
   return `- ${where} — ${status.join(' · ')}`;
 }
 
-export function description(summary: string, pages: PageEntry[]): string {
+export function description(summary: string, pages: PageEntry[], artifacts?: string): string {
+  const url = artifacts ? readText(join(artifacts, ARTIFACTS.workItemUrl)).trim() : '';
+  const intro = url ? `${summary.trim()}
+
+Issue: ${url}` : summary.trim();
   const page = pages.at(-1);
-  const guidance = page?.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-change skill.';
-  return [summary.trim(), page?.state ?? '', pages.map(pageEntry).join('\n') + guidance].join('\n\n');
+  if (!page) return intro;
+  const guidance = page.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-on-archon skill.';
+  return [intro, page.state, pages.map(pageEntry).join('\n') + guidance].join('\n\n');
 }
 
 export function viewNumber(tools: Tools, ref: PageEntry['ref']) {

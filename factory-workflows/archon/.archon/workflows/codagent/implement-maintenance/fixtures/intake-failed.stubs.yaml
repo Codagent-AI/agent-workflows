@@ -1,0 +1,10 @@
+exec-code: true
+setup__validate-target: {"issue_host": "", "extra_operations": "", "rounds": 3, "review": false, "finish": true}
+setup__check-forge: "forge ready"
+fixture:
+  expect: failed
+  fail-node: setup__read-work-item
+  reached:
+    - setup__check-forge
+  inputs:
+    target: '#55'

@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { type Exec, output } from './exec.ts';
 import { type CheckResult, fail, pass } from './check.ts';
-import { readJson, recordStep, writeJson } from './run-files.ts';
+import { readJson, readText, recordStep, writeJson, writeText } from './run-files.ts';
 interface ArchiveState {
   start: string; archive_dir: string; owned_delta: string[];
   before: string; transition: CheckResult; commit_error?: string; retry_specs?: Record<string, string>;
@@ -115,6 +115,30 @@ function dirtySpecs(exec: Exec, state: ArchiveState | null): Record<string, stri
   }));
 }
 
+function noSpecDelta(name: string): boolean {
+  try {
+    const config = Bun.YAML.parse(readText(join(active(name), '.openspec.yaml'))) as { skip_specs?: boolean } | null;
+    return config?.skip_specs === true;
+  } catch {
+    // Let OpenSpec report invalid configuration.
+    return false;
+  }
+}
+
+const noDeltaFailure = (input: ArchiveInput) => join(input.dir, `archive/no-delta-failure-${input.round ?? 1}.txt`);
+
+/** The archive graph handles a no-delta failure in its report without asking for a delta repair. */
+export function archiveStep(input: ArchiveInput): CheckResult {
+  rmSync(noDeltaFailure(input), { force: true });
+  if (!noSpecDelta(input.name)) return archiveChange(input);
+  let result: CheckResult;
+  try { result = archiveChange(input); }
+  catch (error) { result = fail(String(error)); }
+  if (result.ok) return result;
+  writeText(noDeltaFailure(input), result.problems);
+  return fail('ARCHIVE_WITHOUT_DELTA_FAILED');
+}
+
 export function archiveChange(input: ArchiveInput): CheckResult {
   const file = join(input.dir, 'archive/state.json');
   const problem = retryProblem(input, file);
@@ -125,7 +149,7 @@ export function archiveChange(input: ArchiveInput): CheckResult {
   const beforeFile = join(input.dir, 'archive/before.json');
   const before = readJson<Record<string, string> | null>(beforeFile, null);
   const baseline = before ?? capturePaths(input.exec);
-  suspendSpecs(input, state.owned_delta);
+  if (!noSpecDelta(input.name)) suspendSpecs(input, state.owned_delta);
   const specBaseline = join(input.dir, 'archive/specs-before.json');
   writeJson(specBaseline, readJson(specBaseline, specFiles('openspec/specs')));
   if (!before) writeJson(beforeFile, baseline);
@@ -195,7 +219,11 @@ export function retainedChangeFolder(folder: string): string {
 export function recordArchive(input: ArchiveInput): { change_folder: string } {
   const state = readJson<ArchiveState | null>(join(input.dir, 'archive/state.json'), null);
   let result: CheckResult;
-  try { result = verifyArchive(input); restoreSpecs(input); } catch (error) { result = fail(String(error)); }
+  try {
+    const failure = readText(noDeltaFailure(input));
+    result = failure ? fail(failure) : verifyArchive(input);
+    restoreSpecs(input);
+  } catch (error) { result = fail(String(error)); }
   const folder = retainedChangeFolder(active(input.name));
   recordStep(input.dir, 'archive', { ...result, remaining: result.ok ? '' : `Repair archive; retained paths: ${state?.owned_delta.join(', ') ?? folder}` });
   return { change_folder: folder };

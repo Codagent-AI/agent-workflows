@@ -151,7 +151,7 @@ export function publishPackage(tools: Tools, source: PackageSource,
   entries.push(newPage);
   const summary = descriptionLinks(readText(join(dir, 'pr-body.md')), links);
   try {
-    updateDescription(tools, view, description(summary, entries));
+    updateDescription(tools, view, description(summary, entries, dir));
   } catch (error) {
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
@@ -163,7 +163,7 @@ export function publishPackage(tools: Tools, source: PackageSource,
   writeText(join(dir, newPage.file), html);
   writeText(join(dir, 'review-page.html'), html);
   writeJson(pagesPath(dir), entries);
-  writeText(join(dir, 'review-package.md'), description(summary, entries));
+  writeText(join(dir, 'review-package.md'), description(summary, entries, dir));
   writeJson(join(dir, 'review-attention.json'), published);
   recordFactory(dir, options.round, published.factory);
   return { succeeded: rendered.succeeded, page: newPage.file, message: newPage.message };

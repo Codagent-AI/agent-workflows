@@ -1,0 +1,56 @@
+name: codagent-setup-maintenance
+description: Validate maintenance inputs and save the work item before triage.
+inputs:
+  target: { required: true }
+  acceptance_rounds: { required: true }
+  acceptance_fix_scope: { required: true }
+  review_strategy: { required: true }
+  stop_after: { required: true }
+  review_wait: { required: true }
+
+returns: validate-target
+
+nodes:
+  - id: validate-target
+    script: validate-target
+    runtime: bun
+    with:
+      target: $INPUTS.target
+      max_rounds: 10
+      acceptance_rounds: $INPUTS.acceptance_rounds
+      acceptance_fix_scope: $INPUTS.acceptance_fix_scope
+      review_strategy: $INPUTS.review_strategy
+      stop_after: $INPUTS.stop_after
+      review_wait: $INPUTS.review_wait
+    output_format:
+      type: object
+      properties:
+        issue_host: { type: string }
+        extra_operations: { type: string }
+        rounds: { type: integer }
+        review: { type: boolean }
+        finish: { type: boolean }
+      required: [issue_host, extra_operations, rounds, review, finish]
+      additionalProperties: false
+
+  - id: check-forge
+    depends_on: [validate-target]
+    script: check-forge
+    runtime: bun
+    with:
+      review_wait: $INPUTS.review_wait
+      issue_host: $validate-target.output.issue_host
+      extra_operations: $validate-target.output.extra_operations
+
+  - id: read-work-item
+    depends_on: [check-forge]
+    script: read-work-item
+    runtime: bun
+    with: { target: $INPUTS.target }
+    output_format:
+      type: object
+      properties:
+        work_item_file: { type: string }
+        source_url: { type: string }
+      required: [work_item_file, source_url]
+      additionalProperties: false

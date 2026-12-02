@@ -1,7 +1,7 @@
 // Starts or cleans up a live trial: codagent-implement-change with real agents on a small public
 // repository kept for this. See AGENTS.md, "Live trials". Start one only when the user allows it.
 //
-//   bun run live-trial [--change <name>] [--branch <name>] [--from <branch>] [--input <name=value>]...
+//   bun run live-trial [--change <name> | --target <target>] [--branch <name>] [--from <branch>] [--input <name=value>]...
 //   bun run live-trial cleanup <branch>
 //
 // LIVE_TRIAL_REPO names another repository and LIVE_TRIAL_DIR another local clone. Set ARCHON to
@@ -19,6 +19,7 @@ const archon = (process.env.ARCHON ?? 'archon').split(/\s+/).filter(Boolean);
 
 interface Launch {
   change: string;
+  target?: string;
   branch: string;
   from?: string;
   inputs: string[];
@@ -76,11 +77,14 @@ function start(launch: Launch): void {
   }
   const from = launch.from ? ['--from', launch.from] : [];
   const inputs = launch.inputs.flatMap(input => ['--input', input]);
+  const maintenance = launch.target !== undefined;
+  const workflow = maintenance ? 'codagent-implement-maintenance' : 'codagent-implement-change';
+  const item = maintenance ? `target=${launch.target}` : `change_name=${launch.change}`;
   const ack = JSON.parse(
     output([
       ...archon,
-      ...['workflow', 'run', 'codagent-implement-change', '--cwd', clone, '--branch', launch.branch],
-      ...['--workflow-source', pack, '--input', `change_name=${launch.change}`, ...inputs, ...from],
+      ...['workflow', 'run', workflow, '--cwd', clone, '--branch', launch.branch],
+      ...['--workflow-source', pack, '--input', item, ...inputs, ...from],
       ...['--detach', '--json'],
     ]),
   ) as { runId?: string };
@@ -123,6 +127,7 @@ function main(argv: string[]): void {
     allowPositionals: true,
     options: {
       change: { type: 'string', default: 'add-greeting-config' },
+      target: { type: 'string' },
       branch: { type: 'string' },
       from: { type: 'string' },
       input: { type: 'string', multiple: true, default: [] },
@@ -134,9 +139,9 @@ function main(argv: string[]): void {
     return;
   }
   if (command !== undefined) {
-    throw new Error('usage: live-trial [--change <name>] [--branch <name>] [--from <branch>] [--input <name=value>]... | live-trial cleanup <branch>');
+    throw new Error('usage: live-trial [--change <name> | --target <target>] [--branch <name>] [--from <branch>] [--input <name=value>]... | live-trial cleanup <branch>');
   }
-  start({ change: values.change, branch: values.branch ?? `trial-${utcStamp()}`, from: values.from, inputs: values.input });
+  start({ change: values.change, target: values.target, branch: values.branch ?? `trial-${utcStamp()}`, from: values.from, inputs: values.input });
 }
 
 try {

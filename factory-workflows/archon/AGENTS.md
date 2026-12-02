@@ -18,6 +18,9 @@ Paths are relative to this folder, `factory-workflows/archon/`.
 ```
 .archon/workflows/codagent/          the codagent pack
   implement-change/                  codagent-implement-change: the workflow and its fixtures/
+  implement-maintenance/             codagent-implement-maintenance: maintenance entry and fixtures
+  setup-maintenance/                 codagent-setup-maintenance: target, forge and work item
+  triage/                            codagent-triage: verdict and maintenance definition
   setup/                             codagent-setup: inputs, forge, and the definition checked and committed
   check-definition/                  codagent-check-definition
   commit-definition/                 codagent-commit-definition
@@ -97,6 +100,8 @@ The operations are `resolve`, `actor.self`, `pr.view`, `pr.create`, `pr.draft`, 
 
 The first node after `validate-inputs` runs `archon forge check` for the remote host and the required operations. It then resolves the repository and reads `actor.self` to check that the plugin reports the actor's type. An authorization refusal from `actor.self` is allowed for credentials such as GitHub App tokens. The [Setup page](../../docs/setup.md) covers plugin installation.
 
+Maintenance also checks the issue host for `workitem.view`, `workitem.comments` and, for URLs, `resolve:subject`. Plain text uses only the delivery forge.
+
 CI reads all review threads and conversation comments through the forge. Only actors with `type: bot` are bots. Human comments, including the PR author's, count as feedback, and the pack excludes marked run replies. The tester can use the read-only command supplied by the CI wait to refresh conversation comments. Agents still push with `git`. The pack uses Archon's forge for all pull request operations.
 
 ## What a run writes
@@ -105,6 +110,8 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 
 | File | Written by | Purpose |
 | --- | --- | --- |
+| `work-item.md`, `work-item-url.txt` | maintenance setup | Saved work item and, for an issue, the URL used by PR publishers. Triage alone reads the work item. |
+| `triage.json` | triage check | Verdict and reason consumed by finish. |
 | `implementation-blocked.md` | any implementor step | The question only a human can answer. Its existence fails the next check. |
 | `decision-log.md`, `dispute-log.md` | agents and handoff scripts | Consequential decisions and unfixed disagreements. Numbered and committed in the change folder after acceptance; later entries go to those committed copies. Empty logs are valid. |
 | `implementation-complete.md` | implementor | Completed work and the location of its verification evidence. |
@@ -159,11 +166,12 @@ Archon's dry run does not evaluate a loop's `until_bash`, so fixtures cannot rea
 
 ## Live trials
 
-The tests above stub every agent. A live trial runs `codagent-implement-change` with real agents on [pacaplan/archon-live-trial](https://github.com/pacaplan/archon-live-trial), a public repository kept for this. It holds a tiny bun CLI and one OpenSpec change, `add-greeting-config`, which its `main` never implements. A trial is available for testing a pack change with real agents when that is worth its cost: it spends usage on every role's provider, takes 15 to 30 minutes, and opens a public draft pull request. Start one only when the user allows it.
+The tests above stub every agent. A live trial runs either entry workflow with real agents on [pacaplan/archon-live-trial](https://github.com/pacaplan/archon-live-trial), a public repository kept for this. It holds a tiny bun CLI and one OpenSpec change, `add-greeting-config`, which its `main` never implements. A trial is available for testing a pack change with real agents when that is worth its cost: it spends usage on every role's provider, takes 15 to 30 minutes, and opens a public draft pull request. Start one only when the user allows it.
 
 ```sh
 bun run live-trial                               # start a trial of this checkout's pack
 bun run live-trial --input acceptance_rounds=1   # with a workflow input
+bun run live-trial --target "Upgrade Vite to 7"  # start a maintenance trial
 bun run live-trial cleanup <branch>              # close the trial's pull request and delete its branch
 ```
 

@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+
+import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
+import { checkTriage } from '../.archon/workflows/codagent/.shared/lib/triage.ts';
+import { createSandbox, type Sandbox } from './helpers.ts';
+
+let box: Sandbox;
+let start: string;
+beforeEach(() => {
+  box = createSandbox();
+  start = box.head();
+});
+afterEach(() => box.dispose());
+const folder = 'openspec/changes/upgrade-vite';
+const proceed = { verdict: 'proceed', reason: 'Locally verifiable', changeName: 'upgrade-vite' };
+const stop = { verdict: 'stop', reason: 'Add the expected behavior.', changeName: '' };
+const artifactDir = () => box.path('artifacts');
+const check = (result = proceed) => checkTriage(box.exec, artifactDir(), { commit: start, dirtyPaths: new Set() }, result);
+
+function writeDefinition(path = folder) {
+  box.write(`${path}/.openspec.yaml`, 'schema: spec-driven\nskip_specs: true\n');
+  for (const name of ['proposal', 'design', 'test-plan']) box.write(`${path}/${name}.md`, `# ${name}\n`);
+}
+
+test('accepts a new maintenance definition without prior OpenSpec setup and binds the generated name', () => {
+  expect(box.exists('openspec')).toBe(false);
+  writeDefinition();
+  expect(check()).toMatchObject({
+    ok: true,
+    value: { verdict: 'proceed', change_name: 'upgrade-vite', change_dir: folder, artifact_validation_instruction: expect.stringContaining('"upgrade-vite"') },
+  });
+  expect(JSON.parse(box.read('artifacts/triage.json'))).toEqual({ verdict: 'proceed', reason: proceed.reason });
+  expect(box.head()).toBe(start);
+});
+
+test('records a clean stop and leaves the checkout and change outputs empty', () => {
+  expect(check(stop)).toEqual({
+    ok: true, value: { verdict: 'stop', change_name: '', change_dir: '', artifact_validation_instruction: '' },
+  });
+  expect(JSON.parse(box.read('artifacts/triage.json'))).toEqual({ verdict: 'stop', reason: stop.reason });
+  expect(box.head()).toBe(start);
+  expect(box.exists('openspec')).toBe(false);
+});
+
+test.each(['open', 'archived'])('rejects a name used by an %s change', kind => {
+  writeDefinition(kind === 'open' ? folder : 'openspec/changes/archive/2026-11-16-upgrade-vite');
+  box.git('add', 'openspec');
+  start = box.commit('existing work');
+  writeDefinition();
+  expect(check()).toMatchObject({ ok: false, problem: expect.stringContaining('already in use') });
+});
+
+test.each([
+  ['a stray file', 'file.txt', 'outside its change folder'],
+  ['an implementation task', `${folder}/tasks.md`, 'unexpected file'],
+  ['a spec file', `${folder}/specs/widgets/spec.md`, 'unexpected file'],
+  ['a missing skip marker', `${folder}/.openspec.yaml`, 'skip_specs: true'],
+])('rejects %s without saving a proceed verdict', (_name, file, diagnostic) => {
+  writeDefinition();
+  box.write(file, 'schema: spec-driven\n');
+  expect(check()).toMatchObject({ ok: false, problem: expect.stringContaining(diagnostic) });
+  expect(box.exists('artifacts/triage.json')).toBe(false);
+});
+
+test('rejects an already dirty start rather than attributing existing paths to triage', () => {
+  const dirtyStart = { commit: start, dirtyPaths: new Set(['file.txt']) };
+  expect(checkTriage(box.exec, artifactDir(), dirtyStart, stop)).toMatchObject({
+    ok: false, problem: expect.stringContaining('clean worktree'),
+  });
+});
+
+test('rejects a commit made during triage', () => {
+  box.commitFix();
+  expect(check()).toMatchObject({ ok: false, problem: expect.stringContaining('HEAD moved') });
+});
+
+test('rejects invalid verdict, empty reason and invalid change name', () => {
+  expect(check({ ...proceed, verdict: 'retry' }).ok).toBe(false);
+  expect(check({ ...stop, reason: '' }).ok).toBe(false);
+  expect(check({ ...proceed, changeName: '../wrong' }).ok).toBe(false);
+});
+
+test('rejects a stop that leaves changes', () => {
+  writeDefinition();
+  expect(check(stop)).toMatchObject({ ok: false, problem: expect.stringContaining('stop must leave no') });
+});
+
+test('finish preserves the entire triage stop reason and ordinary run outcomes', () => {
+  expect(endRun(artifactDir())).toEqual({ succeeded: true, reason: '' });
+  const reason = 'Add the expected behavior. '.repeat(12).trimEnd();
+  expect(check({ ...stop, reason }).ok).toBe(true);
+  expect(endRun(artifactDir())).toEqual({ succeeded: false, reason: `TRIAGE_STOPPED: ${reason}` });
+});

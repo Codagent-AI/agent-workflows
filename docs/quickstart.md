@@ -60,8 +60,8 @@ In the same repository, ask for the change to be implemented:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/codagent-archon:implement-change add-dark-mode` |
-| Codex | `$implement-change add-dark-mode` |
+| Claude Code | `/codagent-archon:implement-on-archon add-dark-mode` |
+| Codex | `$implement-on-archon add-dark-mode` |
 
 The skill checks where the change is, launches the run, waits without using the model, and tells you when it stops. The run builds the change on its own branch in an Archon worktree and opens a draft pull request. It can take half an hour or more. You can define your next change in the meantime. See [Implementing a change](implementing-a-change.md).
 

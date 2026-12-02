@@ -1,7 +1,7 @@
 {
   "name": "codagent-archon",
   "version": "0.1.2",
-  "description": "Run the Codagent pack's Archon workflows from your own session: implement an approved OpenSpec change with Archon and follow the run to the end.",
+  "description": "Use implement-on-archon to launch codagent-implement-change for an approved OpenSpec change or codagent-implement-maintenance for an issue or text, then follow the run.",
   "author": {
     "name": "Codagent-AI",
     "url": "https://github.com/Codagent-AI"
