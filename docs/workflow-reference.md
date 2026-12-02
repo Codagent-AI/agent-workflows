@@ -13,11 +13,14 @@ This page lists what the pack's workflows contain. For how to launch and follow 
 
 | Workflow | What it does |
 |---|---|
-| `codagent-implement-change` | The entry point. Implements an approved change definition end to end. |
+| `codagent-implement-change` | Entry workflow for an approved OpenSpec definition. |
+| `codagent-implement-maintenance` | Entry workflow for an issue or text. Saves the work item, triages it and delivers the resulting OpenSpec change. |
+| `codagent-setup-maintenance` | Validates maintenance inputs, checks forge access and saves the work item. |
+| `codagent-triage` | Records a verdict and validates and commits the spec-less definition on proceed. |
 | `codagent-check-definition` | Validates the definition, with up to three autonomous implementor repairs. `codagent-implement-change` includes it. |
 | `codagent-commit-definition` | Commits the definition and requires a clean worktree. `codagent-implement-change` includes it. |
 
-You launch only `codagent-implement-change`. The other two are building blocks and can't be launched on their own. Verification is part of the entry point: it can't be launched alone.
+Launch either entry workflow. The building blocks run inside the entry workflows.
 
 Every check is a TypeScript script run by bun. The agents read two shared documents from the pack: how the implementor works and tests, and how the checklist is written and evidenced.
 
@@ -121,6 +124,8 @@ Agents and scripts share files in the run's artifacts folder. The ones a person 
 | `review-answers-round-<n>.json` | Your saved answer from a round's page. |
 | `review-response-round-<n>.json` | The implementor's response to each answer. |
 | `decision-log.md`, `dispute-log.md` | The run's decisions and disputes, before they are numbered and committed in the change folder. |
+| `work-item.md`, `work-item-url.txt` | The maintenance work item and its source URL when it names an issue. |
+| `triage.json` | The maintenance triage verdict and reason. |
 | `implementation-blocked.md` | The question only a person can answer. Its existence fails the next check. |
 | `implementation-complete.md`, `session-report.md` | What the implementor completed, and its report. |
 | `acceptance-handoff.md`, `acceptance-findings.md` | The tester's handoff and findings for each round. |

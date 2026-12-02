@@ -1,0 +1,14 @@
+exec-code: true
+setup__validate-target: {"issue_host": "", "extra_operations": "", "rounds": 3, "review": false, "finish": true}
+setup__check-forge: "forge ready"
+setup__read-work-item: {"work_item_file": "work-item.md", "source_url": ""}
+triage__triage-agent: {"verdict": "stop", "reason": "The report needs the expected behavior.", "change_name": ""}
+fixture:
+  expect: completed
+  authored: needs_attention
+  reached:
+    - triage__check-triage
+    - triage__done
+    - end-run
+  inputs:
+    target: Upgrade Vite to 7

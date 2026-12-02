@@ -47,7 +47,7 @@ Some Archon releases don't start a Codex thread at its node's reasoning effort. 
 
 ## Pack settings
 
-A pack setting is a constant of a run. The defaults suit an OpenSpec repository. The only input a launch must give is `change_name`.
+A pack setting is a constant of a run. Both workflows use the same settings and defaults. Use `change_name` to launch a defined change and `target` to launch maintenance. Maintenance triage uses the `@reviewer` role with a large-tier fallback.
 
 | Setting | Default | Meaning |
 |---|---|---|

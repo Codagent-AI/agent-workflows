@@ -40,12 +40,12 @@ nodes:
       round: $INPUTS.round
     output_format: check
 
-  # Runs only when archiving failed. The implementor fixes the change's spec deltas so they match
+  # Runs when archiving failed and the change has a spec delta. The implementor fixes it to match
   # the current specs, without committing.
   - id: repair-archive-delta
     depends_on: [archive-change]
     trigger_rule: none_failed_min_one_success
-    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'false'"
+    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'false' && $archive-change.output.problems != 'ARCHIVE_WITHOUT_DELTA_FAILED'"
     model: ['@implementor', large]
     context: { resume: $INPUTS.implementor }
     command: repair-archive-delta
@@ -60,7 +60,7 @@ nodes:
   - id: rearchive-change
     depends_on: [repair-archive-delta]
     trigger_rule: none_failed_min_one_success
-    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'false'"
+    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'false' && $archive-change.output.problems != 'ARCHIVE_WITHOUT_DELTA_FAILED'"
     script: finish
     runtime: bun
     timeout: 1200000
@@ -78,7 +78,7 @@ nodes:
   - id: verify-archive-commit
     depends_on: [archive-change, rearchive-change]
     trigger_rule: none_failed_min_one_success
-    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'true' || $INPUTS.archive_needed == 'true' && $rearchive-change.output.ok == 'true'"
+    when: "$INPUTS.archive_needed == 'true' && $archive-change.output.ok == 'true' || $INPUTS.archive_needed == 'true' && $archive-change.output.problems != 'ARCHIVE_WITHOUT_DELTA_FAILED' && $rearchive-change.output.ok == 'true'"
     script: finish
     runtime: bun
     timeout: 1200000

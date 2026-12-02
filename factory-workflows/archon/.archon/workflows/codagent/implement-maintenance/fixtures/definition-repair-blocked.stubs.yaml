@@ -1,0 +1,19 @@
+exec-code: true
+setup__validate-target: {"issue_host": "", "extra_operations": "", "rounds": 3, "review": false, "finish": false}
+setup__check-forge: "forge ready"
+setup__read-work-item: {"work_item_file": "work-item.md", "source_url": ""}
+triage__snapshot-triage: {"change_folders":"[]"}
+triage__triage-agent: {"verdict": "proceed", "reason": "Locally verifiable maintenance work.", "change_name": "upgrade-vite"}
+triage__check-triage: {"verdict": "proceed", "change_name": "upgrade-vite", "change_dir": "openspec/changes/upgrade-vite", "artifact_validation_instruction": "fixture-validation-upgrade-vite"}
+triage__done: ""
+triage__check-definition__validate-definition: {"ok":false,"problems":"missing design"}
+repair-definition: {"blocked":true,"reason":"The definition cannot be repaired within the work item."}
+fixture:
+  expect: failed
+  fail-node:
+    - definition-recheck
+    - triage__check-definition__definition-repairs
+  reached:
+    - repair-definition
+  inputs:
+    target: Upgrade Vite to 7

@@ -14,12 +14,22 @@ A Run a review round answer asks nothing of you here: this round's code review c
 
 Keep failed checklist rows visible until verified. Choosing to leave a failure for the reviewer does not close the row. Report yourself blocked if the remaining work cannot proceed.
 
+For a change that declares `skip_specs: true`, use the proposal's outcome as the approved boundary.
+Handle a request within that outcome as normal feedback, including a test-plan refinement. Decline
+a request that needs a new product choice and leave the choice to the reviewer.
+
 Decline requests that would alter approved behavior. In the change folder’s dispute log, append a numbered DISPUTE entry headed after the last entry, with a marker line of Status: spec-change, the request and approved requirement, and a Spec edit: line with the exact targeted edit when feasible. Leave the edit out for a new capability or a large revision. Record the dispute code in the note.
 
-Apply a targeted spec edit only when the reviewer selected its spec-edit option. The option's detail only describes the edit: apply the Spec edit line of the dispute the answer's item names. Change the spec and code together, editing the active delta if $INPUTS.archive_needed is true and openspec/specs/ otherwise. Record the approved edit and mark the dispute Settled in review round <n> in the change folder’s dispute log. A follow-up or drop option settles it without a code change. Put material choices in the decision log in that folder, with sequential DECIDE codes. Commit changes and log entries. When feedback changes what the change does, update $ARTIFACTS_DIR/pr-body.md with a change summary without test results.
+Apply a targeted spec edit only when the reviewer selected its spec-edit option. The option's detail only describes the edit: apply the Spec edit line of the dispute the answer's item names. Change the spec and code together, editing the active delta if $INPUTS.archive_needed is true and openspec/specs/ otherwise. For a maintenance change with `skip_specs: true`, remove that declaration from the active
+`.openspec.yaml` before writing the delta under the active change's `specs/` and run OpenSpec
+validation. The archive merges the delta into `openspec/specs/`, creating it if needed. If already
+archived, preserve the archived marker, edit `openspec/specs/` directly and create the directory if
+needed. Do not archive again. Record the edit in the archived change's dispute log. Record the approved edit and mark the dispute Settled in review round <n> in the change folder’s dispute log. A follow-up or drop option settles it without a code change. Put material choices in the decision log in that folder, with sequential DECIDE codes. Commit changes and log entries. When feedback changes what the change does, update $ARTIFACTS_DIR/pr-body.md with a change summary without test results.
 
 For each response entry, add requestedFindings as an array of the IDs of previously logged review findings that the reviewer explicitly asks you to fix. Interpret the chosen option, Other text, notes, and CLI or UI prose together. Resolve references through that item and the decision and dispute logs. Leave the array empty if no fix was requested.
 
 Mark a decision entry that only records the reviewer’s answer with `Settled in review round <n>` using the answered round. Commit your changes and leave the push to the workflow.
 
 The workflow handles filing for a file-issue choice. A filed factory issue and a blank note need no code change or response. Address a filled note as feedback.
+
+When updating the summary for an issue-backed run, leave issue linking to the publisher. Do not add a closing keyword for the source issue.

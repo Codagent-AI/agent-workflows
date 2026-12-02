@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { archiveChange, verifyArchive, recordArchive, archiveMessage } from '../.archon/workflows/codagent/.shared/lib/archive.ts';
+import { archiveChange, verifyArchive, recordArchive, archiveMessage, archiveStep } from '../.archon/workflows/codagent/.shared/lib/archive.ts';
 import { commitLogs, numberLog } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
 import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
 let box: Sandbox;
@@ -198,4 +198,82 @@ test.each(['staged', 'unstaged'])('archive retry refuses later %s edits to a pre
   expect(box.head()).toBe(head);
   expect(box.git('diff', '--cached')).toBe(index);
   expect(box.git('diff')).toBe(worktree);
+});
+
+function archiveWithoutDelta(round = 1) {
+  const change = input();
+  return archiveStep({
+    ...change, round,
+    exec(program, args, options) {
+      if (program !== 'openspec') return change.exec(program, args, options);
+      if (args[0] === 'archive') {
+        mkdirSync('openspec/changes/archive', { recursive: true });
+        box.git('mv', active, archived);
+      }
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  });
+}
+
+test.each([false, true])('maintenance archives with specs present %p and only archive paths committed', withSpecs => {
+  if (!withSpecs) box.git('rm', '-r', 'openspec/specs');
+  box.write(`${active}/.openspec.yaml`, 'schema: spec-driven\nskip_specs: true\n');
+  box.git('add', 'openspec');
+  const before = box.commit('maintenance definition');
+  expect(archiveWithoutDelta().ok).toBe(true);
+  expect(verifyArchive(input())).toEqual({ ok: true, problems: '' });
+  expect(box.exists(active)).toBe(false);
+  expect(box.exists(archived)).toBe(true);
+  expect(box.exists('openspec/specs')).toBe(withSpecs);
+  expect(box.git('diff', before, 'HEAD', '--', 'openspec/specs')).toBe('');
+  expect(box.git('diff', '--name-only', '--no-renames', before, 'HEAD').split('\n').sort()).toEqual(
+    [`${active}/proposal.md`, `${active}/.openspec.yaml`, `${archived}/proposal.md`, `${archived}/.openspec.yaml`].sort()
+  );
+});
+
+test('maintenance archive failure is retained for the report and skips delta repair', () => {
+  box.write(`${active}/.openspec.yaml`, 'skip_specs: true\n');
+  box.fake('openspec', [{ args: ['validate'], responses: [{ status: 1, stderr: 'validation unavailable' }] }]);
+  expect(archiveStep(input())).toEqual({ ok: false, problems: 'ARCHIVE_WITHOUT_DELTA_FAILED' });
+  expect(recordArchive(input()).change_folder).toBe(active);
+  expect(JSON.parse(box.read('artifacts/step-results.json')).archive).toMatchObject({
+    ok: false, problems: expect.stringContaining('validation unavailable'),
+  });
+  expect(box.calls('openspec').map(call => call.args[0])).toEqual(['validate']);
+});
+
+test('maintenance archive records a later-round error before archive state is saved', () => {
+  box.write(`${active}/.openspec.yaml`, 'skip_specs: true\n');
+  const change = input();
+  const result = archiveStep({
+    ...change,
+    round: 2,
+    exec(program, args, options) {
+      if (program === 'git' && args[0] === 'rev-parse') {
+        return { status: 1, stdout: '', stderr: 'cannot read round head' };
+      }
+      return change.exec(program, args, options);
+    },
+  });
+  expect(result).toEqual({ ok: false, problems: 'ARCHIVE_WITHOUT_DELTA_FAILED' });
+  expect(box.exists('artifacts/archive/state.json')).toBe(false);
+  expect(recordArchive(input()).change_folder).toBe(active);
+  expect(JSON.parse(box.read('artifacts/step-results.json')).archive).toMatchObject({
+    ok: false, problems: expect.stringContaining('cannot read round head'),
+  });
+});
+
+test('maintenance archive records a successful retry after a no-delta failure', () => {
+  box.write(`${active}/.openspec.yaml`, 'skip_specs: true\n');
+  box.git('add', `${active}/.openspec.yaml`);
+  box.commit('maintenance definition');
+  box.fake('openspec', [{ args: ['validate'], responses: [{ status: 1, stderr: 'validation unavailable' }] }]);
+  expect(archiveStep(input()).ok).toBe(false);
+  expect(recordArchive(input()).change_folder).toBe(active);
+
+  expect(archiveWithoutDelta(2).ok).toBe(true);
+  expect(recordArchive(input()).change_folder).toBe(archived);
+  expect(JSON.parse(box.read('artifacts/step-results.json')).archive).toEqual({
+    ok: true, problems: '', remaining: '',
+  });
 });

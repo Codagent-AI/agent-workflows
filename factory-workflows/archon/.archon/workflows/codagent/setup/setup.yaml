@@ -46,6 +46,8 @@ nodes:
     runtime: bun
     with:
       review_wait: $INPUTS.review_wait
+      extra_operations: ""
+      issue_host: ""
 
   # Validates the approved definition, with repairs for reported problems.
   - id: check-definition

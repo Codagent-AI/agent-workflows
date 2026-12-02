@@ -158,6 +158,7 @@ describe('timing bindings', () => {
     const ceiling = packNode(nodes, 'acceptance-rounds').node.loop_group?.max_iterations;
     expect(ceiling).toBeGreaterThan(0);
     expect(packNode(nodes, 'validate-inputs').node.with?.max_rounds).toBe(ceiling);
+    expect(packNode(packNodes('implement-maintenance'), 'validate-target').node.with?.max_rounds).toBe(ceiling);
   });
 
   test('the wait-ci timeout outlasts the minutes it polls', () => {
@@ -183,7 +184,11 @@ describe('pack settings reach the included blocks', () => {
   }
   const read = (path: string): Workflow => Bun.YAML.parse(readFileSync(join(pack, path), 'utf8')) as Workflow;
   const settings = Object.keys((read('.pack/pack.yaml').inputs ?? {}) as Record<string, unknown>);
-  const includes = read('implement-change/implement-change.yaml').nodes.filter(node => node.include !== undefined);
+  const entries = ['implement-change', 'implement-maintenance'];
+  const readEntry = (entry: string) => read(`${entry}/${entry}.yaml`);
+  const includes = entries.flatMap(entry => readEntry(entry).nodes
+    .filter(node => node.include !== undefined)
+    .map(node => [`${entry}/${node.id}`, node] as const));
 
   test('the pack declares the project constants', () => {
     expect(settings.sort()).toEqual(
@@ -198,12 +203,19 @@ describe('pack settings reach the included blocks', () => {
     );
   });
 
-  test('the run declares no input a setting already declares', () => {
-    const own = Object.keys(read('implement-change/implement-change.yaml').inputs ?? {});
-    expect(own.filter(name => settings.includes(name))).toEqual([]);
+  test.each(entries)('%s declares its sole required input and no pack settings', entry => {
+    expect(readEntry(entry).inputs).toEqual({
+      [entry === 'implement-maintenance' ? 'target' : 'change_name']: expect.objectContaining({ required: true }),
+    });
   });
 
-  test.each(includes.map(node => [node.id, node] as const))('%s is given every input it declares', (_id, node) => {
+  test('both entries share acceptance and review defaults', () => {
+    const input = read('.pack/pack.yaml').inputs;
+    expect(input?.acceptance_rounds).toMatchObject({ default: '3' });
+    expect(input?.review_wait).toMatchObject({ default: 'true' });
+  });
+
+  test.each(includes)('%s is given every input it declares', (_id, node) => {
     const target = node.include?.replace(/^codagent-/, '') ?? '';
     const declared = Object.entries(read(`${target}/${target}.yaml`).inputs ?? {}).filter(
       ([, spec]) => (spec as { default?: string }).default === undefined
@@ -212,7 +224,7 @@ describe('pack settings reach the included blocks', () => {
     expect(Object.keys(node.with ?? {}).filter(name => !(name in (read(`${target}/${target}.yaml`).inputs ?? {})))).toEqual([]);
   });
 
-  test.each(includes.map(node => [node.id, node] as const))('%s passes each setting on unchanged', (_id, node) => {
+  test.each(includes)('%s passes each setting on unchanged', (_id, node) => {
     const passed = Object.entries(node.with ?? {}).filter(([name]) => settings.includes(name));
     expect(passed.filter(([name, value]) => value !== `$INPUTS.${name}`)).toEqual([]);
   });
@@ -260,14 +272,29 @@ describe('merged workflow contracts', () => {
     expect(readdirSync(pack)).not.toContain('verify-change');
   });
 
-  test('every agent declares an approved role, fallback tier and context', () => {
+  test('maintenance maps terminal needs attention without ending its item', () => {
+    const entry = load('implement-maintenance');
+    const finish = packNode(packNodes('implement-maintenance'), 'end-run');
+    expect(finish.node.with?.op).toBe('end-maintenance-run');
+    expect(entry.returns).toEqual({ node: 'end-run', outcome: 'outcome', ends: ['succeeded'] });
+    expect(outputSchema(finish)).toMatchObject({
+      properties: { outcome: { enum: ['succeeded', 'failed', 'needs_attention'] } },
+      required: expect.arrayContaining(['outcome']),
+    });
+  });
+
+  const entries = ['implement-change', 'implement-maintenance'];
+  test.each(entries)('%s agents declare approved roles, fallback tiers and context', entry => {
     const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium' };
-    const agents = nodes.filter(entry => entry.node.model);
+    const agents = packNodes(entry).filter(agent => agent.node.model);
     expect(agents.length).toBeGreaterThan(0);
-    for (const { id, node: entry } of agents) {
-      expect(entry.model).toHaveLength(2);
-      expect(entry.model?.[1]).toBe(id === 'audit' ? 'large' : tiers[entry.model?.[0] ?? '']);
-      expect(entry.context).toBeDefined();
+    for (const { id, node: agent } of agents) {
+      expect(agent.model).toHaveLength(2);
+      expect(agent.model?.[1]).toBe(id === 'audit' || id === 'triage-agent' ? 'large' : tiers[agent.model?.[0] ?? '']);
+      expect(agent.context).toBeDefined();
+    }
+    if (entry === 'implement-maintenance') {
+      expect(packNode(agents, 'triage-agent').node).toMatchObject({ context: 'fresh', model: ['@reviewer', 'large'] });
     }
   });
 
@@ -285,21 +312,23 @@ describe('merged workflow contracts', () => {
 
   // A step whose schema differs from the session's previous step misses the provider's
   // prompt cache, so every step on a session returns that session's one schema.
-  test('every step on a session returns the schema its session started with', () => {
-    const root = (entry: PackNode): PackNode => {
-      const next = resumedSession(nodes, entry);
-      return next ? root(next) : entry;
+  test.each(entries)('%s resumed steps keep the schema of their session root', entry => {
+    const sessionNodes = packNodes(entry);
+    const session = (id: string, via?: string) => packNode(sessionNodes, id, via);
+    const root = (member: PackNode): PackNode => {
+      const next = resumedSession(sessionNodes, member);
+      return next ? root(next) : member;
     };
     const starts = [
-      node('implementor-checklist'), node('retest-journeys'),
-      ...['before-pr-review', 'acceptance-review', 'feedback-review', 'ci-fix-review'].map(via => node('review-change', via)),
+      session('implementor-checklist'), session('retest-journeys'),
+      ...['before-pr-review', 'acceptance-review', 'feedback-review', 'ci-fix-review'].map(via => session('review-change', via)),
     ];
     for (const start of starts) {
-      const members = nodes.filter(entry => entry.node.model && root(entry) === start);
+      const members = sessionNodes.filter(member => member.node.model && root(member) === start);
       expect(members.length).toBeGreaterThan(1);
       for (const member of members) expect([member.id, outputSchema(member)]).toEqual([member.id, outputSchema(start)]);
     }
-    expect(nodes.filter(entry => entry.node.model && root(entry) === node('implementor-checklist'))).toHaveLength(29);
+    expect(sessionNodes.filter(member => member.node.model && root(member) === session('implementor-checklist'))).toHaveLength(29);
   });
 
   test('post-round push gates both finish routes and feedback log sync precedes the finalize push', () => {

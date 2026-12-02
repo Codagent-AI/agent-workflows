@@ -4,7 +4,9 @@ The `codagent` workflow pack for the [Archon](https://github.com/coleam00/Archon
 
 This folder is the workflow source Archon reads: pass it to `--workflow-source`. `PROVENANCE.md` says where the workflows came from.
 
-The entry point is `codagent-implement-change`. It runs each phase as a block it includes, such as `codagent-checklist` and `codagent-acceptance`; the blocks are not run on their own.
+Use `codagent-implement-change` for an approved OpenSpec change or `codagent-implement-maintenance`
+for an issue or text. The maintenance entry checks the forge and triages the saved item before it
+hands a spec-less change to the same delivery blocks.
 
 ```bash
 archon workflow run codagent-implement-change \
@@ -24,3 +26,5 @@ archon workflow run codagent-implement-change \
 - [Workflow reference](../../docs/workflow-reference.md): steps, checks, the acceptance gate, outcomes and run files
 
 Rules for changing the pack, its layout, tests and live trials are in [AGENTS.md](AGENTS.md).
+
+For maintenance, launch `codagent-implement-maintenance` with `--input "target=<issue-or-text>"`. The [launch skill](../../human-workflows/archon/README.md) resolves issue identity and handles the item hold.

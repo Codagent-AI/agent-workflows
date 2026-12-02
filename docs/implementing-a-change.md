@@ -19,10 +19,10 @@ In the repository that holds the change:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/codagent-archon:implement-change <change-name>`, or ask to implement the change with Archon |
-| Codex | `$implement-change <change-name>`, or ask to implement the change with Archon |
+| Claude Code | `/codagent-archon:implement-on-archon <change-name>`, or ask to implement the change with Archon |
+| Codex | `$implement-on-archon <change-name>`, or ask to implement the change with Archon |
 
-The change must be committed under `openspec/changes/<name>/`. A worktree sees only commits, so uncommitted files are not enough. The skill looks for the change on the remote default branch, then on your local default branch, then on the branch you have checked out, and asks where it is if none has it.
+The change must be committed under `openspec/changes/<name>/`. A worktree sees only commits, so uncommitted files are not enough. The skill looks for the change on the remote default branch, then on your local default branch, then on the branch you have checked out, and reports a missing change if none has it.
 
 The skill then:
 
@@ -33,6 +33,22 @@ The skill then:
 5. When a run fails, finds the cause. It fixes what is safe, such as an expired login you re-run yourself or a transient error, and resumes the run, at most twice for the same cause. For anything else it reports.
 
 It never merges the pull request, never pushes to the implementation branch, and never abandons a run or removes a worktree without your say.
+
+### Maintenance work
+
+Give the same skill an issue URL, `#N` for an issue in the checkout's repository, or a quoted
+text request containing a space. For example, run `$implement-on-archon "#55"` or
+`$implement-on-archon "Upgrade Vite to 7"`. Maintenance covers fixes, refactors and upgrades with a
+clear, verifiable outcome that needs no new product or design decision.
+
+Archon reads the issue and its comments through the forge. Triage either writes and commits a
+spec-less OpenSpec definition or ends with a reason. For a triage stop, update the issue or text and
+launch again. Issue launches share one item per issue, whether you give its URL or number, and reuse
+its default branch. Text launches use separate branches and have no duplicate hold.
+
+A successful triage uses the same implementation, acceptance, archive and review steps as a defined
+change. For an issue target, the pull request links to the source issue and leaves it open for you
+to manage.
 
 ### With the command
 
@@ -47,7 +63,11 @@ archon workflow run codagent-implement-change \
   --detach --json
 ```
 
-`change_name` is the only input a launch must give. Everything else is a [pack setting](roles-and-settings.md#pack-settings).
+For maintenance, use `codagent-implement-maintenance` and pass `--input "target=<issue-or-text>"`
+in place of `change_name`. The launch skill resolves issue identity and applies the item hold for
+you. There is no need to initialize an OpenSpec project.
+
+Each workflow has one required input. Everything else is a [pack setting](roles-and-settings.md#pack-settings).
 
 - Archon makes the worktree under `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`, cut from the remote default branch. Your checkout stays where it is. Add `--from <branch>` to start from another branch.
 - With `--no-worktree` the run works in the target checkout's current branch, which becomes the pull request's branch.

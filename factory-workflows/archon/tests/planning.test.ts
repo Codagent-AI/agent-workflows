@@ -36,13 +36,13 @@ const validate = (input: Partial<PlanningInput> = {}) =>
     ...input,
   });
 
-function writeOpenSpecChange(): void {
+function writeOpenSpecChange(withSpecs = true): void {
   box.fake('openspec', [rule(['validate'], reply(''))]);
   const dir = 'openspec/changes/demo';
   box.write(`${dir}/proposal.md`, '# Proposal\n');
   box.write(`${dir}/design.md`, '# Design\n');
   box.write(`${dir}/test-plan.md`, TEST_PLAN);
-  box.write(`${dir}/specs/widgets/spec.md`, OPENSPEC_SPEC);
+  if (withSpecs) box.write(`${dir}/specs/widgets/spec.md`, OPENSPEC_SPEC);
 }
 
 describe('validatePlanningArtifacts (definition checks)', () => {
@@ -76,12 +76,14 @@ describe('validatePlanningArtifacts (definition checks)', () => {
     expect(result.problems).toContain('boom');
   });
 
-  test('no specification fails', () => {
-    writeOpenSpecChange();
-    box.write('openspec/changes/demo/specs/widgets/spec.md', '');
-    const result = validate();
-    expect(result.ok).toBe(false);
-    expect(result.problems).toContain('no non-empty specification under openspec/changes/demo/specs/');
+  test('delegates spec requirements to OpenSpec for marked and unmarked definitions', () => {
+    writeOpenSpecChange(false);
+    box.write('openspec/changes/demo/.openspec.yaml', 'schema: spec-driven\nskip_specs: true\n');
+    expect(validate()).toEqual({ ok: true, problems: '' });
+    box.write('openspec/changes/demo/.openspec.yaml', 'schema: spec-driven\n');
+    const diagnostic = 'Change must have at least one delta';
+    box.fake('openspec', [rule(['validate'], reply('', 1, diagnostic))]);
+    expect(validate()).toEqual({ ok: false, problems: diagnostic });
   });
 });
 

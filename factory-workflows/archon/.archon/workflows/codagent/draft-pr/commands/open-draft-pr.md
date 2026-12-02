@@ -9,3 +9,5 @@ Push the current branch and write the pull request's title and description. The 
 - Do not list known defects as Known follow-up items in the description. Unresolved product, scope, or design decisions belong in `$ARTIFACTS_DIR/decision-log.md`.
 
 If pushing is blocked by a missing credential, an insufficient permission or token scope, or a decision only a human can make, do not retry indefinitely. Explain exactly what is blocked and what a human must do, set `blocked` to true, and give that explanation as the reason. Otherwise set `blocked` to false.
+
+For an issue-backed run, the publisher adds the source issue URL. Leave issue linking to the publisher and omit closing keywords for the source issue.

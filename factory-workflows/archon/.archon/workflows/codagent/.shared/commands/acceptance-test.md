@@ -19,7 +19,7 @@ Before your final message, stop every server and other long-running command you 
 
 Acceptance is exploratory. You decide what to exercise; nobody hands you a list of cases to run. Read the implementation and diff to decide where to look, never to decide what correct means.
 
-Round index 0 is the change's first acceptance pass. Apply the coverage floor: exercise every user-visible requirement or scenario that the approved specs add or modify at least once, then explore beyond that floor where risk is highest. Seam sizing and the step ceiling bound only the exploration beyond the floor, never the floor itself. Record the floor items and your exploration budget and rationale before testing, list any floor item you could not exercise as a limitation with its reason, and name what else you deliberately did not exercise.
+Round index 0 is the change's first acceptance pass. Apply the coverage floor below. Derive it from the specs when the change has specs, or from the proposal’s outcome and the test plan when it has none. Then explore beyond that floor where risk is highest. Seam sizing and the step ceiling bound only the exploration beyond the floor, never the floor itself. Record the floor items and your exploration budget and rationale before testing, list any floor item you could not exercise as a limitation with its reason, and name what else you deliberately did not exercise.
 
 In each acceptance round, read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and recheck what it names, regardless of other changes. In a later round, reproduce earlier findings and size exploration from these branch revisions. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. When the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
 
@@ -91,12 +91,13 @@ the handoff.
 
 ## Coverage floor
 
-On the first acceptance pass for a change, exercise every user-visible requirement or scenario that
-the approved specs add or modify at least once, through the product as a user or client would reach
-it. Derive the floor from the approved specs when the pass starts; do not expect or accept a
-pre-written case list. The floor is not subject to the budget, the ceiling, or "What earns a run"
-below: exercise a floor item even when an automated test appears to own it, because the floor checks
-the running product against the spec, not the suite.
+On the first pass, derive the floor from the approved definition. When the change has specs, exercise
+every user-visible requirement or scenario they add or modify at least once. When the change has no
+specs, use the observation in the proposal to confirm that the running product reached the outcome,
+and exercise each thing the test plan says must keep working at least once. Reach the product as a
+user or client would. Derive the floor at the start of the pass. The exploration budget, step ceiling
+and "What earns a run" apply beyond the floor. Exercise each floor item even when an automated test
+covers it.
 
 A scenario that describes a failure or error is a floor item too: trigger it, with an injected fault or
 a scratch fixture if needed, instead of leaving it to the suite.

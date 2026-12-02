@@ -28,7 +28,7 @@ If you find a test of static content in a test file you touch, delete it in the 
 Paul changes the pack (`factory-workflows/archon`) in one Claude session:
 
 1. **Define.** Paul writes the change with the `define-openspec-change` plugin's `define` skill. It lands in `openspec/changes/<name>`.
-2. **Implement.** When Paul says so, run it with the `codagent-archon` plugin's `implement-change` skill, with this checkout as the pack. The pack on main builds the change on its own branch, archives it, and marks its PR ready for review, then waits at a review page. The PR description holds the summary, the run's state and links to the page and logs. The page holds the ranked items.
+2. **Implement.** When Paul says so, run it with the `codagent-archon` plugin's `implement-on-archon` skill, with this checkout as the pack. The pack on main builds the change on its own branch, archives it, and marks its PR ready for review, then waits at a review page. The PR description holds the summary, the run's state and links to the page and logs. The page holds the ranked items.
 
 **When the eval harness needs a change too.** Only the pack can be on a branch. agent-evals (which holds the Fly launcher, `evals/agent-runner/archon-fly/launcher/bin/fly-eval`) and Archon (a commit on the fork's `dev`) run only merged code.
 

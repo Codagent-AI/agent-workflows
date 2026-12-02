@@ -88,3 +88,14 @@ Pack agents run on your machine, in a git worktree of your repository, with no s
 ## Permission prompts
 
 Claude Code asks before each call to the define plugin's tools. [Troubleshooting](troubleshooting.md#claude-code-asks-before-every-tool-call) shows how to stop the prompts.
+
+### Maintenance issues
+
+Issue-backed maintenance requires a forge plugin for the issue host with issue and comment reads.
+An issue URL also requires web resolution (`resolve:subject`). Use the Codagent fork for web
+resolution support unavailable in Archon 0.14.0 and earlier. The workflow checks these capabilities
+before starting an agent. Both issue and text runs require the delivery forge for the checkout.
+
+Inspect public issues and their comments before you launch. Triage reads text written by issue
+authors and commenters, and the agents run on your machine without a sandbox. Maintenance can
+start in a repository without OpenSpec setup. Install the `openspec` CLI for validation and archive.

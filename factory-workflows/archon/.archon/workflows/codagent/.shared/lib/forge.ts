@@ -230,8 +230,26 @@ function actorTypeProblem(exec: Exec, forge: Forge): string | undefined {
   return undefined;
 }
 
+interface IssueAccess { host?: string; operations: string[] }
+
+function checkOperations(forge: Forge, host: string, reviewWait: boolean, issue?: IssueAccess): Reply<Access> {
+  const operations = reviewWait ? [...FORGE_OPERATIONS, ...REVIEW_OPERATIONS] : FORGE_OPERATIONS;
+  const issueHost = issue?.host || host;
+  const combined = issue && issueHost === host ? [...new Set([...operations, ...issue.operations])] : operations;
+  const delivery = forge.call<Access>('check', { host, operations: combined });
+  if (!(delivery.ok && issue) || issueHost === host) return delivery;
+
+  const intake = forge.call<Access>('check', { host: issueHost, operations: issue.operations });
+  return intake.ok ? delivery : intake;
+}
+
 /** Checks plugin capabilities and credential resolution, then probes the acting account. */
-export function checkForgeAccess(exec: Exec, env: NodeJS.ProcessEnv, reviewWait = false): CheckResult & { message: string } {
+export function checkForgeAccess(
+  exec: Exec,
+  env: NodeJS.ProcessEnv,
+  reviewWait = false,
+  issue?: IssueAccess
+): CheckResult & { message: string } {
   const cli = cliFromEnv(env);
   if (cli === undefined) return { ...fail('ARCHON_CLI_COMMAND is not set to a JSON argv array'), message: '' };
   const remote = remoteOf(exec);
@@ -239,7 +257,7 @@ export function checkForgeAccess(exec: Exec, env: NodeJS.ProcessEnv, reviewWait 
   const host = remoteHost(remote.value.url);
   if (host === undefined) return { ...fail(`cannot read a host from the git remote '${remote.value.name}'`), message: '' };
   const forge = createForge(exec, cli);
-  const checked = forge.call<Access>('check', { host, operations: reviewWait ? [...FORGE_OPERATIONS, ...REVIEW_OPERATIONS] : FORGE_OPERATIONS });
+  const checked = checkOperations(forge, host, reviewWait, issue);
   if (!checked.ok) return { ...fail(checked.problem), message: '' };
   const accessProblem = (reviewWait ? mergeConditionProblem(forge, host) : undefined) ?? actorTypeProblem(exec, forge);
   if (accessProblem) return { ...fail(accessProblem), message: '' };
