@@ -65,6 +65,20 @@ test.each([
   expect(box.exists('artifacts/triage.json')).toBe(false);
 });
 
+test('rejects an unstaged edit outside the change folder even when its path starts similarly', () => {
+  const outside = `x${folder}/implementation.ts`;
+  box.write(outside, 'original');
+  box.git('add', '--', outside);
+  start = box.commit('track file outside change folder');
+
+  writeDefinition();
+  box.write(outside, 'modified');
+  expect(check()).toEqual({
+    ok: false, problem: `triage changed a file outside its change folder: ${outside}`,
+  });
+  expect(box.exists('artifacts/triage.json')).toBe(false);
+});
+
 test('rejects an already dirty start rather than attributing existing paths to triage', () => {
   const dirtyStart = { ...checkout(), dirtyPaths: new Set(['file.txt']) };
   expect(checkTriage(box.exec, artifactDir(), dirtyStart, stop)).toMatchObject({

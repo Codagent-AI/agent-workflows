@@ -7,6 +7,7 @@ fixture:
   expect: failed
   fail-node: triage__check-triage
   reached:
+    - triage__snapshot-triage
     - triage__triage-agent
   inputs:
     target: Upgrade Vite to 7

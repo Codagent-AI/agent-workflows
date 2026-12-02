@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { archiveFolders } from './archive.ts';
 import { ARTIFACTS } from './artifacts.ts';
 import type { CheckoutStart } from './checkout.ts';
-import { type Exec, output } from './exec.ts';
+import type { Exec } from './exec.ts';
 import { type Reply, problem } from './forge.ts';
 import { changeDir, changeNameProblems, validationInstruction } from './params.ts';
 import { writeJson } from './run-files.ts';
@@ -84,9 +84,9 @@ export function checkTriage(exec: Exec, dir: string, start: TriageStart, result:
   if (!reason.trim()) return problem('triage must give a reason');
   const invalidCheckout = checkoutProblem(exec, start);
   if (invalidCheckout) return problem(invalidCheckout);
-  const changes = output(exec, 'git', ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames']);
-  if (changes === undefined) return problem('could not inspect triage changes');
-  const paths = changes.split('\0').filter(Boolean).map(record => record.slice(3));
+  const changes = exec('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames']);
+  if (changes.status !== 0) return problem('could not inspect triage changes');
+  const paths = changes.stdout.split('\0').filter(Boolean).map(record => record.slice(3));
   const folder = verdict === 'proceed' ? changeDir(changeName) : '';
   const invalidResult = verdict === 'proceed'
     ? proceedProblem(exec, changeName, folder, paths)

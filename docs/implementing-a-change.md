@@ -47,7 +47,8 @@ launch again. Issue launches share one item per issue, whether you give its URL 
 its default branch. Text launches use separate branches and have no duplicate hold.
 
 A successful triage uses the same implementation, acceptance, archive and review steps as a defined
-change. The pull request links to the source issue and leaves it open for you to manage.
+change. For an issue target, the pull request links to the source issue and leaves it open for you
+to manage.
 
 ### With the command
 
