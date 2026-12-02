@@ -55,7 +55,7 @@ An earlier change left `skip_specs` unsupported because the pack requires a spec
 ## High-Level Approach
 
 - **A new workflow folder in the pack**, with the same layout as the others. `codagent-implement-maintenance` has its own setup and triage blocks in front. After them it includes the blocks the current workflow includes.
-- **Setup differs.** It checks `target` and the forge, then one script reads the issue through the forge and writes the work item file. Later steps read only that file and never run a tracker client. The forge check lists the capabilities the read needs, so a plugin without them is refused before any agent spends.
+- **Setup differs.** It checks `target` and the forge, then one script reads the issue through the forge and writes the work item file. Triage reads only that file and never runs a tracker client. The forge check lists the capabilities the read needs, so a plugin without them is refused before any agent spends.
 - **Triage is one agent node** on the existing reviewer role at the large tier, with a script that checks its result. It reuses that role, so no user's config changes. It writes the change folder, and a script validates and commits it.
 - **Shared blocks need little change.** They already read a committed change folder. The changes are the definition check, the archive step, the acceptance floor, and the feedback rule above. The existing workflow's inputs and behavior do not change, and its fixtures must still pass.
 - **A stop is a run outcome**, needs attention with a reason, and the item is free for a new run.
