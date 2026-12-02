@@ -41,8 +41,12 @@ The workflow SHALL number rounds from 0, and a round is the last when its index 
 Each round SHALL start a fresh tester session that explores the change as a user would. A later round SHALL explore the branch's own changes since the tested revision, leaving out the commits a base merge brought in, and SHALL recheck what the fixer's retest note names. When the tested revision is missing or cannot be read, the tester SHALL explore the whole change. A problem that came from the base branch, and that the branch did not cause, SHALL NOT be a finding. A problem the branch causes SHALL be a finding wherever it shows.
 
 #### Scenario: First round covers every user-visible spec behavior
-- **WHEN** the tester runs in round 0
+- **WHEN** the tester runs in round 0 on a change that has specs
 - **THEN** it exercises every user-visible requirement or scenario the specs add or modify at least once, and then explores further by risk
+
+#### Scenario: First round of a change with no specs
+- **WHEN** the tester runs in round 0 on a change that has no specs
+- **THEN** it confirms in the running product that the proposal's outcome was reached, exercises each thing the test plan says must keep working at least once, and then explores further by risk
 
 #### Scenario: Later round tests the fix
 - **WHEN** the tester runs in a later round

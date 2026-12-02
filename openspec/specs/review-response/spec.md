@@ -284,7 +284,7 @@ When a run that failed during a review round is resumed, it SHALL continue that 
 - **AND** round 1's page and answers are unchanged
 
 ### Requirement: The latest page can be found
-The `implement-change` skill in `human-workflows/archon/` SHALL give the person the review page's address when the run waits, and SHALL, given a change name or a pull request, find the run and give its latest page's address. Given a change name, the skill SHALL look first in the runs of the change's Archon item. It SHALL scan recent runs, matching the change input or the pull request recorded in `pull-request.json`, when it is given a pull request or when no run on the item has a review page. A failed read of the item SHALL be reported, not treated as an item with no runs.
+The `implement-on-archon` skill in `human-workflows/archon/` SHALL give the person the review page's address when the run waits, and SHALL, given a change name or a pull request, find the run and give its latest page's address. Given a change name, the skill SHALL look first in the runs of the change's Archon item. It SHALL scan recent runs, matching the change input or the pull request recorded in `pull-request.json`, when it is given a pull request or when no run on the item has a review page. A failed read of the item SHALL be reported, not treated as an item with no runs.
 
 #### Scenario: Run waits
 - **WHEN** a run the skill started publishes its package and waits
@@ -413,7 +413,7 @@ A factory item SHALL stay off later pages once a page has shown it, whether or n
 - **THEN** page 2 shows the decision, in a factory item or a concern
 
 ### Requirement: The skill follows the run through review
-After it gives a review page's address, the `implement-change` skill SHALL keep watching the run in the background, with a script that uses no model time, until the run ends.
+After it gives a review page's address, the `implement-on-archon` skill SHALL keep watching the run in the background, with a script that uses no model time, until the run ends.
 
 #### Scenario: Watch after the page
 - **WHEN** the skill gives the person a review page's address

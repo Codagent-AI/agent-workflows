@@ -295,7 +295,7 @@ Each round's publish SHALL rewrite the generated block of the pull request descr
 
 #### Scenario: Archon's address is unknown
 - **WHEN** the run does not know Archon's address
-- **THEN** each entry names its round and the run, and the description says to open the pages from Archon's UI or with the `implement-change` skill
+- **THEN** each entry names its round and the run, and the description says to open the pages from Archon's UI or with the `implement-on-archon` skill
 
 #### Scenario: Summary leaves out test results
 - **WHEN** the implementor writes the change summary for the draft pull request
