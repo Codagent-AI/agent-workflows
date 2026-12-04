@@ -325,3 +325,28 @@ test.each([true, false])('INTEG-8 archive retry after rejected commit preserves 
   expect(box.read(`${archived}/proposal.md`)).toBe(before);
   expect(JSON.parse(box.read('artifacts/archive/state.json')).link_problem).toBe(state.link_problem);
 });
+
+test('INTEG-8 protects indented code and rebases nested and multiline links between unmatched backticks', () => {
+  const untouched = [
+    '    [indented](../../../file.txt)',
+    '\t[tabbed](../../../file.txt)',
+    '',
+    '~~~md',
+    '[fenced](../../../file.txt)',
+    '~~~',
+  ].join('\n');
+  const before = [
+    untouched, '', 'An unmatched ` earlier.', '',
+    '[multiline', 'label](../../../file.txt#L1)',
+    '[nested [label]](../../../missing.md#anchor)',
+    '', 'Another unmatched ` later.', '',
+  ].join('\n');
+  box.write(`${active}/proposal.md`, before);
+  box.git('add', active);
+  box.commit('markdown link forms');
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const want = before.replace('label](../../../file.txt#L1)', 'label](../../../../file.txt#L1)')
+    .replace('[nested [label]](../../../', '[nested [label]](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(want);
+});

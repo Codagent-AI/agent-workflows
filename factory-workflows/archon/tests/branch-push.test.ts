@@ -62,3 +62,32 @@ test('INTEG-7 distinguishes a failing hook from rejected credentials', () => {
     : box.exec(command, args, options), 'draft branch', () => {});
   expect(result).toMatchObject({ ok: false, person: true, problems: expect.stringContaining('Log in again') });
 });
+
+test.each([true, false])('INTEG-7 retries a transient default-branch lookup (recovers: %s)', recovers => {
+  const delays: number[] = [];
+  const operations: string[] = [];
+  let attempts = 0;
+  const head = box.commitFix();
+  const result = acceptancePush((program, args, options) => {
+    operations.push(args[0]);
+    if (args[0] === 'ls-remote') {
+      attempts++;
+      if (!recovers || attempts <= 2) return { status: 128, stdout: '', stderr: 'could not resolve host' };
+    }
+    return box.exec(program, args, options);
+  }, 'draft branch', delay => delays.push(delay), box.path('artifacts'));
+  expect(remoteHead('main')).toBe(main);
+  if (recovers) {
+    expect(attempts).toBe(3);
+    expect(delays).toEqual([10_000, 30_000]);
+    expect(result.ok).toBe(true);
+    expect(remoteHead('feature')).toBe(head);
+  } else {
+    expect(attempts).toBe(4);
+    expect(delays).toEqual([10_000, 30_000, 90_000]);
+    expect(result).toMatchObject({ ok: false, person: true, problems: expect.stringContaining('after 3 retries') });
+    expect(operations).not.toContain('fetch');
+    expect(operations).not.toContain('push');
+    expect(box.exec('git', ['ls-remote', '--exit-code', 'origin', 'refs/heads/feature']).status).toBe(2);
+  }
+});

@@ -1,6 +1,8 @@
 import { factoryCode, scriptFactory } from './review-factory.ts';
-import { TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
-import { validItem } from './review-package.ts';
+import { emptyRanking, TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
+import { checkRanking, questionOptional, type RankingContext } from './review-package.ts';
+import { validLiveLine } from './review-list.ts';
+import { standardQuestion } from './review-questions.ts';
 import { leftOffItem } from './review-ranking-fixes.ts';
 
 type Group = Tier | 'factory';
@@ -17,7 +19,7 @@ export interface EditData {
   notTriedLive: (NotTriedLive & { id: string })[];
 }
 export interface EditState {
-  ranking: Ranking; data: EditData; required: RequiredItem[]; media: string[];
+  ranking: Ranking; data: EditData; required: RequiredItem[]; context: RankingContext;
   changedFindings: Set<string>; allowEmptyEvidence: boolean;
   liveLines: Map<string, NotTriedLive>;
 }
@@ -71,36 +73,48 @@ function replacement(item: Item, fields: Fields): Item {
     details: fields.details, links: fields.links, questions: fields.questions, evidence: fields.evidence };
 }
 
+// Check the candidate before replacing the original. Required tier floors are
+// enforced by placement after the batch, so a valid move can still be raised.
+function candidateProblem(state: EditState, group: Group, item: Item, needsFile = false): string | undefined {
+  const candidate = emptyRanking();
+  candidate[group].push(item);
+  const covered = state.required.filter(row => row.item.source.every(code => item.source.includes(code)));
+  const required = covered.map(row => ({ ...row, tier: 'any' as const }));
+  const checked = checkRanking(candidate, required, { ...state.context, allowEmptyEvidence: true });
+  if (!checked.ok) return checked.problems.replaceAll('\n', '; ');
+  return needsFile && !item.links.some(link => !link.target.includes(':')) ? 'new findings need a file link' : undefined;
+}
+
 function add(state: EditState, edit: Edit): string | undefined {
   if (!(validSlug(edit.slug) && (edit.tier === 'factory' || isTier(edit.tier)))) return 'invalid slug or destination';
   const code = `${edit.tier === 'factory' ? 'factory' : 'finding'}:${edit.slug}`;
   if (scriptFactory(code) || !unusedSource(state, code)) return 'reserved or duplicate source';
-  const item = replacement({ ...edit.item, source: [code] }, edit.item);
-  if (edit.tier === 'factory') {
-    state.ranking.factory.push({ ...item, type: 'Factory', questions: [] });
-    return undefined;
-  }
-  if (!(validItem(item) && hasFileLink(item))) return 'new findings need an item and a file link';
+  if (!edit.item) return 'an added item needs content';
+  const item = { ...edit.item, source: [code] };
+  const problem = candidateProblem(state, edit.tier, item, edit.tier !== 'factory');
+  if (problem) return problem;
   state.ranking[edit.tier].push(item);
-  state.changedFindings.add(code);
+  if (edit.tier !== 'factory') state.changedFindings.add(code);
   return undefined;
 }
 
-const hasFileLink = (item: Item) => item.links.some(link => !/[:]/.test(link.target));
+function promotion(state: EditState, edit: Edit, item: Item): Item | undefined {
+  const code = `finding:${edit.slug}`;
+  if (!(edit.item?.title && typeof item.type === 'string' && validSlug(edit.slug) && unusedSource(state, code))) return undefined;
+  return { ...item, type: item.type.split(',').map(tag => tag.trim()).filter(tag => tag !== 'Factory').join(', '),
+    source: [code, ...item.source.filter(source => !factoryCode(source))] };
+}
 
 function move(state: EditState, edit: Edit, current: { group: Group; item: Item }): string | undefined {
   if (!isTier(edit.tier)) return 'a ranked item cannot move into factory';
   const item = edit.item?.title ? replacement(current.item, edit.item) : current.item;
-  if (current.group !== 'factory') {
-    put(state, current, edit.tier, item);
-    return undefined;
-  }
-  const code = `finding:${edit.slug}`;
-  if (!((edit.item?.title && validSlug(edit.slug) ) && unusedSource(state, code))) return 'factory promotion needs an item and an unused slug';
-  const promoted = { ...item, source: [code, ...item.source.filter(source => !factoryCode(source))] };
-  if (!(validItem(promoted) && hasFileLink(promoted))) return 'a promoted concern needs a file link';
-  state.changedFindings.add(code);
-  put(state, current, edit.tier, promoted);
+  const promotes = current.group === 'factory';
+  const moved = promotes ? promotion(state, edit, item) : item;
+  if (!moved) return 'factory promotion needs an item and an unused slug';
+  const problem = candidateProblem(state, edit.tier, moved, promotes);
+  if (problem) return problem;
+  if (promotes) state.changedFindings.add(moved.source[0]);
+  put(state, current, edit.tier, moved);
   return undefined;
 }
 
@@ -110,29 +124,34 @@ function restoreDecision(state: EditState, edit: Edit): string | undefined {
   const entry = state.ranking.leftOff?.find(candidate => candidate.source === record.source);
   const required = entry && leftOffItem(entry, state.required);
   if (!(required && isTier(edit.tier))) return 'decision cannot be restored to that tier';
-  const item = edit.item?.title ? replacement(required.item, edit.item) : required.item;
+  const defaultItem = questionOptional(required.item, edit.tier) ? required.item :
+    { ...required.item, questions: [standardQuestion(required.item.type)] };
+  const item = edit.item?.title ? replacement(required.item, edit.item) : defaultItem;
+  const problem = candidateProblem(state, edit.tier, item);
+  if (problem) return problem;
   state.ranking[edit.tier].push(item);
   state.ranking.leftOff = state.ranking.leftOff?.filter(left => left !== entry);
   return undefined;
 }
 
 function editLive(state: EditState, edit: Edit): string | undefined {
+  const previous = state.liveLines.get(edit.id);
+  const next = { feature: edit.feature, tests: edit.tests, source: previous?.source ?? [] };
+  if (edit.action === 'live' && !validLiveLine(next, state.context.checklist ?? [])) return 'invalid Not tried live line';
   if (!edit.id && edit.action === 'live') {
-    state.ranking.notTriedLive.push({ feature: edit.feature, tests: edit.tests, source: [] });
+    state.ranking.notTriedLive.push(next);
     return undefined;
   }
-  const previous = state.liveLines.get(edit.id);
   if (!(previous && sameSources(previous.source, edit.sources))) return 'unknown live line or mismatched sources';
   const index = state.ranking.notTriedLive.indexOf(previous);
   if (index < 0) return 'live line is no longer present';
   if (edit.action === 'remove') {
     state.ranking.notTriedLive.splice(index, 1);
     state.liveLines.delete(edit.id);
-  } else {
-    const next = { feature: edit.feature, tests: edit.tests, source: previous.source };
-    state.ranking.notTriedLive[index] = next;
-    state.liveLines.set(edit.id, next);
+    return undefined;
   }
+  state.ranking.notTriedLive[index] = next;
+  state.liveLines.set(edit.id, next);
   return undefined;
 }
 
@@ -145,7 +164,8 @@ function editItem(state: EditState, edit: Edit): string | undefined {
   if (edit.action === 'remove') return removeItem(state, edit, current);
   if (edit.action !== 'replace' || !edit.item) return 'invalid edit action';
   const item = replacement(current.item, edit.item);
-  if (!validItem(item)) return 'invalid replacement item';
+  const problem = candidateProblem(state, current.group, item);
+  if (problem) return problem;
   put(state, current, current.group, item);
   return undefined;
 }
@@ -153,10 +173,6 @@ function editItem(state: EditState, edit: Edit): string | undefined {
 function applyEdit(state: EditState, edit: Edit): string | undefined {
   switch (edit.action) {
     case 'add': return add(state, edit);
-    case 'pick-evidence':
-      state.ranking.keyEvidence = [...new Set(edit.files)].filter(file => state.media.includes(file)).slice(0, 5).map(file => ({ file }));
-      state.allowEmptyEvidence = state.ranking.keyEvidence.length === 0;
-      return undefined;
     case 'live': return editLive(state, edit);
     case 'remove':
       if (!edit.reason?.trim()) return 'a removal needs a reason';
@@ -165,9 +181,20 @@ function applyEdit(state: EditState, edit: Edit): string | undefined {
   }
 }
 
+function pickEvidence(state: EditState, files: string[]): string[] {
+  const unique = [...new Set(files)];
+  const known = unique.filter(file => state.context.media.includes(file));
+  const unknown = unique.filter(file => !state.context.media.includes(file));
+  if (unique.length > 0 && known.length === 0) return [`Skipped pick-evidence: unknown files ${unknown.join(', ')}.`];
+  state.ranking.keyEvidence = known.slice(0, 5).map(file => ({ file }));
+  state.allowEmptyEvidence = files.length === 0;
+  return unknown.length > 0 ? [`Skipped unknown files in pick-evidence: ${unknown.join(', ')}.`] : [];
+}
+
 export function applyEdits(state: EditState, edits: Edit[]): string[] {
-  return edits.flatMap(edit => {
+  return edits.flatMap((edit, index) => {
+    if (edit.action === 'pick-evidence') return pickEvidence(state, edit.files).map(note => `${note} (edit ${index + 1})`);
     const reason = applyEdit(state, edit);
-    return reason ? [`Skipped ${edit.action} on ${edit.id || edit.slug || 'page'}: ${reason}.`] : [];
+    return reason ? [`Skipped ${edit.action} on ${edit.id || edit.slug || 'page'}: ${reason}. (edit ${index + 1})`] : [];
   });
 }

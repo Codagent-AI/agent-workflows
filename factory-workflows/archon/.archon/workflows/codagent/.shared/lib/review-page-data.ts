@@ -141,16 +141,25 @@ function recapText(text: string): string {
     .replace(/[ \t]{2,}/g, ' ').replace(/ +([.,:;!?])/g, '$1').trim();
 }
 
-function recapEntry(links: LinkContext, entry: ResponseEntry) {
+function recapCommit(links: LinkContext, commit: string, local: boolean | undefined) {
+  const target = `commit:${commit}`;
+  const resolved = resolveTarget(target, links);
+  if (!('href' in resolved)) return local ? { label: 'Review fix', target, resolved: false } : {};
+  const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', commit]) ?? '';
+  const label = recapText(subject) || 'Review fix';
+  return local ? { label, target, resolved: true } : { label, href: resolved.href };
+}
+
+function recapEntry(links: LinkContext, entry: ResponseEntry, local: boolean | undefined) {
   const note = recapText(entry.note);
-  if (entry.href) return { note, label: recapText(entry.label ?? '') || entry.href, href: entry.href };
-  if (!entry.commit) return { note };
-  const resolved = resolveTarget(`commit:${entry.commit}`, links);
-  if (!('href' in resolved)) return { note };
-  const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit]) ?? '';
-  return { note, label: recapText(subject) || 'Review fix', href: resolved.href };
+  if (entry.href) {
+    const label = recapText(entry.label ?? '') || entry.href;
+    // The forge recorded this external issue URL; it has no target in git.
+    return local ? { note, label, target: entry.href, resolved: false } : { note, label, href: entry.href };
+  }
+  return entry.commit ? { note, ...recapCommit(links, entry.commit, local) } : { note };
 }
 
 function recapLinks(links: LinkContext, options: ContentOptions) {
-  return recap(links, options.round, options.reason ?? '').map(entry => recapEntry(links, entry));
+  return recap(links, options.round, options.reason ?? '').map(entry => recapEntry(links, entry, options.local));
 }

@@ -73,7 +73,7 @@ function restoreFiles(paths: string[], originals: Map<string, Buffer | undefined
 }
 
 /** Stage every write before replacing a run file, and restore replaced files if a rename fails. */
-function saveEdits(files: Map<string, unknown>) {
+function saveEdits(files: Map<string, unknown>, rename: typeof renameSync) {
   const suffix = `.${randomUUID()}.tmp`;
   const originals = new Map<string, Buffer | undefined>();
   const replaced: string[] = [];
@@ -84,7 +84,7 @@ function saveEdits(files: Map<string, unknown>) {
       writeFileSync(path + suffix, `${JSON.stringify(value, null, 2)}\n`);
     }
     for (const path of [...files.keys()].reverse()) {
-      renameSync(path + suffix, path);
+      rename(path + suffix, path);
       replaced.push(path);
     }
   } catch (error) {
@@ -95,7 +95,7 @@ function saveEdits(files: Map<string, unknown>) {
   }
 }
 
-export function applyPageReview(input: ReviewInput, result: string): CheckResult {
+export function applyPageReview(input: ReviewInput, result: string, rename = renameSync): CheckResult {
   const { exec, dir, folder } = input;
   try {
     const { edits } = JSON.parse(result) as { edits: Parameters<typeof applyEdits>[1] };
@@ -110,7 +110,7 @@ export function applyPageReview(input: ReviewInput, result: string): CheckResult
       const current = ranking.notTriedLive[index];
       return current && current.feature === line.feature && current.tests === line.tests ? [[line.id, current]] : [];
     }));
-    const state = { ranking, data, required, media: context.media, changedFindings: new Set<string>(), allowEmptyEvidence: false, liveLines };
+    const state = { ranking, data, required, context: { ...context, review: input.review }, changedFindings: new Set<string>(), allowEmptyEvidence: false, liveLines };
     changes.push(...applyEdits(state, edits), ...stripCommitSources(ranking, context.commits));
     const options = { ...context, review: input.review, allowEmptyEvidence: state.allowEmptyEvidence };
     const checked = checkRanking(ranking, required, options);
@@ -118,7 +118,7 @@ export function applyPageReview(input: ReviewInput, result: string): CheckResult
     changes.push(...takePlacementCard(placed));
     addPlacementCard(placed, changes);
     const updated = settleRanking(placed, required, options);
-    saveEdits(prepareWrites(input, updated, findingUpdates(input, state, updated)));
+    saveEdits(prepareWrites(input, updated, findingUpdates(input, state, updated)), rename);
     return pass();
   } catch (error) { return report(dir, 'apply', error); }
 }
