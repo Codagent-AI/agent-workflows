@@ -54,9 +54,9 @@ function readRecord(path: string, parse: (text: string) => unknown): Table {
 
 /**
  * The `projects` table of a record, with each key as a real path. Absent means no folder is recorded.
- * When two keys name the same folder, the one that does not grant trust wins, whatever their order.
+ * When keys name the same folder, the highest withholding rank wins. Ties keep the earlier entry.
  */
-function projectsOf(doc: Table, grants: (entry: Table) => boolean): Map<string, Table> {
+function projectsOf(doc: Table, withholdingRank: (entry: Table) => number): Map<string, Table> {
   const projects = doc.projects;
   if (projects !== undefined && !isRecord(projects)) {
     throw new RecordError("its projects entry is not valid");
@@ -68,7 +68,9 @@ function projectsOf(doc: Table, grants: (entry: Table) => boolean): Map<string, 
     }
     const path = realOrSelf(key);
     const earlier = byPath.get(path);
-    byPath.set(path, earlier !== undefined && !grants(earlier) ? earlier : value);
+    if (earlier === undefined || withholdingRank(value) > withholdingRank(earlier)) {
+      byPath.set(path, value);
+    }
   }
   return byPath;
 }
@@ -109,13 +111,26 @@ function codexTrusts(projects: Map<string, Table>, folder: string): boolean {
 interface Rule {
   path: (env: NodeJS.ProcessEnv) => string;
   parse: (text: string) => unknown;
-  grants: (entry: Table) => boolean;
+  withholdingRank: (entry: Table) => number;
   trusts: typeof claudeTrusts;
 }
 
 const RULES: Record<Cli, Rule> = {
-  claude: { path: claudeRecordPath, parse: (text) => JSON.parse(text), grants: (entry) => entry.hasTrustDialogAccepted === true, trusts: claudeTrusts },
-  codex: { path: codexRecordPath, parse: (text) => parseToml(text), grants: (entry) => entry.trust_level === "trusted", trusts: codexTrusts },
+  claude: {
+    path: claudeRecordPath,
+    parse: (text) => JSON.parse(text),
+    withholdingRank: (entry) => entry.hasTrustDialogAccepted === true ? 0 : 1,
+    trusts: claudeTrusts,
+  },
+  codex: {
+    path: codexRecordPath,
+    parse: (text) => parseToml(text),
+    withholdingRank: ({ trust_level }) => {
+      if (trust_level === "trusted") return 0;
+      return trust_level === undefined ? 1 : 2;
+    },
+    trusts: codexTrusts,
+  },
 };
 
 function unreadable(lead: Cli, path: string, problem: string): TrustCheck {
@@ -142,7 +157,7 @@ export function checkFolderTrust(folder: string, lead: Cli | undefined, env: Nod
   const rule = RULES[lead];
   const path = rule.path(env);
   try {
-    const projects = projectsOf(readRecord(path, rule.parse), rule.grants);
+    const projects = projectsOf(readRecord(path, rule.parse), rule.withholdingRank);
     if (rule.trusts(projects, realOrSelf(folder))) {
       return { trusted: true };
     }

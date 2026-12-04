@@ -46000,7 +46000,7 @@ function readRecord(path, parse6) {
   }
   return doc;
 }
-function projectsOf(doc, grants) {
+function projectsOf(doc, withholdingRank) {
   const projects = doc.projects;
   if (projects !== void 0 && !isRecord(projects)) {
     throw new RecordError("its projects entry is not valid");
@@ -46012,7 +46012,9 @@ function projectsOf(doc, grants) {
     }
     const path = realOrSelf(key);
     const earlier = byPath.get(path);
-    byPath.set(path, earlier !== void 0 && !grants(earlier) ? earlier : value);
+    if (earlier === void 0 || withholdingRank(value) > withholdingRank(earlier)) {
+      byPath.set(path, value);
+    }
   }
   return byPath;
 }
@@ -46038,8 +46040,21 @@ function codexTrusts(projects, folder) {
   return false;
 }
 var RULES = {
-  claude: { path: claudeRecordPath, parse: (text) => JSON.parse(text), grants: (entry) => entry.hasTrustDialogAccepted === true, trusts: claudeTrusts },
-  codex: { path: codexRecordPath, parse: (text) => parse5(text), grants: (entry) => entry.trust_level === "trusted", trusts: codexTrusts }
+  claude: {
+    path: claudeRecordPath,
+    parse: (text) => JSON.parse(text),
+    withholdingRank: (entry) => entry.hasTrustDialogAccepted === true ? 0 : 1,
+    trusts: claudeTrusts
+  },
+  codex: {
+    path: codexRecordPath,
+    parse: (text) => parse5(text),
+    withholdingRank: ({ trust_level }) => {
+      if (trust_level === "trusted") return 0;
+      return trust_level === void 0 ? 1 : 2;
+    },
+    trusts: codexTrusts
+  }
 };
 function unreadable(lead, path, problem) {
   return {
@@ -46059,7 +46074,7 @@ function checkFolderTrust(folder, lead, env) {
   const rule = RULES[lead];
   const path = rule.path(env);
   try {
-    const projects = projectsOf(readRecord(path, rule.parse), rule.grants);
+    const projects = projectsOf(readRecord(path, rule.parse), rule.withholdingRank);
     if (rule.trusts(projects, realOrSelf(folder))) {
       return { trusted: true };
     }

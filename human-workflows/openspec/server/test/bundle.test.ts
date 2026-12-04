@@ -338,6 +338,53 @@ test("conflicting keys for one folder do not trust it, and a symlinked .git does
   assert.equal(trustedBy(fixture, "claude", nested), false);
 });
 
+for (const [level, code] of [
+  ['"untrusted"', "folder_not_trusted"],
+  ["false", "trust_record_unreadable"],
+] as const) {
+  test(`Codex keeps duplicate trust_level = ${level} over an unset level`, (t) => {
+    const fixture = makeFixture();
+    t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+    const folder = join(fixture.repo, "openspec");
+    const link = join(fixture.dir, "link");
+    symlinkSync(folder, link);
+    const trustedRoot = codexRecord(fixture.repo);
+    for (const explicit of [folder, link]) {
+      for (const keys of [[folder, link], [link, folder]]) {
+        const entries = keys.map((key) => {
+          const setting = key === explicit ? `trust_level = ${level}\n` : "";
+          return `[projects.${JSON.stringify(key)}]\n${setting}`;
+        });
+        setRecord(fixture, "codex", trustedRoot + entries.join(""));
+        const result = checkFolderTrust(folder, "codex", fixture.env);
+        assert.equal(result.trusted ? undefined : result.code, code, `explicit: ${explicit}, order: ${keys.join(", ")}`);
+      }
+    }
+  });
+}
+
+test("a duplicate Codex denial prevents trust through the main checkout", (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+  const worktree = join(fixture.dir, "worktree");
+  fixture.git("worktree", "add", "-q", "-b", "side", worktree);
+  const folder = join(worktree, "nested");
+  mkdirSync(folder);
+  const link = join(fixture.dir, "link");
+  symlinkSync(folder, link);
+  const trustedMain = codexRecord(fixture.repo);
+  const unset = `[projects.${JSON.stringify(folder)}]\n`;
+  const untrusted = `[projects.${JSON.stringify(link)}]\ntrust_level = "untrusted"\n`;
+
+  setRecord(fixture, "codex", trustedMain + unset);
+  assert.equal(trustedBy(fixture, "codex", folder), true);
+  for (const duplicates of [unset + untrusted, untrusted + unset]) {
+    setRecord(fixture, "codex", trustedMain + duplicates);
+    const result = checkFolderTrust(folder, "codex", fixture.env);
+    assert.equal(result.trusted ? undefined : result.code, "folder_not_trusted");
+  }
+});
+
 test("a linked worktree is trusted through its main checkout, but a copied .git file is not", () => {
   const fixture = makeFixture();
   const worktree = join(fixture.dir, "worktree");
