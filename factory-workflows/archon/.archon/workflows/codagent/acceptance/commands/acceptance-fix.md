@@ -1,4 +1,4 @@
-The independent acceptance tester did not report OpenSpec change "$INPUTS.change_name" ready for acceptance in round index $INPUTS.acceptance_round (zero-based). Read its report, `$ARTIFACTS_DIR/acceptance-findings.md`, and `$ARTIFACTS_DIR/acceptance-round-status.txt`. Do not audit the tester's evidence files for completeness; the exploration log and handoff are written for the human acceptance session to read.
+The independent acceptance tester did not report OpenSpec change "$INPUTS.change_name" ready for acceptance in round $INPUTS.acceptance_round (numbered from 1). Read its report, `$ARTIFACTS_DIR/acceptance-findings.md`, and `$ARTIFACTS_DIR/acceptance-round-status.txt`. Do not audit the tester's evidence files for completeness; the exploration log and handoff are written for the human acceptance session to read.
 
 Read and address the round’s CI report, including any failed check or base merge conflict discovered after the tester passed.
 

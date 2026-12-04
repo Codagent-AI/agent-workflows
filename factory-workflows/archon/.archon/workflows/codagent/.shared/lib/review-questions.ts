@@ -1,6 +1,6 @@
 export interface Option { id: string; label: string; detail?: string }
 export interface Question { source?: string; prompt: string; options: Option[] }
-export interface KeyEvidence { file: string; title: string; shows: string }
+export interface KeyEvidence { file: string; title?: string; shows?: string }
 export interface LateJourney { code: string; title: string; commit: string }
 
 // Answers that ask the next round for no work. An item answered only with these stays off later pages until it changes.

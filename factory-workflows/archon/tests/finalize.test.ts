@@ -280,6 +280,8 @@ test.each([
 
 test('acceptance recheck stops on a failed push and the post-round node retries without repair', () => {
   const dir = box.path('artifacts');
+  box.addBareOrigin();
+  box.write('file.txt', 'uncommitted');
   const script = (name: string, env: Record<string, string> = {}) =>
     Bun.spawnSync([process.execPath, scriptPath(name)], {
       cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: dir, ...env },
@@ -295,7 +297,7 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   const strict = script('finish.ts', { INPUTS_OP: 'push-recheck' });
   expect(strict.exitCode).toBe(1);
   expect(strict.stdout.toString()).toBe('');
-  box.addBareOrigin();
+  box.git('restore', 'file.txt');
   const resumed = script('finish.ts', { INPUTS_OP: 'push-recheck' });
   expect(resumed.exitCode).toBe(0);
   expect(JSON.parse(resumed.stdout.toString()).ok).toBe(true);
@@ -390,6 +392,7 @@ test('a person-only acceptance push stops the rounds without failing the script'
     rule(['branch'], reply('feature\n')),
     rule(['status'], reply('')),
     rule(['config'], { status: 1 }),
+    rule(['ls-remote'], reply('ref: refs/heads/main\tHEAD\n')),
     rule(['fetch'], { status: 128, stderr: 'fatal: Authentication failed for origin' }),
   ]);
   const script = scriptPath('acceptance-push');

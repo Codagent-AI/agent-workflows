@@ -1,3 +1,4 @@
+import { findingSource, requiredFindings } from './review-findings.ts';
 // Inventory comes from source files and git, independently of the ranking agent.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,11 +25,11 @@ export interface Item { type: string; title: string; summary: string; details?: 
 /** A source an earlier page asked about whose latest answer asked for no work. */
 export interface Answered { source: string; round: number; answer: string; issue?: string }
 export interface NotTriedLive { feature: string; tests: string; source: string[] }
-export interface Ranking { factory: Item[]; notTriedLive: NotTriedLive[]; red: Item[]; orange: Item[]; yellow: Item[]; evidence: string; keyEvidence?: KeyEvidence[]; }
+export interface Ranking { leftOff?: { source: string; reason: string }[]; factory: Item[]; notTriedLive: NotTriedLive[]; red: Item[]; orange: Item[]; yellow: Item[]; evidence: string; keyEvidence?: KeyEvidence[]; }
 export interface RequiredItem { tier: Tier | 'list' | 'any'; item: Item; tests?: string; }
 export interface Inventory { accepted_head: string; later_commits: Item[]; required: RequiredItem[]; context: { media: string[]; commands: string[]; links: LinkContext; journeys: string[]; commits: string[]; dismissed: string[]; checklist: string[]; restingFactory: Record<string, string>; answered: Answered[] }; }
 export interface InventoryInput { exec: Exec; dir: string; changeFolder: string; }
-export const emptyRanking = (): Ranking => ({ red: [], orange: [], yellow: [], factory: [], notTriedLive: [], evidence: '' });
+export const emptyRanking = (): Ranking => ({ red: [], orange: [], yellow: [], factory: [], notTriedLive: [], leftOff: [], evidence: '' });
 export function humanChecks(folder: string) {
   const plan = readText(join(folder, 'test-plan.md'));
   const section = /^## Human-Only Testing[^\S\n]*\n([\s\S]*?)(?=^## (?!#)|(?![\s\S]))/mi.exec(plan)?.[1] ?? '';
@@ -255,7 +256,7 @@ export const restingSources = (dir: string, items: Item[]) => sourcesWhere(answe
 
 function dismissedSource(source: string, status: string): boolean {
   if (['no-change', 'unchanged', 'settled'].includes(status)) return true;
-  return status === 'fixed' && /^(?:D|DECIDE|DP|DISPUTE)-\d+$/.test(source);
+  return status === 'fixed' && (findingSource(source) || /^(?:D|DECIDE|DP|DISPUTE)-\d+$/.test(source));
 }
 
 export function inventory(input: InventoryInput): Inventory {
@@ -266,8 +267,9 @@ export function inventory(input: InventoryInput): Inventory {
   const media = reviewMedia(dir);
   const { items: checklist, codes } = checklistItems(input);
   const legacy = readText(join(changeFolder, 'test-plan.md')).match(/\bAT-\d+\b/g) ?? [];
+  const links = { exec, dir, folder: changeFolder, base: '', head: output(exec, 'git', ['rev-parse', 'HEAD']) ?? '', bases: baseRevisions(exec, dir) };
   const required = [...checklist, ...logItems(changeFolder, 'decision'), ...logItems(changeFolder, 'dispute'),
-    ...commits.map(item => ({ tier: 'orange' as const, item })), ...stepFailures(dir).map(item => ({ tier: failureTier(item.source[0]), item }))];
+    ...requiredFindings(links), ...commits.map(item => ({ tier: 'orange' as const, item })), ...stepFailures(dir).map(item => ({ tier: failureTier(item.source[0]), item }))];
   // Failed rows, step failures and commits still waiting for their review round stay whatever the response says,
   // but not after the person reviewing asked for no work on them and nothing about them changed.
   const kept = new Set([...checklist.filter(row => row.tier === 'red').map(row => row.item.source[0]), ...pendingReviewRound(dir)]);
@@ -282,6 +284,6 @@ export function inventory(input: InventoryInput): Inventory {
     context: { dismissed, checklist: codes, restingFactory: Object.fromEntries(required.filter(row => dismissed.includes(row.item.source[0]) &&
       (['Agent decision', 'Dispute'].includes(row.item.type) || row.item.source[0] === 'failure:acceptance'))
       .map(row => [row.item.source[0], row.item.type])), answered: answeredItems(dir), media: [...media.shots.map(shot => shot.file), ...commands], commands,
-      links: { exec, dir, folder: changeFolder, base: '', head: output(exec, 'git', ['rev-parse', 'HEAD']) ?? '', bases: baseRevisions(exec, dir) },
+      links,
       journeys: [...media.journeys.map(journey => journey.code), ...legacy], commits: commits.map(item => item.source[0]) } };
 }

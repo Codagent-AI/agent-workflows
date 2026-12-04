@@ -3,11 +3,12 @@ import { type Answered, emptyRanking, TIERS, type Ranking, type RequiredItem, ty
 import { type LinkContext, resolveTarget } from './review-links.ts';
 import { type KeyEvidence, standardQuestion, validQuestion, withoutReviewRound } from './review-questions.ts';
 import { isRepeat } from './review-repeats.ts';
-import { factoryCode, factoryItem, factoryProblems, factoryType } from './review-factory.ts';
+import { factoryCode, factoryProblems, factoryType } from './review-factory.ts';
 import { liveLine, trimSummary, validLiveLine } from './review-list.ts';
 import { bindDisputeQuestions, choiceProblems } from './review-dispute-questions.ts';
+import { addPlacementCard, fillTypes, leftOffItem, placementChanges } from './review-ranking-fixes.ts';
 export { bindDisputeQuestions } from './review-dispute-questions.ts';
-const TYPES = new Set(['Agent decision', 'Risk', 'Failure', 'Dispute', 'Late commit', 'Human check', 'Factory']);
+const TYPES = new Set(['Agent decision', 'Risk', 'Failure', 'Dispute', 'Late commit', 'Human check', 'New finding', 'Factory']);
 export function validItem(item: Item): boolean {
   return typeof item?.type === 'string' && item.type.split(',').every(type => TYPES.has(type.trim())) &&
     typeof item.title === 'string' && item.title.trim() !== '' && typeof item.summary === 'string' && item.summary.trim() !== '' &&
@@ -24,9 +25,7 @@ function normalizeTypes(item: Item): Item {
   });
   return { ...item, type: [...new Set(types)].join(', ') };
 }
-export function isStepFailure(source: string): boolean {
-  return source.startsWith('failure:');
-}
+export const isStepFailure = (source: string) => source.startsWith('failure:');
 function entries(ranking: Ranking): { tier: Tier; item: Item }[] {
   return TIERS.flatMap(tier => (Array.isArray(ranking?.[tier]) ? ranking[tier] : []).map(item => ({ tier, item })));
 }
@@ -45,12 +44,13 @@ function coveredByFactory(ranking: Ranking, expected: RequiredItem): boolean {
 function coveredByList(ranking: Ranking, expected: RequiredItem): boolean {
   return expected.tier === 'list' && ranking.notTriedLive.some(line => expected.item.source.every(source => line.source.includes(source)));
 }
+const leftOffContains = (ranking: Ranking, row: RequiredItem) => (ranking.leftOff ?? []).some(entry => leftOffItem(entry, [row]));
 function covers(item: Item, expected: RequiredItem) {
   return expected.item.source.every(source => item.source.includes(source));
 }
 function requiredProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext): string[] {
   return required.flatMap(expected => {
-    if (coveredByFactory(ranking, expected) || coveredByList(ranking, expected)) return [];
+    if (coveredByFactory(ranking, expected) || coveredByList(ranking, expected) || leftOffContains(ranking, expected)) return [];
     const found = entries(ranking).find(({ item }) => covers(item, expected));
     const minimum = expected.tier === 'any' || expected.tier === 'list' ? 'yellow' : expected.tier;
     if (!found || (TIERS.indexOf(found.tier) > TIERS.indexOf(minimum) && !isRepeat(found.item, context.answered))) {
@@ -69,13 +69,11 @@ export interface RankingContext {
   answered?: Answered[];
   review?: boolean;
   checklist?: string[];
+  allowEmptyEvidence?: boolean;
   restingFactory?: Record<string, string>;
 }
 const emptyContext: RankingContext = { media: [], commands: [], journeys: [], commits: [], dismissed: [] };
-function validPick(pick: KeyEvidence, context: RankingContext): boolean {
-  return context.media.includes(pick?.file) && typeof pick.title === 'string' && Boolean(pick.title.trim()) &&
-    typeof pick.shows === 'string' && Boolean(pick.shows.trim());
-}
+const validPick = (pick: KeyEvidence, context: RankingContext) => context.media.includes(pick?.file);
 function validJourney(entry: NonNullable<Item['journeys']>[number]): boolean {
   return typeof entry?.code === 'string' && typeof entry.title === 'string' && typeof entry.commit === 'string';
 }
@@ -102,7 +100,7 @@ function sourceProblems(item: Item, context: RankingContext): string[] {
 }
 function evidenceProblems(ranking: Ranking, context: RankingContext, fallback: boolean): string[] {
   const picks = ranking.keyEvidence ?? [];
-  if (!Array.isArray(picks) || picks.length > 5 || (!fallback && picks.length === 0 && context.media.length > 0)) {
+  if (!Array.isArray(picks) || picks.length > 5 || (!(fallback || context.allowEmptyEvidence ) && picks.length === 0 && context.media.length > 0)) {
     return ['invalid key evidence count'];
   }
   return picks.filter(pick => !validPick(pick, context)).map(pick => `invalid key evidence ${pick?.file}`);
@@ -121,7 +119,7 @@ function linkProblems(item: Item, context: RankingContext): string[] {
 }
 function failureProblems(item: Item, failures: Set<string>, used: Set<string>): string[] {
   const sources = item.source.filter(isStepFailure);
-  if (sources.length === 0) return item.links.length > 0 ? [] : [`missing links for ${item.title}`];
+  if (sources.length === 0) return item.links.length > 0|| item.basis && item.source.some(code => code.startsWith('finding:')) ? [] : [`missing links for ${item.title}`];
   const invalid = sources.some(source => !failures.has(source) || used.has(source));
   for (const source of sources) used.add(source);
   return invalid ? [`invalid or duplicate failed step for ${item.title}`] : [];
@@ -166,9 +164,15 @@ function factoryRankingProblems(ranking: Ranking, required: RequiredItem[], cont
   }
   return problems;
 }
+function validShape(ranking: Ranking): boolean {
+  return Boolean(ranking) && !Object.hasOwn(ranking, 'white') && typeof ranking.evidence === 'string' &&
+    ([...TIERS, 'factory', 'notTriedLive'] as const).every(tier => Array.isArray(ranking[tier])) &&
+    Array.isArray(ranking.leftOff ?? []);
+}
 export function checkRanking(ranking: Ranking, required: RequiredItem[], context = emptyContext, fallback = false): CheckResult {
-  if (!ranking || Object.hasOwn(ranking, 'white') || typeof ranking.evidence !== 'string' || !TIERS.every(tier => Array.isArray(ranking[tier])) || !Array.isArray(ranking.factory) || !Array.isArray(ranking.notTriedLive)) return fail('ranking shape is invalid');
-  const problems = itemProblems(ranking, required, context, fallback);
+  if (!validShape(ranking)) return fail('ranking shape is invalid');
+  const invalid = (ranking.leftOff ?? []).filter(entry => !leftOffItem(entry, required));
+  const problems = [...invalid.map(entry => `invalid left-off entry ${entry?.source ?? ''}`), ...itemProblems(ranking, required, context, fallback)];
   if (problems.length > 0) return fail(problems);
   const checklist = context.checklist ?? required.filter(row => row.tier === 'list').flatMap(row => row.item.source);
   for (const line of ranking.notTriedLive) {
@@ -179,12 +183,12 @@ export function checkRanking(ranking: Ranking, required: RequiredItem[], context
   return problems.length > 0 ? fail(problems) : pass();
 }
 function insertRequired(placed: Ranking, expected: RequiredItem, context: RankingContext): void {
-  if (coveredByFactory(placed, expected) || coveredByList(placed, expected)) return;
+  if (coveredByFactory(placed, expected) || coveredByList(placed, expected) || leftOffContains(placed, expected)) return;
   const found = entries(placed).find(({ item }) => covers(item, expected));
   if (!found && expected.tier === 'list') { placed.notTriedLive.push(liveLine(expected)); return; }
   const minimum = expected.tier === 'any' || expected.tier === 'list' ? found?.tier ?? 'red' : expected.tier;
   if (!found) {
-    placed[minimum].push(repairedItem(expected.item, minimum, context, true));
+    placed[minimum].push(repairedItem(expected.item, minimum, context));
     return;
   }
   const tier = TIERS[Math.min(TIERS.indexOf(found.tier), TIERS.indexOf(minimum))];
@@ -200,7 +204,7 @@ function addRequiredFacts(candidate: Item, expected: RequiredItem, context: Rank
     !found.links.some(existing => existing.target === link.target))] : found.links;
   return { ...found, type, details, links };
 }
-function repairedItem(item: Item, tier: Tier, context: RankingContext, placed = false): Item {
+function repairedItem(item: Item, tier: Tier, context: RankingContext): Item {
   const shaped = { ...item, questions: Array.isArray(item.questions) ? item.questions.filter(validQuestion) : [] };
   const normalized = context.review === false ? withoutReviewRound(shaped) : shaped;
   const journeys = (Array.isArray(normalized.journeys) ? normalized.journeys : []).filter(entry =>
@@ -208,7 +212,7 @@ function repairedItem(item: Item, tier: Tier, context: RankingContext, placed = 
   const questions = normalized.questions.filter(question =>
     journeys.length > 0 || question.options.every(option => option.id !== 'retest'));
   const cleaned = { ...normalized, journeys, questions };
-  if (validQuestions(cleaned, tier, context.review) && (!placed || tier !== 'yellow')) return cleaned;
+  if (validQuestions(cleaned, tier, context.review)) return cleaned;
   const fallbackQuestion = standardQuestion(context.review === false ? item.type.replace('Late commit', '') : item.type);
   if (journeys.length > 0) fallbackQuestion.options.unshift({ id: 'retest', label: 'Retest' });
   return { ...cleaned, questions: [...questions, fallbackQuestion] };
@@ -219,7 +223,7 @@ function repairCandidate(item: Item, tier: Tier, context: RankingContext, failur
   const source = [...new Set(candidate.source.filter(code => !factoryCode(code) && (!isStepFailure(code) || failures.has(code))))];
   if (source.length === 0) return;
   const links = candidate.links.filter(link => !context.links || 'href' in resolveTarget(link.target, context.links));
-  if (links.length === 0 && !source.some(isStepFailure)) return;
+  if (links.length === 0 && !source.some(isStepFailure) && !candidate.basis) return;
   const evidence = context.commands.includes(candidate.evidence ?? '') ? candidate.evidence : '';
   return repairedItem({ ...candidate, source, links, evidence }, tier, context);
 }
@@ -270,9 +274,11 @@ function placeFactory(placed: Ranking, factory: Item[], required: RequiredItem[]
     for (const code of item.source) used.add(code);
   }
 }
-export function placeRanking(ranking: Ranking, required: RequiredItem[], context = emptyContext): Ranking {
+export function placeRanking(input: Ranking, required: RequiredItem[], context = emptyContext): Ranking {
+  const ranking = fillTypes({ ...input }, required);
   const picks = Array.isArray(ranking?.keyEvidence) ? ranking.keyEvidence : [];
   const placed: Ranking = { ...emptyRanking(),
+    leftOff: (Array.isArray(ranking.leftOff) ? ranking.leftOff : []).filter(entry => leftOffItem(entry, required)),
     evidence: ranking?.evidence || 'No testing summary was supplied.',
     keyEvidence: picks.filter(pick => validPick(pick, context)).slice(0, 5) };
   const checklist = context.checklist ?? required.filter(row => row.tier === 'list').flatMap(row => row.item.source);
@@ -286,9 +292,7 @@ export function placeRanking(ranking: Ranking, required: RequiredItem[], context
   attachUnavailableSources(placed, required, context);
   bindDisputeQuestions(placed, required, true);
   for (const tier of [...TIERS, 'factory'] as const) placed[tier] = placed[tier].map(trimSummary);
-  const original = checkRanking(ranking, required, context);
-  placed.factory.push(factoryItem('factory:placed', 'The script placed the review items',
-    'A script placed the items after ranking. Their tiers may need a closer look.', original.problems || 'No saved ranking was available.'));
+  addPlacementCard(placed, placementChanges(ranking, placed));
   const checked = checkRanking(placed, required, context, true);
   if (!checked.ok) throw new Error(`deterministic ranking failed: ${checked.problems}`);
   return placed;

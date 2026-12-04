@@ -277,3 +277,51 @@ test('maintenance archive records a successful retry after a no-delta failure', 
     ok: true, problems: '', remaining: '',
   });
 });
+
+function linkedDefinition() {
+  const link = '[manual](../../../file.txt#L1)';
+  const nested = '[manual]: ../../../../../file.txt#L1';
+  const other = [
+    '[internal](./design.md)', '[root](/file.txt)', '[url](https://example.com/file.txt)',
+    '[fragment](#heading)', '`[example](../../../file.txt)`',
+    '~~~md', '[example](../../../file.txt)', '~~~~',
+  ].join('\n');
+  const proposal = `${link}\n${other}\n[broken](../../../missing.md#anchor)\n`;
+  box.write(`${active}/proposal.md`, proposal);
+  box.write(`${active}/specs/widget/spec.md`, nested);
+  box.git('add', active);
+  box.commit('definition links');
+  return { proposal, nested };
+}
+
+test('INTEG-8 archive rebases links once, including nested references and broken targets', () => {
+  const { proposal, nested } = linkedDefinition();
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const rewritten = proposal.replace('[manual](../../../', '[manual](../../../../').replace('[broken](../../../', '[broken](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(rewritten);
+  expect(box.read(`${archived}/specs/widget/spec.md`)).toBe(nested.replace('../../../../../', '../../../../../../'));
+  expect(box.git('show', `HEAD:${archived}/proposal.md`)).toBe(rewritten.trimEnd());
+  expect(archive().ok).toBe(true);
+  expect(box.read(`${archived}/proposal.md`)).toBe(rewritten);
+});
+
+test.each([true, false])('INTEG-8 archive retry after rejected commit preserves link rewrite state (read-only %s)', readonly => {
+  const { proposal, nested } = linkedDefinition();
+  if (readonly) chmodSync(box.path(`${active}/specs/widget/spec.md`), 0o444);
+  rejectArchiveCommit();
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(false);
+  const before = box.read(`${archived}/proposal.md`);
+  const state = JSON.parse(box.read('artifacts/archive/state.json'));
+  if (readonly) {
+    expect(before).toBe(proposal);
+    expect(box.read(`${archived}/specs/widget/spec.md`)).toBe(nested);
+    expect(state.link_problem).toContain('specs/widget/spec.md');
+  } else expect(before).toContain('[manual](../../../../file.txt#L1)');
+  box.git('config', 'core.hooksPath', '/dev/null');
+  expect(archiveChange({ ...input(), round: 2 }).ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  expect(box.read(`${archived}/proposal.md`)).toBe(before);
+  expect(JSON.parse(box.read('artifacts/archive/state.json')).link_problem).toBe(state.link_problem);
+});

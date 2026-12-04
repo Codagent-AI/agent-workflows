@@ -113,13 +113,50 @@ nodes:
     with: &change
       change_name: $INPUTS.change_name
       change_dir: $INPUTS.change_dir
+      description_only: false
     output_format: repair
+
+  - id: push-draft-branch
+    depends_on: [open-draft-pr]
+    when: "$open-draft-pr.output.blocked == 'false'"
+    script: push-draft-branch
+    runtime: bun
+    timeout: 2700000
+    with:
+      strict: false
+      blocked: false
+      reason: ""
+    output_format: check
+
+  - id: repair-draft-push
+    depends_on: [push-draft-branch]
+    when: "$push-draft-branch.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: open-draft-pr }
+    command: repair-push
+    with:
+      change_name: $INPUTS.change_name
+      pushed: the draft branch
+      problems: $push-draft-branch.output.problems
+    output_format: repair
+
+  - id: recheck-draft-push
+    depends_on: [repair-draft-push]
+    script: push-draft-branch
+    runtime: bun
+    timeout: 2700000
+    with:
+      strict: true
+      blocked: $repair-draft-push.output.blocked
+      reason: $repair-draft-push.output.reason
+    output_format: check
 
   # open-draft-pr writes the title and description to pr-title.txt and pr-body.md; this
   # opens the pull request as a draft, or puts the description into the open one's body
   # between the generated-body markers. A blocked open-draft-pr fails here.
   - id: publish-draft-pr
-    depends_on: [open-draft-pr]
+    depends_on: [open-draft-pr, push-draft-branch, recheck-draft-push]
+    trigger_rule: none_failed_min_one_success
     script: publish-draft-pr
     runtime: bun
     with:
@@ -150,7 +187,9 @@ nodes:
     model: ['@implementor', large]
     context: { resume: open-draft-pr }
     command: open-draft-pr
-    with: *change
+    with:
+      <<: *change
+      description_only: true
     output_format: repair
 
   # Publishes the rewritten title and description the same way.

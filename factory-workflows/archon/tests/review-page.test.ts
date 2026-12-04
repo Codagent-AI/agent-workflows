@@ -71,7 +71,7 @@ test('dynamic review markup lays out concerns, zooms the screenshot viewer and s
   expect(option?.children[1].find('rec')).toBeDefined();
   expect(querySelector('.rail > ol').find('dot')).toBeDefined();
   const gallery = main.children.find(child => child.id === 'acceptance-evidence');
-  expect(gallery?.children.slice(1).map(group => group.children[0].textContent)).toEqual(['Acceptance round 3', 'Acceptance round 1']);
+  expect(gallery?.children.slice(1).map(group => group.children[0].textContent)).toEqual(['Acceptance round 2', 'Acceptance round 0']);
   expect(gallery?.find('thumb-label')?.textContent).toBe('Retest');
   gallery?.byTag('button')[0].onclick?.();
   const body = querySelector('body');
@@ -333,9 +333,9 @@ test('promoted yellow late commits preserve journeys and gain a Retest choice', 
   expect(placed.orange[0].questions?.flatMap(question => question.options.map(option => option.id))).toContain('retest');
 });
 
-test('mixed evidence renders a safe, ordered page and mirrors command comments', async () => {
+test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment', async () => {
   const file = 'acceptance-commands/round-1/output.txt';
-  const command = { kind: 'command', file, round: 1, revision: 'decafbad1234', command: 'tool verify', title: 'Check export', shows: 'Evidence', excerpt: `  line 1\n    line 2\n${JSON.stringify({ response: 'x'.repeat(100) })}` };
+  const command = { kind: 'command', file, output: file, round: 1, revision: 'decafbad1234', command: 'tool verify', title: 'Check export', shows: 'Evidence', excerpt: `  line 1\n    line 2\n${JSON.stringify({ response: 'x'.repeat(100) })}` };
   const forgeBase = 'https://github.com/owner/repo';
   const head = '0123456789abcdef0123456789abcdef01234567';
   const href = `${forgeBase}/blob/${head}/file.txt#L2`;
@@ -384,33 +384,37 @@ test('mixed evidence renders a safe, ordered page and mirrors command comments',
   expect(concern?.find('prose')?.byTag('a').map(anchor => anchor.href)).toEqual([href]);
   expect(concern?.find('prose')?.byTag('strong')).toHaveLength(1);
   expect(page('.rail > ol').byTag('code').map(code => code.textContent)).toEqual(['verify']);
-  expect(main.byTag('pre').map(entry => entry.textContent)).toEqual(Array(3).fill(displayExcerpt(command.excerpt)));
-  expect(main.byTag('details')).toHaveLength(2);
+  expect(main.byTag('pre').map(entry => entry.textContent)).toEqual([displayExcerpt(command.excerpt)]);
+  expect(main.byTag('details')).toHaveLength(1);
   const key = main.children[1];
   const gallery = key.find('all-shots');
   expect(gallery?.children[0].textContent).toBe('All acceptance evidence (1 screenshot, 1 command)');
-  expect(gallery?.byTag('h4').map(heading => heading.textContent)).toEqual(['Acceptance round 3', 'Acceptance round 2 · decafbad']);
+  expect(gallery?.byTag('h4').map(heading => heading.textContent)).toEqual(['Acceptance round 2', 'Acceptance round 1 · decafbad']);
   expect(gallery?.byTag('h5').map(heading => heading.textContent)).toEqual(['Screenshots (1)', 'Commands (1)']);
-  expect(key.find('cmd-head')?.find('cmd-meta')?.textContent).toBe('Round 2 · decafbad');
+  expect(key.find('cmd-head')?.find('cmd-meta')?.textContent).toBe('Round 1 · decafbad');
   expect(key.find('cmd-head')?.byTag('p')[0].textContent).toBe(command.shows);
   expect(key.find('cmd-head')?.find('comment-btn')).toBeDefined();
   expect(key.find('prompt')?.textContent).toBe('$');
-  const commandComment = main.find('cmd-row')?.byTag('textarea')[0];
-  if (!commandComment) throw new Error('Missing command comment');
-  const comments = [key.byTag('textarea')[0], commandComment];
-  expect(comments[0].hidden).toBe(true);
+  const comment = key.byTag('textarea')[0];
+  expect(comment.hidden).toBe(true);
   main.children[1].find('comment-btn')?.onclick?.();
-  expect(comments[0].hidden).toBe(false);
-  comments[0].value = 'Can this explain which value failed?';
-  comments[0].listeners.get('input')?.();
-  expect(comments[1].value).toBe(comments[0].value);
-  expect(comments[1].hidden).toBe(false);
-  expect(main.find('cmd-row')?.classList.contains('has-comment')).toBe(true);
+  expect(comment.hidden).toBe(false);
+  comment.value = 'Can this explain which value failed?';
+  comment.listeners.get('input')?.();
+  expect(main.find('cmd-row')).toBeUndefined();
   const answer = collectReview({ action: 'feedback', round: 2, head: data.head, rows: [], screenshots: [],
-    commands: [command, command], comments: new Map([[file, comments[1].value]]) });
-  expect('commandComments' in answer && answer.commandComments).toEqual([{ ref: file, round: 1, comment: comments[0].value }]);
+    commands: [command, command], comments: new Map([[file, comment.value]]) });
+  expect('commandComments' in answer && answer.commandComments).toEqual([{ ref: file, round: 1, comment: comment.value }]);
   const answered = render(data, answer)('main');
-  expect(answered.children[1].byTag('textarea')[0].value).toBe(comments[0].value);
+  expect(answered.children[1].byTag('textarea')[0].value).toBe(comment.value);
+  const outside = [...page('.masthead .meta').byTag('a'), ...main.byTag('a').filter(anchor => !anchor.href.startsWith('#'))];
+  expect(outside.every(anchor => anchor.attributes.get('target') === '_blank')).toBe(true);
+  const output = outside.find(anchor => anchor.href === file);
+  if (!output) throw new Error('Expected a full-output anchor');
+  expect(output.textContent).toBe('Full output');
+  expect(new URL(output.href, 'https://example.test/api/artifacts/run/review-page.html').pathname).toBe(`/api/artifacts/run/${file}`);
+  expect(new URL(output.href, 'file:///copied/review-page.html').pathname).toBe(`/copied/${file}`);
+  expect(gallery?.byTag('a').map(anchor => anchor.attributes.get('target'))).toEqual([undefined]);
   const commandOnly = render({ ...data, red: [], yellow: [], screenshots: [], wait: false })('main');
   expect(commandOnly.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'concerns']);
   const empty = render({ ...data, red: [], yellow: [], commands: [], screenshots: [], keyEvidence: [], wait: false });

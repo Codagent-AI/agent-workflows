@@ -8,7 +8,7 @@ const review = required(process.env.INPUTS_REVIEW_ROUND, 'review_round');
 const marker = join(dir, 'review', `retest-round-${review}.txt`);
 const previous = join(dir, 'acceptance-round-number.txt');
 const recorded = readText(marker).trim();
-const next = recorded || String(Number(readText(previous).trim() || '-1') + 1);
+const next = recorded || String(Number(readText(previous).trim() || '0') + 1);
 startRound(dir, String(Number(next) - 1), Number(next) + 1);
 writeText(marker, next);
 writeText(previous, next);
