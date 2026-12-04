@@ -42,6 +42,17 @@ Triage SHALL stop when what is intended is unclear, or when the work item lacks 
 - **WHEN** a detail the work item omits is stated in the repository
 - **THEN** triage uses it and does not stop
 
+### Requirement: Triage does not narrow the work item
+Triage SHALL proceed only when the change's outcome covers everything the work item asks for. When only part can be done in one run, triage SHALL stop, say which part can be done, and ask the person to narrow the work item or file a new one for that part.
+
+#### Scenario: Only part is in scope
+- **WHEN** an issue asks for a bug fix and also for a new feature
+- **THEN** triage stops and asks for the issue to be narrowed or a new issue filed for the fix
+
+#### Scenario: A narrowed issue
+- **WHEN** the person narrows the issue to the part triage named and launches again
+- **THEN** triage judges the narrowed issue afresh
+
 ### Requirement: A stop ends the run and leaves nothing
 When triage stops, the run SHALL end as needs attention, not failed, with the reason in the run's result. It SHALL leave no change folder and no commit. A new run on the same work item SHALL start fresh.
 

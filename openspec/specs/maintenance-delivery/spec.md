@@ -64,16 +64,16 @@ When the change has no specs, the checklist SHALL take its rows from the proposa
 - **WHEN** the checklist is written for a change that declares `skip_specs`
 - **THEN** it has a row for the outcome and a row for each thing the test plan says must keep working
 
-### Requirement: The pull request links to the issue
-When the work item is an issue, every version of the pull request description SHALL give the issue's URL, from the draft through each review page and the merge. A later rewrite of the change summary SHALL NOT remove it. It SHALL NOT use a closing keyword, so merging does not close the issue by itself. A work item that is plain text SHALL have no link.
+### Requirement: The pull request closes the issue
+When the work item is an issue, every version of the pull request description SHALL give the issue's URL with a closing keyword, so merging closes the issue, from the draft through each review page and the merge. A later rewrite of the change summary SHALL NOT remove it. A work item that is plain text SHALL have no link.
 
 #### Scenario: An issue
 - **WHEN** the work item is an issue
-- **THEN** the description gives the issue's URL and contains no closing keyword
+- **THEN** the description closes the issue's URL with a closing keyword
 
 #### Scenario: A later review page
 - **WHEN** a review page is published after the draft, or the summary is rewritten after feedback
-- **THEN** the description still gives the issue's URL
+- **THEN** the description still closes the issue's URL
 
 #### Scenario: Plain text
 - **WHEN** the work item is plain text

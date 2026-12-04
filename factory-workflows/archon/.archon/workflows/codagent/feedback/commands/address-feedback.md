@@ -32,4 +32,4 @@ Mark a decision entry that only records the reviewer’s answer with `Settled in
 
 The workflow handles filing for a file-issue choice. A filed factory issue and a blank note need no code change or response. Address a filled note as feedback.
 
-When updating the summary for an issue-backed run, leave issue linking to the publisher. Do not add a closing keyword for the source issue.
+When updating the summary for an issue-backed run, leave issue linking to the publisher. Add no link or closing keyword of your own for the source issue.
