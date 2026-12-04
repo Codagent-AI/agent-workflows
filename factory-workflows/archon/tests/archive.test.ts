@@ -1,3 +1,4 @@
+import { rewriteLinks } from '../.archon/workflows/codagent/.shared/lib/archive-links.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -349,4 +350,49 @@ test('INTEG-8 protects indented code and rebases nested and multiline links betw
   const want = before.replace('label](../../../file.txt#L1)', 'label](../../../../file.txt#L1)')
     .replace('[nested [label]](../../../', '[nested [label]](../../../../');
   expect(box.read(`${archived}/proposal.md`)).toBe(want);
+});
+
+
+test('archive keeps quoted and list code intact and rebases surrounding links', () => {
+  const source = [
+    '> [Outside quote code](../../../file.txt)',
+    '> ~~~md',
+    '> [Quoted example](../../../file.txt)',
+    '> > [Literal greater-than in code](../../../file.txt)',
+    '> ~~~',
+    '> [After quote code](../../../file.txt)',
+    '',
+    '- A list item',
+    '',
+    '    [Continued paragraph](../../../file.txt)',
+    '',
+    '  ~~~md',
+    '  - [List example](../../../file.txt)',
+    '  ~~~',
+    '',
+    '[After the list](../../../file.txt)',
+  ].join('\n');
+  box.write(`${active}/proposal.md`, source);
+  box.commit('container links', `${active}/proposal.md`);
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const expected = source.replace(/(Outside quote code|After quote code|Continued paragraph|After the list)\]\(\.\.\/\.\.\/\.\.\//g,
+    '$1](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(expected);
+});
+
+test('archive reports individual rollback errors and restores the other documents', () => {
+  const original = '[outside](../../../file.txt)\n';
+  const files = ['a.md', 'b.md', 'c.md'];
+  for (const file of files) box.write(`${archived}/${file}`, original);
+  const attempted: string[] = [];
+  const issue = rewriteLinks(active, archived, (path, content) => {
+    if (content !== original) {
+      if (attempted.push(String(path)) === 3) throw new Error('rewrite access refused');
+    } else if (path === attempted[0]) throw new Error('rollback access refused');
+    writeFileSync(path, content);
+  });
+  expect(issue).toContain('rewrite access refused');
+  expect(issue).toContain(`Could not restore ${attempted[0]}: Error: rollback access refused`);
+  expect(box.read(attempted[1])).toBe(original);
 });

@@ -1,3 +1,4 @@
+import { findingSource } from './review-findings.ts';
 import { factoryCode, scriptFactory } from './review-factory.ts';
 import { emptyRanking, TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
 import { checkRanking, questionOptional, type RankingContext } from './review-package.ts';
@@ -46,11 +47,16 @@ function locate(state: EditState, edit: Edit) {
   return undefined;
 }
 
+function trackFindingEdit(state: EditState, item: Item) {
+  for (const code of item.source.filter(findingSource)) state.changedFindings.add(code);
+}
+
 function put(state: EditState, current: { group: Group; item: Item }, destination?: Group, item?: Item) {
   const { ranking } = state;
   const index = ranking[current.group].indexOf(current.item);
   if (index >= 0) ranking[current.group].splice(index, 1, ...(item && destination === current.group ? [item] : []));
   if (item && destination && (index < 0 || destination !== current.group)) ranking[destination].push(item);
+  if (item) trackFindingEdit(state, item);
 }
 
 function unusedSource(state: EditState, source: string) {
@@ -113,7 +119,6 @@ function move(state: EditState, edit: Edit, current: { group: Group; item: Item 
   if (!moved) return 'factory promotion needs an item and an unused slug';
   const problem = candidateProblem(state, edit.tier, moved, promotes);
   if (problem) return problem;
-  if (promotes) state.changedFindings.add(moved.source[0]);
   put(state, current, edit.tier, moved);
   return undefined;
 }

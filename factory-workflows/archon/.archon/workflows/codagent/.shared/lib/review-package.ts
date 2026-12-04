@@ -117,9 +117,10 @@ function linkProblems(item: Item, context: RankingContext): string[] {
     return 'problem' in resolved ? [`${item.title}: ${resolved.problem}`] : [];
   });
 }
+const linklessFinding = (item: Item) => Boolean(item.basis) && item.source.some(code => code.startsWith('finding:'));
 function failureProblems(item: Item, failures: Set<string>, used: Set<string>): string[] {
   const sources = item.source.filter(isStepFailure);
-  if (sources.length === 0) return item.links.length > 0|| item.basis && item.source.some(code => code.startsWith('finding:')) ? [] : [`missing links for ${item.title}`];
+  if (sources.length === 0) return item.links.length > 0 || linklessFinding(item) ? [] : [`missing links for ${item.title}`];
   const invalid = sources.some(source => !failures.has(source) || used.has(source));
   for (const source of sources) used.add(source);
   return invalid ? [`invalid or duplicate failed step for ${item.title}`] : [];
@@ -223,7 +224,7 @@ function repairCandidate(item: Item, tier: Tier, context: RankingContext, failur
   const source = [...new Set(candidate.source.filter(code => !factoryCode(code) && (!isStepFailure(code) || failures.has(code))))];
   if (source.length === 0) return;
   const links = candidate.links.filter(link => !context.links || 'href' in resolveTarget(link.target, context.links));
-  if (links.length === 0 && !source.some(isStepFailure) && !candidate.basis) return;
+  if (links.length === 0 && !source.some(isStepFailure) && !linklessFinding({ ...candidate, source })) return;
   const evidence = context.commands.includes(candidate.evidence ?? '') ? candidate.evidence : '';
   return repairedItem({ ...candidate, source, links, evidence }, tier, context);
 }

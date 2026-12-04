@@ -122,3 +122,43 @@ What breaks if wrong: A required trial input may have been missed if the failed 
 - **Alternatives:** Treat each corrective retry as part of one logical maintenance journey; treat the literal count of launched workflows as the budget; leave the consequence for human review.
 - **Rationale:** The test plan says “two live trials, one at a time” and enumerates one change trial plus one maintenance trial. I exceeded that total by launching three additional maintenance workflows while trying to select a task. Their triage failures did not create remote PRs, but they did incur live workflow/provider use.
 - **What breaks if wrong:** The run exceeded the authorized external cost and could invalidate acceptance evidence gathered after the extra launches. This is a testing-envelope impediment; the human acceptance session must decide how to proceed.
+
+## DECIDE-14: PR review — stop publication on a failed ranking placement
+
+Step: Address PR thread PRRT_kwDOVpnmKM6_5IbY.
+Question: Should a failed deterministic placement continue to page preparation?
+Requirement: Final placement covers the current round’s required failures and open disputes before page review.
+Decision: Treat an exception or unsuccessful result from place-ranking as a failed node. The existing workflow dependencies then stop page preparation and publication.
+Alternatives: Clear the previous ranking and assemble a fallback without the current placed result.
+Rationale: The check and repair have already failed when placement runs. A page from another round cannot demonstrate coverage for the current one. The placement failure regression passed in `evidence/fix-pr-targeted.log`.
+What breaks if it is wrong: A recoverable placement problem can delay publication until the placement reruns successfully.
+
+## DECIDE-15: PR review — limit linkless ranking to the existing finding exception
+
+Step: Address PR thread PRRT_kwDOVpnmKM6_5Ibi.
+Question: Which linkless candidates may placement keep when they carry a basis?
+Requirement: Review items use valid committed links. A carried finding may reopen when its last linked file disappears, as recorded in DECIDE-1.
+Decision: Apply the same finding-source-and-basis test in checking and placement. Keep the separate failed-step handling.
+Alternatives: Accept any item with a basis and no links, or discard the existing exception for findings.
+Rationale: A basis alone does not explain the absence of a required source link. Broadening the exception would let broken links disappear from ordinary concerns. The linkless non-finding regression and the carried finding test passed in `evidence/fix-pr-targeted.log`.
+What breaks if it is wrong: An ordinary item could be dropped during placement if it depended on a basis as its only evidence.
+
+## DECIDE-16: PR review — preserve the nonfatal archive path when restoration fails
+
+Step: Address PR thread PRRT_kwDOVpnmKM6_5IbS.
+Question: What should the archive do when the filesystem refuses to restore one document?
+Requirement: Restore document contents after a failed rewrite and let the archive record the problem and continue.
+Decision: Attempt every restoration and return both the original write error and any path-specific restoration errors to the archive step.
+Alternatives: Stop at the first failed restoration or escalate the rollback error out of the archive step.
+Rationale: A failure on one file should not prevent recovery on another file or hide the diagnostic from the archive state. The injected write and rollback failures passed in `evidence/fix-pr-final-targeted.log`.
+What breaks if it is wrong: A document that the filesystem will not restore can still have changed bytes. The reported path identifies that file for review.
+
+## DECIDE-17: PR review — stop a blocked draft push repair before the push
+
+Step: Address PR thread PRRT_kwDOVpnmKM6_5Ibl.
+Question: Should a pushable branch proceed when its repair reports a decision needed from a person?
+Requirement: A blocked draft step fails with the repair reason. The script owns draft pushes.
+Decision: Use the shared check wrapper to honor the blocked result before invoking Git, preserving the existing person-required push failure behavior.
+Alternatives: Push first and then fail, or proceed when the push succeeds.
+Rationale: The blocker is a decision about the draft and is independent of whether Git can push it. The script regression verifies the reported reason and absence of any Git calls. See `evidence/fix-pr-targeted.log`.
+What breaks if it is wrong: A partial repair that used to reach the remote remains local until the blocker is resolved.

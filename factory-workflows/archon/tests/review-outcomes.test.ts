@@ -1,11 +1,12 @@
+import { placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import type { Exec } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
 import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
 import { pageOffState } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
 import { withFindingBasis } from '../.archon/workflows/codagent/.shared/lib/review-findings.ts';
-import { inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { emptyRanking, inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { itemPrints } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
-import { createSandbox, type Sandbox } from './helpers.ts';
+import { createSandbox, scriptPath, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;
 beforeEach(() => { box = createSandbox(false); });
@@ -64,4 +65,23 @@ test('page-off state names a failure inferred from the acceptance preparation st
   const dir = box.path('artifacts');
   expect(pageOffState(dir)).toEqual({ succeeded: false, message: 'Run needs attention. Failed steps: acceptance.' });
   expect(endRun(dir).succeeded).toBe(false);
+});
+
+
+test('placement drops optional linkless non-findings even when they have a basis', () => {
+  const item = { ...finding('CHECK-2', 1), type: 'Risk', basis: 'old print', links: [] };
+  const placed = placeRanking({ ...emptyRanking(), yellow: [item] }, []);
+  expect(placed.yellow).toEqual([]);
+  expect(placed.factory[0].details).toContain('Dropped CHECK-2');
+});
+
+test('a blocked draft push repair stops before it invokes Git', () => {
+  box.fake('git', []);
+  const result = Bun.spawnSync([process.execPath, scriptPath('push-draft-branch')], { cwd: box.dir, env: {
+    ...process.env, ARTIFACTS_DIR: box.path('artifacts'), INPUTS_STRICT: 'true',
+    INPUTS_BLOCKED: 'true', INPUTS_REASON: 'Need a decision on the draft branch',
+  } });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain('REPAIR_BLOCKED: Need a decision on the draft branch');
+  expect(box.calls('git')).toEqual([]);
 });

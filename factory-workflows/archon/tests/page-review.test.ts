@@ -388,3 +388,49 @@ test('INTEG-1 prepares feedback recap commits as resolved and unresolved targets
   expect(box.read('artifacts/review-page.html')).toContain(`/commit/${commit}`);
   expect(box.read('artifacts/review-page.html')).not.toContain(`/commit/${unknown}`);
 });
+
+test.each(['replace', 'move'])('accepted %s persists the updated finding, basis, and print', action => {
+  placedRanking();
+  expect(finish('prepare-page-review').ok).toBe(true);
+  expect(finish('apply-page-edits', { edits: [
+    { action: 'add', tier: 'orange', slug: 'retained', item: finding('New finding', 'Old claim') },
+  ] }).ok).toBe(true);
+  const file = 'artifacts/review/findings.json';
+  const first = read<{ item: Item }[]>(file)[0].item;
+  box.write('new.txt', 'Updated evidence\n');
+  box.git('add', 'new.txt');
+  box.commit('new evidence');
+  expect(finish('prepare-page-review', undefined, 2).ok).toBe(true);
+  const candidate = present(pageData().orange.find(entry => entry.source.includes('finding:retained')));
+  expect(finish('apply-page-edits', { edits: [{
+    action, tier: 'red', id: candidate.id, sources: candidate.source,
+    item: { ...finding('New finding', 'Updated claim'), links: [{ label: 'New evidence', target: 'new.txt#L1' }] },
+  }] }, 2).ok).toBe(true);
+
+  const records = read<{ round: number; tier: 'orange' | 'red'; item: Item }[]>(file);
+  expect(records).toHaveLength(1);
+  const { round, tier, item } = records[0];
+  expect(round).toBe(2);
+  expect(tier).toBe(action === 'move' ? 'red' : 'orange');
+  expect(item).toMatchObject({ title: 'Updated claim', source: ['finding:retained'], links: [{ target: 'new.txt#L1' }] });
+  expect(item.basis).toBeTruthy();
+  expect(item.basis).not.toBe(first.basis);
+  expect(read<Ranking>(rankingFile)[tier].find(entry => entry.source.includes('finding:retained'))?.basis).toBe(item.basis);
+  expect(read<Record<string, string>>('artifacts/review/prints-round-2.json')['finding:retained']).toContain(item.basis ?? '');
+  expect(required().required.find(expected => expected.item.source.includes('finding:retained'))).toMatchObject({ tier, item: { title: 'Updated claim' } });
+});
+
+test('placement failure terminates the node before a saved ranking can be published', () => {
+  placedRanking();
+  const before = box.read(rankingFile);
+  box.write(`${folder}/checklist.md`, 'Broken checklist');
+  const run = Bun.spawnSync([process.execPath, scriptPath('finish')], { cwd: box.dir, env: {
+    ...process.env, ARTIFACTS_DIR: dir(), INPUTS_OP: 'place-ranking', INPUTS_CHANGE_FOLDER: folder,
+    INPUTS_RESULT: JSON.stringify(emptyRanking()),
+  } });
+  expect(run.exitCode).toBe(1);
+  expect(run.stderr.toString()).toContain('checklist with Status column is missing');
+  expect(run.stdout.toString()).toBe('');
+  expect(box.read(rankingFile)).toBe(before);
+  expect(box.exists(dataFile)).toBe(false);
+});

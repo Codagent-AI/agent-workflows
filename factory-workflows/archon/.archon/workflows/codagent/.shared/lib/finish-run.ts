@@ -135,6 +135,7 @@ function rankingNode(input: FinishInputs, dir: string): unknown {
   const changes = stripCommitSources(ranking, context.commits);
   const placed = input.op === 'place-ranking' ? placeRanking(ranking, inv.required, context) : ranking;
   const checked = checkRanking(placed, inv.required, context, placed !== ranking);
+  if (!checked.ok && input.op === 'place-ranking') throw new Error(checked.problems);
   if (checked.ok) {
     changes.push(...takePlacementCard(placed));
     addPlacementCard(placed, changes);
@@ -268,7 +269,7 @@ export function finishRun(input: FinishInputs): void {
       process.stdout.write(`${JSON.stringify({ status: 'error', had_checks: false, head_moved: false, report: '', ci_report: failure.problems, cycle: 0 })}\n`); return;
     }
     if (input.op === 'record-finalize') recordStep(dir, 'finalize', { ...failure, remaining: 'Repair finalization before merging.' });
-    if (['prepare-ranking', 'publish-review-package', 'start-round', 'end-run', 'end-maintenance-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
+    if (['prepare-ranking', 'place-ranking', 'publish-review-package', 'start-round', 'end-run', 'end-maintenance-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
     const extra = failureOutput(input.op, dir);
     process.stdout.write(`${JSON.stringify({ ...failure, ...extra })}\n`);
   }

@@ -49,7 +49,10 @@ export function preparePageReview(input: ReviewInput, runLog: string): CheckResu
 function findingUpdates(input: ReviewInput, state: EditState, ranking: Ranking): Finding[] {
   const { round, exec } = input;
   return TIERS.flatMap(tier => ranking[tier].filter(item => item.source.some(code => state.changedFindings.has(code)))
-    .map(item => ({ round, tier, item: withFindingBasis(exec, item) })));
+    .map(item => {
+      item.basis = withFindingBasis(exec, item).basis;
+      return { round, tier, item };
+    }));
 }
 
 function prepareWrites(input: ReviewInput, updated: Ranking, findings: Finding[]): Map<string, unknown> {

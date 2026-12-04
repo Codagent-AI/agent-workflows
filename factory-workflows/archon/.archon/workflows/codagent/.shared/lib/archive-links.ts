@@ -25,16 +25,54 @@ const blankLine = /^[ \t\r\n]*$/;
 const indented = /^(?: {4}| {0,3}\t)/;
 const fenceStart = /^ {0,3}(`{3,}|~{3,})/;
 
-function fencedEnd(lines: string[], start: number, marker: string): number {
-  const closing = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}[ \\t\\r\\n]*$`);
-  let end = start + 1;
-  while (end < lines.length && !closing.test(lines[end])) end++;
-  return Math.min(end + 1, lines.length);
+interface Container { quotes: number; listIndent: number }
+
+function quotedLine(raw: string, limit = Infinity) {
+  let content = raw;
+  let quotes = 0;
+  while (quotes < limit) {
+    const marker = /^ {0,3}>[ \t]?/.exec(content)?.[0];
+    if (!marker) break;
+    content = content.slice(marker.length);
+    quotes++;
+  }
+  return { content, quotes };
 }
 
-function indentedEnd(lines: string[], start: number): number {
+function containerLine(raw: string, previous: Container) {
+  const { content, quotes } = quotedLine(raw);
+  const continued = quotes === previous.quotes &&
+    (blankLine.test(content) || content.startsWith(' '.repeat(previous.listIndent)));
+  const indent = continued ? previous.listIndent : 0;
+  const inside = content.slice(indent);
+  const marker = /^ {0,3}(?:[-+*]|\d{1,9}[.)]) {1,4}/.exec(inside)?.[0] ?? '';
+  return { content: inside.slice(marker.length), quotes, listIndent: indent + marker.length };
+}
+
+function blockLine(raw: string, container: Container): string | undefined {
+  const { content, quotes } = quotedLine(raw, container.quotes);
+  if (quotes !== container.quotes) return undefined;
+  if (blankLine.test(content)) return content;
+  return content.startsWith(' '.repeat(container.listIndent)) ? content.slice(container.listIndent) : undefined;
+}
+
+function fencedEnd(lines: string[], start: number, marker: string, container: Container): number {
+  const closing = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}[ \\t\\r\\n]*$`);
   let end = start + 1;
-  while (end < lines.length && (blankLine.test(lines[end]) || indented.test(lines[end]))) end++;
+  for (; end < lines.length; end++) {
+    const content = blockLine(lines[end], container);
+    if (content === undefined) break;
+    if (closing.test(content)) return end + 1;
+  }
+  return end;
+}
+
+function indentedEnd(lines: string[], start: number, container: Container): number {
+  let end = start + 1;
+  for (; end < lines.length; end++) {
+    const content = blockLine(lines[end], container);
+    if (content === undefined || !(blankLine.test(content) || indented.test(content))) break;
+  }
   return end;
 }
 
@@ -61,7 +99,7 @@ function labelEnd(text: string, start: number): number {
 function linkDestination(text: string, start: number, label: number) {
   if (label < 0) return undefined;
   const line = text.lastIndexOf('\n', start - 1) + 1;
-  const reference = text[label] === ':' && /^ {0,3}$/.test(text.slice(line, start));
+  const reference = text[label] === ':' && /^ {0,3}$/.test(quotedLine(text.slice(line, start)).content);
   if (!(reference || text[label] === '(')) return undefined;
   const destination = /[ \t\r\n]*(<[^>\r\n]*>|(?:\\[()]|[^ \t\r\n()<>]|\([^()\r\n]*\))+)/y;
   destination.lastIndex = label + 1;
@@ -88,11 +126,12 @@ function rewriteParagraph(text: string, paths: LinkPaths): string {
   return pieces.join('') + text.slice(copied);
 }
 
-function protectedEnd(lines: string[], line: number, paragraph: number): number {
-  const marker = fenceStart.exec(lines[line])?.[1];
-  if (marker) return fencedEnd(lines, line, marker);
-  if (blankLine.test(lines[line])) return line + 1;
-  if (line === paragraph && indented.test(lines[line])) return indentedEnd(lines, line);
+function protectedEnd(lines: string[], line: number, paragraph: number, block: Container & { content: string }): number {
+  const { content } = block;
+  const marker = fenceStart.exec(content)?.[1];
+  if (marker) return fencedEnd(lines, line, marker, block);
+  if (blankLine.test(content)) return line + 1;
+  if (line === paragraph && indented.test(content)) return indentedEnd(lines, line, block);
   return line;
 }
 
@@ -100,20 +139,29 @@ function rewriteMarkdown(text: string, paths: LinkPaths): string {
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const pieces: string[] = [];
   let paragraph = 0;
+  let container: Container = { quotes: 0, listIndent: 0 };
+  const flush = (end: number) => {
+    pieces.push(rewriteParagraph(lines.slice(paragraph, end).join(''), paths));
+    paragraph = end;
+  };
   for (let line = 0; line < lines.length;) {
-    const end = protectedEnd(lines, line, paragraph);
+    const block = containerLine(lines[line], container);
+    if (block.quotes !== container.quotes || block.listIndent !== container.listIndent) flush(line);
+    container = block;
+    const end = protectedEnd(lines, line, paragraph, block);
     if (end === line) {
       line++;
       continue;
     }
-    pieces.push(rewriteParagraph(lines.slice(paragraph, line).join(''), paths), lines.slice(line, end).join(''));
+    flush(line);
+    pieces.push(lines.slice(line, end).join(''));
     paragraph = line = end;
   }
-  return pieces.join('') + rewriteParagraph(lines.slice(paragraph).join(''), paths);
+  flush(lines.length);
+  return pieces.join('');
 }
 
-
-export function rewriteLinks(oldRoot: string, newRoot: string): string | undefined {
+export function rewriteLinks(oldRoot: string, newRoot: string, write = writeFileSync): string | undefined {
   const written = new Map<string, string>();
   try {
     const changes = markdownFiles(newRoot).flatMap(newFile => {
@@ -124,11 +172,15 @@ export function rewriteLinks(oldRoot: string, newRoot: string): string | undefin
     for (const { newFile, before, after } of changes) {
       if (!(statSync(newFile).mode & 0o222)) throw new Error(`Cannot write ${newFile}`);
       written.set(newFile, before);
-      writeFileSync(newFile, after);
+      write(newFile, after);
     }
   } catch (error) {
-    for (const [file, before] of written) writeFileSync(file, before);
-    return String(error);
+    const problems = [String(error)];
+    for (const [file, before] of written) {
+      try { write(file, before); }
+      catch (restoreError) { problems.push(`Could not restore ${file}: ${String(restoreError)}`); }
+    }
+    return problems.join('\n');
   }
   return undefined;
 }
