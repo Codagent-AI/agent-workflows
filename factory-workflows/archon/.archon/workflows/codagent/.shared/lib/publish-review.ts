@@ -108,14 +108,23 @@ export function publishPackage(tools: Tools, source: PackageSource,
   return { succeeded: stepFailures(dir).length === 0, page: newPage.file, message: newPage.message };
 }
 
+export function pageOffState(dir: string): { succeeded: boolean; message: string } {
+  const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
+  const failures = stepFailures(dir);
+  const failed = new Set(Object.entries(steps).filter(([, result]) => !result.ok).map(([name]) => name));
+  for (const item of failures) failed.add(item.source[0].slice('failure:'.length));
+  const succeeded = failures.length === 0;
+  const state = succeeded ? 'Run succeeded.' : 'Run needs attention.';
+  const details = failed.size > 0 ? ` Failed steps: ${[...failed].join(', ')}.` : '';
+  return { succeeded, message: state + details };
+}
+
 function publishWithoutPage(tools: Tools, view: PrView, links: LinkContext) {
   const { dir } = links;
-  const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
-  const failed = Object.entries(steps).filter(([, result]) => !result.ok).map(([name]) => name);
-  const state = failed.length > 0? `Run needs attention. Failed steps: ${failed.join(', ')}.` : 'Run succeeded.';
+  const state = pageOffState(dir);
   const summary = descriptionLinks(readText(join(dir, 'pr-body.md')), links);
-  updateDescription(tools, view, description(summary, [], dir, state));
-  return { succeeded: failed.length === 0, page: '', message: state };
+  updateDescription(tools, view, description(summary, [], dir, state.message));
+  return { ...state, page: '' };
 }
 
 function blockedSteps(dir: string) {

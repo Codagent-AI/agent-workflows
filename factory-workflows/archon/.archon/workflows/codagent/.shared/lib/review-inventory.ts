@@ -254,6 +254,9 @@ const rested = (state: AnswerState) => state.rests && state.same;
 /** The sources among these items that the latest answer to them asked no work for, and that have not changed since. */
 export const restingSources = (dir: string, items: Item[]) => sourcesWhere(answerStates(dir, items), rested);
 
+// A recorded fix closes the finding. Its edit is expected to change the original print.
+const fixedFinding = (source: string, status: string) => status === 'fixed' && findingSource(source);
+
 function dismissedSource(source: string, status: string): boolean {
   if (['no-change', 'unchanged', 'settled'].includes(status)) return true;
   return status === 'fixed' && (findingSource(source) || /^(?:D|DECIDE|DP|DISPUTE)-\d+$/.test(source));
@@ -273,11 +276,12 @@ export function inventory(input: InventoryInput): Inventory {
   // Failed rows, step failures and commits still waiting for their review round stay whatever the response says,
   // but not after the person reviewing asked for no work on them and nothing about them changed.
   const kept = new Set([...checklist.filter(row => row.tier === 'red').map(row => row.item.source[0]), ...pendingReviewRound(dir)]);
-  // An item that changed since its latest answer shows again, whatever the response to that answer said.
+  // Changes reopen earlier answers while the finding is still open.
   const states = answerStates(dir, required.map(row => row.item));
   const changed = sourcesWhere(states, state => state.changed);
   const dismissed = [...new Set([...sourcesWhere(states, rested), ...[...statuses]
-    .filter(([id, status]) => !(kept.has(id) || changed.has(id) || id.startsWith('failure:')) && dismissedSource(id, status)).map(([id]) => id)])];
+    .filter(([id, status]) => !(kept.has(id) || id.startsWith('failure:')) &&
+      (!changed.has(id) || fixedFinding(id, status)) && dismissedSource(id, status)).map(([id]) => id)])];
   const commands = media.commands.map(command => command.file);
   return { accepted_head: head, later_commits: commits.filter(item => !dismissed.includes(item.source[0])),
     required: required.filter(row => !row.item.source.some(source => dismissed.includes(source))),
