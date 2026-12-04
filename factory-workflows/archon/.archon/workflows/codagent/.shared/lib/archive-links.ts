@@ -24,8 +24,10 @@ function rebaseTarget(target: string, paths: LinkPaths): string {
 const blankLine = /^[ \t\r\n]*$/;
 const indented = /^(?: {4}| {0,3}\t)/;
 const fenceStart = /^ {0,3}(`{3,}|~{3,})/;
+const thematicBreak = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r\n]*$/;
 
 interface Container { quotes: number; listIndent: number }
+interface MarkdownLine extends Container { content: string; listItem: boolean }
 
 function quotedLine(raw: string, limit = Infinity) {
   let content = raw;
@@ -39,14 +41,14 @@ function quotedLine(raw: string, limit = Infinity) {
   return { content, quotes };
 }
 
-function containerLine(raw: string, previous: Container) {
+function containerLine(raw: string, previous: Container): MarkdownLine {
   const { content, quotes } = quotedLine(raw);
   const continued = quotes === previous.quotes &&
     (blankLine.test(content) || content.startsWith(' '.repeat(previous.listIndent)));
   const indent = continued ? previous.listIndent : 0;
   const inside = content.slice(indent);
-  const marker = /^ {0,3}(?:[-+*]|\d{1,9}[.)]) {1,4}/.exec(inside)?.[0] ?? '';
-  return { content: inside.slice(marker.length), quotes, listIndent: indent + marker.length };
+  const marker = thematicBreak.test(inside) ? '' : /^ {0,3}(?:[-+*]|\d{1,9}[.)]) {1,4}/.exec(inside)?.[0] ?? '';
+  return { content: inside.slice(marker.length), quotes, listIndent: indent + marker.length, listItem: marker.length > 0 };
 }
 
 function blockLine(raw: string, container: Container): string | undefined {
@@ -126,13 +128,20 @@ function rewriteParagraph(text: string, paths: LinkPaths): string {
   return pieces.join('') + text.slice(copied);
 }
 
-function protectedEnd(lines: string[], line: number, paragraph: number, block: Container & { content: string }): number {
+function protectedEnd(lines: string[], line: number, paragraph: number, block: MarkdownLine): number {
   const { content } = block;
   const marker = fenceStart.exec(content)?.[1];
   if (marker) return fencedEnd(lines, line, marker, block);
-  if (blankLine.test(content)) return line + 1;
+  if (blankLine.test(content) || thematicBreak.test(content)) return line + 1;
   if (line === paragraph && indented.test(content)) return indentedEnd(lines, line, block);
   return line;
+}
+
+function lazyContinuation(block: MarkdownLine, container: Container, paragraphOpen: boolean): boolean {
+  const { content } = block;
+  const dropped = block.quotes < container.quotes || block.listIndent < container.listIndent;
+  return paragraphOpen && dropped && block.quotes <= container.quotes && block.listIndent <= container.listIndent && !block.listItem &&
+    !blankLine.test(content) && !fenceStart.test(content) && !thematicBreak.test(content) && !/^ {0,3}#{1,6}(?:\s|$)/.test(content);
 }
 
 function rewriteMarkdown(text: string, paths: LinkPaths): string {
@@ -146,7 +155,12 @@ function rewriteMarkdown(text: string, paths: LinkPaths): string {
   };
   for (let line = 0; line < lines.length;) {
     const block = containerLine(lines[line], container);
-    if (block.quotes !== container.quotes || block.listIndent !== container.listIndent) flush(line);
+    const changed = block.quotes !== container.quotes || block.listIndent !== container.listIndent;
+    if (lazyContinuation(block, container, line > paragraph)) {
+      line++;
+      continue;
+    }
+    if (changed || block.listItem) flush(line);
     container = block;
     const end = protectedEnd(lines, line, paragraph, block);
     if (end === line) {

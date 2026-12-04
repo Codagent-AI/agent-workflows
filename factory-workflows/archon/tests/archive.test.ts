@@ -381,6 +381,30 @@ test('archive keeps quoted and list code intact and rebases surrounding links', 
   expect(box.read(`${archived}/proposal.md`)).toBe(expected);
 });
 
+test.each([['- ', ''], ['> ', ''], ['> - ', ''], ['> - ', '> ']])('archive rebases links on lazy continuation lines (%j to %j)', (prefix, continuation) => {
+  const path = `${archived}/proposal.md`;
+  const label = `${prefix}See [the\n${continuation}file]`;
+  box.write(path, `${label}(../../../file.txt#L1).\n`);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(`${label}(../../../../file.txt#L1).\n`);
+});
+
+test('archive does not join a link label across sibling list items', () => {
+  const path = `${archived}/proposal.md`;
+  const source = '- See [the\n- file](../../../file.txt#L1).\n';
+  box.write(path, source);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(source);
+});
+
+test.each(['- - -', '* * *'])('archive preserves code after the thematic break %j', rule => {
+  const path = `${archived}/proposal.md`;
+  const code = '    [code](../../../file.txt)';
+  box.write(path, `${rule}\n\n${code}\n\n[link](../../../file.txt)\n`);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(`${rule}\n\n${code}\n\n[link](../../../../file.txt)\n`);
+});
+
 test('archive reports individual rollback errors and restores the other documents', () => {
   const original = '[outside](../../../file.txt)\n';
   const files = ['a.md', 'b.md', 'c.md'];
