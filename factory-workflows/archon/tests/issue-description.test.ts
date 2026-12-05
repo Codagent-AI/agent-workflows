@@ -22,7 +22,7 @@ const page: PageEntry = {
   archonUrl: 'https://archon.example',
 };
 
-test('issue URL persists in the draft, review, rewritten summary and merged description', () => {
+test('the line closing the issue persists in the draft, review, rewritten summary and merged description', () => {
   box.write('artifacts/work-item-url.txt', `${issue}\n`);
   const artifacts = box.path('artifacts');
   const draft = description('Initial summary', [], artifacts);
@@ -30,8 +30,7 @@ test('issue URL persists in the draft, review, rewritten summary and merged desc
   const afterFeedback = description('Rewritten summary', [page], artifacts);
   const merged = description('Rewritten summary', [{ ...page, status: 'merged' }], artifacts);
   for (const body of [draft, review, afterFeedback, merged]) {
-    expect(body.match(/https:\/\/github\.com\/owner\/repo\/issues\/55/g)).toEqual([issue]);
-    expect(body).not.toMatch(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\b/i);
+    expect(body.match(/^Closes .+$/gm)).toEqual([`Closes ${issue}`]);
   }
   expect(afterFeedback).toContain('Rewritten summary');
   expect(afterFeedback).not.toContain('Initial summary');

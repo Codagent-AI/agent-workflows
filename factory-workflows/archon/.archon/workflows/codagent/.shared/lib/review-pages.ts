@@ -60,7 +60,7 @@ export function description(summary: string, pages: PageEntry[], artifacts?: str
   const url = artifacts ? readText(join(artifacts, ARTIFACTS.workItemUrl)).trim() : '';
   const intro = url ? `${summary.trim()}
 
-Issue: ${url}` : summary.trim();
+Closes ${url}` : summary.trim();
   const page = pages.at(-1);
   if (!page) return intro;
   const guidance = page.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-on-archon skill.';
