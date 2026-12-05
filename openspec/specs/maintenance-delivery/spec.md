@@ -65,11 +65,15 @@ When the change has no specs, the checklist SHALL take its rows from the proposa
 - **THEN** it has a row for the outcome and a row for each thing the test plan says must keep working
 
 ### Requirement: The pull request closes the issue
-When the work item is an issue, every version of the pull request description SHALL give the issue's URL with a closing keyword, so merging closes the issue, from the draft through each review page and the merge. A later rewrite of the change summary SHALL NOT remove it. A work item that is plain text SHALL have no link.
+When the work item is an issue, every version of the pull request description SHALL give the issue's URL with a closing keyword, from the draft through each review page and the merge. Merging closes the issue when it is on the same host as the repository; an issue on another host, such as a separate tracker, stays open and has to be closed there. A later rewrite of the change summary SHALL NOT remove the line. A work item that is plain text SHALL have no link.
 
 #### Scenario: An issue
 - **WHEN** the work item is an issue
 - **THEN** the description closes the issue's URL with a closing keyword
+
+#### Scenario: An issue on another host
+- **WHEN** the issue is on a different host than the repository
+- **THEN** the description still gives its URL, and merging does not close it
 
 #### Scenario: A later review page
 - **WHEN** a review page is published after the draft, or the summary is rewritten after feedback
