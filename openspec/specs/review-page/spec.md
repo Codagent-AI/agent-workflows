@@ -65,17 +65,30 @@ The page SHALL be titled after the pull request. It SHALL show, in this order: t
 - **THEN** the page links to both logs and does not show their entries
 
 ### Requirement: Key evidence and screenshots
-The key evidence section SHALL show the acceptance screenshots and command evidence the ranking picks, at most five in all, each with its title and a line on what it shows. A command evidence entry SHALL also show its command and its excerpt. After it, all acceptance evidence SHALL appear, grouped by acceptance round: the round's command evidence, each entry showing its title and line and opening to its command and excerpt, then the round's screenshots, each of which MUST open in a viewer. The viewer SHALL open a screenshot fitted to its width, and a taller one SHALL scroll. It SHALL zoom in and out with buttons, ctrl and the scroll wheel, and a trackpad pinch, and its Fit button SHALL return to the width fit. On the page, the preview of a screenshot more than three times as tall as it is wide SHALL show its top at full width. An excerpt SHALL show its lines and spacing as the command printed them, with two exceptions. A line wider than 100 characters that ends in JSON, alone or after a shorter plain label, SHALL show that JSON indented, one field to a line, when converting it back gives the same JSON apart from its spacing and escaped characters. A line too long for its box SHALL wrap rather than scroll sideways. The command SHALL wrap the same way, and an excerpt taller than its box SHALL scroll down inside it. The page MUST NOT show a command's full output. A run with no screenshots and no command evidence MUST have no key evidence section and no acceptance evidence section.
+The key evidence section SHALL show the acceptance screenshots and command evidence the ranking picks, at most five in all, each with the title and the line on what it shows that the tester recorded for it. A command evidence entry SHALL also show its command and its excerpt. After it, all acceptance evidence SHALL appear, grouped by acceptance round, numbered from Round 1 as the run numbered them: the round's command evidence, each entry showing its title and line and opening to its command and excerpt, then the round's screenshots, each of which MUST open in a viewer. Each evidence entry SHALL show once on the page. An entry the ranking picked SHALL show in key evidence, and under its round as a one-line link to it. The viewer's Previous and Next SHALL step through every screenshot, picked ones included. Each command evidence entry SHALL have a "Full output" link that opens its saved output file in a new tab, relative to the page. The viewer SHALL open a screenshot fitted to its width, and a taller one SHALL scroll. It SHALL zoom in and out with buttons, ctrl and the scroll wheel, and a trackpad pinch, and its Fit button SHALL return to the width fit. On the page, the preview of a screenshot more than three times as tall as it is wide SHALL show its top at full width. An excerpt SHALL show its lines and spacing as the command printed them, with two exceptions. A line wider than 100 characters that ends in JSON, alone or after a shorter plain label, SHALL show that JSON indented, one field to a line, when converting it back gives the same JSON apart from its spacing and escaped characters. A line too long for its box SHALL wrap rather than scroll sideways. The command SHALL wrap the same way, and an excerpt taller than its box SHALL scroll down inside it. The page MUST NOT show a command's full output. A run with no screenshots and no command evidence MUST have no key evidence section and no acceptance evidence section.
 
 #### Scenario: Key screenshots shown
 - **WHEN** the ranking picks two screenshots and one command evidence entry
-- **THEN** the key evidence section shows those three, each with its title and line
+- **THEN** the key evidence section shows those three, each with the title and line the tester recorded
 - **AND** the command evidence entry shows its command and excerpt
 
 #### Scenario: Screenshots grouped by round
 - **WHEN** the run recorded evidence in two acceptance rounds
-- **THEN** every command evidence entry and screenshot appears under its round
+- **THEN** every command evidence entry and screenshot appears under its round, headed Round 1 and Round 2
 - **AND** each command evidence entry opens to its command and excerpt, and each screenshot opens in the viewer
+
+#### Scenario: Picked entry shown once
+- **WHEN** the ranking picks a command evidence entry from round 1
+- **THEN** its command and excerpt show in key evidence only
+- **AND** round 1's list shows a one-line link to it
+
+#### Scenario: Viewer steps past a picked screenshot
+- **WHEN** the reviewer opens round 1's first screenshot and presses Next, and the second screenshot is in key evidence
+- **THEN** the viewer shows the second screenshot
+
+#### Scenario: Full output
+- **WHEN** the reviewer clicks a command evidence entry's "Full output" link, from Archon or from a copied artifacts folder
+- **THEN** the saved output file opens in a new tab
 
 #### Scenario: Tall screenshot
 - **WHEN** a screenshot is 500 pixels wide and 8,600 tall
@@ -111,6 +124,10 @@ The key evidence section SHALL show the acceptance screenshots and command evide
 - **WHEN** a command evidence entry's command is 300 characters long
 - **THEN** the command wraps in its box rather than scrolling sideways
 
+#### Scenario: Run started before rounds counted from 1
+- **WHEN** a run whose first acceptance round was saved as round 0 publishes a page
+- **THEN** that round is headed Round 0
+
 ### Requirement: Questions
 Each red and orange item SHALL have one or more questions, after its text and before its links, except a late commit the ranking left with no question because code review is off. A yellow item MAY have none. An item without a question SHALL show a note box instead, which is optional and never holds back sending. Each question SHALL offer two to four options, the recommended one first, then "Other" for a free-text answer. A yellow item's questions MUST have the recommended option preselected. A red or orange item's questions MUST start with no option chosen. Every question SHALL take an optional note. The page MUST NOT keep answers across a reload.
 
@@ -137,7 +154,7 @@ Each red and orange item SHALL have one or more questions, after its text and be
 - **THEN** every question is back to its state when the page first opened
 
 ### Requirement: Screenshot comments
-The reviewer SHALL be able to comment on any screenshot and any command evidence entry, and the comments MUST go with the feedback. Comments on command evidence SHALL be sent and recorded the way screenshot comments are. An entry the page shows in more than one place SHALL show its comment in each.
+The reviewer SHALL be able to comment on any screenshot and any command evidence entry, and the comments MUST go with the feedback. Comments on command evidence SHALL be sent and recorded the way screenshot comments are.
 
 #### Scenario: Comment on a screenshot
 - **WHEN** the reviewer comments on a screenshot and sends feedback
@@ -148,8 +165,8 @@ The reviewer SHALL be able to comment on any screenshot and any command evidence
 - **THEN** the feedback includes the comment and names the entry and its round
 
 #### Scenario: Entry shown twice
-- **WHEN** a command evidence entry is in the key evidence and under its round, and the reviewer comments on one of them
-- **THEN** both show the comment, and the feedback includes it once
+- **WHEN** a command evidence entry is in the key evidence, its round links to it, and the reviewer comments on it
+- **THEN** the comment shows on the entry, and the feedback includes it once
 
 ### Requirement: Read-only content
 The page's content SHALL be read-only: the reviewer answers questions and comments on evidence, and changes nothing else. All text an agent wrote MUST show as text, never as markup or script. The page SHALL show agent text's paragraphs, short lists, bold text and inline code as such. A run of lines starting with `- ` or `* ` SHALL show as a list, and a line directly above such a run SHALL show as its own line before the list.
@@ -289,18 +306,26 @@ Above the title the page SHALL show its round and the repository. Under the titl
 - **THEN** the header shows 3 concerns
 
 ### Requirement: Links go to GitHub
-Every link that leaves the page SHALL go to GitHub: the pull request, a committed file and its line range at the page's head, the committed decision or dispute log at that head, or a commit. The page MUST NOT link to or name a file in the run's artifacts folder or on the machine that ran it. A link in agent text to anywhere else SHALL show as its label only.
+Every link that leaves the page SHALL go to GitHub: the pull request, a committed file and its line range at the page's head, the committed decision or dispute log at that head, or a commit. The one exception SHALL be a command evidence entry's "Full output" link. Apart from it, the page MUST NOT link to or name a file in the run's artifacts folder or on the machine that ran it. A link in agent text to anywhere else SHALL show as its label only. Every link that leaves the page SHALL open in a new tab. A link to a section or item on the page SHALL stay in the same tab.
 
 #### Scenario: Link to a committed file
 - **WHEN** an item links to a range in a committed file
-- **THEN** the link opens that file and range on GitHub at the page's head
+- **THEN** the link opens that file and range on GitHub at the page's head, in a new tab
 
 #### Scenario: Link outside GitHub in agent text
 - **WHEN** an item's text has a link to a page outside GitHub
 - **THEN** the page shows the link's label as text, with no link
 
+#### Scenario: Header links
+- **WHEN** the reviewer clicks the pull request link or a log link in the page's header
+- **THEN** it opens in a new tab
+
+#### Scenario: Link within the page
+- **WHEN** the reviewer clicks a concern in the contents list
+- **THEN** the page scrolls to it in the same tab
+
 ### Requirement: Concern layout
-Each concern SHALL show, in this order: its tier and type tags, its title, for a failed step the line saying what failed, its summary, its details and the command evidence entry it names, if any, collapsed under "More", its questions or its note box, and its labeled links under "On GitHub" when it has any. Its title SHALL show inline code as code.
+Each concern SHALL show, in this order: its tier and type tags, its title, for a failed step the line saying what failed, its summary, its details and a link to the command evidence entry it names, if any, collapsed under "More", its questions or its note box, and its labeled links under "On GitHub" when it has any. Its title SHALL show inline code as code. The link to an evidence entry SHALL scroll to the entry and open it when it is collapsed.
 
 #### Scenario: Failed step
 - **WHEN** a concern is a failed acceptance
@@ -308,7 +333,11 @@ Each concern SHALL show, in this order: its tier and type tags, its title, for a
 
 #### Scenario: Concern names command evidence
 - **WHEN** a concern names a command evidence entry
-- **THEN** the entry shows under the concern's "More", with its command and excerpt, before the questions
+- **THEN** its "More" shows a link to the entry, before the questions, and not the entry's command and excerpt
+
+#### Scenario: Following the link to evidence
+- **WHEN** the reviewer clicks a concern's link to a collapsed command evidence entry under its round
+- **THEN** the page scrolls to the entry and opens it
 
 #### Scenario: Details collapsed
 - **WHEN** a concern has details

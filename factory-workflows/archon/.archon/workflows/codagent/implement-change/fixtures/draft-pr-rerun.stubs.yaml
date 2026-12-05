@@ -16,15 +16,16 @@ audit__recheck-evidence: {"ok":true,"problems":""}
 audit__check-clean: {"ok":true,"problems":""}
 audit__verify-implementation-commits: {"ok":true,"problems":""}
 audit__session-report: {"blocked":false,"reason":"","actions":[]}
-reset-round-evidence: {"round":0,"last":false,"own_changes":"","scope_reason":""}
+reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":""}
 acceptance-test: {"ready":true,"reason":""}
-wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-0.md"}
+wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
 check-round-evidence: {"problems":"none"}
 acceptance-handoff: {"ready":true,"reason":""}
 acceptance-gate: {"ready":true,"fix":false,"reasons":""}
 check-acceptance-progress: {"progressed":true,"push":false}
 draft-pr__verify-clean-for-pr: {"ok":true,"problems":""}
 draft-pr__open-draft-pr: {"blocked":false,"reason":""}
+draft-pr__push-draft-branch: {"ok":true,"problems":""}
 draft-pr__publish-draft-pr: {"ok":true,"problems":""}
 draft-pr__verify-draft-pr: {"ok":false,"problems":"expected exactly one open pull request for branch 'greet', found 0","pr_url":""}
 draft-pr__reopen-draft-pr: {"blocked":false,"reason":""}
@@ -46,9 +47,12 @@ ci-cycle-status: {"done":true,"fix":false,"cycle":1,"ci_report":"","head":"22222
 finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
 finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
-review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[]}
+review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
 review-package__check-ranking: {"ok":true,"problems":""}
 start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/valid-change","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
+review-package__prepare-page-review: {"ok":true,"problems":""}
+review-package__review-page: {"edits":[]}
+review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 end-run: {"succeeded":true,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}

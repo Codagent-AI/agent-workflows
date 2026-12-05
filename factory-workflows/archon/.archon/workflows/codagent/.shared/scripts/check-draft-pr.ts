@@ -15,7 +15,7 @@ import { endAcceptance } from '../lib/finish-run.ts';
 
 function pushRepair(): boolean {
   if (process.env.INPUTS_PUSH !== 'true' || process.env.INPUTS_BLOCKED === 'true') return true;
-  const pushed = acceptancePush(runCommand, 'acceptance PR repair');
+  const pushed = acceptancePush(runCommand, 'acceptance PR repair', undefined, artifactsDir());
   if (pushed.ok) return true;
   endAcceptance(artifactsDir(), pushed.problems, true);
   process.stdout.write(`${JSON.stringify({ ok: false, problems: pushed.problems, pr_url: '' })}\n`);

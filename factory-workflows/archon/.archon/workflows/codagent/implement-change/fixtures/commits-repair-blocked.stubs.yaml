@@ -31,9 +31,12 @@ ci-cycle-status: {"done":true,"fix":false,"cycle":1,"ci_report":"","head":"22222
 finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
 finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
-review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[]}
+review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
 review-package__check-ranking: {"ok":true,"problems":""}
 start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/valid-change","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
+review-package__prepare-page-review: {"ok":true,"problems":""}
+review-package__review-page: {"edits":[]}
+review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 end-run: {"succeeded":true,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}

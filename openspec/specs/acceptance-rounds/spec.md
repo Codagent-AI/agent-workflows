@@ -23,29 +23,33 @@ At the start of a round, the workflow SHALL clear the previous round's status an
 At the start of a round, the workflow SHALL keep the exploration log, the tested revision, the findings and any retest reason.
 
 #### Scenario: History files remain
-- **WHEN** a round starts after round 0
+- **WHEN** a round starts after round 1
 - **THEN** `exploration-log.md`, `acceptance-tested-revision.txt`, `acceptance-findings.md` and `acceptance-retest-reason.txt` are still there
 
-### Requirement: Rounds are numbered from zero and the last is marked
-The workflow SHALL number rounds from 0, and a round is the last when its index plus one reaches `acceptance_rounds`.
+### Requirement: Rounds are numbered from one and the last is marked
+The workflow SHALL number rounds from 1, everywhere a round is named: in agent prompts, in folder and file names, and on the page. A round is the last when its number reaches `acceptance_rounds`.
 
 #### Scenario: First round
 - **WHEN** the loop starts
-- **THEN** the round index is 0, and the round is the last one only when `acceptance_rounds` is 1
+- **THEN** the round is round 1, and it is the last one only when `acceptance_rounds` is 1
 
 #### Scenario: Last allowed round
-- **WHEN** the round index plus one reaches `acceptance_rounds`
+- **WHEN** the round's number reaches `acceptance_rounds`
 - **THEN** the round is marked last
+
+#### Scenario: Round files
+- **WHEN** the tester records command evidence in the first round
+- **THEN** it is saved under a folder named for round 1
 
 ### Requirement: A fresh tester explores the change each round
 Each round SHALL start a fresh tester session that explores the change as a user would. A later round SHALL explore the branch's own changes since the tested revision, leaving out the commits a base merge brought in, and SHALL recheck what the fixer's retest note names. When the tested revision is missing or cannot be read, the tester SHALL explore the whole change. A problem that came from the base branch, and that the branch did not cause, SHALL NOT be a finding. A problem the branch causes SHALL be a finding wherever it shows.
 
 #### Scenario: First round covers every user-visible spec behavior
-- **WHEN** the tester runs in round 0 on a change that has specs
+- **WHEN** the tester runs in round 1 on a change that has specs
 - **THEN** it exercises every user-visible requirement or scenario the specs add or modify at least once, and then explores further by risk
 
 #### Scenario: First round of a change with no specs
-- **WHEN** the tester runs in round 0 on a change that has no specs
+- **WHEN** the tester runs in round 1 on a change that has no specs
 - **THEN** it confirms in the running product that the proposal's outcome was reached, exercises each thing the test plan says must keep working at least once, and then explores further by risk
 
 #### Scenario: Later round tests the fix
@@ -138,15 +142,19 @@ The workflow SHALL push a fix so the next round retests it.
 - **THEN** the fix is pushed and another round starts
 
 ### Requirement: A fix is pushed without force
-The workflow SHALL push the branch after a fix without force, as every push does.
+The workflow SHALL push the branch after a fix without force, as every push does. Every push SHALL target the branch of the same name on the branch's configured remote, or on `origin` when none is configured, and SHALL set that branch as the upstream, replacing an upstream that names another branch.
 
 #### Scenario: Branch has an upstream
-- **WHEN** the branch has a configured remote and merge ref
-- **THEN** the push targets that ref
+- **WHEN** the branch's configured remote and merge ref name the branch itself
+- **THEN** the push targets that branch
 
 #### Scenario: Branch has no upstream
 - **WHEN** no remote or merge ref is configured
-- **THEN** the push sets the upstream on `origin`
+- **THEN** the push targets the branch of the same name on `origin` and sets it as the upstream
+
+#### Scenario: Upstream names another branch
+- **WHEN** the branch was created from `origin/main`, so its merge ref is `main`
+- **THEN** the push targets the branch of the same name, not `main`, and sets it as the upstream
 
 #### Scenario: Push fails
 - **WHEN** the push fails because of a failing pre-push hook, a merge conflict or uncommitted tracked changes
@@ -380,9 +388,16 @@ After the tester's pass in each acceptance round and each retest, the workflow S
 - **AND** the tester replaces the excerpt with a run of whole lines from the saved output
 
 #### Scenario: Another round's problem
-- **WHEN** round 0 has a bad record and round 1 has none
-- **THEN** round 1's handoff receives no problems
+- **WHEN** round 1 has a bad record and round 2 has none
+- **THEN** round 2's handoff receives no problems
 
 #### Scenario: Retest
 - **WHEN** a feedback round retests journeys and the retest records a command entry with a bad excerpt
 - **THEN** the retest's handoff receives that output's file and the problem
+
+### Requirement: No push from the base branch
+A push SHALL fail, without pushing, when the current branch is the pull request's base branch, or, before the pull request exists, the remote's default branch.
+
+#### Scenario: Run on the default branch
+- **WHEN** a push starts while the current branch is `main` and `main` is the remote's default branch
+- **THEN** nothing is pushed and the push fails, saying it will not push the base branch

@@ -160,6 +160,8 @@ export class Sandbox {
     const bare = join(this.dir, 'origin.git');
     this.gitIn(this.dir, 'init', '-q', '--bare', bare);
     this.git('remote', 'add', 'origin', bare);
+    this.git('push', '-q', 'origin', 'HEAD:refs/heads/main');
+    this.gitIn(bare, 'symbolic-ref', 'HEAD', 'refs/heads/main');
     return bare;
   }
 
@@ -192,9 +194,7 @@ export class Sandbox {
    */
   forgeTools(rules: FakeRule[]): Tools {
     if (!this.git('remote').split('\n').includes('origin')) {
-      const bare = this.addBareOrigin();
-      this.git('push', '-q', 'origin', 'feature:main');
-      this.gitIn(bare, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+      this.addBareOrigin();
     }
     this.fake('archon', [...rules, rule(['forge', 'resolve'], ok('resolve', RESOLVED))]);
     return { exec: this.exec, forge: createForge(this.exec, [join(this.binDir, 'archon')]) };

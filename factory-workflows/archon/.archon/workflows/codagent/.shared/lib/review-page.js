@@ -10,6 +10,8 @@
   const factoryChoices = [];
   const comments = new Map((stored?.screenshotComments ?? []).map(comment => [comment.file, comment.comment]));
   const commands = data.commands ?? [];
+  const picked = new Set(data.keyEvidence.map(entry => entry.file));
+  const evidenceCards = new Map();
   const tierNames = { red: 'High', orange: 'Medium', yellow: 'Low' };
   for (const entry of stored?.commandComments ?? []) comments.set(entry.ref, entry.comment);
   const storedNote = (stored?.answers ?? []).find(entry => entry.item === 'note')?.note;
@@ -31,7 +33,13 @@
     if (href) {
       try {
         const target = new URL(href, location.href);
-        if (['https:', 'http:', 'file:'].includes(target.protocol)) anchor.href = href;
+        if (['https:', 'http:', 'file:'].includes(target.protocol)) {
+          anchor.href = href;
+          if (!href.startsWith('#')) {
+            anchor.setAttribute('target', '_blank');
+            anchor.setAttribute('rel', 'noopener');
+          }
+        }
       } catch { /* An unusable source has no navigation target. */ }
     }
     return anchor;
@@ -235,7 +243,7 @@
       image.alt = current.alt;
       title.textContent = current.title;
       detail.replaceChildren(story(current.shows));
-      position.textContent = `Acceptance round ${current.round + 1} · ${index + 1} of ${shots.length}`;
+      position.textContent = `Acceptance round ${current.round} · ${index + 1} of ${shots.length}`;
       previous.disabled = index === 0;
       next.disabled = index === shots.length - 1;
       comment.value = comments.get(current.file) ?? '';
@@ -314,11 +322,31 @@
     return { footer, edit };
   }
 
+  function evidenceId(file) {
+    return `evidence-${encodeURIComponent(file).replaceAll('_', '_5F').replaceAll('%', '_')}`;
+  }
+
+  function registerEvidence(entry, card) {
+    card.id = evidenceId(entry.file);
+    evidenceCards.set(entry.file, card);
+    return card;
+  }
+
+  function evidenceLink(entry) {
+    const anchor = link(entry.title, `#${evidenceId(entry.file)}`);
+    anchor.addEventListener('click', () => {
+      const card = evidenceCards.get(entry.file);
+      if (card?.tagName?.toLowerCase() === 'details') card.open = true;
+      card?.scrollIntoView?.();
+    });
+    return anchor;
+  }
+
   function commandEvidence(entry, collapsible = false) {
     const card = node(collapsible ? 'details' : 'figure', '', collapsible ? 'cmd-row' : 'cmd');
     const header = node(collapsible ? 'summary' : 'figcaption', '', collapsible ? '' : 'cmd-head');
     const cap = node(collapsible ? 'span' : 'div', '', 'cap');
-    if (!collapsible) cap.append(node('span', `Round ${entry.round + 1}${revisionLabel([entry])}`, 'cmd-meta'));
+    if (!collapsible) cap.append(node('span', `Round ${entry.round}${revisionLabel([entry])}`, 'cmd-meta'));
     cap.append(node('b', entry.title), inline(node(collapsible ? 'span' : 'p'), entry.shows));
     const { footer, edit } = commandComment(entry, card);
     header.append(cap);
@@ -328,13 +356,21 @@
     }
     const command = node('div', '', 'cmd-line');
     command.append(node('span', '$', 'prompt'), node('code', entry.command));
-    card.append(header, command, node('pre', displayExcerpt(entry.excerpt), 'excerpt'), footer);
-    return card;
+    card.append(header, command, node('pre', displayExcerpt(entry.excerpt), 'excerpt'));
+    if (entry.output) card.append(link('Full output', entry.output));
+    card.append(footer);
+    return registerEvidence(entry, card);
   }
 
   function thumbnails(shots) {
     const list = node('ul', '', 'thumbs');
     for (const shot of shots) {
+      if (picked.has(shot.file)) {
+        const entry = node('li');
+        entry.append(evidenceLink(shot));
+        list.append(entry);
+        continue;
+      }
       const thumb = shotButton(shot, 'thumb');
       const mark = node('span', 'Commented', 'thumb-mark');
       markComment(shot, mark);
@@ -347,7 +383,7 @@
         markComment(shot, note);
         entry.append(note);
       }
-      list.append(entry);
+      list.append(registerEvidence(shot, entry));
     }
     return list;
   }
@@ -361,14 +397,14 @@
     const shots = data.screenshots.filter(shot => shot.round === round);
     const entries = commands.filter(entry => entry.round === round);
     const group = node('div', '', 'round');
-    group.append(node('h4', `Acceptance round ${round + 1}${revisionLabel([...entries, ...shots])}`));
+    group.append(node('h4', `Acceptance round ${round}${revisionLabel([...entries, ...shots])}`));
     const recap = data.acceptanceRecaps?.[round];
     if (recap) group.append(story(recap));
     if (entries.length) {
       const list = node('ul', '', 'cmds');
       for (const entry of entries) {
         const row = node('li');
-        row.append(commandEvidence(entry, true));
+        row.append(picked.has(entry.file) ? evidenceLink(entry) : commandEvidence(entry, true));
         list.append(row);
       }
       group.append(node('h5', `Commands (${entries.length})`), list);
@@ -382,7 +418,7 @@
     if (data.keyEvidence.length) {
       key = section('key-evidence', 'Key evidence').block;
       const list = node('div', '', 'key-shots');
-      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry) : primaryShot(entry));
+      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry) : registerEvidence(entry, primaryShot(entry)));
       key.append(list);
     }
     const rounds = [...new Set([...data.screenshots, ...commands].map(entry => entry.round))].sort((a, b) => b - a);
@@ -511,11 +547,12 @@
       body.append(earlier);
     }
     body.append(prose(item.summary ?? item.detail ?? ''));
-    if (item.details || item.evidence) {
+    const evidence = commands.find(entry => entry.file === (item.evidence?.file ?? item.evidence));
+    if (item.details || evidence) {
       const more = node('details', '', 'item-more');
       more.append(node('summary', 'More'));
       if (item.details) more.append(prose(item.details));
-      if (item.evidence) more.append(commandEvidence(item.evidence));
+      if (evidence) more.append(evidenceLink(evidence));
       body.append(more);
     }
   }

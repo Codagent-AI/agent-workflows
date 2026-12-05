@@ -58,7 +58,7 @@ test('INTEG-5 scopes later acceptance and round reviews around a stale base merg
   box.write('product.ts', 'committed');
   box.git('add', 'product.ts');
   const product = box.commit('change product');
-  const changes = reset('0').own_changes.split('\n');
+  const changes = reset('1').own_changes.split('\n');
   expect(changes.map((line: string) => line.split(' ')[0])).toEqual([feature, merge, product]);
   expect(changes[2]).toContain('change product');
   box.write('product.ts', 'working change');
@@ -81,12 +81,12 @@ test('INTEG-5 clean merge alone needs no review and tracked uncommitted product 
 });
 
 test('INTEG-5 first round and unusable tested revisions start successfully without revisions', () => {
-  expect(reset('')).toMatchObject({ round: 0, own_changes: '' });
+  expect(reset('')).toMatchObject({ round: 1, own_changes: '' });
   rmSync(box.path(tested));
   for (const value of [undefined, '', 'missing-revision']) {
     if (value !== undefined) box.write(tested, value);
-    const result = reset('0');
-    expect(result).toMatchObject({ round: 1, own_changes: '' });
+    const result = reset('1');
+    expect(result).toMatchObject({ round: 2, own_changes: '' });
     expect(result.scope_reason).toContain('unreadable');
   }
 });
@@ -97,8 +97,16 @@ test('INTEG-5 unreachable base uses the cached ref', () => {
   box.git('merge', '--no-ff', '--no-edit', base);
   const feature = box.commitFix('own product change');
   box.git('remote', 'set-url', 'origin', box.path('missing.git'));
-  const scope = acceptanceChanges(box.exec, artifacts(), 1);
+  const scope = acceptanceChanges(box.exec, artifacts(), 2);
   expect(scope.own_changes).toContain(feature);
   expect(scope.own_changes.split('\n').map(line => line.split(' ')[0])).not.toContain(base);
   expect(JSON.parse(box.read('artifacts/review/base-refresh.json')).ok).toBe(false);
+});
+
+test('retest numbering starts at one and remains stable on resume', () => {
+  const retest = (reviewRound: string) => script('prepare-retest', { INPUTS_REVIEW_ROUND: reviewRound });
+  expect(retest('2')).toEqual({ round: 1 });
+  expect(retest('2')).toEqual({ round: 1 });
+  expect(retest('3')).toEqual({ round: 2 });
+  expect(box.read('artifacts/acceptance-round-number.txt')).toBe('2');
 });

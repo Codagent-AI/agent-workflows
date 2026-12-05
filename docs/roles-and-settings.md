@@ -23,6 +23,7 @@ Each agent step in the pack names a role alias and a size fallback. It never nam
 |---|---|---|
 | `@implementor` | Writes the checklist, builds the change, fixes review findings, acceptance findings, CI failures and your feedback, and writes the pull request description | `large` |
 | `@tester` | Judges completion, and tests the change as a user in each acceptance round | `medium` |
+| `@lead` | Reviews the assembled page before each publication | `large` |
 | `@reviewer` | Audits the implementation against the definition, reviews the code, and ranks what needs your call | `large` for the audit, `medium` for the rest |
 
 The pack ships no bindings. Bind the aliases in one of these, which Archon reads from the checkout you launch with (`--cwd`), not from the pack:
@@ -34,12 +35,13 @@ The pack ships no bindings. Bind the aliases in one of these, which Archon reads
 
 ```yaml
 aliases:
+  '@lead': { provider: claude, model: <model>, effort: high }
   '@reviewer': { provider: claude, model: <model>, effort: high }
   '@implementor': { provider: codex, model: <model>, effort: medium }
   '@tester': { provider: codex, model: <model>, effort: medium }
 ```
 
-An alias with no binding silently falls back to its size's default model, with no warning. Check that all three resolve before a run. The `codagent-archon` skill checks this at launch.
+An alias with no binding silently falls back to its size's default model, with no warning. Check that all four resolve before a run. The `codagent-archon` skill checks this at launch.
 
 ### The effort caveat
 
@@ -51,9 +53,10 @@ A pack setting is a constant of a run. Both workflows use the same settings and 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `review_strategy` | `builtin` | `builtin` reviews before the draft pull request and after each acceptance fix. `none` turns all review off. |
+| `review_strategy` | `builtin` | `builtin` reviews before the draft pull request and after each acceptance fix. `none` turns code review off. |
 | `acceptance_rounds` | `3` | Most acceptance rounds, from 1 to 10. A larger value is refused. |
 | `acceptance_fix_scope` | Resolve every high-confidence finding you can, including implementation, CI, pull request state, tooling, setup and environmental problems | Which findings the implementor resolves in each acceptance fix. |
+| `review_page` | `true` | Build and publish the review page. `false` ends the run after finalize and updates the PR description without page links. |
 | `review_wait` | `true` | Wait at the review page for feedback or a merge. `false` ends the run after publishing, and the page shows no buttons. |
 | `archon_url` | empty | Your Archon server's address. The pull request description uses it for review page links. |
 | `stop_after` | `finish` | `finish` runs everything through the review page. `acceptance` ends the run after the acceptance rounds and the recheck, with the pull request a draft and the change unarchived. |

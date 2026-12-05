@@ -135,7 +135,7 @@ export function pendingReviewRound(dir: string): string[] {
 }
 
 export function acceptanceChanges(exec: Exec, dir: string, round: number) {
-  if (round === 0) return { own_changes: '', scope_reason: 'First acceptance round.' };
+  if (round <= 1) return { own_changes: '', scope_reason: 'First acceptance round.' };
   const tested = readText(join(dir, 'acceptance-tested-revision.txt')).trim();
   if (!output(exec, 'git', ['rev-parse', '--verify', `${tested}^{commit}`])) {
     return { own_changes: '', scope_reason: 'The tested revision is missing or unreadable.' };

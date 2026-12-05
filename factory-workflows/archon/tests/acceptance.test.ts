@@ -173,7 +173,7 @@ describe('startRound (reset-round-evidence)', () => {
     converged();
     put(ARTIFACTS.findings, 'defect\n');
     put(ARTIFACTS.retestReason, 'repaired the test server\n');
-    startRound(evidence, '0', 3);
+    startRound(evidence, '1', 3);
     expect(box.exists(`evidence/${ARTIFACTS.roundStatus}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.handoff}`)).toBe(false);
     for (const kept of [ARTIFACTS.explorationLog, ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
@@ -182,17 +182,17 @@ describe('startRound (reset-round-evidence)', () => {
   });
 
   test('is safe when there is nothing to clear', () => {
-    expect(startRound(evidence, '', 3)).toEqual({ round: 0, last: false });
+    expect(startRound(evidence, '', 3)).toEqual({ round: 1, last: false });
   });
 
   test.each([
-    ['', 3, 0, false],
-    ['0', 3, 1, false],
-    ['1', 3, 2, true],
-    ['', 1, 0, true],
-    ['0', 2, 1, true],
-    ['$LOOP_PREV.reset-round-evidence.output.round', 3, 0, false],
-    ['null', 1, 0, true],
+    ['', 3, 1, false],
+    ['1', 3, 2, false],
+    ['2', 3, 3, true],
+    ['', 1, 1, true],
+    ['1', 2, 2, true],
+    ['$LOOP_PREV.reset-round-evidence.output.round', 3, 1, false],
+    ['null', 1, 1, true],
   ])('previous round %p of %d rounds -> round %d, last %p', (previous, rounds, round, last) => {
     expect(startRound(evidence, previous, rounds)).toEqual({ round, last });
   });
@@ -281,7 +281,9 @@ test('the recheck lists only the rows still not verified',()=>{
   expect(unverifiedRows(box.path('missing'))).toEqual({rows:''});
 });
 test('a repairable recheck push reports its failure and a strict one stops without recording an acceptance failure',()=>{
-  box.commitFix();const dir=box.path('evidence');
+  box.addBareOrigin();
+  box.write('file.txt', 'uncommitted');
+  const dir=box.path('evidence');
   expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('checklist recheck push:') });
   expect(() => pushRecheck(dir, true)).toThrow('checklist recheck push:');
   expect(box.exists('evidence/step-results.json')).toBe(false);
@@ -293,7 +295,7 @@ test('a recheck push reaches the remote branch',()=>{
 });
 
 test.each([true, false])('acceptance preserves its final round count after a failed retest (push stopped: %s)', push => {
-  put('acceptance-round-number.txt', '2');
+  put('acceptance-round-number.txt', '3');
   if (push) endAcceptance(evidence, 'push refused', true);
   finalize(box.exec, evidence, '3');
   const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";

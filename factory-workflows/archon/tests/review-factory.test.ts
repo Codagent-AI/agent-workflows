@@ -152,3 +152,14 @@ test('INTEG-2 repeated ranker and placement items rest until a new source or dia
   const newSource = { ...standalone, type: 'Factory, Agent decision', source: [...standalone.source, 'DECIDE-1'] };
   expect(codes(3, [newSource, { ...placed, details: 'Tier too low' }])).toEqual(['factory:loop', 'factory:placed']);
 });
+
+test('INTEG-4 shows a page review problem again only when its details change', () => {
+  const file = 'artifacts/review/page-review-problems.json';
+  const record = (problem: string) => box.write(file, JSON.stringify({ step: 'prepare', problem }));
+  const card = (round: number) => publish(round, [], []).items.find(item => item.source.includes('factory:page-review'));
+  record('Base diff could not be read');
+  expect(card(1)?.details).toBe('Base diff could not be read');
+  expect(card(2)).toBeUndefined();
+  record('Run records could not be read');
+  expect(card(2)?.details).toBe('Run records could not be read');
+});

@@ -7,6 +7,7 @@ import type { Choice } from './review-answer.ts';
 import { readJson, writeJson } from './run-files.ts';
 
 export const factoryCode = (source: string) => /^factory:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(source);
+export const scriptFactory = (code: string) => ['factory:review-media', 'factory:placed', 'factory:page-review', 'factory:archive-links'].includes(code);
 export const factoryType = (item: Item) => item.type.split(',').some(type => type.trim() === 'Factory');
 const standInType = (row: RequiredItem) => ['Agent decision', 'Dispute'].includes(row.item.type) ||
   row.item.source[0] === 'failure:acceptance';
@@ -17,7 +18,7 @@ export function factoryProblems(item: Item, required: RequiredItem[], resting: R
   if (types[0] !== 'Factory' || source.filter(factoryCode).length !== 1 || item.questions?.length || item.journeys?.length) {
     return [`Invalid factory item ${title}: use one factory code, Factory first and no questions or journeys`];
   }
-  if (source.includes('factory:review-media') || (source.includes('factory:placed') && !(placed && source.length === 1))) {
+  if (source.some(scriptFactory) && !(placed && source.length === 1 && source[0] === 'factory:placed')) {
     return [`Script-owned factory code for ${title}: ${source.find(factoryCode)}`];
   }
   const represented = new Set<string>();
@@ -51,14 +52,14 @@ export function visibleFactory(items: Item[], history: Shown[], state: { round: 
     if (seen.some(entry => entry.round === state.round)) return true;
     const earlier = seen.filter(entry => entry.round < state.round);
     if (earlier.length === 0) return true;
-    if (code === 'factory:placed' || code === 'factory:review-media') {
+    if (code && scriptFactory(code)) {
       return earlier.at(-1)?.print !== item.details;
     }
     return item.source.some(source => source !== code && !state.resting.has(source));
   });
 }
 
-export function recordFactory(dir: string, round: number, items: Item[]): void {
+export function recordFactory(dir: string, round: number, items: Pick<Item, 'source' | 'details'>[]): void {
   const shown = items.flatMap(item => {
     const code = item.source.find(factoryCode);
     return code ? [{ round, code, print: item.details ?? '', sources: item.source.filter(source => source !== code) }] : [];

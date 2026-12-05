@@ -1,3 +1,4 @@
+import { rewriteLinks } from '../.archon/workflows/codagent/.shared/lib/archive-links.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -276,4 +277,146 @@ test('maintenance archive records a successful retry after a no-delta failure', 
   expect(JSON.parse(box.read('artifacts/step-results.json')).archive).toEqual({
     ok: true, problems: '', remaining: '',
   });
+});
+
+function linkedDefinition() {
+  const link = '[manual](../../../file.txt#L1)';
+  const nested = '[manual]: ../../../../../file.txt#L1';
+  const other = [
+    '[internal](./design.md)', '[root](/file.txt)', '[url](https://example.com/file.txt)',
+    '[fragment](#heading)', '`[example](../../../file.txt)`',
+    '~~~md', '[example](../../../file.txt)', '~~~~',
+  ].join('\n');
+  const proposal = `${link}\n${other}\n[broken](../../../missing.md#anchor)\n`;
+  box.write(`${active}/proposal.md`, proposal);
+  box.write(`${active}/specs/widget/spec.md`, nested);
+  box.git('add', active);
+  box.commit('definition links');
+  return { proposal, nested };
+}
+
+test('INTEG-8 archive rebases links once, including nested references and broken targets', () => {
+  const { proposal, nested } = linkedDefinition();
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const rewritten = proposal.replace('[manual](../../../', '[manual](../../../../').replace('[broken](../../../', '[broken](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(rewritten);
+  expect(box.read(`${archived}/specs/widget/spec.md`)).toBe(nested.replace('../../../../../', '../../../../../../'));
+  expect(box.git('show', `HEAD:${archived}/proposal.md`)).toBe(rewritten.trimEnd());
+  expect(archive().ok).toBe(true);
+  expect(box.read(`${archived}/proposal.md`)).toBe(rewritten);
+});
+
+test.each([true, false])('INTEG-8 archive retry after rejected commit preserves link rewrite state (read-only %s)', readonly => {
+  const { proposal, nested } = linkedDefinition();
+  if (readonly) chmodSync(box.path(`${active}/specs/widget/spec.md`), 0o444);
+  rejectArchiveCommit();
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(false);
+  const before = box.read(`${archived}/proposal.md`);
+  const state = JSON.parse(box.read('artifacts/archive/state.json'));
+  if (readonly) {
+    expect(before).toBe(proposal);
+    expect(box.read(`${archived}/specs/widget/spec.md`)).toBe(nested);
+    expect(state.link_problem).toContain('specs/widget/spec.md');
+  } else expect(before).toContain('[manual](../../../../file.txt#L1)');
+  box.git('config', 'core.hooksPath', '/dev/null');
+  expect(archiveChange({ ...input(), round: 2 }).ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  expect(box.read(`${archived}/proposal.md`)).toBe(before);
+  expect(JSON.parse(box.read('artifacts/archive/state.json')).link_problem).toBe(state.link_problem);
+});
+
+test('INTEG-8 protects indented code and rebases nested and multiline links between unmatched backticks', () => {
+  const untouched = [
+    '    [indented](../../../file.txt)',
+    '\t[tabbed](../../../file.txt)',
+    '',
+    '~~~md',
+    '[fenced](../../../file.txt)',
+    '~~~',
+  ].join('\n');
+  const before = [
+    untouched, '', 'An unmatched ` earlier.', '',
+    '[multiline', 'label](../../../file.txt#L1)',
+    '[nested [label]](../../../missing.md#anchor)',
+    '', 'Another unmatched ` later.', '',
+  ].join('\n');
+  box.write(`${active}/proposal.md`, before);
+  box.git('add', active);
+  box.commit('markdown link forms');
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const want = before.replace('label](../../../file.txt#L1)', 'label](../../../../file.txt#L1)')
+    .replace('[nested [label]](../../../', '[nested [label]](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(want);
+});
+
+
+test('archive keeps quoted and list code intact and rebases surrounding links', () => {
+  const source = [
+    '> [Outside quote code](../../../file.txt)',
+    '> ~~~md',
+    '> [Quoted example](../../../file.txt)',
+    '> > [Literal greater-than in code](../../../file.txt)',
+    '> ~~~',
+    '> [After quote code](../../../file.txt)',
+    '',
+    '- A list item',
+    '',
+    '    [Continued paragraph](../../../file.txt)',
+    '',
+    '  ~~~md',
+    '  - [List example](../../../file.txt)',
+    '  ~~~',
+    '',
+    '[After the list](../../../file.txt)',
+  ].join('\n');
+  box.write(`${active}/proposal.md`, source);
+  box.commit('container links', `${active}/proposal.md`);
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const expected = source.replace(/(Outside quote code|After quote code|Continued paragraph|After the list)\]\(\.\.\/\.\.\/\.\.\//g,
+    '$1](../../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(expected);
+});
+
+test.each([['- ', ''], ['> ', ''], ['> - ', ''], ['> - ', '> ']])('archive rebases links on lazy continuation lines (%j to %j)', (prefix, continuation) => {
+  const path = `${archived}/proposal.md`;
+  const label = `${prefix}See [the\n${continuation}file]`;
+  box.write(path, `${label}(../../../file.txt#L1).\n`);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(`${label}(../../../../file.txt#L1).\n`);
+});
+
+test('archive does not join a link label across sibling list items', () => {
+  const path = `${archived}/proposal.md`;
+  const source = '- See [the\n- file](../../../file.txt#L1).\n';
+  box.write(path, source);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(source);
+});
+
+test.each(['- - -', '* * *'])('archive preserves code after the thematic break %j', rule => {
+  const path = `${archived}/proposal.md`;
+  const code = '    [code](../../../file.txt)';
+  box.write(path, `${rule}\n\n${code}\n\n[link](../../../file.txt)\n`);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(`${rule}\n\n${code}\n\n[link](../../../../file.txt)\n`);
+});
+
+test('archive reports individual rollback errors and restores the other documents', () => {
+  const original = '[outside](../../../file.txt)\n';
+  const files = ['a.md', 'b.md', 'c.md'];
+  for (const file of files) box.write(`${archived}/${file}`, original);
+  const attempted: string[] = [];
+  const issue = rewriteLinks(active, archived, (path, content) => {
+    if (content !== original) {
+      if (attempted.push(String(path)) === 3) throw new Error('rewrite access refused');
+    } else if (path === attempted[0]) throw new Error('rollback access refused');
+    writeFileSync(path, content);
+  });
+  expect(issue).toContain('rewrite access refused');
+  expect(issue).toContain(`Could not restore ${attempted[0]}: Error: rollback access refused`);
+  expect(box.read(attempted[1])).toBe(original);
 });
