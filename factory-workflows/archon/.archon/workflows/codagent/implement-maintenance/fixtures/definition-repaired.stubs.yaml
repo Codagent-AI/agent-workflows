@@ -71,6 +71,5 @@ fixture:
     acceptance-test: openspec/changes/upgrade-vite
   inputs:
     review_strategy: none
-    review_wait: "false"
     stop_after: acceptance
     target: Upgrade Vite to 7

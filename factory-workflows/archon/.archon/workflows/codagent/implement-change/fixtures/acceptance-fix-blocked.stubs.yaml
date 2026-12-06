@@ -51,12 +51,11 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":false,"reason":""}
 acceptance__write-acceptance-status: {"ready":false,"status":"ACCEPTANCE_FAILED","message":"blocked"}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
 fixture:
-  expect: completed
+  expect: paused
   reached:
     - acceptance-fix
   resolved-text-contains:
@@ -64,7 +63,5 @@ fixture:
     acceptance-fix: CI_REPORT_MARKER
     acceptance-handoff: "round-1/out.txt: excerpt must match"
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none
-  authored: failed

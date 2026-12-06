@@ -9,7 +9,7 @@ description: The review page and its rounds, how concerns are ranked, the decisi
 
 Your review comes at the end of a run. The run publishes a review page that lists what needs your call, and waits. You answer its questions. You then send feedback, which runs another round, or you merge.
 
-The wait has no time limit, and the run keeps its worktree while it waits. With the setting `review_wait: false`, the run publishes the page and ends instead, and the page shows no buttons. See [Roles and settings](roles-and-settings.md#pack-settings).
+The wait has no time limit, and the run keeps its worktree while it waits. With `review_page: false` or `stop_after: acceptance`, the run publishes no page and does not wait. See [Roles and settings](roles-and-settings.md#pack-settings).
 
 ## Find the page
 
@@ -123,7 +123,7 @@ The run then merges the pull request through the forge at that head, and the run
 - If the forge can't say whether the merge happened, the run reads the pull request back.
 - If you merged or closed the pull request yourself, your next answer ends the run: as merged, or as failed when it was closed.
 
-The run never merges unless you choose Merge, and with the wait off or the run cancelled the pull request stays open.
+The run never merges unless you choose Merge, and with the review page off or the run cancelled the pull request stays open.
 
 ## Answer from Archon's CLI or UI
 

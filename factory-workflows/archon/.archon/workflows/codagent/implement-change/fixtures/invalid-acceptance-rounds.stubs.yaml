@@ -26,7 +26,6 @@ fixture:
   expect: failed
   fail-node: setup__validate-inputs
   inputs:
-    review_wait: "false"
     change_name: valid-change
     acceptance_rounds: "11"
     review_strategy: none

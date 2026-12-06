@@ -172,7 +172,7 @@ test.each(['prepare', 'apply'])('INTEG-2 reports %s errors, preserves the rankin
   expect(box.read(rankingFile)).toBe(before);
   const forge = reviewPublisher(box);
   const publish = (round: number) => {
-    publishPackage(forge.tools, { dir: dir(), folder, ranking: read<Ranking>(rankingFile) }, { round, wait: false, run: 'test', archonUrl: '' });
+    publishPackage(forge.tools, { dir: dir(), folder, ranking: read<Ranking>(rankingFile) }, { round, run: 'test', archonUrl: '' });
     return publishedItems(dir(), present(readPages(dir()).at(-1)));
   };
   const card = publish(1).find(item => item.source.includes('factory:page-review'));
@@ -199,7 +199,7 @@ test('INTEG-3 carries changed and deleted links across feedback rounds and dismi
   expect(finish('apply-page-edits', { edits }).ok).toBe(true);
   const head = box.head();
   publishPackage(forge.tools, { dir: dir(), folder, ranking: read<Ranking>(rankingFile) },
-    { round: 1, wait: true, run: 'test', archonUrl: '' });
+    { round: 1, run: 'test', archonUrl: '' });
   const answers = sources.filter(source => source !== 'finding:fixed').map(item => ({ item, option: 'leave', question: 0, note: '' }));
   put('artifacts/review-answers-round-1.json', { action: 'feedback', round: 1, head, answers, screenshotComments: [] });
   put('artifacts/review-response-round-1.json', [{ item: 'finding:fixed', status: 'fixed', note: '' }]);
@@ -384,7 +384,7 @@ test('INTEG-1 prepares feedback recap commits as resolved and unresolved targets
     { note: 'A filed issue', label: 'Issue #31', target: issue, resolved: false },
   ]);
   const forge = reviewPublisher(box);
-  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 2, wait: false, run: 'test', archonUrl: '' });
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 2, run: 'test', archonUrl: '' });
   expect(box.read('artifacts/review-page.html')).toContain(`/commit/${commit}`);
   expect(box.read('artifacts/review-page.html')).not.toContain(`/commit/${unknown}`);
 });
@@ -442,7 +442,7 @@ test('INTEG-3 a tier-only move keeps the deleted target so restoring it reopens 
   expect(read<{ tier: string; item: Item }[]>(findingFile)[0]).toMatchObject({ tier: 'red', item: { links: [{ target }] } });
 
   const forge = reviewPublisher(box);
-  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 2, wait: true, run: 'test', archonUrl: '' });
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 2, run: 'test', archonUrl: '' });
   put('artifacts/review-answers-round-2.json', { action: 'feedback', round: 2, head: box.head(),
     answers: [{ item: source, option: 'leave', question: 0, note: '' }] });
   expect(required().required.some(row => row.item.source.includes(source))).toBe(false);

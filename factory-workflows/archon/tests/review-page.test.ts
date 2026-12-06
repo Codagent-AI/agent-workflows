@@ -56,7 +56,7 @@ import { type Element, render } from './review-dom.ts';
 test('dynamic review markup lays out concerns, zooms the screenshot viewer and sorts the size table', () => {
   const data = { title: 'Review title', round: 2, run: 'run-1', head: 'head', codes: {},
     summary: 'Summary', recap: [{ note: 'Round update' }], decisions: '## DECIDE-1: Choice\n- Rationale: Reason',
-    disputes: '', keyEvidence: [], wait: true, orange: [], yellow: [],
+    disputes: '', keyEvidence: [], orange: [], yellow: [],
     screenshots: [{ href: 'one.png', file: 'one.png', round: 0, title: 'Start', shows: 'Before' }, { href: 'two.png', file: 'two.png', round: 2, title: 'Retest', shows: 'After' }],
     size: [{ language: 'Go', files: 1, added: 2, modified: 3, removed: 4 }, { language: 'TypeScript', files: 2, added: 9, modified: 0, removed: 1 }],
     red: [{ type: 'Failure', title: 'Item title', source: ['CHECK-1'], summary: 'Details',
@@ -347,7 +347,7 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
     source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }], answered: { round: 1, answer: 'File a follow-up issue.', issue: `${forgeBase}/issues/3` } };
   const data = { title: 'Export settings', round: 2, head, run: 'review-run', repository: 'owner/repo', pullRequest: 7,
     pullRequestUrl: `${forgeBase}/pull/7`, logs: { decisions: href, disputes: `${href}0` }, forgeBase, summary: '', recap: [], size: null,
-    red: [red], orange: [], yellow: [yellow], commands: [command], keyEvidence: [command], wait: true, merge: true,
+    red: [red], orange: [], yellow: [yellow], commands: [command], keyEvidence: [command], merge: true,
     screenshots: [{ file: 'screen.png', href: 'screen.png', title: 'Preview', shows: 'Shows export', round: 2 }] };
   const page = render(data);
   const main = page('main'); expect(main.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'concerns']); expect(main.find('summary-comment')).toBeDefined();
@@ -415,9 +415,9 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   expect(new URL(output.href, 'https://example.test/api/artifacts/run/review-page.html').pathname).toBe(`/api/artifacts/run/${file}`);
   expect(new URL(output.href, 'file:///copied/review-page.html').pathname).toBe(`/copied/${file}`);
   expect(gallery?.byTag('a').map(anchor => anchor.attributes.get('target'))).toEqual([undefined]);
-  const commandOnly = render({ ...data, red: [], yellow: [], screenshots: [], wait: false })('main');
+  const commandOnly = render({ ...data, red: [], yellow: [], screenshots: [] })('main');
   expect(commandOnly.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'concerns']);
-  const empty = render({ ...data, red: [], yellow: [], commands: [], screenshots: [], keyEvidence: [], wait: false });
+  const empty = render({ ...data, red: [], yellow: [], commands: [], screenshots: [], keyEvidence: [] });
   expect(empty('main').children.map(child => child.id)).toEqual(['summary', 'concerns']);
   expect(empty('main').find('empty')).toBeDefined();
   expect(empty('.meta-row').find('concerns-total')?.className).toBe('concerns-total');

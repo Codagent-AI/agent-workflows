@@ -43,7 +43,6 @@ export interface PackInputs {
   acceptanceFixScope: string;
   reviewStrategy: string;
   stopAfter: string;
-  reviewWait?: string;
   reviewPage?: string;
 }
 
@@ -67,7 +66,6 @@ export function packInputProblems(inputs: PackInputs): Problems {
     ...(inputs.reviewStrategy === 'builtin' || inputs.reviewStrategy === 'none' ? [] : ['review_strategy must be builtin or none']),
     ...(inputs.stopAfter === 'finish' || inputs.stopAfter === 'acceptance' ? [] : ['stop_after must be finish or acceptance']),
     ...(['true', 'false'].includes(inputs.reviewPage ?? 'true') ? [] : ['review_page must be true or false']),
-    ...(['true', 'false'].includes(inputs.reviewWait ?? 'true') ? [] : ['review_wait must be true or false']),
     ...nonEmptyProblems('acceptance_fix_scope', inputs.acceptanceFixScope),
     ...acceptanceRoundsProblems(inputs.acceptanceRounds, inputs.maxRounds),
   ];
@@ -105,6 +103,5 @@ export function readPackInputs(env: NodeJS.ProcessEnv): PackInputs {
     reviewStrategy: required(env.INPUTS_REVIEW_STRATEGY, 'review_strategy'),
     stopAfter: required(env.INPUTS_STOP_AFTER, 'stop_after'),
     reviewPage: env.INPUTS_REVIEW_PAGE ?? 'true',
-    reviewWait: env.INPUTS_REVIEW_WAIT ?? 'true',
   };
 }

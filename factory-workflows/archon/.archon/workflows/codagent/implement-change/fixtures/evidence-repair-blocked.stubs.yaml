@@ -40,6 +40,5 @@ fixture:
   reached:
     []
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

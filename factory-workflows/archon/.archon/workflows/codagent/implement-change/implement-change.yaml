@@ -31,7 +31,6 @@ nodes:
       acceptance_fix_scope: $INPUTS.acceptance_fix_scope
       review_strategy: $INPUTS.review_strategy
       stop_after: $INPUTS.stop_after
-      review_wait: $INPUTS.review_wait
       review_page: $INPUTS.review_page
 
   # The implementor starts its session here by writing the checklist of how each spec behavior is
@@ -118,7 +117,6 @@ nodes:
       change_name: $INPUTS.change_name
       change_dir: $setup.output.change_dir
       review: $setup.output.review
-      review_wait: $INPUTS.review_wait
       review_page: $INPUTS.review_page
       archon_url: $INPUTS.archon_url
       implementor: audit

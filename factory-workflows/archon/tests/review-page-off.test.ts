@@ -10,7 +10,7 @@ afterEach(() => box.dispose());
 
 function publish(forge: ReturnType<typeof reviewPublisher>) {
   return publishPackage(forge.tools, { dir: box.path('artifacts'), folder: 'change', ranking: emptyRanking() },
-    { round: 1, wait: true, reviewPage: false, run: 'case', archonUrl: 'https://archon.example' }, () => {});
+    { round: 1, reviewPage: false, run: 'case', archonUrl: 'https://archon.example' }, () => {});
 }
 
 test.each([{}, { finalize: { ok: false }, archive: { ok: false } }, { acceptance: { ok: false } }])(

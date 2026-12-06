@@ -13,7 +13,7 @@ import { buildPageData } from './review-page-data.ts';
 import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
 
 export interface PublishOptions {
-  round: number; wait: boolean; run: string; archonUrl: string; reason?: string; stale?: boolean; reviewPage?: boolean;
+  round: number; run: string; archonUrl: string; reason?: string; stale?: boolean; reviewPage?: boolean;
 }
 
 const asset = (name: string) => readFileSync(join(import.meta.dir, name), 'utf8');
@@ -70,7 +70,7 @@ function matchedHead(tools: Tools, head: string, sleep: typeof pause) {
 }
 
 export function publishPackage(tools: Tools, source: PackageSource,
-  options: PublishOptions = { round: 1, wait: false, run: '', archonUrl: '' }, sleep = pause) {
+  options: PublishOptions = { round: 1, run: '', archonUrl: '' }, sleep = pause) {
   const { dir, folder } = source;
   if (options.stale) return { ...currentPage(dir, options.reason), succeeded: false };
   const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']) ?? '';
@@ -140,7 +140,7 @@ function renderPage(data: ReturnType<typeof buildPageData>, links: LinkContext, 
     pullRequestUrl: `${links.base}/pull/${newPage.ref.number}`, forgeBase: links.base,
     round: options.round, head, run: options.run,
     logs: { decisions: logUrl(links, 'decision'), disputes: logUrl(links, 'dispute') },
-    acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), wait: options.wait, merge: options.mergeAllowed,
+    acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), merge: options.mergeAllowed,
     size, ...data });
 }
 

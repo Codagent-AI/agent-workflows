@@ -73,6 +73,5 @@ fixture:
     - ci-fix-review__hand-off-review
     - repair-push-ci-fix
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: builtin

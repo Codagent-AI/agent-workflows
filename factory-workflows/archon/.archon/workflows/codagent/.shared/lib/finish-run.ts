@@ -32,7 +32,7 @@ interface FinishInputs {
   result: string; previous: string; status: string; step: string;
   /** False when stop_after is acceptance: the run ends after the acceptance rounds. */
   finish?: boolean; push?: boolean; strict?: boolean; review?: boolean;
-  answer?: string; mode?: string; round?: number; wait?: boolean; reviewPage?: boolean; run?: string; archonUrl?: string; archiveNeeded?: boolean; logDir?: string;
+  answer?: string; mode?: string; round?: number; reviewPage?: boolean; run?: string; archonUrl?: string; archiveNeeded?: boolean; logDir?: string;
 }
 export function finishInputs(env: NodeJS.ProcessEnv): FinishInputs {
   return { op: env.INPUTS_OP ?? '', name: env.INPUTS_CHANGE_NAME ?? '',
@@ -40,7 +40,7 @@ export function finishInputs(env: NodeJS.ProcessEnv): FinishInputs {
   reason: env.INPUTS_REASON ?? '', result: env.INPUTS_RESULT ?? '',
   previous: env.INPUTS_PREVIOUS ?? '', status: env.INPUTS_STATUS ?? '', step: env.INPUTS_STEP ?? '',
   answer: env.INPUTS_ANSWER, mode: env.INPUTS_MODE,
-  round: Number(env.INPUTS_ROUND || 1), wait: env.INPUTS_REVIEW_WAIT !== 'false', reviewPage: env.INPUTS_REVIEW_PAGE !== 'false',
+  round: Number(env.INPUTS_ROUND || 1), reviewPage: env.INPUTS_REVIEW_PAGE !== 'false',
   run: env.WORKFLOW_ID, logDir: env.LOG_DIR, archonUrl: env.INPUTS_ARCHON_URL,
   archiveNeeded: env.INPUTS_ARCHIVE_NEEDED !== 'false',
   finish: env.INPUTS_STOP_AFTER !== 'acceptance',
@@ -111,7 +111,7 @@ function publishNode(input: FinishInputs, dir: string) {
   if (input.mode === 'stale') return { ...currentPage(dir, input.reason), succeeded: false };
   const ranking = input.reviewPage === false ? emptyRanking() : rankingForPublication({ exec: runCommand, dir, changeFolder: input.folder }, input.review);
   return publishPackage(defaultTools(), { dir, folder: input.folder, ranking },
-    { round: input.round ?? 1, wait: input.wait ?? true, run: input.run ?? '', archonUrl: input.archonUrl ?? '', reviewPage: input.reviewPage, reason: input.reason });
+    { round: input.round ?? 1, run: input.run ?? '', archonUrl: input.archonUrl ?? '', reviewPage: input.reviewPage, reason: input.reason });
 }
 
 function prepareRanking(input: FinishInputs, dir: string) {

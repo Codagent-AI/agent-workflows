@@ -26,6 +26,5 @@ fixture:
   expect: failed
   fail-node: setup__check-forge
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

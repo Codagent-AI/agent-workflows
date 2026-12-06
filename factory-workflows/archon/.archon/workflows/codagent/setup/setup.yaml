@@ -9,7 +9,6 @@ inputs:
   acceptance_fix_scope: { required: true }
   review_strategy: { required: true }
   stop_after: { required: true }
-  review_wait: { required: true }
   review_page: { required: true }
 
 returns: validate-inputs
@@ -26,7 +25,6 @@ nodes:
       acceptance_fix_scope: $INPUTS.acceptance_fix_scope
       review_strategy: $INPUTS.review_strategy
       stop_after: $INPUTS.stop_after
-      review_wait: $INPUTS.review_wait
       review_page: $INPUTS.review_page
       # The acceptance loop's literal ceiling, which must equal acceptance-rounds' max_iterations in acceptance.yaml.
       max_rounds: 10
@@ -47,7 +45,8 @@ nodes:
     script: check-forge
     runtime: bun
     with:
-      review_wait: $INPUTS.review_wait
+      stop_after: $INPUTS.stop_after
+      review_page: $INPUTS.review_page
       extra_operations: ""
       issue_host: ""
 

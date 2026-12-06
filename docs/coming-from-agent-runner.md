@@ -89,7 +89,7 @@ The pack runs archive and finalize in its implement workflow, so their repairs c
 | `skip_implementation_review`, `stop_unchanged_acceptance` | Dropped with the assumption review and the lead-driven acceptance. |
 | `change_kind`, `changes_root`, `change_label`, `artifact_validation_instruction` | They served Runner's spec-driven kind. The pack supports only OpenSpec changes. It derives the change folder, `openspec/changes/<name>`, from the change name. |
 
-Settings the pack adds: `review_strategy`, `acceptance_rounds`, `acceptance_fix_scope`, `stop_after`, `review_wait` and `archon_url`. See [Roles and settings](roles-and-settings.md).
+Settings the pack adds: `review_strategy`, `acceptance_rounds`, `acceptance_fix_scope`, `stop_after` and `archon_url`. See [Roles and settings](roles-and-settings.md).
 
 ## Left out
 

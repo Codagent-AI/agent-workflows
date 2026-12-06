@@ -69,4 +69,3 @@ fixture:
   inputs:
     target: Upgrade Vite
     review_page: "false"
-    review_wait: "true"

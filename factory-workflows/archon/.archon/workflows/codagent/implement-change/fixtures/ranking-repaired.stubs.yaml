@@ -56,7 +56,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":true,"reason":""}
 review-package__repair-ranking: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[{"type":"Factory","title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":"","repeats":""}],"notTriedLive":[],"leftOff":[]}
 review-package__recheck-ranking: {"ok":true,"problems":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
@@ -66,8 +65,7 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: succeeded
+  expect: paused
   reached:
     - review-package__repair-ranking
     - review-package__recheck-ranking
@@ -75,10 +73,8 @@ fixture:
     - review-package__review-page
     - review-package__apply-page-edits
     - publish-review-package
-    - end-run
   resolved-text-contains:
     review-package__repair-ranking: Unrepresented factory type Failure for Repeated review
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: builtin

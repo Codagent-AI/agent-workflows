@@ -66,6 +66,5 @@ fixture:
     - acceptance__write-acceptance-status
     - acceptance__list-unverified
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

@@ -64,4 +64,3 @@ fixture:
   inputs:
     change_name: valid-change
     review_page: "false"
-    review_wait: "true"
