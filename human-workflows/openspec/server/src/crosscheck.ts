@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { statSync } from "node:fs";
+import { isAbsolute, join, resolve as resolvePath } from "node:path";
 
 import { type Cli, detectLead } from "./acpx.js";
 import { type Crosscheck, errorText, reviewerEffortApplied, settledStatus, snapshotOf } from "./call.js";
@@ -14,6 +15,28 @@ import type { StepId } from "./steps.js";
 import { checkFolderTrust } from "./trust.js";
 import { compareTrees, snapshotTree, type TreeSnapshot } from "./worktree.js";
 import { ACPX_REQUIREMENT, OPENSPEC_REQUIREMENT, VersionCheck } from "./version.js";
+
+/** The folder a review is asked to run in, resolved against the session folder. A refusal comes back as text. */
+function chosenFolder(session: string | null, folder: string | undefined, changeName: string | undefined): string | ToolText | null {
+  if (folder === undefined) {
+    return session;
+  }
+  if (changeName !== undefined) {
+    return errorText("invalid_request", "folder and change_name cannot be used together: a define belongs to the session's project.");
+  }
+  if (session === null && !isAbsolute(folder)) {
+    return errorText("session_folder_unavailable", "A relative folder needs the session's working folder. Give an absolute path.");
+  }
+  const path = resolvePath(session ?? "/", folder);
+  try {
+    if (statSync(path).isDirectory()) {
+      return path;
+    }
+  } catch {
+    // Falls through to the refusal below.
+  }
+  return errorText("folder_not_found", `The folder ${JSON.stringify(path)} does not exist or is not a folder.`);
+}
 
 export const MAX_CALL_MS = 60 * 60 * 1000;
 const SHUTDOWN_GRACE_MS = 3_000;
@@ -110,14 +133,18 @@ export class CrosscheckManager {
     return this.shuttingDown ? errorText("server_shutting_down", "The server is shutting down.") : undefined;
   }
 
-  async start(prompt: string, cwd: string | null = this.context.cwd, changeName?: string): Promise<ToolText> {
+  async start(prompt: string, cwd: string | null = this.context.cwd, changeName?: string, folder?: string): Promise<ToolText> {
     const refusal = this.startRefusal(prompt);
     if (refusal) {
       return refusal;
     }
     this.startingId = newCrosscheckId();
     try {
-      const plan = await this.planStart(cwd, changeName);
+      const where = chosenFolder(cwd, folder, changeName);
+      if (typeof where === "object" && where !== null) {
+        return where;
+      }
+      const plan = await this.planStart(where, changeName);
       if ("text" in plan) {
         return plan;
       }

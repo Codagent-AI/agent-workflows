@@ -81,6 +81,10 @@ Reviewers need to read, search and run commands, so acpx approves every permissi
 
 The check reports a change after it happens. It can't restore an uncommitted file. It does not see Git-ignored files, a push or a write outside the repository. `unchanged` does not prove that no file changed. Treat the prompt as the control, and read any changed path the result lists.
 
+## Reviewing another folder
+
+By default reviewers run in your session's repository. Ask for a crosscheck of another folder, such as a different repository, and the reviewers run in that folder's git root instead. Your CLI must already trust that folder. A folder that doesn't exist is refused, and `folder` can't be combined with naming a define.
+
 ## Where the results go
 
 When a crosscheck names a define, the define's state file records it: the step, the times, the working-tree result, and each reviewer's CLI, model, effort and status. Logs go to `$TMPDIR/define-openspec-change-<uid>/`, in a folder only you can read.
