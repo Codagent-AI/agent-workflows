@@ -11,7 +11,7 @@ import { reviewMedia } from './review-media.ts';
 import type { LinkContext, TargetLink } from './review-links.ts';
 import { type PageEntry, readPages, sharedSources } from './review-pages.ts';
 import { answersPath, type Choice } from './review-round.ts';
-import { citesExistingTest, passedFinalizeChecks } from './review-ci.ts';
+import { citesCiTest, passedFinalizeChecks, testPlanIds } from './review-ci.ts';
 import { factorySourcesShown } from './review-factory.ts';
 import { digest, itemPrints, printsPath } from './review-prints.ts';
 import type { CiResult } from './ci.ts';
@@ -44,6 +44,7 @@ function checklistItems(input: InventoryInput) {
   const finalize = readJson<Partial<CiResult>>(join(input.dir, 'ci/latest.json'), {});
   const steps = readJson<Record<string, StepResult>>(join(input.dir, 'step-results.json'), {});
   const checked = steps.finalize?.ok && passedFinalizeChecks(input.exec, finalize);
+  const planIds = testPlanIds(readText(join(input.changeFolder, 'test-plan.md')));
   const rows = table.rows.filter(row => !isSeparatorRow(row));
   const items: RequiredItem[] = rows.flatMap(row => {
     const cells = rawCells(row);
@@ -52,7 +53,7 @@ function checklistItems(input: InventoryInput) {
     if (status === 'verified') return [];
     const failed = status === 'failed';
     const evidence = cell('Evidence');
-    const ciEvidence = status === 'not verified' && checked && citesExistingTest(input.exec, evidence);
+    const ciEvidence = status === 'not verified' && checked && citesCiTest(input.exec, planIds, evidence, cell('How to verify'));
     const line = text.split('\n').indexOf(row) + 1;
     return [{ tier: ciEvidence ? 'list' as const : 'red' as const, tests: evidence, item: {
       type: failed ? 'Failure' : 'Risk', title: cell('Behavior'),
