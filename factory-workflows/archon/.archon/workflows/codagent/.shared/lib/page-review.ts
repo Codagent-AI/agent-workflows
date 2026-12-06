@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { type CheckResult, fail, pass } from './check.ts';
 import { type Exec, output } from './exec.ts';
 import { applyEdits, type EditData, type EditState } from './page-edit-actions.ts';
-import { findingsPath, readFindings, withFindingBasis, type Finding } from './review-findings.ts';
+import { findingsPath, readFindings, withFindingBasis, withMovedFindingBasis, type Finding } from './review-findings.ts';
 import { inventory, TIERS, type Ranking } from './review-inventory.ts';
 import { checkRanking, placeRanking } from './review-package.ts';
 import { buildPageData, pageReviewProblems } from './review-page-data.ts';
@@ -49,7 +49,9 @@ export function preparePageReview(input: ReviewInput, runLog: string): CheckResu
 function updatedFinding(input: ReviewInput, state: EditState, stored: Finding[], { tier, item }: Omit<Finding, 'round'>): Finding {
   const editedContent = item.source.some(code => state.changedFindings.get(code) === 'content');
   const prior = stored.filter(row => row.item.source.some(code => state.changedFindings.get(code) === 'tier' && item.source.includes(code)));
-  const durable = withFindingBasis(input.exec, editedContent || prior.length === 0 ? item : { ...item, links: prior.flatMap(row => row.item.links) });
+  const links = state.context.links;
+  const durable = !editedContent && links && prior.length > 0 ?
+    withMovedFindingBasis(links, item, prior.flatMap(row => row.item.links)) : withFindingBasis(input.exec, item);
   item.basis = durable.basis;
   return { round: input.round, tier, item: durable };
 }

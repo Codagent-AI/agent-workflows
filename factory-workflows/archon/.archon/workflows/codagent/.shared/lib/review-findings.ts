@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { Exec } from './exec.ts';
-import { resolveTarget, type LinkContext } from './review-links.ts';
+import { resolveTarget, type LinkContext, type TargetLink } from './review-links.ts';
 import type { Item, RequiredItem, Tier } from './review-inventory.ts';
 import { readJson } from './run-files.ts';
 
@@ -27,6 +27,17 @@ export function withFindingBasis(exec: Exec, item: Item): Item {
   const content = item.links.map(link => fileBasis(exec, link.target));
   const basis = createHash('sha256').update(JSON.stringify(content)).digest('hex');
   return { ...item, basis };
+}
+
+export function withMovedFindingBasis(context: LinkContext, item: Item, previousLinks: TargetLink[]): Item {
+  const links = [...item.links];
+  const seen = new Set(links.map(link => link.target));
+  for (const link of previousLinks) {
+    if (seen.has(link.target) || 'href' in resolveTarget(link.target, context)) continue;
+    seen.add(link.target);
+    links.push(link);
+  }
+  return withFindingBasis(context.exec, { ...item, links });
 }
 
 export function requiredFindings(context: LinkContext): RequiredItem[] {

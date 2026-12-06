@@ -422,6 +422,9 @@ test('INTEG-8 archive protects indented code immediately after a quoted heading'
 test.each([
   ['paragraph continuation', 'See [the\n2. file](../../../file.txt)', 'See [the\n2. file](../../../../file.txt)'],
   ['ordered sibling items', '1. See [the\n2. file](../../../file.txt)', '1. See [the\n2. file](../../../file.txt)'],
+  ['ordered sibling after a nested list', '1. one\n   - detail\n2. [m]: ../../../file.txt', '1. one\n   - detail\n2. [m]: ../../../../file.txt'],
+  ['unmatched code spans in different list items', '1. one\n   - detail `\n2. [m](../../../file.txt) `', '1. one\n   - detail `\n2. [m](../../../../file.txt) `'],
+  ['a different number delimiter in a lazy list line', '1. See [the\n2) file](../../../file.txt)', '1. See [the\n2) file](../../../../file.txt)'],
   ['zero-padded first marker', 'See [the\n01. file](../../../file.txt)', 'See [the\n01. file](../../../file.txt)'],
   ['a list reference', '> - [manual]: ../../../file.txt\n>\n>   [manual]', '> - [manual]: ../../../../file.txt\n>\n>   [manual]'],
   ['query and fragment', '[manual](../../../file.txt?next=/../other#topic)', '[manual](../../../../file.txt?next=/../other#topic)'],
@@ -434,6 +437,9 @@ test.each([
   ['setext heading before code', '[heading](../../../file.txt)\n=======\n    [code](../../../file.txt)', '[heading](../../../../file.txt)\n=======\n    [code](../../../file.txt)'],
   ['unfinished links and valid titles', '[unfinished](../../../file.txt\n\n[valid](../../../file.txt "title")', '[unfinished](../../../file.txt\n\n[valid](../../../../file.txt "title")'],
   ['invalid trailing title text', '[not a link](../../../file.txt trailing)', '[not a link](../../../file.txt trailing)'],
+  ['quoted title on the next line', '> [f](../../../file.txt\n> "title")', '> [f](../../../../file.txt\n> "title")'],
+  ['quoted closing parenthesis on the next line', '> [f](../../../file.txt\n> )', '> [f](../../../../file.txt\n> )'],
+  ['destination and title across nested quote lines', '> > [f](\n> > ../../../file.txt\n> > "title")', '> > [f](\n> > ../../../../file.txt\n> > "title")'],
   ['linked image', '[![diagram](../../../diagram.svg)](../../../design.md)', '[![diagram](../../../../diagram.svg)](../../../../design.md)'],
   ['inner link', '[outer [inner](../../../file.txt)](../../../not-a-link)', '[outer [inner](../../../../file.txt)](../../../not-a-link)'],
 ])('archive preserves Markdown destinations for %s', (_, before, expected) => {

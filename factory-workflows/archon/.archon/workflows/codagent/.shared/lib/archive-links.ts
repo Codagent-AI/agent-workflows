@@ -49,8 +49,10 @@ const thematicBreak = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r\n]*$/;
 const atxHeading = /^ {0,3}#{1,6}(?:[ \t\r\n]|$)/;
 const setextUnderline = /^ {0,3}(?:=+|-+)[ \t\r\n]*$/;
 
-interface Container { quotes: number; listIndent: number; listKind: string }
+interface ListLevel { indent: number; kind: string }
+interface Container { quotes: number; lists: ListLevel[] }
 interface MarkdownLine extends Container { raw: string; content: string; listItem: boolean }
+const listIndent = (container: Container) => container.lists.at(-1)?.indent ?? 0;
 
 function quotedLine(raw: string, limit = Infinity) {
   let content = raw;
@@ -75,22 +77,24 @@ function listMarker(content: string, sibling: string, paragraphOpen: boolean) {
 
 function containerLine(raw: string, previous: Container, paragraphOpen: boolean): MarkdownLine {
   const { content, quotes } = quotedLine(raw);
-  const continued = quotes === previous.quotes &&
-    (blankLine.test(content) || content.startsWith(' '.repeat(previous.listIndent)));
-  const indent = continued ? previous.listIndent : 0;
+  const levels = quotes === previous.quotes ? previous.lists : [];
+  const dedent = levels.findIndex(level => !content.startsWith(' '.repeat(level.indent)));
+  const depth = dedent < 0 || blankLine.test(content) ? levels.length : dedent;
+  const lists = levels.slice(0, depth);
+  const indent = lists.at(-1)?.indent ?? 0;
   const inside = content.slice(indent);
-  const sibling = !continued && quotes === previous.quotes ? previous.listKind : '';
-  const marker = listMarker(inside, sibling, paragraphOpen && quotes <= previous.quotes);
+  const marker = listMarker(inside, levels[depth]?.kind ?? '', paragraphOpen && quotes <= previous.quotes);
   const width = marker?.width ?? 0;
-  return { raw, content: inside.slice(width), quotes, listIndent: indent + width,
-    listKind: marker?.kind ?? (continued ? previous.listKind : ''), listItem: Boolean(marker) };
+  if (marker) lists.push({ indent: indent + width, kind: marker.kind });
+  return { raw, content: inside.slice(width), quotes, lists, listItem: Boolean(marker) };
 }
 
 function blockLine(raw: string, container: Container): string | undefined {
   const { content, quotes } = quotedLine(raw, container.quotes);
   if (quotes !== container.quotes) return undefined;
   if (blankLine.test(content)) return content;
-  return content.startsWith(' '.repeat(container.listIndent)) ? content.slice(container.listIndent) : undefined;
+  const indent = listIndent(container);
+  return content.startsWith(' '.repeat(indent)) ? content.slice(indent) : undefined;
 }
 
 function fencedEnd(lines: string[], start: number, marker: string, container: Container): number {
@@ -164,32 +168,43 @@ function scanInlineToken(scan: InlineScan, match: RegExpExecArray) {
   return undefined;
 }
 
-function referenceStarts(lines: MarkdownLine[]): Set<number> {
-  const starts = new Set<number>();
-  let offset = 0;
+function paragraphSource(lines: MarkdownLine[]) {
+  const references = new Set<number>();
+  const offsets: { end: number; adjustment: number }[] = [];
+  let scanned = 0;
+  let original = 0;
   for (const { raw, content } of lines) {
     const indent = /^ {0,3}(?=\[)/.exec(content);
-    if (indent) starts.add(offset + raw.length - content.length + indent[0].length);
-    offset += raw.length;
+    if (indent) references.add(scanned + indent[0].length);
+    const adjustment = original + raw.length - content.length - scanned;
+    scanned += content.length;
+    original += raw.length;
+    offsets.push({ end: scanned, adjustment });
   }
-  return starts;
+  return { references, offsets };
 }
 
 function rewriteParagraph(lines: MarkdownLine[], paths: LinkPaths): string {
-  const text = lines.map(line => line.raw).join('');
+  const text = lines.map(line => line.content).join('');
+  const raw = lines.map(line => line.raw).join('');
+  const { references, offsets } = paragraphSource(lines);
   const tokens = /\\[^\r\n]|\x60+|!?\[|\]/g;
-  const scan: InlineScan = { text, tokens, references: referenceStarts(lines), labels: [] };
+  const scan: InlineScan = { text, tokens, references, labels: [] };
   const pieces: string[] = [];
   let copied = 0;
+  let sourceLineIndex = 0;
   for (let match = tokens.exec(text); match; match = tokens.exec(text)) {
     const destination = scanInlineToken(scan, match);
     if (!destination) continue;
     const { start, end, target } = destination;
+    // Destinations occupy one line. Only their surrounding syntax can wrap.
+    while (start >= offsets[sourceLineIndex].end) sourceLineIndex++;
+    const { adjustment } = offsets[sourceLineIndex];
     const rebased = target.startsWith('<') ? `<${rebaseTarget(target.slice(1, -1), paths)}>` : rebaseTarget(target, paths);
-    pieces.push(text.slice(copied, start), rebased);
-    copied = end;
+    pieces.push(raw.slice(copied, start + adjustment), rebased);
+    copied = end + adjustment;
   }
-  return pieces.join('') + text.slice(copied);
+  return pieces.join('') + raw.slice(copied);
 }
 
 function separateBlockEnd(lines: string[], line: number, paragraphOpen: boolean, block: MarkdownLine): number {
@@ -205,20 +220,22 @@ function separateBlockEnd(lines: string[], line: number, paragraphOpen: boolean,
 
 function lazyContinuation(block: MarkdownLine, container: Container, paragraphOpen: boolean): boolean {
   const { content } = block;
-  const dropped = block.quotes < container.quotes || block.listIndent < container.listIndent;
-  return paragraphOpen && dropped && block.quotes <= container.quotes && block.listIndent <= container.listIndent && !block.listItem &&
+  const indent = listIndent(block);
+  const previous = listIndent(container);
+  const dropped = block.quotes < container.quotes || indent < previous;
+  return paragraphOpen && dropped && block.quotes <= container.quotes && indent <= previous && !block.listItem &&
     !blankLine.test(content) && !fenceStart.test(content) && !thematicBreak.test(content) && !atxHeading.test(content);
 }
 
 function startsParagraph(block: MarkdownLine, container: Container): boolean {
-  return block.listItem || block.quotes !== container.quotes || block.listIndent !== container.listIndent;
+  return block.listItem || block.quotes !== container.quotes || listIndent(block) !== listIndent(container);
 }
 
 function rewriteMarkdown(text: string, paths: LinkPaths): string {
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const pieces: string[] = [];
   const paragraph: MarkdownLine[] = [];
-  let container: Container = { quotes: 0, listIndent: 0, listKind: '' };
+  let container: Container = { quotes: 0, lists: [] };
   const flush = () => {
     pieces.push(rewriteParagraph(paragraph, paths));
     paragraph.length = 0;

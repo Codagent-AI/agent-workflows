@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import type { Exec } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
 import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
 import { pageOffState } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { withFindingBasis } from '../.archon/workflows/codagent/.shared/lib/review-findings.ts';
+import { withFindingBasis, withMovedFindingBasis } from '../.archon/workflows/codagent/.shared/lib/review-findings.ts';
 import { emptyRanking, inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { itemPrints } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
 import { createSandbox, scriptPath, type Sandbox } from './helpers.ts';
@@ -44,6 +44,23 @@ test('a recorded fix closes a finding whose answered lines changed, while change
   const current = inventory({ exec: gitAt(updated), dir, changeFolder: 'change' });
   expect(current.required.map(row => row.item.source[0])).toEqual([codes[1]]);
   expect(current.context.dismissed).toEqual(expect.arrayContaining([codes[0], codes[2]]));
+});
+
+test('a tier-only finding move keeps current links and retains only unavailable older targets', () => {
+  const current = { label: 'Current', target: 'current.txt#L1' };
+  const superseded = { label: 'Previous', target: 'previous.txt#L1' };
+  const missing = { label: 'Deleted', target: 'deleted.txt#L1' };
+  const previous = [superseded, missing, { ...current, label: 'Old label' }, missing];
+  const item = { ...finding('finding:moved', 1), links: [current] };
+  const git = (line: string): Exec => (_command, args) => {
+    if (args.at(-1)?.includes('deleted.txt')) return { status: 1, stdout: '', stderr: '' };
+    return { status: 0, stdout: args[0] === 'cat-file' ? 'blob' : line, stderr: '' };
+  };
+  const context = { base: '', head: 'head', dir: '', folder: '' };
+  const moved = withMovedFindingBasis({ ...context, exec: git('Before') }, item, previous);
+  expect(moved.links).toEqual([current, missing]);
+  expect(item.links).toEqual([current]);
+  expect(withMovedFindingBasis({ ...context, exec: git('After') }, item, previous).basis).not.toBe(moved.basis);
 });
 
 test('page-off state and end-run agree when a log commit failed', () => {

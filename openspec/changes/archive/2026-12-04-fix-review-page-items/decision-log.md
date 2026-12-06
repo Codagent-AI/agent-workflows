@@ -192,3 +192,33 @@ Decision: Keep the archive's source-offset rewrite and extend its block and inli
 Alternatives: Rewrite any bracketed destination-like text, or render and regenerate complete Markdown documents.
 Rationale: Destination-only edits keep surrounding code, labels and formatting intact. The cases for ordered lists, reference definitions, fences, incomplete links, nested links and setext headings passed in `evidence/feedback-fix-pr-archive-final.log`.
 What breaks if it is wrong: A misclassified boundary can suppress a needed rebase or change a destination in example code.
+
+## DECIDE-21: Finalize review — recognize the enclosing list on a dedent
+
+Step: Address REVIEW-8.
+Question: Which list may an ordered marker continue after the line leaves a nested item?
+Requirement: The archive rebases relative links while preserving Markdown block boundaries.
+Decision: Remember the indentation and marker kind of each active list level. A dedent can resume the matching enclosing list without allowing a different numeric marker to interrupt paragraph text.
+Alternatives: Permit every ordered marker after any dedent, or continue using only the most recent list marker.
+Rationale: The nested item and the next enclosing item are different paragraphs, while an unrelated marker can still be text. The unit regressions passed in `evidence/review-fix-finalize-nested-links-units.log`.
+What breaks if it is wrong: A misclassified list boundary can hide a reference definition or let unmatched backticks pair across items.
+
+## DECIDE-22: Finalize review — scan quoted links without their container prefixes
+
+Step: Address REVIEW-9.
+Question: How should the archive validate a link that wraps onto another blockquote line?
+Requirement: Relative Markdown links keep their targets after archiving, and edits preserve the surrounding Markdown.
+Decision: Scan the content of each line after removing its container prefix and translate destination offsets back to the original text before rewriting.
+Alternatives: Treat quote markers as whitespace in the closing-delimiter pattern.
+Rationale: The same offset mapping works when the destination, title or closing parenthesis wraps. The unit regressions passed in `evidence/review-fix-finalize-nested-links-units.log`.
+What breaks if it is wrong: A bad offset can rewrite part of a quote marker or leave a relative target unrebased.
+
+## DECIDE-23: Finalize review — keep visible links and carry only unavailable older targets
+
+Step: Address REVIEW-10 and refine DECIDE-18.
+Question: Which links should the durable finding use after a tier-only move when the current ranking retargeted its evidence?
+Requirement: Changes to a finding's linked evidence can reopen it in a later round.
+Decision: Keep the links from the current ranking and carry forward each prior unresolved target once for change detection. A content edit still replaces the targets.
+Alternatives: Restore every prior target or save only the current links.
+Rationale: A still-resolvable target that the ranking omitted should stay omitted. A missing target is hidden by rendering and may matter when restored. The finding-link and basis unit regression passed in `evidence/review-fix-finalize-nested-links-units.log`.
+What breaks if it is wrong: Carrying the wrong target can reopen a finding on unrelated edits, while losing a current or unavailable target can hide a relevant change.
