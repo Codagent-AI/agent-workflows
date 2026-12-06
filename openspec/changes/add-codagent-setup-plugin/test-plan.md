@@ -36,10 +36,11 @@ No new automated end-to-end test is warranted. A real setup needs the fork's pre
 - Required decision or observation: tell the pass the sign-in is done, so it can drive the paid run.
 
 ### HUMAN-2: first run on a clean macOS account, with Claude Code and with Codex
+- A subset of the release tracker's clean-machine run-through (Claude Code on macOS, Codex on macOS, and Linux, each from define to an accepted pull request). The full run belongs to release testing. This change's own acceptance is the provisional pass with the stub `archon`, and HUMAN-2 stays open until the dependencies land.
 - Reason: an agent cannot create a fresh macOS account, and the test needs the user's own logins.
 - Prerequisites: the acceptance pass has passed in the container, and the fork's pre-built release, its version marker, the pack install change and the release process have landed.
 - Instructions: on a fresh account, follow the README's install commands, run `setup`, approve the plan, finish the sign-ins it lists, then define a small change and run it to the review page. Do it once with Claude Code and once with Codex.
-- Required decision or observation: whether `setup` reported ready, whether the review page's Send button continued the run, and anything that confused you. This is the same run-through the release tracker plans for onboarding.
+- Required decision or observation: whether `setup` reported ready, whether the review page's Send button continued the run, and anything that confused you. It does not replace the tracker's full run-through.
 
 ## Coverage Map
 

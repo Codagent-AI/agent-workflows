@@ -55,11 +55,22 @@ The skill SHALL treat Node below 22, `openspec` below 1.17, `acpx` below 0.23, a
 - **THEN** the plan upgrades it
 
 ### Requirement: Archon must be the fork
-The skill SHALL treat an Archon that is not the Codagent fork as a blocker, report it, and SHALL NOT replace it.
+The skill SHALL treat an Archon that is not the Codagent fork, and an Archon built from source, as a blocker, report it, and SHALL NOT replace it or install a binary beside it.
 
 #### Scenario: Stock Archon
 - **WHEN** the installed `archon` is the upstream build
 - **THEN** the report names it as a blocker and `setup` is incomplete
+
+#### Scenario: Source build
+- **WHEN** the installed `archon` is a build from source and is below the minimum version
+- **THEN** the report names it as a blocker, tells the user to update their checkout, and no binary is installed
+
+### Requirement: The retired plugin of the same name is flagged
+The skill SHALL report an installed `codagent@agent-skills` plugin as incompatible, SHALL put the command to remove it in the plan, and SHALL NOT remove it. `setup` SHALL stay incomplete until it is gone.
+
+#### Scenario: Old plugin present
+- **WHEN** `codagent@agent-skills` is installed
+- **THEN** the plan lists it as incompatible with the removal command, and the report is incomplete
 
 ### Requirement: Installs stop at the first failure
 The skill SHALL stop at the first failed install, and SHALL report what was done and what is left. A re-run SHALL continue from there.

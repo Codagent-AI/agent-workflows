@@ -45,11 +45,12 @@ See proposal.md for why. The relevant current state:
 
 **Node and system tools**
 - `check.sh` finds the machine's package manager. Node is installed through it only when it can supply Node 22 or later. Otherwise, for example on Ubuntu 22.04 or a Mac with no Homebrew, the plan gives an exact install command and the report stays incomplete until it is run. The same holds for any install that needs `sudo`, global npm installs of `openspec` and `acpx` included.
-- The define plugin still declares Node 26. Moving it to Node 22 is in the release process (handoff doc), so the docs name Node 22 only once that lands.
+- The define plugin still declares Node 26. Moving it to Node 22 is in the release process (handoff doc), which lands before this change merges. `check.sh` uses the floor of 22 and the docs name Node 22 only from then on.
 
 **Versions**
 - The pack and plugins share the repository's `VERSION`. The release process writes it into each manifest. `setup` reads its own plugin version from the manifest next to the skill and installs the pack at the tag `v<version>`. No extra sync is needed.
-- Archon is checked against a minimum version, as `acpx` and `openspec` are. The floor changes only when the pack needs a newer feature. A fork at or above it is left alone, and an Archon below it, a source checkout included, is upgraded to the latest fork release. After an upgrade, a server that was already running keeps the old version, so the report lists a restart as left for the person (through the `serve` skill's stop). A stock Archon is a blocker, never replaced. The check needs the fork's `archon version` to carry a marker (handoff doc).
+- Archon is checked against a minimum version, as `acpx` and `openspec` are. The floor changes only when the pack needs a newer feature. A fork at or above it is left alone, and a pre-built fork binary below it is upgraded to the latest fork release. After an upgrade, a server that was already running keeps the old version, so the report lists a restart as left for the person (through the `serve` skill's stop). A stock Archon is a blocker, never replaced. So is an Archon built from source, which runs through a wrapper on `PATH`: installing the binary beside it would leave two `archon` commands, so `setup` reports it, and below the minimum tells the person to update their checkout. The check needs the fork's `archon version` to carry a marker, and to say whether the build is a binary or a source build (handoff doc).
+- The retired `codagent@agent-skills` plugin has the same name as the new plugin. `check.sh` reports it as incompatible, and the plan gives the uninstall command for the person to run. `setup` never uninstalls it.
 
 **Server**
 - `serve.sh status` finds a server from the Archon home's `server.json`, then reads `GET /api/health` at that address and compares its store id with the home's `store-id`. A server that answers for another home, or a port held by something that is not Archon, counts as no server, and `status` says what it found.
@@ -78,6 +79,7 @@ See proposal.md for why. The relevant current state:
 - **Package managers vary, and some installs need `sudo`.** The plan shows the exact command and the report stays incomplete until the person runs it.
 - **A detached server may not survive a Codex sandbox.** `serve` is tested on both CLIs by ending the session that started it. If it dies on Codex, the `serve` skill says the server needs starting by hand, and the limit is recorded.
 - **Codex needs a restart after plugins install.** The report says so.
+- **This change merges after its dependencies.** The docs it edits give an install that ends incomplete until the fork release, the pack install change and the release process land, and `docs/` reaches codagent.dev once the docs workflow is live.
 - **Setup cannot finish before the dependencies land.** The fork release, the fork marker, the pack install change and the release process are in the handoff doc.
 
 ## Open Questions

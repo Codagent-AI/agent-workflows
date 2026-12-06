@@ -13,10 +13,10 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
   - tools: `git`, Node 22, `jq`, `openspec`, `acpx` and `cloc`. Not `gh`: it is optional;
   - Archon, as the fork's pre-built binary at or above a minimum version, the GitHub forge plugin, and the providers for the installed CLIs;
   - the crosscheck reviewer entries, one for each installed CLI among `claude`, `codex` and `agy`, written by `setup` itself in the format the define plugin reads;
-  - the `archon-cli` skill, installed at user scope when Archon allows it, so `setup` works from any directory;
+  - the `archon-cli` skill, installed at user scope, so `setup` works from any directory;
   - the pack, installed by version.
 - **What setup can't do for the user.** Sign-ins need the user: each provider's login, and a GitHub credential for the forge plugin (`GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login if the user has `gh`). The plan lists them with the exact commands. `setup` reports "incomplete" until they are done, and a re-run checks them.
-- **Present and compatible, not just present.** `setup` checks minimum versions and that Archon is the fork and not stock Archon. Outdated items go in the plan as upgrades, and an Archon upgrade adds the providers again. A server already running when Archon is upgraded is left for the person to restart. An incompatible install `setup` can't safely replace is flagged and never overwritten.
+- **Present and compatible, not just present.** `setup` checks minimum versions and that Archon is the fork and not stock Archon. Outdated items go in the plan as upgrades, and an Archon upgrade adds the providers again. A server already running when Archon is upgraded is left for the person to restart. An install `setup` can't safely replace is flagged and never overwritten: a stock Archon, an Archon built from source (it runs through a wrapper on `PATH`), and the retired `codagent@agent-skills` plugin, which shares this plugin's name.
 - **A plain explanation of the crosscheck**, in the same message as the plan, for a user who has never heard of it.
 - **The telemetry question.** The same message asks whether to turn off Archon's anonymous usage events. The default is on, as in Archon. An opt-out is stored in `~/.archon/.env`. An existing choice is never overridden.
 - **Safe to re-run.** A re-run finds nothing missing and changes nothing. `setup` starts no server. The first run that waits at a review page does, through `serve`.
@@ -69,3 +69,4 @@ These dependencies are listed in `~/codagent/handoffs/2026-12-06/setup-plugin-re
 - `README.md`, `docs/development.md`, `docs/quickstart.md`, `docs/defining-a-change.md` and `docs/setup.md`: the layout table, the install commands and the `gh` requirement.
 - `openspec/specs/plugin-packaging/`, `openspec/specs/define-finish/`, `openspec/specs/change-launch/` and `openspec/specs/review-response/`: delta specs.
 - Needs, before it can run end to end: the fork's pre-built Archon, the pack install change, and the release process.
+- Merges only after that dependency work lands (Paul, December 6), because the docs it changes give an install that ends incomplete until then. The release process, which moves the define plugin to Node 22, lands first.
