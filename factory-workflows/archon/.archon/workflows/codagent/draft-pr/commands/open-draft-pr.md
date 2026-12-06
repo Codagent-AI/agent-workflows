@@ -9,4 +9,4 @@ Write the pull request’s title and description. The workflow pushes the branch
 
 If preparing the draft is blocked by a decision only a human can make, stop the draft step. Explain exactly what is blocked and what a human must do, set `blocked` to true, and give that explanation as the reason. Otherwise set `blocked` to false.
 
-For an issue-backed run, the publisher adds the source issue URL. Leave issue linking to the publisher and omit closing keywords for the source issue.
+For an issue-backed run, the publisher adds the line that closes the source issue. Leave that line to the publisher and add no link or closing keyword of your own for the source issue.
