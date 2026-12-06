@@ -46,24 +46,28 @@ export function preparePageReview(input: ReviewInput, runLog: string): CheckResu
   } catch (error) { return report(dir, 'prepare', error); }
 }
 
-function findingUpdates(input: ReviewInput, state: EditState, ranking: Ranking): Finding[] {
-  const { round, exec } = input;
-  return TIERS.flatMap(tier => ranking[tier].filter(item => item.source.some(code => state.changedFindings.has(code)))
-    .map(item => {
-      item.basis = withFindingBasis(exec, item).basis;
-      return { round, tier, item };
-    }));
+function updatedFinding(input: ReviewInput, state: EditState, stored: Finding[], { tier, item }: Omit<Finding, 'round'>): Finding {
+  const editedContent = item.source.some(code => state.changedFindings.get(code) === 'content');
+  const prior = stored.filter(row => row.item.source.some(code => state.changedFindings.get(code) === 'tier' && item.source.includes(code)));
+  const durable = withFindingBasis(input.exec, editedContent || prior.length === 0 ? item : { ...item, links: prior.flatMap(row => row.item.links) });
+  item.basis = durable.basis;
+  return { round: input.round, tier, item: durable };
 }
 
-function prepareWrites(input: ReviewInput, updated: Ranking, findings: Finding[]): Map<string, unknown> {
+function prepareWrites(input: ReviewInput, state: EditState, updated: Ranking): Map<string, unknown> {
   const { dir, round } = input;
   const files = new Map<string, unknown>([[rankingPath(dir), updated]]);
-  if (findings.length === 0) return files;
+  if (state.changedFindings.size === 0) return files;
+  const stored = readFindings(dir);
+  const changed = (item: Finding['item']) => item.source.some(code => state.changedFindings.has(code));
+  const edits = TIERS.flatMap(tier => updated[tier].filter(changed).map(item => ({ tier, item })));
+  if (edits.length === 0) return files;
+  const findings = edits.map(edit => updatedFinding(input, state, stored, edit));
   const sources = new Set(findings.flatMap(row => row.item.source.filter(code => code.startsWith('finding:'))));
-  const retained = readFindings(dir).filter(row => !row.item.source.some(code => sources.has(code)));
+  const retained = stored.filter(row => !row.item.source.some(code => sources.has(code)));
   const prints = printsPath(dir, round);
   files.set(findingsPath(dir), [...retained, ...findings]);
-  files.set(prints, { ...readJson<Record<string, string>>(prints, {}), ...itemPrints(dir, findings.map(row => row.item)) });
+  files.set(prints, { ...readJson<Record<string, string>>(prints, {}), ...itemPrints(dir, edits.map(row => row.item)) });
   return files;
 }
 
@@ -113,7 +117,7 @@ export function applyPageReview(input: ReviewInput, result: string, rename = ren
       const current = ranking.notTriedLive[index];
       return current && current.feature === line.feature && current.tests === line.tests ? [[line.id, current]] : [];
     }));
-    const state = { ranking, data, required, context: { ...context, review: input.review }, changedFindings: new Set<string>(), allowEmptyEvidence: false, liveLines };
+    const state: EditState = { ranking, data, required, context: { ...context, review: input.review }, changedFindings: new Map(), allowEmptyEvidence: false, liveLines };
     changes.push(...applyEdits(state, edits), ...stripCommitSources(ranking, context.commits));
     const options = { ...context, review: input.review, allowEmptyEvidence: state.allowEmptyEvidence };
     const checked = checkRanking(ranking, required, options);
@@ -121,7 +125,7 @@ export function applyPageReview(input: ReviewInput, result: string, rename = ren
     changes.push(...takePlacementCard(placed));
     addPlacementCard(placed, changes);
     const updated = settleRanking(placed, required, options);
-    saveEdits(prepareWrites(input, updated, findingUpdates(input, state, updated)), rename);
+    saveEdits(prepareWrites(input, state, updated), rename);
     return pass();
   } catch (error) { return report(dir, 'apply', error); }
 }

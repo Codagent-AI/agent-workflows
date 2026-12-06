@@ -420,6 +420,38 @@ test.each(['replace', 'move'])('accepted %s persists the updated finding, basis,
   expect(required().required.find(expected => expected.item.source.includes('finding:retained'))).toMatchObject({ tier, item: { title: 'Updated claim' } });
 });
 
+test('INTEG-3 a tier-only move keeps the deleted target so restoring it reopens the finding', () => {
+  const source = 'finding:missing-file';
+  const target = 'restorable.txt#L1';
+  const findingFile = 'artifacts/review/findings.json';
+  const item = { ...finding('New finding', 'Missing file'), source: [source], links: [{ label: 'Evidence', target }] };
+  box.write('restorable.txt', 'Original\n');
+  box.git('add', 'restorable.txt');
+  box.commit('add evidence');
+  put(findingFile, [{ round: 1, tier: 'orange', item }]);
+  box.git('rm', 'restorable.txt');
+  box.commit('remove evidence');
+  const { required: rows, context } = required();
+  put(rankingFile, placeRanking(emptyRanking(), rows, context));
+  expect(finish('prepare-page-review', undefined, 2).ok).toBe(true);
+  const candidate = present(pageData().orange.find(entry => entry.source.includes(source)));
+  expect(candidate.links).toEqual([]);
+  expect(finish('apply-page-edits', { edits: [{ action: 'move', tier: 'red', id: candidate.id, sources: [source] }] }, 2).ok).toBe(true);
+  const ranking = read<Ranking>(rankingFile);
+  expect(ranking.red.find(entry => entry.source.includes(source))?.links).toEqual([]);
+  expect(read<{ tier: string; item: Item }[]>(findingFile)[0]).toMatchObject({ tier: 'red', item: { links: [{ target }] } });
+
+  const forge = reviewPublisher(box);
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 2, wait: true, run: 'test', archonUrl: '' });
+  put('artifacts/review-answers-round-2.json', { action: 'feedback', round: 2, head: box.head(),
+    answers: [{ item: source, option: 'leave', question: 0, note: '' }] });
+  expect(required().required.some(row => row.item.source.includes(source))).toBe(false);
+  box.write('restorable.txt', 'Restored\n');
+  box.git('add', 'restorable.txt');
+  box.commit('restore evidence');
+  expect(required().required.find(row => row.item.source.includes(source))).toMatchObject({ tier: 'red', item: { links: [{ target }] } });
+});
+
 test('placement failure terminates the node before a saved ranking can be published', () => {
   placedRanking();
   const before = box.read(rankingFile);

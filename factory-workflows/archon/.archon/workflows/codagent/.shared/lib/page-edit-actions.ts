@@ -21,7 +21,7 @@ export interface EditData {
 }
 export interface EditState {
   ranking: Ranking; data: EditData; required: RequiredItem[]; context: RankingContext;
-  changedFindings: Set<string>; allowEmptyEvidence: boolean;
+  changedFindings: Map<string, 'tier' | 'content'>; allowEmptyEvidence: boolean;
   liveLines: Map<string, NotTriedLive>;
 }
 const groups = [...TIERS, 'factory'] as const;
@@ -47,8 +47,10 @@ function locate(state: EditState, edit: Edit) {
   return undefined;
 }
 
-function trackFindingEdit(state: EditState, item: Item) {
-  for (const code of item.source.filter(findingSource)) state.changedFindings.add(code);
+function trackFindingEdit(state: EditState, item: Item, change: 'tier' | 'content') {
+  for (const code of item.source.filter(findingSource)) {
+    if (state.changedFindings.get(code) !== 'content') state.changedFindings.set(code, change);
+  }
 }
 
 function put(state: EditState, current: { group: Group; item: Item }, destination?: Group, item?: Item) {
@@ -56,7 +58,7 @@ function put(state: EditState, current: { group: Group; item: Item }, destinatio
   const index = ranking[current.group].indexOf(current.item);
   if (index >= 0) ranking[current.group].splice(index, 1, ...(item && destination === current.group ? [item] : []));
   if (item && destination && (index < 0 || destination !== current.group)) ranking[destination].push(item);
-  if (item) trackFindingEdit(state, item);
+  if (item) trackFindingEdit(state, item, item === current.item ? 'tier' : 'content');
 }
 
 function unusedSource(state: EditState, source: string) {
@@ -100,7 +102,7 @@ function add(state: EditState, edit: Edit): string | undefined {
   const problem = candidateProblem(state, edit.tier, item, edit.tier !== 'factory');
   if (problem) return problem;
   state.ranking[edit.tier].push(item);
-  if (edit.tier !== 'factory') state.changedFindings.add(code);
+  if (edit.tier !== 'factory') trackFindingEdit(state, item, 'content');
   return undefined;
 }
 

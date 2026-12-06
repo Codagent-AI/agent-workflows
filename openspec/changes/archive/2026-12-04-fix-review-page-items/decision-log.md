@@ -162,3 +162,33 @@ Decision: Use the shared check wrapper to honor the blocked result before invoki
 Alternatives: Push first and then fail, or proceed when the push succeeds.
 Rationale: The blocker is a decision about the draft and is independent of whether Git can push it. The script regression verifies the reported reason and absence of any Git calls. See `evidence/fix-pr-targeted.log`.
 What breaks if it is wrong: A partial repair that used to reach the remote remains local until the blocker is resolved.
+
+## DECIDE-18: PR review — retain original targets on a tier-only finding move
+
+Step: Address PR thread PRRT_kwDOVpnmKM7AJpEf.
+Question: Which links should a move without replacement text persist when some targets no longer resolve?
+Requirement: A finding carries forward at its tier and reopens if linked content changes or is deleted.
+Decision: For a tier-only move, preserve the targets from its stored finding records and hash those targets at the current head. Save the moved tier and keep unavailable links out of the displayed ranking. A content edit still supplies replacement targets.
+Alternatives: Save the displayed links as the durable record, or skip saving the move and retain the previous tier.
+Rationale: The displayed links describe what a reviewer can open now. The durable targets let a later round detect a restored file. See the tier-only move regression in `evidence/feedback-fix-pr-targeted.log`.
+What breaks if it is wrong: A stale target can reopen a tier-only finding on a later restore when someone intended to retire the target. An explicit content edit replaces targets in that case.
+
+## DECIDE-19: PR review — decode Markdown destinations before rebasing
+
+Step: Address PR thread PRRT_kwDOVpnmKM7AOsCY.
+Question: How should the archive resolve and write a relative link with Markdown escapes, character references or URL query text?
+Requirement: Every relative Markdown link leaving the old folder reaches the same path and anchor after archiving.
+Decision: Decode destination escapes and entities for pathname resolution using Bun's existing Markdown entity handling. When rewriting, preserve the raw query or fragment suffix and escape pathname characters as needed. Keep the original source spelling when no rebase is needed.
+Alternatives: Treat the raw destination as a filesystem path, or reserialize the entire destination including its suffix.
+Rationale: Markdown decoding can reveal path separators and dot segments. Query and fragment text do not belong in the filesystem path. The cases for entities, escaped punctuation, root paths and query text passed in `evidence/feedback-fix-pr-archive-final.log`.
+What breaks if it is wrong: An escaped delimiter could send a rewritten link to a different file or alter a query or anchor.
+
+## DECIDE-20: PR review — use parsed blocks and labels to select archive edits
+
+Step: Address PR threads PRRT_kwDOVpnmKM7AJpEV, PRRT_kwDOVpnmKM7AOsCb, PRRT_kwDOVpnmKM7AOsCd, PRRT_kwDOVpnmKM7AOsCf, PRRT_kwDOVpnmKM7AOsCh and PRRT_kwDOVpnmKM7AOsCk.
+Question: How should the archive recognize the reported Markdown forms without changing surrounding source text?
+Requirement: Rebase relative Markdown links, including reference definitions, and preserve code.
+Decision: Keep the archive's source-offset rewrite and extend its block and inline recognition. Recognize list continuations and heading and fence boundaries before scanning. Use list content offsets for reference definitions. Recognize complete inline destinations from the innermost bracket outward, retaining links inside images and rejecting an outer link that encloses a valid inner link.
+Alternatives: Rewrite any bracketed destination-like text, or render and regenerate complete Markdown documents.
+Rationale: Destination-only edits keep surrounding code, labels and formatting intact. The cases for ordered lists, reference definitions, fences, incomplete links, nested links and setext headings passed in `evidence/feedback-fix-pr-archive-final.log`.
+What breaks if it is wrong: A misclassified boundary can suppress a needed rebase or change a destination in example code.

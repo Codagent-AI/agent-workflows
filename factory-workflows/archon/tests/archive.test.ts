@@ -419,6 +419,30 @@ test('INTEG-8 archive protects indented code immediately after a quoted heading'
   expect(box.read(`${archived}/proposal.md`)).toBe(want);
 });
 
+test.each([
+  ['paragraph continuation', 'See [the\n2. file](../../../file.txt)', 'See [the\n2. file](../../../../file.txt)'],
+  ['ordered sibling items', '1. See [the\n2. file](../../../file.txt)', '1. See [the\n2. file](../../../file.txt)'],
+  ['zero-padded first marker', 'See [the\n01. file](../../../file.txt)', 'See [the\n01. file](../../../file.txt)'],
+  ['a list reference', '> - [manual]: ../../../file.txt\n>\n>   [manual]', '> - [manual]: ../../../../file.txt\n>\n>   [manual]'],
+  ['query and fragment', '[manual](../../../file.txt?next=/../other#topic)', '[manual](../../../../file.txt?next=/../other#topic)'],
+  ['query only and in-folder links', '[here](?x=/../x) [design](./design.md?x=/../x)', '[here](?x=/../x) [design](./design.md?x=/../x)'],
+  ['entities', '[manual](&#46;&#46;/&period;&period;/&#x2e;&#x2E;/file.txt&num;topic)', '[manual](../../../../file.txt&num;topic)'],
+  ['escaped punctuation', '[manual](../../../a\\(b\\).txt#topic)', '[manual](../../../../a\\(b\\).txt#topic)'],
+  ['escaped bracket in angle destination', '[manual](<../../../a\\>b.txt>)', '[manual](<../../../../a%3Eb.txt>)'],
+  ['encoded root and scheme', '[root](&sol;file) [url](https&colon;//example.com)', '[root](&sol;file) [url](https&colon;//example.com)'],
+  ['invalid backtick fences', '```example``` [manual](../../../file.txt)\n[after](../../../file.txt)', '```example``` [manual](../../../../file.txt)\n[after](../../../../file.txt)'],
+  ['setext heading before code', '[heading](../../../file.txt)\n=======\n    [code](../../../file.txt)', '[heading](../../../../file.txt)\n=======\n    [code](../../../file.txt)'],
+  ['unfinished links and valid titles', '[unfinished](../../../file.txt\n\n[valid](../../../file.txt "title")', '[unfinished](../../../file.txt\n\n[valid](../../../../file.txt "title")'],
+  ['invalid trailing title text', '[not a link](../../../file.txt trailing)', '[not a link](../../../file.txt trailing)'],
+  ['linked image', '[![diagram](../../../diagram.svg)](../../../design.md)', '[![diagram](../../../../diagram.svg)](../../../../design.md)'],
+  ['inner link', '[outer [inner](../../../file.txt)](../../../not-a-link)', '[outer [inner](../../../../file.txt)](../../../not-a-link)'],
+])('archive preserves Markdown destinations for %s', (_, before, expected) => {
+  const path = `${archived}/proposal.md`;
+  box.write(path, before);
+  expect(rewriteLinks(active, archived)).toBeUndefined();
+  expect(box.read(path)).toBe(expected);
+});
+
 test('archive reports individual rollback errors and restores the other documents', () => {
   const original = '[outside](../../../file.txt)\n';
   const files = ['a.md', 'b.md', 'c.md'];
