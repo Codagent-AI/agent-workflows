@@ -97,44 +97,6 @@ The fix loop before the pull request SHALL complete, not fail, when its rounds a
 - **WHEN** findings are still open after the last fix round
 - **THEN** the loop completes, and the open `high` and `medium` findings go to the run's `dispute-log.md`
 
-### Requirement: Every other value comes from a pack setting
-Every value other than `change_name` SHALL come from a pack setting with a default for an OpenSpec repository.
-
-#### Scenario: Project overrides a setting
-- **WHEN** `.archon/packs/codagent.yaml` under `settings:` sets `acceptance_rounds: 5`
-- **THEN** the run uses it
-
-#### Scenario: One run overrides a setting
-- **WHEN** a launch passes `--input <setting>=<value>`
-- **THEN** the value reaches the workflows the run includes, because the including workflow passes each setting on
-
-#### Scenario: Invalid review strategy
-- **WHEN** `review_strategy` is neither `builtin` nor `none`
-- **THEN** the run is refused before any node runs
-
-#### Scenario: Invalid stop point
-- **WHEN** `stop_after` is neither `finish` nor `acceptance`
-- **THEN** the run is refused before any node runs
-
-#### Scenario: Invalid review wait
-- **WHEN** `review_wait` is neither `true` nor `false`
-- **THEN** the run is refused before any node runs
-
-### Requirement: A run can end after the acceptance rounds
-With `stop_after: acceptance`, the workflow SHALL end after the acceptance rounds and the recheck of the rows still not verified, without committing the logs, archiving the change, finalizing the pull request, publishing the review package or waiting for the reviewer, and its outcome SHALL be succeeded exactly when acceptance converged. With the default, `finish`, every step SHALL run.
-
-#### Scenario: Acceptance converges
-- **WHEN** a launch sets `stop_after: acceptance` and acceptance converges
-- **THEN** the run succeeds, with its pull request a draft and the change unarchived
-
-#### Scenario: Acceptance does not converge
-- **WHEN** a launch sets `stop_after: acceptance` and acceptance does not converge
-- **THEN** the run's outcome is failed, and no review package is written
-
-#### Scenario: Wait is on
-- **WHEN** a launch sets `stop_after: acceptance` with `review_wait` true
-- **THEN** the run writes no review page and does not wait
-
 ### Requirement: The change folder is fixed by the change name
 The workflow SHALL use `openspec/changes/<change_name>` as the change's folder.
 
@@ -225,17 +187,6 @@ Agents and scripts SHALL share these files under the run's artifacts folder: `im
 - **WHEN** the page review starts in a round
 - **THEN** `review-page-data.json` holds the page data that round will publish, and the edits the review returns are its node's output
 
-### Requirement: The review wait is a setting
-The `review_wait` setting SHALL default to `true`, which makes the run wait for the reviewer after publishing. With `false`, the run SHALL end after publishing, as it did before the wait existed. It SHALL have no effect when `review_page` is off.
-
-#### Scenario: Default
-- **WHEN** a launch does not set `review_wait`
-- **THEN** the run waits for the reviewer after publishing
-
-#### Scenario: Evaluation turns it off
-- **WHEN** a launch passes `--input review_wait=false`
-- **THEN** the run ends after publishing without waiting
-
 ### Requirement: Archon's address is a setting
 The `archon_url` setting SHALL give Archon's address for the review page links in the pull request description, and SHALL be empty by default. When it is empty, the description SHALL name the run instead of linking.
 
@@ -278,11 +229,11 @@ When a step in a feedback round reports a failure, the workflow SHALL record it 
 - **THEN** the run fails, naming the review
 
 ### Requirement: A maintenance launch needs only the target
-A launch of `codagent-implement-maintenance` SHALL need only `target`. Every other setting SHALL keep the name and default it has for `codagent-implement-change`, and SHALL work the same way, including `stop_after`, `review_wait`, `review_page` and `acceptance_rounds`.
+A launch of `codagent-implement-maintenance` SHALL need only `target`. Every other setting SHALL keep the name and default it has for `codagent-implement-change`, and SHALL work the same way, including `stop_after`, `review_page` and `acceptance_rounds`.
 
 #### Scenario: Defaults
 - **WHEN** a launch gives only `target`
-- **THEN** the allowed acceptance rounds are 3, the review page is on and the review wait is on, as for `codagent-implement-change`
+- **THEN** the allowed acceptance rounds are 3, the review page is on, as for `codagent-implement-change`
 
 #### Scenario: Stop after acceptance
 - **WHEN** a launch sets `stop_after: acceptance` and acceptance converges
@@ -325,7 +276,7 @@ In a maintenance run, agents and scripts SHALL also share `work-item.md`, the sa
 - **THEN** `triage.json` holds the verdict and the reason
 
 ### Requirement: The review page is a setting
-The `review_page` setting SHALL default to `true`, which makes the run rank, review and publish the review page. With `false`, the run SHALL make no ranking, page review or page, run no feedback round and not wait, whatever `review_wait` says.
+The `review_page` setting SHALL default to `true`, which makes the run rank, review and publish the review page. With `false`, the run SHALL make no ranking, page review or page, run no feedback round and not wait.
 
 #### Scenario: Default
 - **WHEN** a launch does not set `review_page`
@@ -343,9 +294,43 @@ The `review_page` setting SHALL default to `true`, which makes the run rank, rev
 With `review_page` off, after finalize a script SHALL write the pull request description with the summary, the issue link when there is one, and the state line, with no page entries, and the run SHALL end. It SHALL succeed when acceptance converged, the archive succeeded and finalize passed, and fail otherwise.
 
 #### Scenario: Page off
-- **WHEN** a launch sets `review_page: false` and leaves `review_wait` on
+- **WHEN** a launch sets `review_page: false`
 - **THEN** the run ends after finalize with a pull request description that has no page links, and does not wait
 
 #### Scenario: Page off and the archive failed
 - **WHEN** `review_page` is off and the archive failed after its repairs
 - **THEN** the run's outcome is failed, and the state line says the run needs attention and names the archive
+
+### Requirement: Every other value is a pack setting
+Every value other than `change_name` SHALL come from a pack setting with a default for an OpenSpec repository.
+
+#### Scenario: Project overrides a setting
+- **WHEN** `.archon/packs/codagent.yaml` under `settings:` sets `acceptance_rounds: 5`
+- **THEN** the run uses it
+
+#### Scenario: One run overrides a setting
+- **WHEN** a launch passes `--input <setting>=<value>`
+- **THEN** the value reaches the workflows the run includes, because the including workflow passes each setting on
+
+#### Scenario: Invalid review strategy
+- **WHEN** `review_strategy` is neither `builtin` nor `none`
+- **THEN** the run is refused before any node runs
+
+#### Scenario: Invalid stop point
+- **WHEN** `stop_after` is neither `finish` nor `acceptance`
+- **THEN** the run is refused before any node runs
+
+### Requirement: A run can stop after the acceptance rounds
+With `stop_after: acceptance`, the workflow SHALL end after the acceptance rounds and the recheck of the rows still not verified, without committing the logs, archiving the change, finalizing the pull request, publishing the review package or waiting for the reviewer, and its outcome SHALL be succeeded exactly when acceptance converged. With the default, `finish`, every step SHALL run.
+
+#### Scenario: Acceptance converges
+- **WHEN** a launch sets `stop_after: acceptance` and acceptance converges
+- **THEN** the run succeeds, with its pull request a draft and the change unarchived
+
+#### Scenario: Acceptance does not converge
+- **WHEN** a launch sets `stop_after: acceptance` and acceptance does not converge
+- **THEN** the run's outcome is failed, and no review package is written
+
+#### Scenario: Review page is on
+- **WHEN** a launch sets `stop_after: acceptance` with `review_page` on
+- **THEN** the run writes no review page and does not wait

@@ -5,17 +5,6 @@ TBD - created by archiving change add-review-page. Update Purpose after archive.
 
 ## Requirements
 
-### Requirement: The run waits for the reviewer
-When the wait is on, the run SHALL pause after publishing the review package, at a wait that the review page, the Archon CLI or the Archon UI can answer. The wait MUST have no time limit, and the run keeps its worktree while it waits. When the wait is off, the run SHALL end after publishing, as it does without this change.
-
-#### Scenario: Wait on
-- **WHEN** the run publishes its package with the wait on
-- **THEN** the run pauses until the reviewer sends feedback or merges
-
-#### Scenario: Wait off
-- **WHEN** the run publishes its package with the wait off
-- **THEN** the run ends without waiting
-
 ### Requirement: The run records each answer
 When the run accepts an answer, a script SHALL save it as a file for its round in the run's artifacts folder and record it in the page it came from, before anything else in the round runs. The saved answer SHALL include each "File issue" choice. The implementor SHALL read the answers from that file. Each answer from the page SHALL carry the chosen option's label and wording along with its ID, so the implementor reads what the option said the next round would do. A plain-text answer from the Archon CLI or UI SHALL count as a merge when it is `merge`, and otherwise as feedback for the current round, with the text as its note. It SHALL keep the "File issue" choices already saved from that page. The summary comment SHALL reach the implementor as a note, and the implementor SHALL record a response to it like any other note.
 
@@ -480,3 +469,14 @@ Given a change name in a later session, the skill SHALL look first for an open r
 #### Scenario: Run before its first page
 - **WHEN** the person asks the skill to watch a change whose run on the item is still in its first round, and an earlier failed run on the item has a review page
 - **THEN** the skill watches the open run, not the earlier one
+
+### Requirement: The run waits after publishing the review page
+When the run publishes a review page, it SHALL pause after publishing the review package, at a wait that the review page, the Archon CLI or the Archon UI can answer. The wait MUST have no time limit, and the run keeps its worktree while it waits.
+
+#### Scenario: Page published
+- **WHEN** the run publishes its package with a review page
+- **THEN** the run pauses until the reviewer sends feedback or merges
+
+#### Scenario: No page
+- **WHEN** a launch sets `review_page: false` or `stop_after: acceptance`
+- **THEN** the run publishes no page and ends without waiting

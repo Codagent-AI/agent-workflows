@@ -5,49 +5,6 @@ Defines how the pack reaches the forge, opens and keeps the change's pull reques
 
 ## Requirements
 
-### Requirement: Forge access is checked before any agent spends
-The first node after input validation SHALL check that a forge plugin serves the host of the branch's remote with every operation the pack uses, and that its credential resolves. The operations include `pr.threads`, `workitem.comments`, `pr.thread.reply` and `pr.thread.resolve`, and also `pr.merge` and `workitem.create` when the wait is on. The node SHALL also read the account the credential acts as, and SHALL refuse a plugin that reports that account without a `type` field.
-
-#### Scenario: Plugin and credential are ready
-- **WHEN** `archon forge check` reports a plugin and a credential for the remote's host, and the acting account carries a `type`
-- **THEN** the node passes and prints the plugin, its version, the host and the credential source
-
-#### Scenario: Remote has no usable host
-- **WHEN** the branch's remote has no URL, or no host can be read from it
-- **THEN** the run fails before any agent node runs
-
-#### Scenario: CLI argv is missing
-- **WHEN** `ARCHON_CLI_COMMAND` is not a JSON array of strings
-- **THEN** the node fails naming the variable
-
-#### Scenario: Forge cannot merge
-- **WHEN** the wait is on and the forge plugin does not offer `pr.merge`
-- **THEN** the run fails before any agent node runs, naming the missing operation
-
-#### Scenario: Forge cannot file issues
-- **WHEN** the wait is on and the forge plugin does not offer `workitem.create`
-- **THEN** the run fails before any agent node runs, naming the missing operation
-
-#### Scenario: Wait is off
-- **WHEN** the wait is off and the forge plugin does not offer `pr.merge` or `workitem.create`
-- **THEN** the check does not ask for them
-
-#### Scenario: Forge cannot read or answer threads
-- **WHEN** the forge plugin does not offer `pr.threads`, `workitem.comments`, `pr.thread.reply` or `pr.thread.resolve`
-- **THEN** the run fails before any agent node runs, naming the missing operation
-
-#### Scenario: Plugin too old to report the account type
-- **WHEN** the acting account comes back without a `type` field
-- **THEN** the run fails before any agent node runs, saying the forge plugin is too old to tell bots from people and to update it with `archon plugin update`
-
-#### Scenario: Account kind unknown
-- **WHEN** the acting account comes back with `type` set to null
-- **THEN** the check passes
-
-#### Scenario: Acting account cannot be read
-- **WHEN** the forge refuses to read the acting account as `authorization`, as it does for a GitHub App token
-- **THEN** the check passes without it
-
 ### Requirement: Forge calls go through the Archon forge CLI
 Every pull request read and write, review threads and comments included, SHALL run as `archon forge <op> --data-file <file>`, with authored content only in the data file.
 
@@ -327,3 +284,46 @@ The wait SHALL read review threads with `pr.threads` and conversation comments w
 #### Scenario: More than one page
 - **WHEN** the pull request has over 100 review threads or conversation comments
 - **THEN** the wait reads all of them and judges them like any others
+
+### Requirement: Forge access is checked before agents run
+The first node after input validation SHALL check that a forge plugin serves the host of the branch's remote with every operation the pack uses, and that its credential resolves. The operations include `pr.threads`, `workitem.comments`, `pr.thread.reply` and `pr.thread.resolve`, and also `pr.merge` and `workitem.create` when the run publishes a review page. The node SHALL also read the account the credential acts as, and SHALL refuse a plugin that reports that account without a `type` field.
+
+#### Scenario: Plugin and credential are ready
+- **WHEN** `archon forge check` reports a plugin and a credential for the remote's host, and the acting account carries a `type`
+- **THEN** the node passes and prints the plugin, its version, the host and the credential source
+
+#### Scenario: Remote has no usable host
+- **WHEN** the branch's remote has no URL, or no host can be read from it
+- **THEN** the run fails before any agent node runs
+
+#### Scenario: CLI argv is missing
+- **WHEN** `ARCHON_CLI_COMMAND` is not a JSON array of strings
+- **THEN** the node fails naming the variable
+
+#### Scenario: Forge cannot merge
+- **WHEN** the run publishes a review page and the forge plugin does not offer `pr.merge`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: Forge cannot file issues
+- **WHEN** the run publishes a review page and the forge plugin does not offer `workitem.create`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: No review page
+- **WHEN** a launch sets `review_page: false` or `stop_after: acceptance`, and the forge plugin does not offer `pr.merge` or `workitem.create`
+- **THEN** the check does not ask for them
+
+#### Scenario: Forge cannot read or answer threads
+- **WHEN** the forge plugin does not offer `pr.threads`, `workitem.comments`, `pr.thread.reply` or `pr.thread.resolve`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: Plugin too old to report the account type
+- **WHEN** the acting account comes back without a `type` field
+- **THEN** the run fails before any agent node runs, saying the forge plugin is too old to tell bots from people and to update it with `archon plugin update`
+
+#### Scenario: Account kind unknown
+- **WHEN** the acting account comes back with `type` set to null
+- **THEN** the check passes
+
+#### Scenario: Acting account cannot be read
+- **WHEN** the forge refuses to read the acting account as `authorization`, as it does for a GitHub App token
+- **THEN** the check passes without it
