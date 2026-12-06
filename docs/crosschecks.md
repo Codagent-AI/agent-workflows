@@ -81,6 +81,8 @@ Reviewers need to read, search and run commands, so acpx approves every permissi
 
 The check reports a change after it happens. It can't restore an uncommitted file. It does not see Git-ignored files, a push or a write outside the repository. `unchanged` does not prove that no file changed. Treat the prompt as the control, and read any changed path the result lists.
 
+If you run a reviewer by hand, `claude` and `codex` are positional acpx agent names, but agy is not: use `--agent "agy acp"`. Positional `agy` hangs at `initialize` and ignores `--timeout`. With `--approve-reads`, tell the reviewer to use file read and search tools only, or acpx denies a shell command and ends the run with exit code 5 and no report.
+
 ## Where the results go
 
 When a crosscheck names a define, the define's state file records it: the step, the times, the working-tree result, and each reviewer's CLI, model, effort and status. Logs go to `$TMPDIR/define-openspec-change-<uid>/`, in a folder only you can read.

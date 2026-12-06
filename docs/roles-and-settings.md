@@ -102,7 +102,7 @@ human-workflows:
 
 | Key | Meaning |
 |---|---|
-| `cli` | `claude`, `codex`, `agy`, or another agent acpx can start. A lowercase letter, then lowercase letters, digits and hyphens. One entry per CLI. |
+| `cli` | `claude`, `codex`, `agy`, or another agent acpx can start. A lowercase letter, then lowercase letters, digits and hyphens. One entry per CLI. This is the reviewer's CLI, not always an acpx agent name: to call agy through acpx yourself, use `--agent "agy acp"`, not `agy` as a positional agent. |
 | `model` | Optional. A model ID the agent offers. Without it the agent's default model. |
 | `effort` | Optional. Defaults to `high`. Applied for Claude, Codex and agy. Not passed for other agents. |
 
