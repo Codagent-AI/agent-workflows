@@ -18,6 +18,7 @@ nodes:
       review_strategy: $INPUTS.review_strategy
       stop_after: $INPUTS.stop_after
       review_wait: $INPUTS.review_wait
+      review_page: $INPUTS.review_page
 
   - id: triage
     depends_on: [setup]
@@ -93,6 +94,7 @@ nodes:
       change_dir: $triage.output.change_dir
       review: $setup.output.review
       review_wait: $INPUTS.review_wait
+      review_page: $INPUTS.review_page
       archon_url: $INPUTS.archon_url
       implementor: audit
 

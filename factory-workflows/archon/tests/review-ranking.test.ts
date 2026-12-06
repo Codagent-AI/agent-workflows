@@ -190,3 +190,54 @@ test('INTEG-1 fallback preserves valid ranker factory stand-ins and Not tried li
   expect(placed.notTriedLive).toEqual([list]);
   expect([...placed.red, ...placed.orange, ...placed.yellow].flatMap(item => item.source)).not.toContain('DECIDE-1');
 });
+
+test('INTEG-4 strips covered commit sources, keeps late ones and accepts a new finding', () => {
+  const covered = box.head();
+  const late = box.commitFix();
+  const ranking = ranked('red');
+  ranking.notTriedLive = [];
+  const finding = { title: 'New defect', summary: 'A fix is needed', type: 'New finding',
+    source: [covered, 'finding:new'], links: [{ label: 'Code', target: 'file.txt#L1' }], questions: [standardQuestion('Risk')] };
+  ranking.orange.push(finding);
+  ranking.yellow.push({ ...finding, title: 'Reviewed commit', source: [covered], questions: [] });
+  expect(run('check-ranking', ranking)).toMatchObject({ ok: true, problems: '' });
+  const saved = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(saved.orange.map(item => item.source)).toContainEqual([late]);
+  expect(saved.orange.map(item => item.source)).toContainEqual(['finding:new']);
+  expect(saved.yellow.some(item => item.title === 'Reviewed commit')).toBe(false);
+});
+
+test('INTEG-4 checks left-off reasons and adds a placement card only for substantive fixes', () => {
+  const ranking = ranked();
+  const decision = ranking.yellow.find(item => item.source.includes('DECIDE-1'));
+  if (!decision) throw new Error('Expected an open decision');
+  decision.questions = [];
+  decision.type = '';
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  const read = (): Ranking => JSON.parse(box.read('artifacts/review-attention.json'));
+  expect(read().yellow.find(item => item.source.includes('DECIDE-1'))?.type).toBe('Agent decision');
+  expect(read().factory).toEqual([]);
+
+  ranking.yellow = ranking.yellow.filter(item => item !== decision);
+  ranking.leftOff = [{ source: 'DECIDE-1', reason: 'Definition settled it' }];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  ranking.leftOff[0].reason = '  ';
+  expect(run('check-ranking', ranking).problems).toContain('DECIDE-1');
+  ranking.leftOff.push({ source: 'DISPUTE-1', reason: 'Not eligible' });
+  expect(run('check-ranking', ranking).problems).toContain('DISPUTE-1');
+  const failedRow = ranking.red.shift();
+  if (!failedRow) throw new Error('Expected a red item');
+  ranking.yellow.push(failedRow);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const repaired = read();
+  expect(repaired.leftOff).toEqual([]);
+  expect(repaired.factory[0].details).toContain('yellow to red');
+  expect(repaired.factory[0].details).toContain('Placed Choice in yellow');
+  expect(repaired.factory[0].details).toContain('DISPUTE-1');
+});
+
+test.each(['factory:page-review', 'factory:archive-links'])('INTEG-4 rejects a ranker-owned %s', code => {
+  const ranking = ranked();
+  ranking.factory.push(factory('Factory', code));
+  expect(run('check-ranking', ranking).problems).toContain(code);
+});

@@ -1,3 +1,6 @@
+import { emptyRanking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
+import { createSandbox, reviewPublisher } from './helpers.ts';
 import { expect, test } from 'bun:test';
 import { collectReview } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
 import { render } from './review-dom.ts';
@@ -135,6 +138,54 @@ test('INTEG-4 Not tried live follows key evidence and the full acceptance galler
   const main = page('main');
   expect(main.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'not-tried-live', 'concerns', 'factory-problems']);
   const gallery = main.children[1].children.find(child => child.id === 'acceptance-evidence');
-  expect(gallery?.byTag('img')).toHaveLength(1);
+  expect(gallery?.byTag('img')).toHaveLength(0);
+  expect(gallery?.byTag('a')[0].href).toMatch(/^#evidence-/);
   expect(gallery?.byTag('pre').map(entry => entry.textContent)).toEqual([command.excerpt]);
+});
+
+test('INTEG-5 opens a concerned command and moves the viewer to a picked screenshot', () => {
+  const shot = { kind: 'screenshot', file: 'one.png', href: 'one.png', title: 'First', shows: 'First image', round: 1 };
+  const picked = { ...shot, file: 'two.png', href: 'two.png', title: 'Picked', shows: 'Second image' };
+  const entry = { kind: 'command', file: 'round-2/out.txt', title: 'Run output', shows: 'Data', round: 2, command: 'run', excerpt: 'observed' };
+  const page = render({ ...data, screenshots: [shot, picked], commands: [entry], keyEvidence: [picked],
+    yellow: [{ ...item, evidence: entry.file }] });
+  const main = page('main');
+  const row = main.find('cmd-row');
+  if (!row) throw new Error('Expected collapsible command evidence');
+  const anchor = main.find('item-more')?.byTag('a')[0];
+  expect(anchor?.href).toBe(`#${row.id}`);
+  expect(anchor?.attributes.has('target')).toBe(false);
+  expect(row.open).toBe(false);
+  anchor?.listeners.get('click')?.();
+  expect(row.open).toBe(true);
+  expect(row.scrolled).toBe(true);
+  expect(main.byTag('pre').map(pre => pre.textContent)).toEqual(['observed']);
+  main.find('thumb')?.onclick?.();
+  page('body').find('viewer-bar')?.byTag('button').find(button => button.textContent === 'Next')?.onclick?.();
+  expect(page('body').find('viewer-info')?.byTag('h3')[0].textContent).toBe('Picked');
+});
+
+test('INTEG-5 renders published tester evidence once from the actual page data', () => {
+  const box = createSandbox();
+  try {
+    const file = 'acceptance-commands/round-1/full output.txt';
+    box.write(`artifacts/${file}`, 'visible excerpt\nextra output\n');
+    box.write('artifacts/acceptance-commands/round-1/manifest.json', JSON.stringify([{
+      title: 'Tester title', shows: 'Tester evidence', command: 'test', excerpt: 'visible excerpt', output: 'full output.txt', revision: box.head(),
+    }]));
+    const ranking = { ...emptyRanking(), keyEvidence: [{ file, title: 'Old ranker title', shows: 'Old ranker evidence' }] };
+    const forge = reviewPublisher(box);
+    publishPackage(forge.tools, { dir: box.path('artifacts'), folder: '.', ranking });
+    const html = box.read('artifacts/review-page.html');
+    const pageData = JSON.parse(/id="page-data">([^<]*)/.exec(html)?.[1] ?? '{}');
+    const main = render(pageData)('main');
+    expect(main.byTag('pre').map(pre => pre.textContent)).toEqual(['visible excerpt']);
+    expect(main.find('cmd-head')?.textContent).toContain('Tester title');
+    expect(main.find('cmd-head')?.textContent).toContain('Tester evidence');
+    expect(main.textContent).not.toMatch(/extra output|Old ranker/);
+    expect(main.byTag('a').find(anchor => anchor.textContent === 'Full output')?.href).toBe('acceptance-commands/round-1/full%20output.txt');
+    expect(main.find('all-shots')?.byTag('a').map(anchor => anchor.href)).toEqual([`#${main.find('cmd')?.id}`]);
+  } finally {
+    box.dispose();
+  }
 });

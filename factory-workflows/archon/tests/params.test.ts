@@ -113,6 +113,11 @@ describe('inputProblems', () => {
     expect(inputProblems({ ...valid, reviewWait: 'true' })).toEqual([]);
   });
 
+  test('review_page rejects non-boolean input and accepts either boolean string', () => {
+    expect(inputProblems({ ...valid, reviewPage: 'maybe' })).toEqual(['review_page must be true or false']);
+    for (const reviewPage of ['true', 'false']) expect(inputProblems({ ...valid, reviewPage })).toEqual([]);
+  });
+
   test('reports every problem at once', () => {
     const problems = inputProblems({ ...valid, changeName: 'Demo', acceptanceRounds: '0', acceptanceFixScope: ' ', reviewStrategy: 'bad', stopAfter: 'archive' });
     expect(problems).toHaveLength(5);
@@ -196,6 +201,7 @@ describe('pack settings reach the included blocks', () => {
         'acceptance_fix_scope',
         'acceptance_rounds',
         'archon_url',
+        'review_page',
         'review_strategy',
         'review_wait',
         'stop_after',
@@ -212,6 +218,7 @@ describe('pack settings reach the included blocks', () => {
   test('both entries share acceptance and review defaults', () => {
     const input = read('.pack/pack.yaml').inputs;
     expect(input?.acceptance_rounds).toMatchObject({ default: '3' });
+    expect(input?.review_page).toMatchObject({ default: 'true' });
     expect(input?.review_wait).toMatchObject({ default: 'true' });
   });
 
@@ -285,7 +292,7 @@ describe('merged workflow contracts', () => {
 
   const entries = ['implement-change', 'implement-maintenance'];
   test.each(entries)('%s agents declare approved roles, fallback tiers and context', entry => {
-    const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium' };
+    const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium', '@lead': 'large' };
     const agents = packNodes(entry).filter(agent => agent.node.model);
     expect(agents.length).toBeGreaterThan(0);
     for (const { id, node: agent } of agents) {
@@ -342,7 +349,24 @@ describe('merged workflow contracts', () => {
     expect(node('finalize-push').node.depends_on).toBeUndefined();
     expect(node('record-finalize').node.depends_on).toContain('finalize-push');
     expect(schema('rank-review')).toEqual(schema('repair-ranking'));
-    expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'factory', 'notTriedLive', 'evidence', 'keyEvidence'] });
+    expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'factory', 'notTriedLive', 'evidence', 'keyEvidence', 'leftOff'] });
+  });
+
+  test('INTEG-9 wires the fresh review and its edits after every ranking exit', () => {
+    expect(node('prepare-page-review').node.depends_on).toEqual(['check-ranking', 'recheck-ranking', 'place-ranking']);
+    expect(node('review-page').node).toMatchObject({ model: ['@lead', 'large'], context: 'fresh', mutates_checkout: false,
+      depends_on: ['prepare-page-review'], retry: { max_attempts: 1, on_error: 'schema_unmet' } });
+    expect(schema('review-page')).toMatchObject({ required: ['edits'], properties: { edits: { type: 'array' } } });
+    expect(node('apply-page-edits').node).toMatchObject({ depends_on: ['review-page'], with: { result: '$review-page.output' } });
+    expect(schema('rank-review')).toMatchObject({ properties: { keyEvidence: { items: { required: ['file'] } } } });
+    expect(node('publish-review-package').node.depends_on).toContain('review-package');
+  });
+
+  test('INTEG-9 pushes before publishing and repairs in the draft agent session', () => {
+    expect(node('publish-draft-pr').node.depends_on).toContain('push-draft-branch');
+    expect(resumedSession(nodes, node('repair-draft-push'))).toBe(node('open-draft-pr'));
+    expect(schema('repair-draft-push')).toEqual(schema('open-draft-pr'));
+    expect(node('recheck-draft-push').node.with?.strict).toBe(true);
   });
 
   test('INTEG-6 ranking schema and acceptance round data flow directly to their consumers', () => {

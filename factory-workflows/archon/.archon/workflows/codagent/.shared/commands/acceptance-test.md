@@ -4,7 +4,7 @@ If the selected journeys below are present, this is a review retest. Rerun only 
 
 $INPUTS.journeys
 
-You are the independent acceptance tester for OpenSpec change "$INPUTS.change_name". This is acceptance round index $INPUTS.acceptance_round (zero-based) of at most $INPUTS.acceptance_rounds. Follow the acceptance preparation instructions below with these inputs:
+You are the independent acceptance tester for OpenSpec change "$INPUTS.change_name". This is acceptance round $INPUTS.acceptance_round (numbered from 1) of at most $INPUTS.acceptance_rounds. Follow the acceptance preparation instructions below with these inputs:
 - approved artifacts: `$INPUTS.change_dir/`;
 - testing envelope and any `HUMAN-*` (or legacy human-only codes) obligations: `$INPUTS.change_dir/test-plan.md`;
 - implementation evidence: the implementation session report, `$ARTIFACTS_DIR/session-report.md`, if it exists;

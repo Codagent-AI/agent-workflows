@@ -138,7 +138,7 @@ test('INT-010 publishes numbered pages, relative screenshots, cloc data and merg
   expect(first).toContain('\\u003c/script\\u003e');
   expect(dataBlock(first)).toMatchObject({ round: 1, summary: 'Summary <img onerror=x> </script> &', merge: true, wait: true,
     size: [{ language: 'TypeScript', files: 3, added: 5, modified: 3, removed: 2 }],
-    screenshots: [{ href: 'acceptance-screenshots/round-0/screen.png', round: 0 }, { href: 'acceptance-screenshots/round-2/second.webp', round: 2 }], keyEvidence: [{ title: 'Save button' }] });
+    screenshots: [{ href: 'acceptance-screenshots/round-0/screen.png', round: 0 }, { href: 'acceptance-screenshots/round-2/second.webp', round: 2 }], keyEvidence: [{ title: 'Screen', shows: 'Save' }] });
   expect(forge.body).toContain('Run succeeded. 1 red item needs your call.');
   for (const field of ['state', 'codes', 'decisions', 'disputes']) expect(dataBlock(first)).not.toHaveProperty(field);
   expect(box.calls('cloc')[0]?.args).toContain(accepted);

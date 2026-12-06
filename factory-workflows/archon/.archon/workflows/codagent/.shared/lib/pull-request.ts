@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 // The change's draft pull request: finding it, checking it, restoring its draft state,
 // pushing to it, and publishing its description. Every forge read and write goes through
 // `archon forge` (forge.ts); git does the pushing.
@@ -5,6 +6,7 @@ import { type CheckResult, fail, pass } from './check.ts';
 import { type Exec, type Sleep, output, sleep as wait } from './exec.ts';
 import { type Forge, OPS, type PrView, type Repo, type Reply, problem, remoteOf, resolveRepo } from './forge.ts';
 import { gitNetwork, type PushResult } from './git-network.ts';
+import { readJson } from './run-files.ts';
 import { status } from './worktree.ts';
 
 /** What the pack's scripts need to reach git and the forge. */
@@ -122,30 +124,37 @@ function mergeFetched(exec: Exec): CheckResult {
 }
 
 function branchTarget(exec: Exec, branch: string) {
-  const remote = output(exec, 'git', ['config', `branch.${branch}.remote`]);
-  const mergeRef = output(exec, 'git', ['config', `branch.${branch}.merge`]);
-  return remote && mergeRef
-    ? { remote, mergeRef, push: ['push', remote, `HEAD:${mergeRef}`], newUpstream: false }
-    : { remote: 'origin', mergeRef: branch, push: ['push', '--set-upstream', 'origin', branch], newUpstream: true };
+  const remote = output(exec, 'git', ['config', `branch.${branch}.remote`]) || 'origin';
+  return { remote, ref: `refs/heads/${branch}` };
 }
 
-function fetchAndMerge(exec: Exec, branch: ReturnType<typeof branchTarget>, sleep: Sleep): PushResult {
-  const fetched = gitNetwork(exec, ['fetch', branch.remote, branch.mergeRef], sleep);
+function fetchAndMerge(exec: Exec, target: ReturnType<typeof branchTarget>, sleep: Sleep): PushResult {
+  const fetched = gitNetwork(exec, ['fetch', target.remote, target.ref], sleep);
   if (fetched.ok) return { ...mergeFetched(exec), person: false };
-  const missing = branch.newUpstream && !fetched.person && fetched.problems.includes("couldn't find remote ref");
-  return missing ? { ...pass(), person: false } : fetched;
+  return !fetched.person && fetched.problems.includes("couldn't find remote ref")
+    ? { ...pass(), person: false }
+    : fetched;
 }
 
-export function acceptancePush(exec: Exec, pushed = 'acceptance fixes', sleep: Sleep = wait): PushResult {
+function pushBase(exec: Exec, remote: string, dir: string | undefined, sleep: Sleep): Reply<string> {
+  const recorded = dir && readJson<{ base?: string } | null>(join(dir, 'pull-request.json'), null);
+  if (recorded) return recorded.base ? { ok: true, value: recorded.base } : problem('the recorded pull request has no base');
+  return remoteDefault(exec, remote, sleep);
+}
+
+export function acceptancePush(exec: Exec, pushed = 'acceptance fixes', sleep: Sleep = wait, dir?: string): PushResult {
   const unable = (reason: string) => ({ ...fail(`${pushed} push: ${reason}`), person: false });
   const branch = output(exec, 'git', ['branch', '--show-current']);
   if (!branch) return unable('HEAD is detached; check out the change branch');
+  const target = branchTarget(exec, branch);
+  const base = pushBase(exec, target.remote, dir, sleep);
+  if (!base.ok) return { ...unable(base.problem), person: true };
+  if (branch === base.value) return { ...unable(`will not push the base branch '${branch}'`), person: true };
   const changes = status(exec, ['--untracked-files=no']);
   if (changes === undefined) return unable('could not inspect tracked changes');
   if (changes) return unable(`tracked changes are uncommitted; commit them before pushing\n${changes}`);
-  const target = branchTarget(exec, branch);
   const fetched = fetchAndMerge(exec, target, sleep);
-  const result = fetched.ok ? gitNetwork(exec, target.push, sleep) : fetched;
+  const result = fetched.ok ? gitNetwork(exec, ['push', '--set-upstream', target.remote, `HEAD:${target.ref}`], sleep) : fetched;
   return result.ok || result.person ? result : unable(result.problems);
 }
 
@@ -198,9 +207,19 @@ export interface Description {
 function defaultBranch(exec: Exec): Reply<string> {
   const remote = remoteOf(exec);
   if (!remote.ok) return remote;
-  const head = exec('git', ['ls-remote', '--symref', remote.value.name, 'HEAD']);
-  const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(head.stdout)?.[1];
-  return name ? { ok: true, value: name } : problem(`could not read the default branch of the remote '${remote.value.name}'`);
+  return remoteDefault(exec, remote.value.name);
+}
+
+function remoteDefault(exec: Exec, remote: string, sleep: Sleep = wait): Reply<string> {
+  let symref = '';
+  const result = gitNetwork((command, args, options) => {
+    const fetched = exec(command, args, options);
+    symref = fetched.stdout;
+    return fetched;
+  }, ['ls-remote', '--symref', remote, 'HEAD'], sleep);
+  if (!result.ok) return problem(`could not read the default branch of the remote '${remote}': ${result.problems}`);
+  const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(symref)?.[1];
+  return name ? { ok: true, value: name } : problem(`could not read the default branch of the remote '${remote}'`);
 }
 
 /** Opens the branch's pull request as a draft with the generated description as its body. */

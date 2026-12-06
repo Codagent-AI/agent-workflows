@@ -36,6 +36,7 @@ export class Element {
   get textContent(): string { return this.text + this.children.map(child => child.textContent).join(''); }
   set textContent(value: string) { this.text = value; this.children = []; }
   byTag(tag: string): Element[] { return [...(this.tag === tag ? [this] : []), ...this.children.flatMap(child => child.byTag(tag))]; }
+  get tagName() { return this.tag.toUpperCase(); }
   constructor(readonly tag: string) {}
   append(...children: (Element | string)[]) {
     for (const child of children) {
@@ -45,7 +46,8 @@ export class Element {
   }
   appendChild(child: Element) { this.append(child); return child; }
   replaceChildren(...children: Element[]) { this.children = children; }
-  setAttribute() {}
+  attributes = new Map<string, string>();
+  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   addEventListener(event: string, handler: () => void) { this.listeners.set(event, handler); }
   querySelector(selector: string) {
     return selector === 'input:checked' ? this.byTag('input').find(input => input.checked) : undefined;

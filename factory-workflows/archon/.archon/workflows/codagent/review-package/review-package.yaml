@@ -10,6 +10,7 @@ inputs:
   answers_file: { required: true }
   round: { required: true }
   review: { required: true }
+  reason: { required: true }
 
 nodes:
   # Gathers what the ranking needs: the required items, evidence files, human checks and the commits
@@ -90,7 +91,7 @@ nodes:
                     commit: { type: string }
                   required: [code, title, commit]
                   additionalProperties: false
-              links:
+              links: &item-links
                 type: array
                 items:
                   type: object
@@ -131,11 +132,18 @@ nodes:
             type: object
             properties:
               file: { type: string }
-              title: { type: string }
-              shows: { type: string }
-            required: [file, title, shows]
+            required: [file]
             additionalProperties: false
-      required: [red, orange, yellow, factory, notTriedLive, evidence, keyEvidence]
+        leftOff:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              reason: { type: string }
+            required: [source, reason]
+            additionalProperties: false
+      required: [red, orange, yellow, factory, notTriedLive, evidence, keyEvidence, leftOff]
       additionalProperties: false
 
   # Checks the ranking against the required items and saves it if it passes.
@@ -201,4 +209,76 @@ nodes:
       step: place-ranking
       review: $INPUTS.review
       op: place-ranking
+    output_format: check
+
+  - id: prepare-page-review
+    depends_on: [check-ranking, recheck-ranking, place-ranking]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    with:
+      change_folder: $INPUTS.change_folder
+      reason: $INPUTS.reason
+      round: $INPUTS.round
+      op: prepare-page-review
+    output_format: check
+
+  - id: review-page
+    depends_on: [prepare-page-review]
+    when: "$prepare-page-review.output.ok == 'true'"
+    model: ['@lead', large]
+    context: fresh
+    mutates_checkout: false
+    command: review-page
+    retry: { max_attempts: 1, on_error: schema_unmet }
+    output_format:
+      type: object
+      properties:
+        edits:
+          type: array
+          items:
+            type: object
+            properties:
+              action: { type: string, enum: [remove, move, replace, add, pick-evidence, live] }
+              id: { type: string }
+              sources:
+                type: array
+                items: { type: string }
+              tier: { type: string }
+              reason: { type: string }
+              item:
+                type: object
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  summary: { type: string }
+                  details: { type: string }
+                  questions: *questions
+                  links: *item-links
+                  evidence: { type: string }
+                required: [type, title, summary, details, questions, links, evidence]
+                additionalProperties: false
+              slug: { type: string }
+              files:
+                type: array
+                maxItems: 5
+                items: { type: string }
+              feature: { type: string }
+              tests: { type: string }
+            required: [action, id, sources, tier, reason, item, slug, files, feature, tests]
+            additionalProperties: false
+      required: [edits]
+      additionalProperties: false
+
+  - id: apply-page-edits
+    depends_on: [review-page]
+    when: "$prepare-page-review.output.ok == 'true'"
+    script: finish
+    runtime: bun
+    with:
+      change_folder: $INPUTS.change_folder
+      review: $INPUTS.review
+      round: $INPUTS.round
+      result: $review-page.output
+      op: apply-page-edits
     output_format: check

@@ -4,6 +4,7 @@ inputs:
   target: { required: true }
   acceptance_rounds: { required: true }
   acceptance_fix_scope: { required: true }
+  review_page: { required: true }
   review_strategy: { required: true }
   stop_after: { required: true }
   review_wait: { required: true }
@@ -22,6 +23,7 @@ nodes:
       review_strategy: $INPUTS.review_strategy
       stop_after: $INPUTS.stop_after
       review_wait: $INPUTS.review_wait
+      review_page: $INPUTS.review_page
     output_format:
       type: object
       properties:
