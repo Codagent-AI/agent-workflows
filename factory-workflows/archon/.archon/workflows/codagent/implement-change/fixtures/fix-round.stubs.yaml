@@ -56,7 +56,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":true,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
 checklist__done: ""
@@ -64,8 +63,7 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: succeeded
+  expect: paused
   reached:
     - acceptance-fix
     - acceptance-push
@@ -73,6 +71,5 @@ fixture:
   resolved-text-contains:
     acceptance-handoff: "F-1 remains: the fallback greeting prints an empty name"
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

@@ -96,7 +96,7 @@ No test or fixture may read these files, quote them, or check that a node's reso
 
 Scripts reach the pull request through `archon forge <op> --data-file <file>` using the argv in `ARCHON_CLI_COMMAND`. An `ok: false` envelope, a refused or unverified mutation, or an unpersisted audit (exit 2) fails the check. Put authored content such as titles, bodies and replies in the data file.
 
-The operations are `resolve`, `actor.self`, `pr.view`, `pr.create`, `pr.draft`, `pr.ready`, `pr.edit-body`, `checks.state`, `checks.logs`, `pr.reviews`, `pr.merge-state`, `pr.threads`, `workitem.comments`, `pr.thread.reply` and `pr.thread.resolve`. With the review wait enabled, the pack also uses `pr.merge` and `workitem.create`.
+The operations are `resolve`, `actor.self`, `pr.view`, `pr.create`, `pr.draft`, `pr.ready`, `pr.edit-body`, `checks.state`, `checks.logs`, `pr.reviews`, `pr.merge-state`, `pr.threads`, `workitem.comments`, `pr.thread.reply` and `pr.thread.resolve`. When the run publishes a review page, the pack also uses `pr.merge` and `workitem.create`.
 
 The first node after `validate-inputs` runs `archon forge check` for the remote host and the required operations. It then resolves the repository and reads `actor.self` to check that the plugin reports the actor's type. An authorization refusal from `actor.self` is allowed for credentials such as GitHub App tokens. The [Setup page](../../docs/setup.md) covers plugin installation.
 

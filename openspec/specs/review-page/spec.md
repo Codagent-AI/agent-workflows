@@ -215,24 +215,6 @@ The page SHALL show a "Merge" button only when the run's archive and finalize pa
 - **WHEN** the page has no red or orange items, one factory item's "File issue" box is checked, and the reviewer clicks "Merge"
 - **THEN** the page sends the merge with that choice at once, with no warning
 
-### Requirement: When the page cannot send
-When the page cannot send an answer, it SHALL say why, send nothing and keep the reviewer's answers on the page. When it cannot reach the run's wait at all, it SHALL offer the answers as text to copy, with the Archon command that sends them. A page from a run with the wait turned off MUST show no buttons.
-
-#### Scenario: Run not waiting for this page
-- **WHEN** the reviewer sends from a page whose round the run is no longer waiting on
-- **THEN** the page says the run is not waiting for this page and sends nothing
-- **AND** the reviewer's answers stay on the page
-
-#### Scenario: Archon cannot be reached
-- **WHEN** the page cannot reach the run's wait, for example because it was opened as a file
-- **THEN** the page says it cannot send from here
-- **AND** offers the answers as text to copy, with the Archon command that sends them to the run's wait
-- **AND** the command names the wait when the page has read it, and otherwise looks it up first
-
-#### Scenario: Wait turned off
-- **WHEN** the run had the wait turned off
-- **THEN** the page shows no "Send feedback" or "Merge" button
-
 ### Requirement: After sending
 Once an answer is sent, the page SHALL show what was sent and when, and disable both buttons.
 
@@ -409,3 +391,17 @@ Apart from command evidence, which shows commands and output as they are, the pa
 #### Scenario: Acceptance did not end ready
 - **WHEN** acceptance ran 3 rounds and the last was not ready
 - **THEN** the page says "Acceptance didn't end ready after 3 rounds." and never says "converge"
+
+### Requirement: When the page cannot send an answer
+When the page cannot send an answer, it SHALL say why, send nothing and keep the reviewer's answers on the page. When it cannot reach the run's wait at all, it SHALL offer the answers as text to copy, with the Archon command that sends them.
+
+#### Scenario: Run not waiting for this page
+- **WHEN** the reviewer sends from a page whose round the run is no longer waiting on
+- **THEN** the page says the run is not waiting for this page and sends nothing
+- **AND** the reviewer's answers stay on the page
+
+#### Scenario: Archon cannot be reached
+- **WHEN** the page cannot reach the run's wait, for example because it was opened as a file
+- **THEN** the page says it cannot send from here
+- **AND** offers the answers as text to copy, with the Archon command that sends them to the run's wait
+- **AND** the command names the wait when the page has read it, and otherwise looks it up first

@@ -48,6 +48,5 @@ fixture:
   resolved-text-contains:
     audit__repair-implementation-commits: "\"kind\":\"git\""
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

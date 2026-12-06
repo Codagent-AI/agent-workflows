@@ -112,7 +112,7 @@ const passedStep = { ok: true, problems: '', remaining: '' };
 const failedStep = { ok: false, problems: 'fixture failure', remaining: 'repair it' };
 const steps = (overrides = {}) => box.write('artifacts/step-results.json', JSON.stringify({ archive: passedStep, finalize: passedStep, ...overrides }));
 const dir = () => box.path('artifacts');
-const options = { round: 1, wait: true, run: 'review-run', archonUrl: 'http://archon.example' };
+const options = { round: 1, run: 'review-run', archonUrl: 'http://archon.example' };
 const pageFile = (round: number) => `artifacts/review-page-round-${round}.html`;
 const dataBlock = (html: string, id = 'page-data') => JSON.parse(new RegExp(`id="${id}">([^<]*)</script>`).exec(html)?.[1] ?? 'null');
 
@@ -136,7 +136,7 @@ test('INT-010 publishes numbered pages, relative screenshots, cloc data and merg
   const javascript = first.split('<script>').at(-1)?.split('</script>')[0] ?? '';
   expect(() => new Script(javascript)).not.toThrow();
   expect(first).toContain('\\u003c/script\\u003e');
-  expect(dataBlock(first)).toMatchObject({ round: 1, summary: 'Summary <img onerror=x> </script> &', merge: true, wait: true,
+  expect(dataBlock(first)).toMatchObject({ round: 1, summary: 'Summary <img onerror=x> </script> &', merge: true,
     size: [{ language: 'TypeScript', files: 3, added: 5, modified: 3, removed: 2 }],
     screenshots: [{ href: 'acceptance-screenshots/round-0/screen.png', round: 0 }, { href: 'acceptance-screenshots/round-2/second.webp', round: 2 }], keyEvidence: [{ title: 'Screen', shows: 'Save' }] });
   expect(forge.body).toContain('Run succeeded. 1 red item needs your call.');
@@ -207,12 +207,12 @@ test('an item answered with no work stays off later pages until it changes, and 
   publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, round: 2 }); expect(dataBlock(box.read(pageFile(2))).red).toEqual([]);
   steps({ retest: { ...failedStep, problems: 'a new failure' } }); expect(inv().required.map(row => row.item.source[0])).toContain('failure:retest');
 });
-test.each(['archive', 'finalize'])('INT-010 %s failure hides Merge and wait-off hides sending', step => {
+test.each(['archive', 'finalize'])('INT-010 %s failure hides Merge', step => {
   steps({ [step]: failedStep }); const forge = publisher();
-  const result = publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, wait: false });
+  const result = publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, options);
   expect(result.succeeded).toBe(false);
   const data = dataBlock(box.read(pageFile(1)));
-  expect(data).toMatchObject({ merge: false, wait: false, screenshots: [], keyEvidence: [], size: null });
+  expect(data).toMatchObject({ merge: false, screenshots: [], keyEvidence: [], size: null });
   expect(forge.body).toContain(`Merge is hidden because ${step}`);
   expect(data.red[0].source).toContain(`failure:${step}`);
   expect(data.red[0].questions[0].options[0].id).toBe('fix');

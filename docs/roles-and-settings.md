@@ -57,7 +57,6 @@ A pack setting is a constant of a run. Both workflows use the same settings and 
 | `acceptance_rounds` | `3` | Most acceptance rounds, from 1 to 10. A larger value is refused. |
 | `acceptance_fix_scope` | Resolve every high-confidence finding you can, including implementation, CI, pull request state, tooling, setup and environmental problems | Which findings the implementor resolves in each acceptance fix. |
 | `review_page` | `true` | Build and publish the review page. `false` ends the run after finalize and updates the PR description without page links. |
-| `review_wait` | `true` | Wait at the review page for feedback or a merge. `false` ends the run after publishing, and the page shows no buttons. |
 | `archon_url` | empty | Your Archon server's address. The pull request description uses it for review page links. |
 | `stop_after` | `finish` | `finish` runs everything through the review page. `acceptance` ends the run after the acceptance rounds and the recheck, with the pull request a draft and the change unarchived. |
 

@@ -108,8 +108,8 @@ A fix that changed nothing and wrote no retest reason ends the rounds as not con
 
 | Outcome | When |
 |---|---|
-| Succeeded | You chose Merge and it merged, whatever the page's items were. Or, with the wait off, acceptance converged, the archive succeeded, finalize passed, and the page was written. |
-| Needs attention | With the wait off and the page written, acceptance didn't converge, or the archive or finalize failed. The page lists each failure as a High concern, and the pull request description says the run needs attention. |
+| Succeeded | You chose Merge and it merged, whatever the page's items were. Or, with `review_page: false`, acceptance converged, the archive succeeded, and finalize passed. |
+| Needs attention | With `review_page: false`, acceptance didn't converge, or the archive or finalize failed. The pull request description says the run needs attention. |
 | Failed | A major blocker stopped the run before the page was written. See [Implementing a change](implementing-a-change.md#what-stops-a-run). An agent that fails outright in a review round also fails the run. Resuming continues that round. |
 
 A run that stops after acceptance (`stop_after: acceptance`) succeeds exactly when acceptance converged.

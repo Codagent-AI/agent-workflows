@@ -232,8 +232,8 @@ function actorTypeProblem(exec: Exec, forge: Forge): string | undefined {
 
 interface IssueAccess { host?: string; operations: string[] }
 
-function checkOperations(forge: Forge, host: string, reviewWait: boolean, issue?: IssueAccess): Reply<Access> {
-  const operations = reviewWait ? [...FORGE_OPERATIONS, ...REVIEW_OPERATIONS] : FORGE_OPERATIONS;
+function checkOperations(forge: Forge, host: string, waitsForReview: boolean, issue?: IssueAccess): Reply<Access> {
+  const operations = waitsForReview ? [...FORGE_OPERATIONS, ...REVIEW_OPERATIONS] : FORGE_OPERATIONS;
   const issueHost = issue?.host || host;
   const combined = issue && issueHost === host ? [...new Set([...operations, ...issue.operations])] : operations;
   const delivery = forge.call<Access>('check', { host, operations: combined });
@@ -247,7 +247,7 @@ function checkOperations(forge: Forge, host: string, reviewWait: boolean, issue?
 export function checkForgeAccess(
   exec: Exec,
   env: NodeJS.ProcessEnv,
-  reviewWait = false,
+  waitsForReview = false,
   issue?: IssueAccess
 ): CheckResult & { message: string } {
   const cli = cliFromEnv(env);
@@ -257,9 +257,9 @@ export function checkForgeAccess(
   const host = remoteHost(remote.value.url);
   if (host === undefined) return { ...fail(`cannot read a host from the git remote '${remote.value.name}'`), message: '' };
   const forge = createForge(exec, cli);
-  const checked = checkOperations(forge, host, reviewWait, issue);
+  const checked = checkOperations(forge, host, waitsForReview, issue);
   if (!checked.ok) return { ...fail(checked.problem), message: '' };
-  const accessProblem = (reviewWait ? mergeConditionProblem(forge, host) : undefined) ?? actorTypeProblem(exec, forge);
+  const accessProblem = (waitsForReview ? mergeConditionProblem(forge, host) : undefined) ?? actorTypeProblem(exec, forge);
   if (accessProblem) return { ...fail(accessProblem), message: '' };
   const { plugin, credentialSource } = checked.value;
   const source = credentialSource === undefined ? '' : `, credential from ${credentialSource}`;

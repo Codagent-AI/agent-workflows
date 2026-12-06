@@ -56,7 +56,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":false,"reason":""}
 archive__repair-archive-delta: {"blocked":true,"reason":"human decision","actions":[]}
 archive__rearchive-change: {"ok":false,"problems":"blocked"}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
@@ -66,14 +65,11 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: failed
+  expect: paused
   reached:
     - archive__record-archive
     - finalize__finalize-push
     - publish-review-package
-    - end-run
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: builtin

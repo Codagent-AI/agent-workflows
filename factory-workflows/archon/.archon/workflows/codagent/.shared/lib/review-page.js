@@ -150,13 +150,13 @@
     field.id = 'summary-comment';
     field.setAttribute('aria-label', 'Comment on the summary');
     field.placeholder = 'Comment on the summary, the change size, or anything without its own comment box';
-    field.disabled = sent || sending || !data.wait;
+    field.disabled = sent || sending;
     field.value = comments.get('#summary') ?? '';
     let editing = false;
     const edit = button('Comment on the summary', 'comment-btn', () => { editing = true; refresh(); field.focus(); });
     const refresh = () => {
       field.hidden = !field.value && !editing;
-      edit.hidden = editing || Boolean(field.value) || !data.wait || sent;
+      edit.hidden = editing || Boolean(field.value) || sent;
     };
     openComments.add(field);
     field.addEventListener('input', () => { comments.set('#summary', field.value); });
@@ -247,7 +247,7 @@
       previous.disabled = index === 0;
       next.disabled = index === shots.length - 1;
       comment.value = comments.get(current.file) ?? '';
-      comment.hidden = !(data.wait && !sent) && !comment.value;
+      comment.hidden = sent && !comment.value;
     }
     comment.addEventListener('input', () => {
       const current = shots[index];
@@ -281,7 +281,7 @@
     const cap = node('div', '', 'cap');
     cap.append(node('b', shot.title), story(shot.shows));
     caption.append(cap);
-    if (data.wait && !sent) caption.append(button('Comment', 'comment-btn', () => showShot(shot, true)));
+    if (!sent) caption.append(button('Comment', 'comment-btn', () => showShot(shot, true)));
     const note = node('p', '', 'shot-note');
     note.dataset.showText = 'true';
     markComment(shot, note);
@@ -301,12 +301,12 @@
     });
     field.setAttribute('aria-label', 'Command evidence comment');
     field.placeholder = 'Comment on command evidence';
-    field.disabled = sent || sending || !data.wait;
+    field.disabled = sent || sending;
     const refresh = () => {
       const current = comments.get(entry.file) ?? '';
       if (field.value !== current) field.value = current;
       field.hidden = !current && !editing;
-      edit.hidden = editing || !data.wait || sent;
+      edit.hidden = editing || sent;
       footer.hidden = field.hidden && (!card.classList.contains('cmd-row') || edit.hidden);
       card.classList.toggle('has-comment', Boolean(current.trim()));
     };
@@ -485,7 +485,7 @@
     const itemCode = question.source ?? item.source.find(source => !owned.has(source) && !item.unlinkedSources?.includes(source)) ?? item.source[0];
     const field = node('fieldset', '', 'q');
     const answer = stored?.answers?.find(value => value.item === itemCode && value.question === number);
-    field.disabled = sent || !data.wait;
+    field.disabled = sent;
     const legend = node('legend');
     const eyebrow = node('span', item.questions.length > 1 ? `Question ${number + 1} of ${item.questions.length}` : 'Question', 'q-eyebrow');
     if (tier !== 'yellow') eyebrow.append(node('span', 'Answer required', 'req'));
@@ -571,7 +571,7 @@
     field.placeholder = 'Add a note (optional)';
     field.setAttribute('aria-label', 'Note');
     field.value = stored?.answers?.find(choice => choice.item === code && choice.option === option)?.note ?? '';
-    field.disabled = Boolean(stored) || !data.wait;
+    field.disabled = Boolean(stored);
     openComments.add(field);
     return field;
   }
@@ -596,7 +596,7 @@
       const box = node('input');
       box.type = 'checkbox';
       box.checked = Boolean(stored?.answers?.some(choice => choice.item === code && choice.option === 'file-issue'));
-      box.disabled = Boolean(stored) || !data.wait;
+      box.disabled = Boolean(stored);
       const label = node('label', '', 'opt');
       label.append(box, 'File issue (public, in Codagent-AI/agent-workflows)');
       const note = itemNote(code, 'file-issue');
@@ -759,7 +759,7 @@
   if (stored) {
     status.textContent = recordText(stored);
     if (stored.note) status.append(story(stored.note));
-  } else if (data.wait) {
+  } else {
     feedback = node('button', 'Send feedback', 'send');
     feedback.onclick = sendFeedback;
     actions.append(feedback);

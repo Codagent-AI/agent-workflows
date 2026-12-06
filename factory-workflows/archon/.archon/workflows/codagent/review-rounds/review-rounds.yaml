@@ -14,7 +14,6 @@ inputs:
   change_name: { required: true }
   change_dir: { required: true, description: "The change folder before it is archived." }
   review: { required: true, description: "Whether the reviewer reviews each fix." }
-  review_wait: { required: true, description: "Whether each round waits for the reviewer's answer." }
   review_page: { required: true, description: "Whether to build a review page." }
   archon_url: { required: true, description: "Archon address for review page links, or empty." }
 
@@ -22,7 +21,7 @@ nodes:
   # One round per answer from the reviewer, until a round records the review's outcome.
   - id: review-rounds
     loop_group:
-      # One round at a time: answering the review wait grants the next round.
+      # One round at a time: answering the review page grants the next round.
       max_iterations: 1
       on_exhausted: complete
       until_bash: '[ -f "$ARTIFACTS_DIR/review/outcome.json" ]'
@@ -158,7 +157,6 @@ nodes:
             mode: $start-round.output.mode
             reason: $start-round.output.reason
             round: $start-round.output.round
-            review_wait: $INPUTS.review_wait
             review_page: $INPUTS.review_page
             archon_url: $INPUTS.archon_url
             review: $INPUTS.review
@@ -172,11 +170,11 @@ nodes:
             additionalProperties: false
 
         # Pauses the run until the reviewer answers on the review page, with Send feedback or Merge.
-        # Skipped when review_wait is off or the pull request is already merged or closed.
+        # Skipped when the review page is off or the pull request is already merged or closed.
         - id: wait-for-review
           depends_on: [publish-review-package]
           trigger_rule: none_failed_min_one_success
-          when: "$INPUTS.review_page == 'true' && $INPUTS.review_wait == 'true' && $start-round.output.mode != 'merged' && $start-round.output.mode != 'closed'"
+          when: "$INPUTS.review_page == 'true' && $start-round.output.mode != 'merged' && $start-round.output.mode != 'closed'"
           wait:
             attention: $publish-review-package.output.message
             form: message

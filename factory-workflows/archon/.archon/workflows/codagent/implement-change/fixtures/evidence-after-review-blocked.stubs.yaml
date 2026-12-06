@@ -60,7 +60,6 @@ fixture:
     - evidence-recheck-after-review
     - audit__evidence-repairs-after-review
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none
   reached:

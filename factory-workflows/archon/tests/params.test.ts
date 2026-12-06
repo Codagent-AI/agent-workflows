@@ -107,12 +107,6 @@ describe('inputProblems', () => {
     expect(inputProblems({ ...valid, stopAfter: 'acceptance' })).toEqual([]);
   });
 
-  test('review wait rejects non-boolean input while accepting either boolean string', () => {
-    expect(inputProblems({ ...valid, reviewWait: 'maybe' })).toContain('review_wait must be true or false');
-    expect(inputProblems({ ...valid, reviewWait: 'false' })).toEqual([]);
-    expect(inputProblems({ ...valid, reviewWait: 'true' })).toEqual([]);
-  });
-
   test('review_page rejects non-boolean input and accepts either boolean string', () => {
     expect(inputProblems({ ...valid, reviewPage: 'maybe' })).toEqual(['review_page must be true or false']);
     for (const reviewPage of ['true', 'false']) expect(inputProblems({ ...valid, reviewPage })).toEqual([]);
@@ -203,7 +197,6 @@ describe('pack settings reach the included blocks', () => {
         'archon_url',
         'review_page',
         'review_strategy',
-        'review_wait',
         'stop_after',
       ].sort()
     );
@@ -219,7 +212,6 @@ describe('pack settings reach the included blocks', () => {
     const input = read('.pack/pack.yaml').inputs;
     expect(input?.acceptance_rounds).toMatchObject({ default: '3' });
     expect(input?.review_page).toMatchObject({ default: 'true' });
-    expect(input?.review_wait).toMatchObject({ default: 'true' });
   });
 
   test.each(includes)('%s is given every input it declares', (_id, node) => {

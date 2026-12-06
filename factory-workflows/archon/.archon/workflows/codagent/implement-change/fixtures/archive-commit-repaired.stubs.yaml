@@ -56,7 +56,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":true,"reason":""}
 archive__repair-archive-commit: {"blocked":false,"reason":"","actions":[]}
 archive__recheck-archive-commit: {"ok":true,"problems":"","archive_state":"{\"owned_delta\":[],\"archive_dir\":\"archive\"}"}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
@@ -66,13 +65,11 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: succeeded
+  expect: paused
   reached:
     - archive__repair-archive-commit
     - archive__recheck-archive-commit
     - finalize__finalize-push
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: builtin

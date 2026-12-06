@@ -26,7 +26,7 @@ const dataBlock = (round: number) =>
   JSON.parse(/id="page-data">([^<]+)/.exec(box.read(`artifacts/review-page-round-${round}.html`))?.[1] ?? '{}');
 
 function publish(round: number, ranking: Ranking) {
-  return publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round, wait: true, run: 'test-run', archonUrl: '' });
+  return publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round, run: 'test-run', archonUrl: '' });
 }
 
 function start(text: string) {

@@ -56,7 +56,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"succeeded":false,"reason":""}
 repair-ci-wait: {"blocked":true,"reason":"missing tool","actions":[]}
 mark-ready-after-repair: {"ok":false,"problems":"blocked"}
 rewait-finalize-ci: {"status":"error","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
@@ -67,16 +66,13 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: failed
+  expect: paused
   reached:
     - repair-ci-wait
     - mark-ready-after-repair
     - rewait-finalize-ci
     - finalize__record-finalize
     - publish-review-package
-    - end-run
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: builtin

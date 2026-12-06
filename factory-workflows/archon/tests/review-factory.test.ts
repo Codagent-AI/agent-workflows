@@ -42,7 +42,7 @@ function publish(round: number, factory: Item[], yellow = [note]) {
   writeJson(printsPath(dir(), round), itemPrints(dir(), inv.required.map(row => row.item)));
   writeJson(box.path('artifacts/review/required.json'), inv.required);
   const ranking = { ...emptyRanking(), factory, yellow };
-  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round, wait: true, run: 'test', archonUrl: '' });
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round, run: 'test', archonUrl: '' });
   const page = readPages(dir()).at(-1);
   if (!page) throw new Error('Missing page');
   return { page, items: publishedItems(dir(), page), data: JSON.parse(/id="page-data">([^<]+)/.exec(box.read(`artifacts/${page.file}`))?.[1] ?? '{}') };

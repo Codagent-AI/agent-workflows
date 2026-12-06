@@ -10,7 +10,7 @@ const filing = { item: 'factory:round', question: 0, option: 'file-issue', note:
 const issue = { type: 'Factory, Agent decision', source: [filing.item, 'DECIDE-1'], title: 'A wasted round',
   summary: 'The run repeated a round.', details: 'It delayed the result.', links: [] };
 const item = { type: 'Risk', source: [note.item], title: 'Tested settings', summary: 'Needs a live check.', questions: [], links: [] };
-const data = { title: 'Title', summary: 'Description data', head: 'head', run: 'run', round: 2, wait: true, merge: true, repository: 'owner/repo',
+const data = { title: 'Title', summary: 'Description data', head: 'head', run: 'run', round: 2, merge: true, repository: 'owner/repo',
   screenshots: [], commands: [], keyEvidence: [], recap: [], size: [], red: [],
   orange: [{ ...item, type: 'Late commit', source: ['sha'] }], yellow: [item], factory: [issue],
   notTriedLive: [{ feature: 'Settings preview', tests: 'test_preview', source: ['CHECK-2'] }] };

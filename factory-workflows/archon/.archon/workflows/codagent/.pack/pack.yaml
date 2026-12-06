@@ -27,9 +27,6 @@ inputs:
   review_page:
     default: "true"
     description: Build and publish a review page after finalize.
-  review_wait:
-    default: "true"
-    description: Wait for review feedback or a merge answer after publishing.
   archon_url:
     default: ""
     description: Archon address for pull request review page links.

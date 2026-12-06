@@ -75,7 +75,7 @@ Archon reads `.archon/packs/codagent.yaml` from the run's checkout. An isolated 
 
 ### Stock Archon rejects the workflow
 
-Upstream Archon rejects the pack's implement-change workflow at load time because the review wait declares `wait.pages`, a field the Codagent-AI fork adds. Setting `review_wait` to `false` skips the wait during execution, after the workflow has been validated. Install the fork to run the pack. [The Archon fork](archon-fork.md) explains the change, and [Setup](setup.md#install-archon) has the install steps.
+Upstream Archon rejects the pack's implement-change workflow at load time because the review wait declares `wait.pages`, a field the Codagent-AI fork adds. Install the fork to run the pack. [The Archon fork](archon-fork.md) explains the change, and [Setup](setup.md#install-archon) has the install steps.
 
 ### A run is held open by a leftover server
 
@@ -114,7 +114,7 @@ You sent from an earlier round's page. Open the latest one at the fixed address.
 
 ### Merge is missing
 
-Merge shows only when the archive and finalize passed, and only when `review_wait` is true. With the wait off, the run ends without it. Otherwise read the High concern that says which failed.
+Merge shows only when the archive and finalize passed. If it is missing, read the High concern that says which failed.
 
 ### The size count is unavailable
 

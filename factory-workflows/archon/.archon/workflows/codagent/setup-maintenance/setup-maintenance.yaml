@@ -7,7 +7,6 @@ inputs:
   review_page: { required: true }
   review_strategy: { required: true }
   stop_after: { required: true }
-  review_wait: { required: true }
 
 returns: validate-target
 
@@ -22,7 +21,6 @@ nodes:
       acceptance_fix_scope: $INPUTS.acceptance_fix_scope
       review_strategy: $INPUTS.review_strategy
       stop_after: $INPUTS.stop_after
-      review_wait: $INPUTS.review_wait
       review_page: $INPUTS.review_page
     output_format:
       type: object
@@ -40,7 +38,8 @@ nodes:
     script: check-forge
     runtime: bun
     with:
-      review_wait: $INPUTS.review_wait
+      stop_after: $INPUTS.stop_after
+      review_page: $INPUTS.review_page
       issue_host: $validate-target.output.issue_host
       extra_operations: $validate-target.output.extra_operations
 

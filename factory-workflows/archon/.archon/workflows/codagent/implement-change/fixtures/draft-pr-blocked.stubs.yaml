@@ -55,6 +55,5 @@ fixture:
   reached:
     - draft-pr__open-draft-pr
   inputs:
-    review_wait: "false"
     change_name: valid-change
     review_strategy: none

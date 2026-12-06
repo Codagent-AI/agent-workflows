@@ -61,7 +61,6 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-end-run: {"outcome":"succeeded","succeeded":true,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
 checklist__done: ""
@@ -69,8 +68,7 @@ draft-pr__done: ""
 acceptance__done: ""
 archive__begin: ""
 fixture:
-  expect: completed
-  authored: succeeded
+  expect: paused
   reached:
     - setup__read-work-item
     - triage__check-triage
@@ -85,7 +83,6 @@ fixture:
     - archive__archive-change
     - finalize__mark-ready
     - publish-review-package
-    - end-run
   resolved-text-contains:
     checklist__implementor-checklist: openspec/changes/upgrade-vite
     implementation__implement: fixture-validation-upgrade-vite
@@ -93,6 +90,5 @@ fixture:
     acceptance-test: openspec/changes/upgrade-vite
   inputs:
     review_strategy: builtin
-    review_wait: "false"
     stop_after: finish
     target: Upgrade Vite to 7
