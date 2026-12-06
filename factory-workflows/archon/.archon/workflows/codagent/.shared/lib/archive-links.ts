@@ -25,6 +25,7 @@ const blankLine = /^[ \t\r\n]*$/;
 const indented = /^(?: {4}| {0,3}\t)/;
 const fenceStart = /^ {0,3}(`{3,}|~{3,})/;
 const thematicBreak = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t\r\n]*$/;
+const atxHeading = /^ {0,3}#{1,6}(?:[ \t\r\n]|$)/;
 
 interface Container { quotes: number; listIndent: number }
 interface MarkdownLine extends Container { content: string; listItem: boolean }
@@ -128,11 +129,11 @@ function rewriteParagraph(text: string, paths: LinkPaths): string {
   return pieces.join('') + text.slice(copied);
 }
 
-function protectedEnd(lines: string[], line: number, paragraph: number, block: MarkdownLine): number {
+function separateBlockEnd(lines: string[], line: number, paragraph: number, block: MarkdownLine): number {
   const { content } = block;
   const marker = fenceStart.exec(content)?.[1];
   if (marker) return fencedEnd(lines, line, marker, block);
-  if (blankLine.test(content) || thematicBreak.test(content)) return line + 1;
+  if (blankLine.test(content) || thematicBreak.test(content) || atxHeading.test(content)) return line + 1;
   if (line === paragraph && indented.test(content)) return indentedEnd(lines, line, block);
   return line;
 }
@@ -141,7 +142,11 @@ function lazyContinuation(block: MarkdownLine, container: Container, paragraphOp
   const { content } = block;
   const dropped = block.quotes < container.quotes || block.listIndent < container.listIndent;
   return paragraphOpen && dropped && block.quotes <= container.quotes && block.listIndent <= container.listIndent && !block.listItem &&
-    !blankLine.test(content) && !fenceStart.test(content) && !thematicBreak.test(content) && !/^ {0,3}#{1,6}(?:\s|$)/.test(content);
+    !blankLine.test(content) && !fenceStart.test(content) && !thematicBreak.test(content) && !atxHeading.test(content);
+}
+
+function startsParagraph(block: MarkdownLine, container: Container): boolean {
+  return block.listItem || block.quotes !== container.quotes || block.listIndent !== container.listIndent;
 }
 
 function rewriteMarkdown(text: string, paths: LinkPaths): string {
@@ -155,20 +160,20 @@ function rewriteMarkdown(text: string, paths: LinkPaths): string {
   };
   for (let line = 0; line < lines.length;) {
     const block = containerLine(lines[line], container);
-    const changed = block.quotes !== container.quotes || block.listIndent !== container.listIndent;
     if (lazyContinuation(block, container, line > paragraph)) {
       line++;
       continue;
     }
-    if (changed || block.listItem) flush(line);
+    if (startsParagraph(block, container)) flush(line);
     container = block;
-    const end = protectedEnd(lines, line, paragraph, block);
+    const end = separateBlockEnd(lines, line, paragraph, block);
     if (end === line) {
       line++;
       continue;
     }
     flush(line);
-    pieces.push(lines.slice(line, end).join(''));
+    const body = lines.slice(line, end).join('');
+    pieces.push(atxHeading.test(block.content) ? rewriteParagraph(body, paths) : body);
     paragraph = line = end;
   }
   flush(lines.length);

@@ -405,6 +405,20 @@ test.each(['- - -', '* * *'])('archive preserves code after the thematic break %
   expect(box.read(path)).toBe(`${rule}\n\n${code}\n\n[link](../../../../file.txt)\n`);
 });
 
+test('INTEG-8 archive protects indented code immediately after a quoted heading', () => {
+  const before = [
+    '> ## Example', '    [code](../../file.txt)', '',
+    '> ## [Heading link](../../file.txt)', '    [more code](../../file.txt)', '',
+    '[outside](../../file.txt)', '',
+  ].join('\n');
+  box.write(`${active}/proposal.md`, before);
+  box.commit('quoted headings before code', `${active}/proposal.md`);
+  expect(archive().ok).toBe(true);
+  expect(verifyArchive(input()).ok).toBe(true);
+  const want = before.replace(/\[(Heading link|outside)\]\(\.\.\/\.\.\//g, '[$1](../../../');
+  expect(box.read(`${archived}/proposal.md`)).toBe(want);
+});
+
 test('archive reports individual rollback errors and restores the other documents', () => {
   const original = '[outside](../../../file.txt)\n';
   const files = ['a.md', 'b.md', 'c.md'];
