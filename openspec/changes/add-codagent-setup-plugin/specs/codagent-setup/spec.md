@@ -20,7 +20,7 @@ On Codex, which has no plugin dependencies, the `setup` skill SHALL install `def
 - **WHEN** `setup` runs on Codex and either plugin is not installed
 - **THEN** both are in the plan, are installed after approval, and the report says to start a new session
 
-<!-- deferred-to-design: how the setup skill is invoked on Codex, since the define plugin's `setup` skill already answers to `$setup`. -->
+<!-- confirmed in acceptance: how Codex invokes the plugin's `setup` skill. The define plugin no longer has one. -->
 
 ### Requirement: Setup reads before it changes
 The `setup` skill SHALL make only read-only checks until the user approves the plan.

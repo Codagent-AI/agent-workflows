@@ -58,6 +58,9 @@ See proposal.md for why. The relevant current state:
 - `stop` stops only the process whose pid `server.json` names and whose command is `archon serve`. It takes no prompt. `serve/SKILL.md` lists active and paused runs from `archon workflow status --all` and asks the person before it calls `stop`.
 - `wait-run.sh` stops with `not-continued` ten minutes after an answer. After `serve` gets a server running, the skill restarts the watch with a fresh window. If the run has still not continued when that window ends, the skill warns once, naming `archon workflow wake`, and goes on watching quietly.
 
+**Define plugin's own setup skill**
+- `human-workflows/openspec/plugin/skills/setup/` is deleted. `SETUP_HINT` in `config.ts` becomes a message that tells the user to install `codagent` and run its `setup` skill, with the Claude Code install command and the Codex install command, since the server does not know which CLI called it. It names no skill of the define plugin. The define plugin does not list `codagent` as a dependency, so it stays installable alone. The server bundle is rebuilt, and the tests that assert the hint change with it.
+
 **Define finish**
 - `defaultBranch` falls back to `git ls-remote --symref origin HEAD`, in place of `gh repo view`.
 - The pull request step treats a `gh` that cannot start (the runner already reports this) as a new `pr_skipped` outcome. It reports the pushed branch and its base, and is not an error. A `gh` that starts and fails is `pr_failed`, as now.
@@ -69,6 +72,7 @@ See proposal.md for why. The relevant current state:
 ## Decisions
 
 - **A script for detection, a skill for the rest.** Putting every check in the skill text would cost model time, vary between runs and could not run before Node exists. Cost: one more file to keep in step with the plan's items.
+- **The define plugin's `setup` is removed.** It was the first onboarding skill and `codagent:setup` supersedes it, so two skills would write the same config. A define-only user who hits a refusal is told how to install `codagent`. Cost: the define plugin's message names a plugin it does not depend on.
 - **Reviewer entries carry no model.** `setup` writes `cli` and `effort: high` only. The define plugin's own setup lists model names that go stale, and copying them would create a second place to update.
 - **Minimum Archon version, not an exact pin.** An exact pin is a second value to edit each time the fork moves.
 - **`serve` is a skill with a script, in `codagent-archon`.** Both skills that use it are in that plugin, which is cached on its own, so they can share the script. `setup` does not start a server, so it never reaches into that plugin.
@@ -84,4 +88,4 @@ See proposal.md for why. The relevant current state:
 
 ## Open Questions
 
-- How Codex names a plugin's skill, since the define plugin's `setup` already answers to `$setup`. If it clashes, the skill is renamed on both CLIs. This changes a name only. The acceptance pass tries it on Codex with both plugins installed.
+- How Codex invokes the `codagent` plugin's `setup` skill. The define plugin's `setup`, which answered to `$setup`, is removed, so there is no clash. The acceptance pass confirms the invocation on Codex.
