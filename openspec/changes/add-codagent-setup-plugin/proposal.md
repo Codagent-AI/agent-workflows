@@ -48,7 +48,7 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 ## Out of Scope
 
 - The pack install change: moving the pack files, `archon-plugin.json` and the installed names. This change uses the install and does not build it.
-- The fork's pre-built Archon release: its repository, version scheme, name and Homebrew entry.
+- The fork's pre-built Archon release: its repository, version scheme and install script.
 - Changes to "chore: add the release process" that this plugin needs, such as syncing its version.
 - Running Archon's `archon setup` wizard.
 - Role bindings: choosing the agent and model for `@lead`, `@reviewer`, `@implementor` and `@tester` from the installed CLIs, in the way Agent Runner's setup recommended its four roles. That is purely additive and is the next change.
