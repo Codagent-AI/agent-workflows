@@ -71,7 +71,7 @@ The system SHALL refuse `crosscheck` when the config is missing or invalid, no e
 - **THEN** the call is refused with the code `crosscheck_not_configured` and names acpx and the version it needs
 
 ### Requirement: A crosscheck runs only in a folder the session's CLI trusts
-The system SHALL, for `crosscheck`, run no acpx process, including its version check, unless the session's CLI already trusts the folder the reviewers run in, the session's git repository root (or the session folder outside a repository). This holds whether or not the folder has an `.acpxrc.json`. The system SHALL use each CLI's own rule for what counts as trusted, comparing real paths, and SHALL add no setting of its own.
+The system SHALL, for `crosscheck`, run no acpx process, including its version check, unless the session's CLI already trusts the folder the reviewers run in: the git repository root of the folder the call names (or that folder itself outside a repository), or, when the call names none, the session's git repository root (or the session folder outside a repository). This holds whether or not the folder has an `.acpxrc.json`. The system SHALL use each CLI's own rule for what counts as trusted, comparing real paths, and SHALL add no setting of its own.
 
 - Claude Code: `projects[<path>].hasTrustDialogAccepted` is `true` in `.claude.json`, in `CLAUDE_CONFIG_DIR` or the home folder, for the folder or a parent up to the repository root (any parent outside a repository), or for the main checkout of a linked worktree.
 - Codex: `trust_level` in the `[projects."<path>"]` table of `config.toml`, in `CODEX_HOME` or `~/.codex`, for the folder, then the repository root, then the main checkout of a linked worktree. The first one that has a level decides, and only `trusted` counts.
@@ -95,6 +95,10 @@ The system SHALL, for `crosscheck`, run no acpx process, including its version c
 #### Scenario: A linked worktree
 - **WHEN** the folder is a linked git worktree whose own records name the main checkout, and the CLI trusts the main checkout
 - **THEN** the folder counts as trusted, and a `.git` file copied from a worktree does not
+
+#### Scenario: A named folder is the one checked
+- **WHEN** `crosscheck` names a folder the CLI trusts, and the session's folder is not trusted
+- **THEN** the reviewers start
 
 ### Requirement: Refusals point to the setup skill
 The system SHALL name the `setup` skill in a refusal caused by the crosscheck config or by acpx.
@@ -354,3 +358,25 @@ The system SHALL refuse a `crosscheck` call whose `change_name` names no define 
 #### Scenario: A finished define
 - **WHEN** `change_name` names a define that is complete or has no state file
 - **THEN** the call is refused and no reviewer starts
+
+### Requirement: A crosscheck can review another folder
+The system SHALL accept an optional `folder` on `crosscheck`, absolute or relative to the session's folder, and SHALL start every reviewer in that folder's git repository root, or in the folder itself outside a repository. Without `folder`, the reviewers run where they did before.
+
+#### Scenario: Another repository
+- **WHEN** `crosscheck` names a folder inside another trusted repository
+- **THEN** each reviewer's acpx `--cwd` is that repository's root
+
+#### Scenario: No folder
+- **WHEN** `crosscheck` is called without `folder`
+- **THEN** the reviewers run in the session's repository, as before
+
+#### Scenario: A folder that does not exist
+- **WHEN** `folder` names a path that does not exist or is not a folder
+- **THEN** the call is refused with the code `folder_not_found`, and no acpx process runs
+
+### Requirement: A named folder is not recorded in a define
+The system SHALL refuse a `crosscheck` call that has both `folder` and `change_name`.
+
+#### Scenario: Both given
+- **WHEN** `crosscheck` is called with `folder` and `change_name`
+- **THEN** the call is refused with the code `invalid_request`, and no acpx process runs

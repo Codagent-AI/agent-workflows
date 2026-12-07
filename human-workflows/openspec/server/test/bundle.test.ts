@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
@@ -54,7 +55,7 @@ test("E2E-1: the committed server exposes the four tools and runs, polls and can
     assert.equal(tools.get("next_step")?.annotations?.destructiveHint, true);
     assert.equal(tools.get("get_crosscheck")?.annotations?.readOnlyHint, true);
     assert.equal(tools.get("crosscheck")?.annotations?.readOnlyHint, false);
-    assert.deepEqual(Object.keys(tools.get("crosscheck")?.inputSchema.properties ?? {}).sort(), ["change_name", "prompt"]);
+    assert.deepEqual(Object.keys(tools.get("crosscheck")?.inputSchema.properties ?? {}).sort(), ["change_name", "folder", "prompt"]);
     const run = async () => JSON.parse(text(await client.callTool({ name: "crosscheck", arguments: { prompt: "Review." } })));
     const started = await run();
     assert.equal(started.status, "running");
@@ -251,6 +252,50 @@ test("crosscheck stops before acpx starts in an untrusted folder, and runs in a 
     writeTrust(fixture, [fixture.repo]);
     assert.equal(JSON.parse((await calls.start("Review.")).text).status, "succeeded");
   }
+});
+
+test("a crosscheck can review another folder: reviewers run in its git root, and that folder is the one checked for trust", async () => {
+  const fixture = makeFixture();
+  const other = join(fixture.dir, "other");
+  mkdirSync(join(other, "sub"), { recursive: true });
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: other, env: fixture.env });
+  const otherRoot = realpathSync(other);
+  const { calls } = session(makeContext(fixture, { client: "claude-code", extraEnv: { FAKE_PROBE_LOG: "1" } }));
+  const acpxRuns = () => fakeLog(fixture).filter(({ bin }) => bin === "acpx");
+  const cwdOf = (launch: { args: string[] }) => launch.args[launch.args.indexOf("--cwd") + 1];
+
+  // The session's folder is trusted, the other one is not: refused before acpx runs.
+  const before = fakeLog(fixture).length;
+  const refused = await calls.start("Review.", fixture.repo, undefined, join(other, "sub"));
+  assert.equal(JSON.parse(refused.text).error.code, "folder_not_trusted");
+  assert.equal(fakeLog(fixture).length, before, "no acpx process runs for an untrusted folder");
+
+  // Trusting the other folder's root lets the review run there, from a subfolder, with a relative path too.
+  writeTrust(fixture, [otherRoot]);
+  assert.equal(JSON.parse((await calls.start("Review.", fixture.repo, undefined, join(other, "sub"))).text).status, "succeeded");
+  assert.equal(JSON.parse((await calls.start("Review.", fixture.dir, undefined, "other")).text).status, "succeeded");
+  const runs = acpxRuns().filter(({ args }) => args.includes("exec"));
+  assert.ok(runs.length >= 2);
+  for (const launch of runs) {
+    assert.equal(cwdOf(launch), otherRoot);
+  }
+
+  // No folder keeps today's behavior: the session's repository, which is now untrusted.
+  assert.equal(JSON.parse((await calls.start("Review.", fixture.repo)).text).error.code, "folder_not_trusted");
+});
+
+test("a crosscheck folder that does not exist, is a file, or comes with change_name is refused before acpx runs", async () => {
+  const fixture = makeFixture();
+  const { calls } = session(makeContext(fixture));
+  const file = join(fixture.dir, "a-file");
+  writeFileSync(file, "x");
+  const before = fakeLog(fixture).length;
+  for (const folder of [join(fixture.dir, "missing"), file]) {
+    assert.equal(JSON.parse((await calls.start("Review.", fixture.repo, undefined, folder)).text).error.code, "folder_not_found");
+  }
+  const both = await calls.start("Review.", fixture.repo, CHANGE, fixture.dir);
+  assert.equal(JSON.parse(both.text).error.code, "invalid_request");
+  assert.equal(fakeLog(fixture).length, before);
 });
 
 test("a trust record that is missing, unreadable, or malformed stops a crosscheck, and so does an unknown lead", async () => {

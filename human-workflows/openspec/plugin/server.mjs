@@ -44191,7 +44191,8 @@ function childEnv(env) {
 }
 
 // src/crosscheck.ts
-import { join as join12 } from "node:path";
+import { statSync as statSync4 } from "node:fs";
+import { isAbsolute as isAbsolute2, join as join12, resolve as resolvePath } from "node:path";
 
 // src/call.ts
 function errorText(code, message, extra = {}) {
@@ -46259,6 +46260,25 @@ var VersionCheck = class {
 };
 
 // src/crosscheck.ts
+function chosenFolder(session, folder, changeName) {
+  if (folder === void 0) {
+    return session;
+  }
+  if (changeName !== void 0) {
+    return errorText("invalid_request", "folder and change_name cannot be used together: a define belongs to the session's project.");
+  }
+  if (session === null && !isAbsolute2(folder)) {
+    return errorText("session_folder_unavailable", "A relative folder needs the session's working folder. Give an absolute path.");
+  }
+  const path = resolvePath(session ?? "/", folder);
+  try {
+    if (statSync4(path).isDirectory()) {
+      return path;
+    }
+  } catch {
+  }
+  return errorText("folder_not_found", `The folder ${JSON.stringify(path)} does not exist or is not a folder.`);
+}
 var MAX_CALL_MS = 60 * 60 * 1e3;
 var SHUTDOWN_GRACE_MS = 3e3;
 function findOwner(context, root, name) {
@@ -46333,14 +46353,18 @@ var CrosscheckManager = class {
     }
     return this.shuttingDown ? errorText("server_shutting_down", "The server is shutting down.") : void 0;
   }
-  async start(prompt, cwd = this.context.cwd, changeName) {
+  async start(prompt, cwd = this.context.cwd, changeName, folder) {
     const refusal = this.startRefusal(prompt);
     if (refusal) {
       return refusal;
     }
     this.startingId = newCrosscheckId();
     try {
-      const plan = await this.planStart(cwd, changeName);
+      const where = chosenFolder(cwd, folder, changeName);
+      if (typeof where === "object" && where !== null) {
+        return where;
+      }
+      const plan = await this.planStart(where, changeName);
       if ("text" in plan) {
         return plan;
       }
@@ -47005,17 +47029,18 @@ function registerCrosscheck({ server: server2, context, calls: calls2 }) {
     "crosscheck",
     {
       title: "Start a crosscheck",
-      description: "Use only when a review step or the crosscheck skill asks. Starts the configured reviewers together with your exact prompt. Make the prompt self-contained and strictly instruct reviewers to change nothing. Waits up to " + waitText(context) + " for the result or returns running and a crosscheck_id for get_crosscheck. One crosscheck runs at a time.",
+      description: "Use when the user asks for a crosscheck or an independent review, or when a review step asks. Starts the configured reviewers together with your exact prompt. Make the prompt self-contained and strictly instruct reviewers to change nothing. Waits up to " + waitText(context) + " for the result or returns running and a crosscheck_id for get_crosscheck. One crosscheck runs at a time.",
       inputSchema: {
         prompt: external_exports.string().describe("The complete, standalone task for all reviewers."),
-        change_name: external_exports.string().optional().describe("Name an in-progress define to record the crosscheck there.")
+        change_name: external_exports.string().optional().describe("Name an in-progress define to record the crosscheck there. Not with folder."),
+        folder: external_exports.string().optional().describe("Review another folder: reviewers run in its git root. Absolute, or relative to the session folder. It must exist and be trusted by your CLI. Default: the session's folder.")
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
     },
-    async ({ prompt, change_name }, extra) => guarded(() => {
+    async ({ prompt, change_name, folder }, extra) => guarded(() => {
       const sessionCwd = sessionCwdFromMeta(extra._meta);
       const fallback = resolve3(context.cwd) === resolve3(context.pluginRoot) ? null : context.cwd;
-      return calls2.start(prompt, sessionCwd ?? fallback, change_name);
+      return calls2.start(prompt, sessionCwd ?? fallback, change_name, folder);
     })
   );
 }

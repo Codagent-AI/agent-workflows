@@ -82,19 +82,23 @@ function registerCrosscheck({ server, context, calls }: ToolDeps): void {
     {
       title: "Start a crosscheck",
       description:
-        "Use only when a review step or the crosscheck skill asks. Starts the configured reviewers together with your exact prompt. " +
+        "Use when the user asks for a crosscheck or an independent review, or when a review step asks. Starts the configured reviewers together with your exact prompt. " +
         "Make the prompt self-contained and strictly instruct reviewers to change nothing. Waits up to " + waitText(context) +
         " for the result or returns running and a crosscheck_id for get_crosscheck. One crosscheck runs at a time.",
       inputSchema: {
         prompt: z.string().describe("The complete, standalone task for all reviewers."),
-        change_name: z.string().optional().describe("Name an in-progress define to record the crosscheck there."),
+        change_name: z.string().optional().describe("Name an in-progress define to record the crosscheck there. Not with folder."),
+        folder: z
+          .string()
+          .optional()
+          .describe("Review another folder: reviewers run in its git root. Absolute, or relative to the session folder. It must exist and be trusted by your CLI. Default: the session's folder."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    async ({ prompt, change_name }, extra) => guarded(() => {
+    async ({ prompt, change_name, folder }, extra) => guarded(() => {
       const sessionCwd = sessionCwdFromMeta(extra._meta);
       const fallback = resolve(context.cwd) === resolve(context.pluginRoot) ? null : context.cwd;
-      return calls.start(prompt, sessionCwd ?? fallback, change_name);
+      return calls.start(prompt, sessionCwd ?? fallback, change_name, folder);
     }),
   );
 }
