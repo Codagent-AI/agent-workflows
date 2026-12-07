@@ -129,6 +129,53 @@ writable_destination() {
     [ -w "$destination" ]
 }
 
+bin_on_path() (
+    target=${1%/}
+    physical_target=$(CDPATH='' cd -P -- "$target" 2>/dev/null && pwd -P) || physical_target=''
+    path_left=${PATH-}:
+    while [ -n "$path_left" ]; do
+        entry=${path_left%%:*}
+        path_left=${path_left#*:}
+        [ "${entry%/}" != "$target" ] || return 0
+        if [ -n "$physical_target" ]; then
+            physical_entry=$(CDPATH='' cd -P -- "${entry:-.}" 2>/dev/null && pwd -P) || continue
+            [ "$physical_entry" != "$physical_target" ] || return 0
+        fi
+    done
+    return 1
+)
+
+npm_install_command() (
+    npm_package=$1
+    command="npm install -g $npm_package@latest"
+    if ! has npm || ! prefix=$(npm prefix -g 2>/dev/null) || [ -z "$prefix" ]; then
+        printf '%s (select and check the npm prefix when npm is available)' "$command"
+        return
+    fi
+
+    if bin_on_path "$prefix/bin"; then
+        modules=$(npm root -g 2>/dev/null) || modules=''
+        if [ -n "$modules" ] && writable_destination "$prefix/bin" &&
+            writable_destination "$modules/$npm_package"; then
+            printf '%s' "$command"
+        else
+            printf 'manual (global npm location needs write access): sudo %s' "$command"
+        fi
+        return
+    fi
+
+    user_prefix=$HOME/.local
+    user_modules=$(npm_config_prefix="$user_prefix" npm root -g 2>/dev/null) || user_modules=''
+    if [ -z "$user_modules" ] || ! writable_destination "$user_prefix/bin" ||
+        ! writable_destination "$user_modules/$npm_package"; then
+        printf 'manual: configure a writable npm prefix with its bin directory on PATH before running %s' "$command"
+    elif bin_on_path "$user_prefix/bin"; then
+        printf 'npm_config_prefix="$HOME/.local" %s' "$command"
+    else
+        printf 'manual: add export PATH="$HOME/.local/bin:$PATH" to your shell startup file (use the equivalent for your shell), then run npm_config_prefix="$HOME/.local" %s; start the coding CLI from a new terminal before rerunning setup' "$command"
+    fi
+)
+
 npm_tool() {
     tool=$1
     package=$2
@@ -139,15 +186,7 @@ npm_tool() {
         report "$tool" ok "$detected"
         return
     fi
-    command="npm install -g $package@latest"
-    if has npm; then
-        prefix=$(npm prefix -g 2>/dev/null) || prefix=''
-        modules=$(npm root -g 2>/dev/null) || modules=''
-        if [ -z "$prefix" ] || [ -z "$modules" ] ||
-            ! writable_destination "$prefix/bin" || ! writable_destination "$modules/$package"; then
-            command="manual (global npm location needs write access): sudo $command"
-        fi
-    fi
+    command=$(npm_install_command "$package")
     report "$tool" "$state" "$command (requires $floor or later)"
 }
 
@@ -391,21 +430,28 @@ fi
 codex_plugin_ids() {
     # Without --available the list contains installed registrations only.
     if has jq; then
-        jq -er '.installed | arrays | select(all(.[]; (.pluginId | type) == "string")) | map(.pluginId) | join("\n")'
+        jq -ser 'select(length == 1) | .[0].installed | arrays |
+            select(all(.[]; (.pluginId | type) == "string")) | map(.pluginId) | join("\n")'
+    elif has node; then
+        node -e '
+            const { installed } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (!Array.isArray(installed) || !installed.every(entry => typeof entry?.pluginId === "string")) {
+                process.exit(1);
+            }
+            console.log(installed.map(entry => entry.pluginId).join("\n"));
+        '
     else
-        registrations=$(tr '\n' ' ')
-        printf '%s\n' "$registrations" | grep -Eq '"installed"[[:space:]]*:[[:space:]]*\[' || return 1
-        printf '%s\n' "$registrations" | tr ',{}' '\n' |
-            sed -n 's/^[[:space:]]*"pluginId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+        return 1
     fi
 }
 
-# Print a command's output, stopping it after $1 seconds. macOS has no timeout(1).
-bounded() {
+# Return 124 only when the watchdog stopped the command.
+bounded() (
     limit=$1
     shift
-    output=$(mktemp) || return 1
-    "$@" </dev/null >"$output" 2>/dev/null &
+    scratch=$(mktemp -d) || return 1
+    trap 'rm -f "$scratch/output" "$scratch/timed-out"; rmdir "$scratch"' 0
+    "$@" </dev/null >"$scratch/output" 2>/dev/null &
     pid=$!
     (
         i=0
@@ -413,21 +459,28 @@ bounded() {
             sleep 1
             i=$((i + 1))
         done
-        kill "$pid" 2>/dev/null
+        if kill -0 "$pid" 2>/dev/null; then
+            : >"$scratch/timed-out"
+            kill -TERM "$pid" 2>/dev/null
+            sleep 2
+            kill -KILL "$pid" 2>/dev/null
+        fi
     ) >/dev/null 2>&1 &
     watcher=$!
     wait "$pid" 2>/dev/null
     status=$?
     kill "$watcher" 2>/dev/null
-    cat "$output"
-    rm -f "$output"
-    return "$status"
-}
+    wait "$watcher" 2>/dev/null
+    if [ -f "$scratch/timed-out" ]; then return 124; fi
+    [ "$status" -eq 0 ] || return 1
+    cat "$scratch/output"
+)
 
 # `codex plugin add` installs each plugin under <cache>/<marketplace>/<plugin>.
 codex_cached_ids() {
     for dir in "${CODEX_HOME:-"$HOME/.codex"}"/plugins/cache/*/*/; do
-        [ -d "$dir" ] || continue
+        set -- "$dir"/*/
+        [ -d "$1" ] || continue
         dir=${dir%/}
         marketplace=${dir%/*}
         printf '%s@%s\n' "${dir##*/}" "${marketplace##*/}"
@@ -435,23 +488,39 @@ codex_cached_ids() {
 }
 
 if has codex; then
-    # The list can hang inside a new Codex session, so it gets a time limit and
-    # the plugin cache stands in for it.
-    if ! codex_plugins=$(bounded 20 codex plugin list --json) ||
-        ! codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null); then
+    codex_inventory=registered
+    if codex_plugins=$(bounded 20 codex plugin list --json); then
+        codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null) || codex_inventory=failed
+    elif [ "$?" -eq 124 ]; then
+        codex_inventory=cache
         codex_ids=$(codex_cached_ids)
+    else
+        codex_inventory=failed
     fi
-    if [ "$session" = codex ]; then
-        for plugin in define-openspec-change codagent-archon; do
-            if printf '%s\n' "$codex_ids" | grep -Fxq "$plugin@agent-workflows"; then
-                report "$plugin" ok 'installed on Codex'
-            else
-                report "$plugin" missing "codex plugin add $plugin@agent-workflows"
-            fi
-        done
-    fi
-    if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
-        report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
+    if [ "$codex_inventory" = failed ]; then
+        report codex-plugins incompatible 'cannot verify registrations; check codex plugin list --json and make jq or Node available'
+    else
+        installed_detail='installed on Codex'
+        cached_absence=''
+        cached_retirement=''
+        if [ "$codex_inventory" = cache ]; then
+            installed_detail='copy found in plugin cache; registration unverified'
+            cached_absence='not found in plugin cache; registration unverified; '
+            cached_retirement='cached retired plugin; confirm registration before running '
+            report codex-plugins incompatible 'plugin list timed out; recheck codex plugin list --json in a new Codex session'
+        fi
+        if [ "$session" = codex ]; then
+            for plugin in define-openspec-change codagent-archon; do
+                if printf '%s\n' "$codex_ids" | grep -Fxq "$plugin@agent-workflows"; then
+                    report "$plugin" ok "$installed_detail"
+                else
+                    report "$plugin" missing "${cached_absence}codex plugin add $plugin@agent-workflows"
+                fi
+            done
+        fi
+        if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
+            report retired-codagent-codex incompatible "${cached_retirement}codex plugin remove codagent@agent-skills"
+        fi
     fi
 fi
 

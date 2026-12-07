@@ -210,3 +210,24 @@ Settled in review round 1
 - The reviewer chose a manual curl prerequisite check. The approved automatic setup inventory remains the same.
 - Setup reports missing curl with a manual command and reports incomplete until curl is on PATH. This keeps setup readiness consistent with the existing serve dependency.
 - The targeted detector cases are recorded in `evidence/review-round-2-curl-check.log`. The launching session owns the deferred Ubuntu trial and Paul owns the clean macOS checks.
+
+## DECIDE-17: Require Codex registration confirmation after an inventory timeout
+
+- Setup keeps the timeout fallback from the Ubuntu trial so it can plan installations in the first Codex session. Only a watchdog timeout opens that fallback. The detector requires a version directory, labels cached copies as unverified, and keeps setup incomplete until a fresh session confirms registration. A hard inventory or parser error supplies no cache-based install plan.
+- The watchdog sends TERM and escalates to KILL after a two-second grace period. Its timeout marker distinguishes a watchdog timeout from a command returning the same exit code.
+- Alternatives were to trust the cache as final evidence or disable it entirely. Cache alone can hide missing registrations. Removing the fallback would again leave the first Codex session unable to plan missing companions.
+- The targeted shell probes covered jq and Node parsing, malformed and unexpected output, temp failures, exit statuses 124 and 143, normal timeout, TERM resistance, and empty cache directories. Evidence is in `evidence/feedback-round-3-codex-unit.log`.
+
+## DECIDE-18: Bind an explicit stop port to the recorded server
+
+- A stop request with `--port` applies only to a verified server on that port. If the recorded server listens on a different port, the stop reports both ports and sends no signal. Without `--port`, stop still uses the verified home record.
+- The script also rechecks the recorded port together with the PID and store ID before signaling. This keeps the stop tied to the server that passed verification without changing how status or start selects a server.
+- If the port comparison is wrong, an explicitly targeted stop could terminate a different healthy server in the same home. The targeted shell probes covered explicit match and mismatch, discovery-only stop, a port changed before signaling, unhealthy discovery, and an unrecorded listener. Evidence is in `evidence/fix-pr-round-3-stop-port.log`.
+
+## DECIDE-19: Keep globally installed Node tools on PATH
+
+Settled in review round 3
+
+- The reviewer asked setup to choose a reachable npm bin directory after the Ubuntu trial installed OpenSpec outside PATH.
+- Setup keeps the configured prefix when its bin directory is reachable. If the default bin is off PATH, it plans a command-scoped `$HOME/.local` prefix when its bin is reachable and the install destinations are writable. When the user needs to change PATH or permissions, setup gives a manual handoff and leaves the tool pending.
+- The fallback does not persist npm configuration. The targeted shell checks covered the official-tarball layout, reachable and protected destinations, a symlinked bin path, and a missing npm prerequisite. Evidence is in `evidence/feedback-round-4-npm-prefix.log`.

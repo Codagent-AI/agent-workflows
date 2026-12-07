@@ -200,8 +200,13 @@ stop() {
         printf 'Cannot verify the Archon server for %s. No stop signal sent.\n' "$home" >&2
         return 1
     fi
-    if ! is_serve_process || ! jq -e --argjson pid "$pid" --arg id "$store_id" \
-        '.pid == $pid and .storeId == $id' "$record" >/dev/null 2>&1; then
+    if [ "$#" -ne 0 ] && [ "$port" -ne "$requested_port" ]; then
+        printf 'The server for %s listens on port %s, but you requested port %s. No stop signal sent.\n' \
+            "$home" "$port" "$requested_port" >&2
+        return 1
+    fi
+    if ! is_serve_process || ! jq -e --argjson pid "$pid" --arg id "$store_id" --argjson port "$port" \
+        '.pid == $pid and .storeId == $id and .port == $port' "$record" >/dev/null 2>&1; then
         printf 'Could not verify the recorded Archon serve process for %s.\n' "$home" >&2
         return 1
     fi
