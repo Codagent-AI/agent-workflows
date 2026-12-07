@@ -123,18 +123,17 @@ These follow the move and the new names, only where they are now wrong: `factory
 - [A fork change breaks the pack] → CI fails on the next pull request here. Fix the pack, or the fork, before merging anything else.
 - [The rule 5 command names a tag that does not exist] → It assumes the pack's release tags match the codagent-archon plugin's version. The release process keeps them equal.
 - [Someone installs with the owner in another case] → On a case-sensitive file system, their settings file needs that spelling. The run warns and names both files, and the docs give `Codagent-AI`.
-- [Tools outside this repository read the old paths or write the old settings file name] → They change first, in their own pull request that works with both layouts.
+- [Tools outside this repository read the old paths or write the old settings file name] → They change in their own pull request that works with both layouts, merged before an eval of the branch and before this change merges.
 - [Two launches from different sources at the same moment] → Archon's last-moment hold is per workflow name, so both could start. Only someone with both an install and a checkout can meet this. Accepted.
 - [The `add-codagent-setup-plugin` change edits the same skill, `AGENTS.md` and `change-launch`] → Whichever merges second merges `main` in first.
 
 ## Migration Plan
 
-1. Before the implementation starts:
-   - A person switches `.github/workflows/ci.yml` on `main` to the fork's `dev` head. If the current pack fails CI there, that is fixed first.
-   - Update the outside tools that read the pack's files by path, or write its settings file, to support both layouts and both settings file names. Merge that.
+1. Before the implementation starts, a person switches `.github/workflows/ci.yml` on `main` to the fork's `dev` head. If the current pack fails CI there, that is fixed first.
 2. Implement this change on its branch. The branch does not edit `.github/workflows/ci.yml`.
-3. Before merging, test a real install. Push a throwaway tag at the branch's head and install it with `archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@<tag>` into a throwaway Archon home, never the live `~/.archon` or the server on port 3090. Delete the tag afterwards. No CI workflow here runs on tags.
-4. Merge. The first release tag comes from the release process.
-5. A project that keeps settings in `.archon/packs/codagent.yaml` renames the file to `.archon/packs/Codagent-AI.codagent.yaml`.
+3. Before an eval of the branch, and before this change merges: update the outside tools that read the pack's files by path, or write its settings file, to support both layouts and both settings file names. Merge that.
+4. Before merging, test a real install. Push a throwaway tag at the branch's head and install it with `archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@<tag>` into a throwaway Archon home, never the live `~/.archon` or the server on port 3090. Delete the tag afterwards. No CI workflow here runs on tags.
+5. Merge. The first release tag comes from the release process.
+6. A project that keeps settings in `.archon/packs/codagent.yaml` renames the file to `.archon/packs/Codagent-AI.codagent.yaml`.
 
 Rollback: revert the merge. The outside tools support both layouts, so nothing else has to change.
