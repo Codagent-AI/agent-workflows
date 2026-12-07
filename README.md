@@ -2,7 +2,7 @@
 
 Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. You write each spec with an agent. Then a software factory builds, reviews and tests the change, and hands back a pull request with the key decisions and results highlighted.
 
-> **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
+> **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
 
 ## Deterministic workflows
 
@@ -49,7 +49,7 @@ The pack needs features that only the Codagent-AI fork of Archon has for now. [T
 Agent Workflows adds:
 
 - **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
-- **The review page.** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
+- **The review page (experimental).** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
 - **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and brings you its questions.
 - **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
 
