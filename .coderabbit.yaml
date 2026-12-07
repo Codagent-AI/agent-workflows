@@ -3,5 +3,5 @@
 # 100-file review limit.
 reviews:
   path_filters:
-    - "!factory-workflows/archon/.archon/workflows/codagent/*/fixtures/**"
+    - "!factory-workflows/archon/*/fixtures/**"
     - "!openspec/changes/archive/**"

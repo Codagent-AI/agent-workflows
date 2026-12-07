@@ -1,13 +1,13 @@
 import { readdirSync, renameSync } from 'node:fs';
-import { applyPageReview } from '../.archon/workflows/codagent/.shared/lib/page-review.ts';
+import { applyPageReview } from '../.shared/lib/page-review.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { emptyRanking, inventory, type Item, type Ranking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import type { EditData } from '../.archon/workflows/codagent/.shared/lib/page-edit-actions.ts';
-import { checkRanking, placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
-import { factoryItem } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
-import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
-import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { publishedItems, readPages } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
+import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
+import type { EditData } from '../.shared/lib/page-edit-actions.ts';
+import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { factoryItem } from '../.shared/lib/review-factory.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { publishPackage } from '../.shared/lib/publish-review.ts';
+import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
 import { createSandbox, reviewPublisher, scriptPath, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

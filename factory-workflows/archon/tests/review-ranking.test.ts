@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
-import { emptyRanking, inventory, type Item, type Ranking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
-import { rankingForPublication } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
+import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { rankingForPublication } from '../.shared/lib/finish-run.ts';
 
 let box: Sandbox;
 const folder = 'openspec/changes/demo';

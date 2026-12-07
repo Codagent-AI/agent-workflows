@@ -5,7 +5,7 @@ description: Implement an approved OpenSpec change or maintenance work with the 
 
 # Implement on Archon
 
-Launches a run from the Codagent pack (`factory-workflows/archon` in a clone of `Codagent-AI/agent-workflows`) and reports its outcome.
+Launches a run from the installed Codagent pack or a checkout of agent-workflows and reports its outcome.
 
 For general Archon CLI use (run states, reading a run and its artifacts, answer forms, resume, end-turn, cancel versus abandon, logs, worktree cleanup), use Archon's `archon-cli` skill. This skill adds only what is specific to the pack. If `archon-cli` is not installed or `archon doctor` fails, point the user to the Setup page of the docs, https://github.com/Codagent-AI/agent-workflows/blob/main/docs/setup.md (`archon setup`, then `archon skill add`) before launching.
 
@@ -16,11 +16,21 @@ Never print tokens or read credential files.
 - **Target** (required). Use a committed change name, an issue URL, `#N` in the checkout repository, or a text request containing a space.
 - **Repository**: a local checkout of the target repo. Default: the repo of the current directory. Use its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`) as the launch checkout.
 - **Implementation branch**. The user can name one. Otherwise use the change name, a repeatable issue branch, or a unique branch for a text request.
-- **Pack checkout**: a local clone of `Codagent-AI/agent-workflows`, on whatever branch it is, edits included. Use the current repository when it is that clone; otherwise ask the user where theirs is. The user can name another checkout, such as a worktree with a pack fix.
+- **Pack checkout** (optional): a local checkout or worktree of agent-workflows that the user explicitly wants to run, edits included.
 
-Choose the workflow from the original argument. An argument starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses `codagent-implement-maintenance` with that argument as `target`. Treat every other single word as a change name. Start `codagent-implement-change` only if the change is committed. Report a missing change and stop when it is absent.
+Choose the entrypoint from the original argument. An argument starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses the maintenance entrypoint with that argument as `target`. Treat every other single word as a change name. Start the change entrypoint only if the change is committed. Report a missing change and stop when it is absent.
 
 For issue and text targets, skip the committed-change check in preflight step 2. Start new branches from the remote default branch, or use `--from <local-start-branch>` when the person names a starting branch.
+
+## Pick the pack
+
+Apply these rules in order and stop at the first match.
+
+1. If the user names a pack checkout, use its `factory-workflows/archon` folder. If `factory-workflows/archon/archon-plugin.json` is missing there, name the checkout, report that it holds no pack and stop the launch.
+2. Find the root of the project worktree with `git -C <Repository> rev-parse --show-toplevel`. If that root has `factory-workflows/archon/archon-plugin.json`, use that worktree's pack folder, even if a pack is installed. The pack folder identifies development in agent-workflows or a fork.
+3. Run `archon plugin list`. If it fails or the list cannot be read, report the error and stop the launch. Match the entire install ID `Codagent-AI/agent-workflows/factory-workflows/archon` ignoring case. If its entry is unavailable or unreadable, report the entry and Archon's fix note and stop the launch. Select the matching entry of kind `workflow-pack`. Take `<owner>` from the first segment of the ID exactly as printed. Keep the third column (tag, or `-`) and fourth column (commit) for the launch report. Skip entries from other locations or of other kinds.
+4. If the list has no eligible install, look beside the project's main checkout for `agent-workflows/factory-workflows/archon/archon-plugin.json`. Use the parent of the main checkout from the Repository input above, even when working in a linked worktree elsewhere. If the sibling holds the manifest, use its pack folder on disk without asking.
+5. If no rule found a pack, stop the launch. Read `version` from this plugin's `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` in the plugin root two directories above this skill folder. Give the user `archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@v<version>` with that version filled in. Point to `codagent:setup` and explain that they can also name a checkout or place an `agent-workflows` checkout beside the project's main checkout.
 
 ## 1. Preflight
 
@@ -44,28 +54,41 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
    - Only `error: "not_found"` means the item has no runs. Stop and report other read failures, including a `degraded` entry with `reason: "run_unreadable"`. The plugin needs Archon's database store and a registered project.
    - A pending, running or paused run holds the item under any workflow name. Refuse the launch and name the holding run and its state. Leave its state and answer to the user.
    - Completed, failed and cancelled runs allow a fresh launch.
-5. Note the pack checkout's branch, commit, and whether it has uncommitted edits (`git -C <pack> status --short`). `--workflow-source` runs the files as they are on disk, edits included, and Archon freezes them for the run when it starts. This is for the report, not a gate.
+5. For a checkout, note its folder, branch, commit, and whether it has uncommitted edits (`git -C <checkout> status --short`). `--workflow-source` runs the files as they are on disk, edits included, and Archon freezes them for the run when it starts. Use these details for the launch report.
 6. Check what else is working locally: the tester may drive a browser, and every agent needs memory. List other Archon runs with `archon workflow runs --all --status running --json` and the same for `pending` and `paused`. Ask the user before launching if one of them is doing local work: an agent or browser node in progress (see its nodes in `archon workflow get <id> --json --verbose`), or a pause for a person's answer, which starts local work again once answered. A run that only sleeps between polls of remote work, such as one waiting on remote machines or on its own sub-runs, does not count; name it in the launch report.
 7. If the implementation branch already exists, check who holds it: `git -C <main> worktree list --porcelain`. A checkout outside Archon's workspaces (`~/.archon/workspaces`) that holds the branch makes Archon fail with `branch_checked_out`; tell the user which path holds it. An existing branch is reused at its head, never reset.
 8. The role aliases resolve: `~/.archon/config.yaml` or the target's `.archon/config.yaml` binds `@implementor`, `@tester`, `@reviewer` and `@lead`. An unbound alias silently falls back to a tier default.
 
 ## 2. Launch
 
-For an approved change:
+For an approved change from a checkout:
 
 ```sh
 archon workflow run codagent-implement-change \
   --cwd <main> \
   --branch <implementation branch> \
   [--from <start branch>] \
-  --workflow-source <pack>/factory-workflows/archon \
+  --workflow-source <checkout>/factory-workflows/archon \
   --input change_name=<name> \
   --item <name> --no-wait \
   --config <this skill's folder>/empty-config.yaml \
   --detach --json
 ```
 
-For maintenance, substitute `codagent-implement-maintenance`, pass the original argument as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
+For an approved change from an install:
+
+```sh
+archon workflow run <owner>/codagent:implement-change \
+  --cwd <main> \
+  --branch <implementation branch> \
+  [--from <start branch>] \
+  --input change_name=<name> \
+  --item <name> --no-wait \
+  --config <this skill's folder>/empty-config.yaml \
+  --detach --json
+```
+
+For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original argument as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
 
 - Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from the remote default branch. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other launches that selected a start branch, ask whether to reuse the existing branch or pick another name.
 - Pass the empty config next to this skill on every launch. Archon then reads the install's current role bindings instead of inheriting the item's last run config.
@@ -73,7 +96,7 @@ For maintenance, substitute `codagent-implement-maintenance`, pass the original 
 - Read `runId`, `transcriptPath` and `logPath` from the JSON acknowledgement. If the launch is refused because the item is held, name the holding run and report the item as held. Other refusals are reported with their error.
 - A detached acknowledgement can arrive before Archon checks the item. For item-backed launches, re-read `archon workflow runs --item <item> --cwd <main> --json` and inspect the new run. If it was cancelled with `heldBehind.runId`, report that run as the holder and stop before starting the watch. If the follow-up read still showed a live run and the watch later returns cancelled, do the same check before reporting the run's outcome.
 
-For a launched run, tell the user in one or two lines: the change or target, the branch and its start point, the pack's branch and commit (and "with edits" if dirty), the run id, and that you will report when it stops.
+For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the pack it uses, and the run ID. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
 
 ## 3. Wait
 

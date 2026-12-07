@@ -5,9 +5,9 @@ import { chmodSync, existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { type Exec, runCommand } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
-import { createForge, type Reply } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
-import type { Tools } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
+import { type Exec, runCommand } from '../.shared/lib/exec.ts';
+import { createForge, type Reply } from '../.shared/lib/forge.ts';
+import type { Tools } from '../.shared/lib/pull-request.ts';
 
 export interface FakeResponse {
   status?: number;
@@ -304,7 +304,7 @@ export function reviewPublisher(box: Sandbox) {
     denyDescription: () => { refuse = 'Description edit refused'; }, refuseIssues: (problem: string) => { issueProblem = problem; } };
 }
 
-const WORKFLOWS = join(import.meta.dir, '../.archon/workflows/codagent');
+const WORKFLOWS = join(import.meta.dir, '..');
 
 /** The path of a workflow script by file name, found in `.shared/scripts` or any block's `scripts` folder. */
 export function scriptPath(name: string): string {

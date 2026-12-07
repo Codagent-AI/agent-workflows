@@ -10,7 +10,7 @@ import {
   inputProblems,
   nonEmptyProblems,
   validationInstruction,
-} from '../.archon/workflows/codagent/.shared/lib/params.ts';
+} from '../.shared/lib/params.ts';
 import { outputSchema, type PackNode, packNode, packNodes, resumedSession } from './helpers.ts';
 
 describe('changeNameProblems (validate-change-name.sh)', () => {
@@ -107,6 +107,14 @@ describe('inputProblems', () => {
     expect(inputProblems({ ...valid, stopAfter: 'acceptance' })).toEqual([]);
   });
 
+  test.each([
+    ['reviewStrategy', 'review_strategy'],
+    ['stopAfter', 'stop_after'],
+  ] as const)('refuses an invalid %s on its own', (key, input) => {
+    const problems = inputProblems({ ...valid, [key]: 'invalid' });
+    expect(problems).toEqual([expect.stringContaining(input)]);
+  });
+
   test('review_page rejects non-boolean input and accepts either boolean string', () => {
     expect(inputProblems({ ...valid, reviewPage: 'maybe' })).toEqual(['review_page must be true or false']);
     for (const reviewPage of ['true', 'false']) expect(inputProblems({ ...valid, reviewPage })).toEqual([]);
@@ -122,8 +130,9 @@ describe('inputProblems', () => {
 // The loader reads only a node's own script for INPUTS_* names, not the modules it imports,
 // so a misspelt `strict:` would load cleanly. This is the check that catches it.
 describe('check script bindings', () => {
-  const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
-  const workflows = readdirSync(pack).filter(name => !name.startsWith('.'));
+  const pack = join(import.meta.dir, '..');
+  const workflows = readdirSync(pack)
+    .filter(name => !name.startsWith('.') && existsSync(join(pack, name, `${name}.yaml`)));
   const checkScripts = (workflow: string): Set<string> => {
     // A script is the block's own or one several blocks share.
     const dirs = [join(pack, workflow, 'scripts'), join(pack, '.shared', 'scripts')].filter(dir => existsSync(dir));
@@ -176,7 +185,7 @@ describe('timing bindings', () => {
 // declares through `with:`. A per-run `--input` override reaches the block only if the value
 // passed is the includer's own `$INPUTS.<name>`; these tests fail when one is dropped or renamed.
 describe('pack settings reach the included blocks', () => {
-  const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
+  const pack = join(import.meta.dir, '..');
   interface Workflow {
     inputs?: Record<string, unknown>;
     nodes: { id: string; include?: string; with?: Record<string, string> }[];
@@ -232,10 +241,11 @@ describe('pack settings reach the included blocks', () => {
 // Archon passes an `if_skipped` fallback on as literal text and substitutes only `$LOOP_PREV`
 // references in it, so a node reference there reaches the node as its own text, unresolved.
 describe('skipped-branch fallbacks', () => {
-  const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
+  const pack = join(import.meta.dir, '..');
   const workflows = readdirSync(pack, { withFileTypes: true })
     .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map(entry => `${entry.name}/${entry.name}.yaml`);
+    .map(entry => `${entry.name}/${entry.name}.yaml`)
+    .filter(path => existsSync(join(pack, path)));
 
   test.each(workflows)('%s names no node output in an if_skipped fallback', workflow => {
     const text = readFileSync(join(pack, workflow), 'utf8');
@@ -246,7 +256,7 @@ describe('skipped-branch fallbacks', () => {
 
 // Declarative workflow contracts that must remain true after merging verification.
 describe('merged workflow contracts', () => {
-  const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
+  const pack = join(import.meta.dir, '..');
   const load = (name: string) => Bun.YAML.parse(readFileSync(join(pack, name, `${name}.yaml`), 'utf8')) as {
     nodes: { id: string }[]; returns: { node: string; outcome: string; ends?: string[] };
   };
@@ -400,7 +410,7 @@ describe('merged workflow contracts', () => {
 });
 
 test('report mode preserves fatal defaults and emits a failure report for blocked late repairs', () => {
-  const module = join(import.meta.dir, '../.archon/workflows/codagent/.shared/lib/check.ts');
+  const module = join(import.meta.dir, '../.shared/lib/check.ts');
   const source = `import {runCheck,fail} from ${JSON.stringify(module)}; runCheck(()=>fail('specific failure'));`;
   const run = (env: Record<string,string>) => Bun.spawnSync([process.execPath,'-e',source],{env:{...process.env,...env}});
   const fatal = run({INPUTS_STRICT:'true'});expect(fatal.exitCode).toBe(1);

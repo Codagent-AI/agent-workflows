@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
-import { acceptanceChanges } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
+import { acceptanceChanges } from '../.shared/lib/review-revisions.ts';
 
 let box: Sandbox;
 let start: string;

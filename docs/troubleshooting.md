@@ -71,7 +71,7 @@ An alias with no binding falls back to its size's default model, with no warning
 
 ### A run didn't see my pack settings
 
-Archon reads `.archon/packs/codagent.yaml` from the run's checkout. An isolated run sees the file only if it is committed or listed under `worktree.copyFiles`. Commit it, or pass the setting with `--input name=value`.
+Archon reads `.archon/packs/Codagent-AI.codagent.yaml` from the run's checkout. An isolated run sees the file only if it is committed or listed under `worktree.copyFiles`. Commit it, or pass the setting with `--input name=value`. If Archon warns about a misnamed settings file, rename it to the path in the warning.
 
 ### Stock Archon rejects the workflow
 

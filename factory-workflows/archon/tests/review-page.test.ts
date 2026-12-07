@@ -1,15 +1,15 @@
-import { acceptedHead, emptyRanking, stepFailures, inventory } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { checkRanking, placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
-import { disputeQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
+import { acceptedHead, emptyRanking, stepFailures, inventory } from '../.shared/lib/review-inventory.ts';
+import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { disputeQuestion } from '../.shared/lib/review-questions.ts';
 import { expect, test } from 'bun:test';
 import { renameSync, mkdirSync } from 'node:fs';
-import { rankingForPublication } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
-import { feedbackScope, markReviewRoundDone, refreshBase } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
-import { numberLog } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
+import { rankingForPublication } from '../.shared/lib/finish-run.ts';
+import { feedbackScope, markReviewRoundDone, refreshBase } from '../.shared/lib/review-revisions.ts';
+import { numberLog } from '../.shared/lib/logs.ts';
+import { startRound } from '../.shared/lib/review-round.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
-import { collectReview, displayExcerpt, sendReview } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
-import { reviewMedia } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
+import { collectReview, displayExcerpt, sendReview } from '../.shared/lib/review-send.ts';
+import { reviewMedia } from '../.shared/lib/review-media.ts';
 
 test.each(['feedback', 'merge'])('INT-011 sends one %s answer for the current occurrence', async action => {
   const sent: { url: string; init?: RequestInit }[] = [];

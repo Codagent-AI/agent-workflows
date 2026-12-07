@@ -2,11 +2,17 @@
 
 The `codagent` workflow pack for the [Archon](https://github.com/coleam00/Archon) engine. It takes an approved change definition, has agents implement it against a checklist of how each spec behavior is verified, audits the result, opens a draft pull request, runs acceptance rounds, archives the OpenSpec change, marks the pull request ready, fixes CI and comments, and publishes a review page for you. A run never merges unless you choose Merge on that page.
 
-This folder is the workflow source Archon reads: pass it to `--workflow-source`. `PROVENANCE.md` says where the workflows came from.
+This folder is the Archon plugin root. Install the pack at a release tag, replacing `v<version>` with the tag you want:
 
-Use `codagent-implement-change` for an approved OpenSpec change or `codagent-implement-maintenance`
-for an issue or text. The maintenance entry checks the forge and triages the saved item before it
-hands a spec-less change to the same delivery blocks.
+```bash
+archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@v<version>
+```
+
+Launch `Codagent-AI/codagent:implement-change` with `--input change_name=<name>` for an approved OpenSpec change, or `Codagent-AI/codagent:implement-maintenance` with `--input "target=<issue-or-text>"`. The maintenance entry checks the forge and triages the saved item before it hands a spec-less change to the same delivery blocks. An installed pack exposes only these two entrypoints and needs no additional script dependencies.
+
+To move the install to another release, run `archon plugin update Codagent-AI/agent-workflows/factory-workflows/archon@v<version>` with the new tag. New runs use the updated files and existing runs keep their starting files.
+
+For development, pass this folder in your checkout to `--workflow-source`. Use the checkout workflow names `codagent-implement-change` and `codagent-implement-maintenance`. Archon reads the files on disk, including uncommitted edits.
 
 ```bash
 archon workflow run codagent-implement-change \
@@ -25,6 +31,6 @@ archon workflow run codagent-implement-change \
 - [Reviewing a run](../../docs/reviewing-a-run.md): the review page, its rounds, and Merge
 - [Workflow reference](../../docs/workflow-reference.md): steps, checks, the acceptance gate, outcomes and run files
 
-Rules for changing the pack, its layout, tests and live trials are in [AGENTS.md](AGENTS.md).
+Rules for changing the pack, its layout, tests and live trials are in [AGENTS.md](AGENTS.md). [PROVENANCE.md](PROVENANCE.md) says where the workflows came from.
 
-For maintenance, launch `codagent-implement-maintenance` with `--input "target=<issue-or-text>"`. The [launch skill](../../human-workflows/archon/README.md) resolves issue identity and handles the item hold.
+The [launch skill](../../human-workflows/archon/README.md) resolves issue identity and handles the item hold.

@@ -1,7 +1,7 @@
 {
   "name": "codagent-archon-workflows",
   "private": true,
-  "description": "Development tools for the codagent Archon workflow pack. The pack itself is .archon/ and needs none of them.",
+  "description": "Development tools for the codagent Archon workflow pack. The workflow pack is at this folder’s root and runs without these tools.",
   "type": "module",
   "scripts": {
     "lint": "biome lint --error-on-warnings . && jscpd && tsc --noEmit",

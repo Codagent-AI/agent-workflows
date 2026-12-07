@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { testPlanIds } from '../.archon/workflows/codagent/.shared/lib/review-ci.ts';
-import { emptyRanking, inventory } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { checkRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
+import { testPlanIds } from '../.shared/lib/review-ci.ts';
+import { emptyRanking, inventory } from '../.shared/lib/review-inventory.ts';
+import { checkRanking } from '../.shared/lib/review-package.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
 
 const plan = '### INTEG-1: Integration\n### E2E-1: End to end\n';

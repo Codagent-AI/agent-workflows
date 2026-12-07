@@ -16,7 +16,7 @@ Each part has its own requirements. You need the first three rows to define a ch
 | Define (`define-openspec-change`) | macOS or Linux. Node.js 26 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
 | Finishing a define on a branch | `git` with push access to the remote, and `gh`, signed in. Define pushes the branch, then opens the pull request with `gh`. |
-| The `codagent-archon` plugin | Archon, set up as below, with the default database store and the `archon-cli` skill. A clone of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
+| The `codagent-archon` plugin | Archon, set up as below, with the default database store and the `archon-cli` skill. The Codagent pack from an Archon install or a checkout of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
 | The pack (the run itself) | Archon from the fork. `bun`. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. |
 | Size count on the review page (optional) | `cloc` on the host that runs the workflow. Without it the page says the count is unavailable. |
 
@@ -66,7 +66,7 @@ The credential is the first of `GH_TOKEN`, `GITHUB_TOKEN` and the `gh` login tha
 
 ## How the pack is read
 
-You don't install the pack. Archon reads it from a folder you name with `--workflow-source`:
+You can [install the pack at a release tag](https://github.com/Codagent-AI/agent-workflows/tree/main/factory-workflows/archon#codagent-workflows-for-archon). To run from a checkout instead, pass its pack folder with `--workflow-source`:
 
 ```bash
 archon workflow run codagent-implement-change \
@@ -75,7 +75,7 @@ archon workflow run codagent-implement-change \
   --input change_name=<name>
 ```
 
-The folder is read as it is on disk, edits included, and Archon freezes it when the run starts. A resume refuses a pack that changed since. So a clone on `main` gives you the released workflows, and a clone on another branch gives you that branch's. The `codagent-archon` plugin runs this command for you, against the clone you point it at.
+The folder is read as it is on disk, edits included, and Archon freezes it when the run starts. A resume refuses a pack that changed since. The `codagent-archon` plugin can also launch from a checkout you name.
 
 ## Install the plugins
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { runCheck } from '../.archon/workflows/codagent/.shared/lib/check.ts';
+import { runCheck } from '../.shared/lib/check.ts';
 import {
   FORGE_OPERATIONS,
   OPS,
@@ -11,7 +11,7 @@ import {
   cliFromEnv,
   interpret,
   remoteHost,
-} from '../.archon/workflows/codagent/.shared/lib/forge.ts';
+} from '../.shared/lib/forge.ts';
 import {
   BODY_END,
   BODY_START,
@@ -21,8 +21,8 @@ import {
   publishDraftPr,
   restoreDraft,
   spliceBody,
-} from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { descriptionLinks, forgeBase } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
+} from '../.shared/lib/pull-request.ts';
+import { descriptionLinks, forgeBase } from '../.shared/lib/review-links.ts';
 import {
   type Sandbox,
   createSandbox,
@@ -378,7 +378,7 @@ describe('publishDraftPr', () => {
 
 describe('forge.ts', () => {
   test('the preflight names exactly the operations the pack calls', () => {
-    const lib = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent', '.shared', 'lib');
+    const lib = join(import.meta.dir, '..', '.shared', 'lib');
     const named = new Set<string>();
     for (const file of readdirSync(lib)) {
       for (const match of readFileSync(join(lib, file), 'utf8').matchAll(/OPS\.(\w+)/g)) named.add(match[1]);

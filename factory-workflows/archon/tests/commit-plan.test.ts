@@ -7,8 +7,8 @@ import {
   commitChangePlan,
   commitMessage,
   isConfinedRelativePath,
-} from '../.archon/workflows/codagent/.shared/lib/commit-plan.ts';
-import type { Exec } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
+} from '../.shared/lib/commit-plan.ts';
+import type { Exec } from '../.shared/lib/exec.ts';
 import { type Sandbox, createSandbox } from './helpers.ts';
 
 let box: Sandbox;

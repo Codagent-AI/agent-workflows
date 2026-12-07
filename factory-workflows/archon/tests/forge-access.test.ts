@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
-import { checkForgeAccess, interpret } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
+import { checkForgeAccess, interpret } from '../.shared/lib/forge.ts';
 import { createSandbox, failed, type FakeResponse, ok, REPO, requestOf, rule, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

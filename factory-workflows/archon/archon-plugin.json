@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "workflow-pack",
+  "name": "codagent",
+  "owner": "Codagent-AI",
+  "description": "Implements an approved OpenSpec change, or maintenance from an issue or a request, and delivers a pull request ready for review.",
+  "entrypoints": {
+    "implement-change": "implement-change/implement-change.yaml",
+    "implement-maintenance": "implement-maintenance/implement-maintenance.yaml"
+  }
+}

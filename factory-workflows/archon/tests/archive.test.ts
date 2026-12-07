@@ -1,10 +1,10 @@
-import { rewriteLinks } from '../.archon/workflows/codagent/.shared/lib/archive-links.ts';
+import { rewriteLinks } from '../.shared/lib/archive-links.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { archiveChange, verifyArchive, recordArchive, archiveMessage, archiveStep } from '../.archon/workflows/codagent/.shared/lib/archive.ts';
-import { commitLogs, numberLog } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
+import { archiveChange, verifyArchive, recordArchive, archiveMessage, archiveStep } from '../.shared/lib/archive.ts';
+import { commitLogs, numberLog } from '../.shared/lib/logs.ts';
 import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
 let box: Sandbox;
 const active = 'openspec/changes/demo'; const archived = 'openspec/changes/archive/2026-11-16-demo';

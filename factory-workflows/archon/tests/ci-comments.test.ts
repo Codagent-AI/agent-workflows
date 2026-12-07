@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { classifyComments, REPLY_MARKER } from '../.archon/workflows/codagent/.shared/lib/ci-comments.ts';
-import { commentsCommand } from '../.archon/workflows/codagent/.shared/scripts/wait-ci.ts';
+import { classifyComments, REPLY_MARKER } from '../.shared/lib/ci-comments.ts';
+import { commentsCommand } from '../.shared/scripts/wait-ci.ts';
 import { bot, comment, createSandbox, ok, REPO, requestOf, rule, thread, user } from './helpers.ts';
 
 const author = user('pr-author');

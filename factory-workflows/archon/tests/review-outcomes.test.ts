@@ -1,11 +1,11 @@
-import { placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
+import { placeRanking } from '../.shared/lib/review-package.ts';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import type { Exec } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
-import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
-import { pageOffState } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { withFindingBasis, withMovedFindingBasis } from '../.archon/workflows/codagent/.shared/lib/review-findings.ts';
-import { emptyRanking, inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { itemPrints } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
+import type { Exec } from '../.shared/lib/exec.ts';
+import { endRun } from '../.shared/lib/finish-run.ts';
+import { pageOffState } from '../.shared/lib/publish-review.ts';
+import { withFindingBasis, withMovedFindingBasis } from '../.shared/lib/review-findings.ts';
+import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
+import { itemPrints } from '../.shared/lib/review-prints.ts';
 import { createSandbox, scriptPath, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

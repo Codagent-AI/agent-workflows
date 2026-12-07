@@ -16,5 +16,5 @@
     "allowImportingTsExtensions": true,
     "types": ["bun"]
   },
-  "include": [".archon/workflows/*/.shared/**/*.ts", ".archon/workflows/*/*/scripts/**/*.ts", "tests/**/*.ts"]
+  "include": [".shared/**/*.ts", "*/scripts/**/*.ts", "tests/**/*.ts"]
 }

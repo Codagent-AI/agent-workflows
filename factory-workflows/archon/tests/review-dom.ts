@@ -1,5 +1,5 @@
 import { runInNewContext } from 'node:vm';
-import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
+import { pageHtml } from '../.shared/lib/publish-review.ts';
 
 export class Element {
   id = '';

@@ -1,11 +1,11 @@
-import { commands, reviewMedia, roundProblems } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
-import { humanChecks } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { commands, reviewMedia, roundProblems } from '../.shared/lib/review-media.ts';
+import { humanChecks } from '../.shared/lib/review-inventory.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { checkEvidence, evidenceRows, manualTestIds } from '../.archon/workflows/codagent/.shared/lib/evidence.ts';
-import { planProblems, namedByFinding } from '../.archon/workflows/codagent/.shared/lib/checklist-plan.ts';
-import { rawCells } from '../.archon/workflows/codagent/.shared/lib/checklist.ts';
-import { displayExcerpt } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
+import { checkEvidence, evidenceRows, manualTestIds } from '../.shared/lib/evidence.ts';
+import { planProblems, namedByFinding } from '../.shared/lib/checklist-plan.ts';
+import { rawCells } from '../.shared/lib/checklist.ts';
+import { displayExcerpt } from '../.shared/lib/review-send.ts';
 import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;

@@ -1,12 +1,12 @@
-import { checkRanking, placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
-import { disputeQuestion, standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
-import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { commitLogs, syncLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { gitNetwork } from '../.archon/workflows/codagent/.shared/lib/git-network.ts';
-import { refreshBase } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
-import { emptyRanking, inventory, stepFailures } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { recordRetest } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
-import { endAcceptance, pushRecheck, unverifiedRows } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
+import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { disputeQuestion, standardQuestion } from '../.shared/lib/review-questions.ts';
+import { pageHtml } from '../.shared/lib/publish-review.ts';
+import { commitLogs, syncLogs } from '../.shared/lib/logs.ts';
+import { gitNetwork } from '../.shared/lib/git-network.ts';
+import { refreshBase } from '../.shared/lib/review-revisions.ts';
+import { emptyRanking, inventory, stepFailures } from '../.shared/lib/review-inventory.ts';
+import { recordRetest } from '../.shared/lib/review-work.ts';
+import { endAcceptance, pushRecheck, unverifiedRows } from '../.shared/lib/finish-run.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 
@@ -18,8 +18,8 @@ import {
   finalize,
   lastLine,
   startRound,
-} from '../.archon/workflows/codagent/.shared/lib/acceptance.ts';
-import { ARTIFACTS } from '../.archon/workflows/codagent/.shared/lib/artifacts.ts';
+} from '../.shared/lib/acceptance.ts';
+import { ARTIFACTS } from '../.shared/lib/artifacts.ts';
 import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;

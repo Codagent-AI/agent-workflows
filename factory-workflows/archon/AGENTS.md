@@ -16,30 +16,30 @@ Add machinery only where it clearly raises the chance of the right outcome. Pref
 Paths are relative to this folder, `factory-workflows/archon/`.
 
 ```
-.archon/workflows/codagent/          the codagent pack
-  implement-change/                  codagent-implement-change: the workflow and its fixtures/
-  implement-maintenance/             codagent-implement-maintenance: maintenance entry and fixtures
-  setup-maintenance/                 codagent-setup-maintenance: target, forge and work item
-  triage/                            codagent-triage: verdict and maintenance definition
-  setup/                             codagent-setup: inputs, forge, and the definition checked and committed
-  check-definition/                  codagent-check-definition
-  commit-definition/                 codagent-commit-definition
-  checklist/                         codagent-checklist: the implementor's checklist
-  implementation/                    codagent-implementation: implementing until complete
-  audit/                             codagent-audit: the reviewer's audit and its repairs
-  review-cycle/                      codagent-review-cycle: one review with its fix rounds
-  draft-pr/                          codagent-draft-pr: the tail review and the draft pull request
-  acceptance/                        codagent-acceptance: the acceptance rounds
-  review-rounds/                     codagent-review-rounds: the review rounds, until the review ends
-  feedback/                          codagent-feedback: a review round's answer and retest
-  archive/                           codagent-archive: archiving the change
-  finalize/                          codagent-finalize: ready for review, and CI
-  review-package/                    codagent-review-package: ranking and the review reader
-  .pack/pack.yaml                    the pack settings and their defaults
-  .shared/commands/, scripts/, schemas/  commands, scripts and output schemas several blocks use
-  .shared/lib/                       TypeScript modules the scripts share
-  .shared/implement-change.md        how the implementor works and tests
-  .shared/verify-behavior.md         how the checklist is written and evidenced
+archon-plugin.json                  manifest at the Codagent plugin root
+implement-change/                  codagent-implement-change: the workflow and its fixtures/
+implement-maintenance/             codagent-implement-maintenance: maintenance entry and fixtures
+setup-maintenance/                 codagent-setup-maintenance: target, forge and work item
+triage/                            codagent-triage: verdict and maintenance definition
+setup/                             codagent-setup: inputs, forge, and the definition checked and committed
+check-definition/                  codagent-check-definition
+commit-definition/                 codagent-commit-definition
+checklist/                         codagent-checklist: the implementor's checklist
+implementation/                    codagent-implementation: implementing until complete
+audit/                             codagent-audit: the reviewer's audit and its repairs
+review-cycle/                      codagent-review-cycle: one review with its fix rounds
+draft-pr/                          codagent-draft-pr: the tail review and the draft pull request
+acceptance/                        codagent-acceptance: the acceptance rounds
+review-rounds/                     codagent-review-rounds: the review rounds, until the review ends
+feedback/                          codagent-feedback: a review round's answer and retest
+archive/                           codagent-archive: archiving the change
+finalize/                          codagent-finalize: ready for review, and CI
+review-package/                    codagent-review-package: ranking and the review reader
+.pack/pack.yaml                    the pack settings and their defaults
+.shared/commands/, scripts/, schemas/  commands, scripts and output schemas several blocks use
+.shared/lib/                       TypeScript modules the scripts share
+.shared/implement-change.md        how the implementor works and tests
+.shared/verify-behavior.md         how the checklist is written and evidenced
 tests/                               bun tests for .shared/lib, run-fixtures.ts and live-trial.ts
 tests/data/changes/                  sample change definitions the fixtures use
 PROVENANCE.md                        where the workflows came from
@@ -50,7 +50,7 @@ Every check is a TypeScript script node run by bun. Agents read the two `.shared
 
 ## Rules
 
-- Keep the pack under `.archon/workflows/codagent/`. A workflow's or block's commands, scripts and fixtures sit in its own folder. Commands, scripts and output schemas several blocks use go in `.shared/commands/`, `.shared/scripts/` and `.shared/schemas/`. Modules several scripts import go in `.shared/lib/`, and documents several agent nodes read go in `.shared/`, read through `$PACK_DIR`.
+- Keep the workflow folders, `.pack/` and `.shared/` beside `archon-plugin.json` at the plugin root. A workflow's or block's commands, scripts and fixtures sit in its own folder. Commands, scripts and output schemas several blocks use go in `.shared/commands/`, `.shared/scripts/` and `.shared/schemas/`. Modules several scripts import go in `.shared/lib/`, and documents several agent nodes read go in `.shared/`, read through `$PACK_DIR`.
 - Write checks as TypeScript script nodes run by bun, importing from `.shared/lib/`. No shell scripts, and nothing specific to one provider.
 - Every agent node names a role alias with a tier fallback (`['@implementor', large]`), never a provider, model or effort, and sets `context` explicitly.
 - A `context: fresh` node's command starts with the autonomy preamble ("You are running autonomously with no human in the loop...").
@@ -156,7 +156,7 @@ bun test tests/         # the script tests
 bun run lint            # Biome, jscpd and tsc
 ```
 
-**Dry-run fixtures** are the workflow tests. Each workflow's `fixtures/*.stubs.yaml` is one case for `archon workflow test`: it stubs the agent nodes and the scripts that push or call the forge, states the outcome and the nodes the run must reach, and for a workflow that declares a verdict, the authored outcome (`fixture.authored`). A fixture with `exec-code: true` also runs the scripts it does not stub for real, in a scratch checkout; the others stub every script they reach. Archon looks for them in a `fixtures/` folder next to the workflow. Archon finds `.archon/` only at a git repository's root, so `tests/run-fixtures.ts` runs them from a committed copy of this folder with a throwaway Archon home. Set `ARCHON` to use an Archon other than the one on PATH, such as `bun <archon checkout>/packages/cli/src/cli.ts`.
+**Dry-run fixtures** are the workflow tests. Each workflow's `fixtures/*.stubs.yaml` is one case for `archon workflow test`: it stubs the agent nodes and the scripts that push or call the forge, states the outcome and the nodes the run must reach, and for a workflow that declares a verdict, the authored outcome (`fixture.authored`). A fixture with `exec-code: true` also runs the scripts it does not stub for real, in a scratch checkout; the others stub every script they reach. Archon looks for them in a `fixtures/` folder next to the workflow. Archon finds `.archon/` only at a git repository's root, so `tests/run-fixtures.ts` stages this pack under `.archon/workflows/codagent/` in a temporary Git repository. It commits the staged pack with `tests/data/` and runs the fixtures with a throwaway Archon home. It also validates the packaged layout and project settings paths from a separate temporary repository. Set `ARCHON` to use an Archon other than the one on PATH, such as `bun <archon checkout>/packages/cli/src/cli.ts`.
 
 Archon's dry run does not evaluate a loop's `until_bash`, so fixtures cannot reach a loop's exit, a second or third repair, the exhaustion of a repair loop, or acceptance round 2 and later. A loop's single simulated iteration is the one a fixture covers. The script tests cover the scripts' side of those paths.
 

@@ -2,7 +2,7 @@
 title: Workflow reference
 group: Reference
 order: 1
-description: The pack's three workflows, their steps and roles, checks and repair limits, the acceptance gate, run outcomes, and the files a run writes.
+description: The pack's entry workflows and shared blocks, their steps and roles, checks and repair limits, the acceptance gate, run outcomes, and the files a run writes.
 ---
 
 # Workflow reference
@@ -11,14 +11,17 @@ This page lists what the pack's workflows contain. For how to launch and follow 
 
 ## The workflows
 
-| Workflow | What it does |
+| Installed entrypoint | Checkout name | What it does |
+|---|---|---|
+| `Codagent-AI/codagent:implement-change` | `codagent-implement-change` | Entry workflow for an approved OpenSpec definition. |
+| `Codagent-AI/codagent:implement-maintenance` | `codagent-implement-maintenance` | Entry workflow for an issue or text. Saves the work item, triages it and delivers the resulting OpenSpec change. |
+
+| Included workflow | What it does |
 |---|---|
-| `codagent-implement-change` | Entry workflow for an approved OpenSpec definition. |
-| `codagent-implement-maintenance` | Entry workflow for an issue or text. Saves the work item, triages it and delivers the resulting OpenSpec change. |
 | `codagent-setup-maintenance` | Validates maintenance inputs, checks forge access and saves the work item. |
 | `codagent-triage` | Records a verdict and validates and commits the spec-less definition on proceed. |
-| `codagent-check-definition` | Validates the definition, with up to three autonomous implementor repairs. `codagent-implement-change` includes it. |
-| `codagent-commit-definition` | Commits the definition and requires a clean worktree. `codagent-implement-change` includes it. |
+| `codagent-check-definition` | Validates the definition, with up to three autonomous implementor repairs. The change entrypoint includes it. |
+| `codagent-commit-definition` | Commits the definition and requires a clean worktree. The change entrypoint includes it. |
 
 Launch either entry workflow. The building blocks run inside the entry workflows.
 

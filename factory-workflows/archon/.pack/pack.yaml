@@ -1,5 +1,5 @@
 # The pack's settings: the constants of a project. A project sets them in
-# `.archon/packs/codagent.yaml` under `settings:`; the defaults suit an OpenSpec repository.
+# `.archon/packs/Codagent-AI.codagent.yaml` under `settings:`; the defaults suit an OpenSpec repository.
 # A run can override any of them with `--input name=value`.
 inputs:
   acceptance_rounds:

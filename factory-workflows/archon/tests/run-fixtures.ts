@@ -4,11 +4,12 @@
 // other than the one on PATH, such as `bun <archon checkout>/packages/cli/src/cli.ts`.
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
-const SKIPPED = new Set(['.git', 'node_modules']);
+const STAGED_PACK = '.archon/workflows/codagent';
+const SKIPPED = new Set(['.git', 'node_modules', 'tests']);
 
 function run(command: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): void {
   const [program = '', ...args] = command;
@@ -19,10 +20,40 @@ function run(command: string[], cwd: string, env: NodeJS.ProcessEnv = process.en
 }
 
 function commitPack(pack: string, repo: string): void {
-  cpSync(pack, repo, { recursive: true, filter: source => !SKIPPED.has(basename(source)) });
+  cpSync(pack, join(repo, STAGED_PACK), { recursive: true, filter: source => !SKIPPED.has(basename(source)) });
+  cpSync(join(pack, 'tests/data'), join(repo, 'tests/data'), { recursive: true });
   run(['git', 'init', '-q'], repo);
   run(['git', 'add', '-A'], repo);
   run(['git', '-c', 'user.name=fixtures', '-c', 'user.email=fixtures@localhost', 'commit', '-qm', 'fixtures'], repo);
+}
+
+function validatePack(archon: string[], pack: string, repo: string, env: NodeJS.ProcessEnv): string {
+  const [program = '', ...prefix] = archon;
+  const args = [...prefix, 'validate', 'workflows', '--workflow-source', pack];
+  const result = spawnSync(program, args, { cwd: repo, env, encoding: 'utf8' });
+  const output = result.stdout + result.stderr;
+  assert.equal(result.status, 0, result.error?.message ?? output);
+  return output;
+}
+
+function checkPackagedSource(archon: string[], pack: string, repo: string, env: NodeJS.ProcessEnv): void {
+  mkdirSync(repo);
+  run(['git', 'init', '-q'], repo);
+  const layout = validatePack(archon, pack, repo, env);
+  assert.doesNotMatch(layout, /\[manifest_unknown_key\]/);
+  console.log('INTEG-1: packaged source validates with no unknown manifest keys');
+
+  const settings = join(repo, '.archon/packs');
+  const qualified = 'Codagent-AI.codagent.yaml';
+  const legacy = 'codagent.yaml';
+  mkdirSync(settings, { recursive: true });
+  writeFileSync(join(settings, qualified), 'settings:\n  acceptance_rounds: "5"\n');
+  const canonical = validatePack(archon, pack, repo, env);
+  assert.doesNotMatch(canonical, /\[pack_settings\]/);
+  renameSync(join(settings, qualified), join(settings, legacy));
+  const warnings = validatePack(archon, pack, repo, env).split('\n').filter(line => line.includes('[pack_settings]'));
+  assert.ok(warnings.some(line => line.includes(qualified) && line.includes(`packs/${legacy}`)), warnings.join('\n'));
+  console.log(`INTEG-2: owner-qualified settings validate and the legacy warning names both files\n${warnings[0]}`);
 }
 
 interface StopTrace {
@@ -32,7 +63,7 @@ interface StopTrace {
 }
 
 function checkTriageStop(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
-  const fixture = join(repo, '.archon/workflows/codagent/implement-maintenance/fixtures/triage-stop.stubs.yaml');
+  const fixture = join(repo, STAGED_PACK, 'implement-maintenance/fixtures/triage-stop.stubs.yaml');
   const { fixture: { inputs }, 'exec-code': execCode, ...stubs } = Bun.YAML.parse(readFileSync(fixture, 'utf8')) as {
     fixture: { inputs: Record<string, string> };
     'exec-code': boolean;
@@ -65,14 +96,18 @@ const scratch = mkdtempSync(join(tmpdir(), 'archon-fixtures-'));
 try {
   const home = join(scratch, 'home');
   const repo = join(scratch, 'pack');
+  const pack = dirname(import.meta.dir);
   mkdirSync(home);
   writeFileSync(join(home, 'config.yaml'), 'defaultAssistant: claude\n');
-  commitPack(dirname(import.meta.dir), repo);
   const archon = (process.env.ARCHON ?? 'archon').split(/\s+/).filter(Boolean);
   const env = { ...process.env, ARCHON_HOME: home, ARCHON_TELEMETRY_DISABLED: '1' };
-  run([...archon, 'validate', 'workflows'], repo, env);
-  run([...archon, 'workflow', 'test', '.archon/workflows/codagent'], repo, env);
-  checkTriageStop(archon, repo, env);
+  if (!process.argv.includes('--packaged-source')) {
+    commitPack(pack, repo);
+    run([...archon, 'validate', 'workflows'], repo, env);
+    run([...archon, 'workflow', 'test', STAGED_PACK], repo, env);
+    checkTriageStop(archon, repo, env);
+  }
+  checkPackagedSource(archon, pack, join(scratch, 'project'), env);
 } catch (error) {
   console.error((error as Error).message);
   process.exitCode = 1;

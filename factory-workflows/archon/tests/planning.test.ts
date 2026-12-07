@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { type PlanningInput, validatePlanningArtifacts } from '../.archon/workflows/codagent/.shared/lib/planning.ts';
+import { type PlanningInput, validatePlanningArtifacts } from '../.shared/lib/planning.ts';
 import { type Sandbox, createSandbox, reply, rule } from './helpers.ts';
 
 const TEST_PLAN = `## Coverage Strategy

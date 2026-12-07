@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import { endMaintenanceRun, endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
-import { changeFolders, checkTriage } from '../.archon/workflows/codagent/.shared/lib/triage.ts';
+import { endMaintenanceRun, endRun } from '../.shared/lib/finish-run.ts';
+import { changeFolders, checkTriage } from '../.shared/lib/triage.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

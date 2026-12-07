@@ -35,7 +35,7 @@ The rule, from the root [AGENTS.md](../AGENTS.md):
 
 The repository root is a plugin marketplace for both CLIs: `.claude-plugin/marketplace.json` for Claude Code, and `.agents/plugins/marketplace.json` for Codex. Both list the plugins under `human-workflows/`. Keep each plugin's name the same in both manifests and both marketplace files, and its version the same in both manifests.
 
-The CLIs copy only a plugin's `plugin/` folder into their cache. So a skill reaches only files inside it. The pack is read from a clone, not from a plugin.
+The CLIs copy only a plugin's `plugin/` folder into their cache. So a skill reaches only files inside it. Archon reads the pack from its own plugin install or a checkout passed as a workflow source.
 
 ## Rules for each project
 
@@ -59,7 +59,7 @@ CI is one job for each sub-project, run when a pull request changes its folder:
 
 | Job | Runs |
 |---|---|
-| `archon` | Lint, the script tests, and the dry-run fixtures, on Archon from source at a pinned commit of the fork |
+| `archon` | Lint, the script tests, and the dry-run fixtures, on Archon from the head of the fork's `dev` branch |
 | `openspec` | Lint, typecheck, the bundle check and the server tests, on Node 26 |
 
 A third job, `changes`, decides which of those two runs. All three are required status checks on `main`.
