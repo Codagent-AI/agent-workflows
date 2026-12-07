@@ -5,6 +5,31 @@ description: Check this machine and install or configure the prerequisites for d
 
 # Set up Codagent
 
+## What to tell the user
+
+The user may not know what any of these tools are. Tell them only what needs to happen: the items in the plan, what they must do themselves, and the result. Do not mention tools that are already fine, checks that found nothing to do, or steps that do not apply, such as a plugin with nothing to remove, a server with nothing to restart, or plugins that only another CLI needs. Do not describe the checks, their timeouts, or retries. When Archon is missing or outdated, list its providers, GitHub connection, pack and skill under it as one item.
+
+Give each item one short sentence on why Codagent needs it:
+
+- git: Codagent works on branches of your repository.
+- jq: the workflows use it to read Archon's output.
+- cloc: counts the changed lines for a pull request's size.
+- curl: the Archon installer and review pages need it.
+- Node 22 and npm: run the define plugin and install openspec and acpx.
+- openspec: writes and checks the documents that define a change.
+- acpx: lets the crosscheck run a review in another coding CLI.
+- Archon: runs the workflow that builds a change and opens its pull request.
+- Archon providers: let Archon run Claude Code or Codex agents.
+- GitHub connection: lets Archon open and update pull requests.
+- Codagent workflow pack: the workflows Archon runs.
+- archon-cli skill: lets your coding agent start and watch Archon runs.
+- Claude Code or Codex sign-in: Archon's agents and the crosscheck use your login.
+- GitHub credential and push access: runs push branches and open pull requests.
+- Crosscheck reviewers: which coding CLIs the crosscheck uses.
+- Codex plugins: give Codex the define and implement skills.
+- `codagent@agent-skills`: an old plugin with the same name that conflicts with this one.
+- Server restart: the running server is still on the old Archon release.
+
 ## Check and plan
 
 1. Run `sh <this skill's folder>/check.sh <claude|codex|other>` in the directory where the user invoked setup. Use `claude` in Claude Code and `codex` in Codex. The script and minimum version file are bundled next to this skill. Detection needs neither Node nor jq. Treat a failed inventory check as an item to resolve and never make changes while checking. For a Codex list timeout, use the explicitly marked cache results to plan missing companion installs. A cached copy is only a hint. On other inventory failures, include the conditional companion installs in the plan and defer them until the inventory can be read. Do not read credential files, print tokens, or launch a sign-in. Only the origin push-access check may inspect the current repository.
@@ -50,4 +75,4 @@ Run only the applicable planned installs, in this order. Leave the `curl` handof
 
 Recheck using the detector and the reviewer list. Any unresolved `missing`, `outdated`, `incompatible`, or `needs-signin` item makes the result **incomplete**, including a retired `codagent@agent-skills` installation. Say **ready** only if every required tool is usable at its minimum version, the correct Archon runs, its applicable providers and forge are available, the matching pack and required skills and plugins are installed, the reviewer list is configured, all required sign-ins are satisfied, and no server restart remains. Otherwise say **incomplete** and list each remaining item with the command or action to resolve it. Identify an accepted source build in either report.
 
-If Codex companions were installed or the plugin list timed out, tell the user to start a new Codex session. Stay incomplete while Codex registrations are unverified and ask the user to rerun setup in the new session. Confirm a cache-only retired plugin is still registered before recommending removal. If a running server needs a restart after an upgrade, leave it running and tell the user to restart it through the `codagent-archon:serve` skill. Setup never starts or stops a server, installs Bun or `gh`, runs the Archon setup wizard, or asks about telemetry.
+In Codex, if companions were installed or the plugin list timed out, tell the user to start a new Codex session. Stay incomplete while Codex registrations are unverified and ask the user to rerun setup in the new session. Confirm a cache-only retired plugin is still registered before recommending removal. If a running server needs a restart after an upgrade, leave it running and tell the user to restart it through the `codagent-archon:serve` skill. Setup never starts or stops a server, installs Bun or `gh`, runs the Archon setup wizard, or asks about telemetry.
