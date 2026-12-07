@@ -12,6 +12,8 @@ The pack is now the source of truth for all of it. Agent Skills is deprecated: n
 
 ## Where each part went
 
+Pack paths below are relative to the plugin root, `factory-workflows/archon/`.
+
 | Source | Here |
 | --- | --- |
 | The four workflows | `implement-change/` (including verification) and the blocks it includes, `check-definition/`, `commit-definition/`. Agent prompts are the `commands/*.md` files. |

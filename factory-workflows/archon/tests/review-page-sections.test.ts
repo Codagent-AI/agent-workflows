@@ -1,8 +1,8 @@
-import { emptyRanking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
+import { emptyRanking } from '../.shared/lib/review-inventory.ts';
+import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { createSandbox, reviewPublisher } from './helpers.ts';
 import { expect, test } from 'bun:test';
-import { collectReview } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
+import { collectReview } from '../.shared/lib/review-send.ts';
 import { render } from './review-dom.ts';
 
 const note = { item: 'CHECK-1', question: 0, option: 'note', note: 'Try this on a phone' };

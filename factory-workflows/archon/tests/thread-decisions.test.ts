@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { blank } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
-import { REPLY_MARKER } from '../.archon/workflows/codagent/.shared/lib/ci-comments.ts';
-import { finalCi, postThreadDecisions } from '../.archon/workflows/codagent/.shared/lib/finalize.ts';
+import { blank } from '../.shared/lib/ci.ts';
+import { REPLY_MARKER } from '../.shared/lib/ci-comments.ts';
+import { finalCi, postThreadDecisions } from '../.shared/lib/finalize.ts';
 import { createSandbox, emptyCommentReads, failed, ok, prView, recordingSleep, REPO, reply, requestOf, rule, scriptPath, type FakeRule, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

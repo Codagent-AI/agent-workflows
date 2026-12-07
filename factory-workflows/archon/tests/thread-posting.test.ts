@@ -3,12 +3,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { renderReport } from '../.archon/workflows/codagent/.shared/lib/ci-report.ts';
-import { blank, type CiResult } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
-import { finalCi, postThreadDecisions, postingCheck, recordFinalize, recordFinalizeCheck } from '../.archon/workflows/codagent/.shared/lib/finalize.ts';
-import { interpret, OPS, type Reply } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
-import type { Tools } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { readJson, writeJson } from '../.archon/workflows/codagent/.shared/lib/run-files.ts';
+import { renderReport } from '../.shared/lib/ci-report.ts';
+import { blank, type CiResult } from '../.shared/lib/ci.ts';
+import { finalCi, postThreadDecisions, postingCheck, recordFinalize, recordFinalizeCheck } from '../.shared/lib/finalize.ts';
+import { interpret, OPS, type Reply } from '../.shared/lib/forge.ts';
+import type { Tools } from '../.shared/lib/pull-request.ts';
+import { readJson, writeJson } from '../.shared/lib/run-files.ts';
 import { prView, REPO } from './helpers.ts';
 
 let dir: string;

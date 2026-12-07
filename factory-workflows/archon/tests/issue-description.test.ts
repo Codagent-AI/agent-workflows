@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 
-import { markBlock, spliceBody } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { description, type PageEntry } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
+import { markBlock, spliceBody } from '../.shared/lib/pull-request.ts';
+import { description, type PageEntry } from '../.shared/lib/review-pages.ts';
 import { createSandbox, REPO, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

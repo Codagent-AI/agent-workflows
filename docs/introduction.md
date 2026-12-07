@@ -33,7 +33,7 @@ Agent Workflows is three pieces that live in one repository.
 | `codagent-archon` | A Claude Code and Codex plugin. It launches the implementation on Archon, follows the run, and brings you its questions. | In your own session. See [Implementing a change](implementing-a-change.md). |
 | The Codagent pack | The workflows Archon runs: `codagent-implement-change` and the two definition workflows it includes. | In Archon. You rarely touch it directly. See [Workflow reference](workflow-reference.md). |
 
-The repository root is a plugin marketplace for both CLIs, so you install the two plugins from it. Archon reads the pack from a clone of the repository.
+The repository root is a plugin marketplace for both CLIs, so you install the two plugins from it. Archon can read the workflow pack from an install at a release tag or from a checkout of the repository.
 
 ## How they fit
 

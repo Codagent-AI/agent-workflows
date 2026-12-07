@@ -67,12 +67,12 @@ Code review adds agent time and cost. Set `review_strategy: none` to turn it off
 A value comes from the first of these that sets it:
 
 1. **The run:** `--input name=value`.
-2. **The project:** `.archon/packs/codagent.yaml`, under `settings:`.
+2. **The project:** `.archon/packs/Codagent-AI.codagent.yaml`, under `settings:`, for installs and checkouts alike.
 3. **The pack's defaults:** `.pack/pack.yaml` in the pack.
 
 ```yaml
 settings:
-  acceptance_rounds: 5
+  acceptance_rounds: "5"
   review_strategy: builtin
 ```
 
@@ -80,7 +80,9 @@ An unknown key, or a value of the wrong type or outside its choices, refuses the
 
 ### The worktree caveat
 
-Archon reads `.archon/packs/codagent.yaml` from the run's own checkout. An isolated run, in a worktree, sees the file only if it is committed, or listed under `worktree.copyFiles` in Archon's config. A file you edited but didn't commit is not there.
+Archon reads `.archon/packs/Codagent-AI.codagent.yaml` from the run's own checkout. An isolated run, in a worktree, sees the file only if it is committed, or listed under `worktree.copyFiles` in Archon's config. A file you edited but didn't commit is not there.
+
+Rename an existing `.archon/packs/codagent.yaml` to the owner-qualified filename. If the pack was installed with the owner spelled `codagent-ai`, use `.archon/packs/codagent-ai.codagent.yaml` for both launch sources on that machine. When Archon finds only a misnamed file, it warns and names the expected file and the one it found.
 
 ## The crosscheck config
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { checkCompletion, checkVerdict, type CompletionInput } from '../.archon/workflows/codagent/.shared/lib/completion.ts';
+import { checkCompletion, checkVerdict, type CompletionInput } from '../.shared/lib/completion.ts';
 import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
 let box: Sandbox; let input: CompletionInput;
 const plan = '| ID | Behavior | Spec reference | How to verify |\n|---|---|---|---|\n| I-1 | works | spec | unit |\n';

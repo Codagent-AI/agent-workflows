@@ -1,7 +1,7 @@
 {
-  "path": [".archon", "tests"],
+  "path": ["."],
   "format": ["typescript", "yaml"],
-  "ignore": ["**/fixtures/**"],
+  "ignore": ["**/fixtures/**", "**/node_modules/**"],
   "minTokens": 50,
   "exitCode": 1,
   "reporters": ["console"],

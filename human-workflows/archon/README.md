@@ -1,12 +1,12 @@
 # codagent-archon
 
-A Claude Code and Codex plugin for running the Codagent pack's Archon workflows from your own session. Give your agent a committed OpenSpec change name, an issue URL, `#N` or a maintenance request in text. It launches `codagent-implement-change` for a defined change or `codagent-implement-maintenance` for an issue or text, then follows the run. A run doesn't pause mid-build to ask you questions. If it hits a blocker only a person can resolve, it stops, and the plugin brings you the question. Answering usually means updating the change and starting a new run. When the build finishes, the run waits on its review page for your feedback or Merge.
+A Claude Code and Codex plugin for running the Codagent pack's Archon workflows from your own session. Give your agent a committed OpenSpec change name, an issue URL, `#N` or a maintenance request in text. It launches `Codagent-AI/codagent:implement-change` for a defined change or `Codagent-AI/codagent:implement-maintenance` for an issue or text, then follows the run. A run doesn't pause mid-build to ask you questions. If it hits a blocker only a person can resolve, it stops, and the plugin brings you the question. Answering usually means updating the change and starting a new run. When the build finishes, the run waits on its review page for your feedback or Merge.
 
 ## Requirements
 
 - Archon, set up as the [Setup page](../../docs/setup.md#set-up-archon) says: `archon setup`, then Archon's own `archon-cli` skill installed with `archon skill add`. This plugin relies on that skill for general Archon use and does not repeat it.
 - What the pack needs to run, listed in [Setup](../../docs/setup.md#requirements): Archon from the fork with its database store, `bun`, the providers your role bindings name, signed in, `git` with push access to the target repository, the forge plugin for your git host, and the `openspec` CLI.
-- A clone of this repository, which holds the pack the run reads.
+- The [Codagent pack](../../factory-workflows/archon/README.md), installed in Archon or available from a local checkout.
 - `jq` on `PATH`.
 
 ## Install

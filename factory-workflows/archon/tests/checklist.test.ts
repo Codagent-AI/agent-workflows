@@ -11,8 +11,8 @@ import {
   rawCells,
   tableShapeProblems,
   verifyChecklist,
-} from '../.archon/workflows/codagent/.shared/lib/checklist.ts';
-import { checkoutStart } from '../.archon/workflows/codagent/.shared/lib/checkout.ts';
+} from '../.shared/lib/checklist.ts';
+import { checkoutStart } from '../.shared/lib/checkout.ts';
 import { type Sandbox, createSandbox } from './helpers.ts';
 
 let box: Sandbox;

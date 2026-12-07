@@ -8,8 +8,8 @@ import {
   checkWorktreeClean,
   head,
   status,
-} from '../.archon/workflows/codagent/.shared/lib/worktree.ts';
-import { ARTIFACTS, } from '../.archon/workflows/codagent/.shared/lib/artifacts.ts';
+} from '../.shared/lib/worktree.ts';
+import { ARTIFACTS, } from '../.shared/lib/artifacts.ts';
 import { type Sandbox, createSandbox } from './helpers.ts';
 
 let box: Sandbox;

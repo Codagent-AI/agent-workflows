@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import {
   activeFindings, addFindings, applyActions, applyVerdicts, currentCycle, emptyState, findingText,
   handedOff, handoff, reopenRequested, renderResult, settled, startCycle, type Defect, type FindingState, type ReviewState,
-} from '../.archon/workflows/codagent/.shared/lib/review.ts';
-import { collectReview, initialChoice, missingAnswers, sizeTotals } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
-import { markReviewRoundDone, pendingReviewRound, reviewedCommits } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
-import { followUp, settleQuestions } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
+} from '../.shared/lib/review.ts';
+import { collectReview, initialChoice, missingAnswers, sizeTotals } from '../.shared/lib/review-send.ts';
+import { markReviewRoundDone, pendingReviewRound, reviewedCommits } from '../.shared/lib/review-revisions.ts';
+import { followUp, settleQuestions } from '../.shared/lib/review-questions.ts';
 import { createSandbox, outputSchema, packNodes, scriptPath, type Sandbox } from './helpers.ts';
 
 const defect = (overrides: Partial<Defect> = {}): Defect => ({ title: 'Handle missing config', file: 'file.txt',

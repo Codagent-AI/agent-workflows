@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { chmodSync } from 'node:fs';
-import { acceptancePush, checkPush } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
+import { acceptancePush, checkPush } from '../.shared/lib/pull-request.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

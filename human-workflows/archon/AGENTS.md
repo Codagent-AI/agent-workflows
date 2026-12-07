@@ -16,7 +16,7 @@ human-workflows/archon/
 
 ## Rules
 
-- `plugin/` is the installable plugin root. Codex, and Claude Code for a Git marketplace, copy only that folder into the plugin cache, so a skill reaches only files inside it, such as the script next to it. The pack itself is read from the user's clone of this repository.
+- `plugin/` is the installable plugin root. Codex, and Claude Code for a Git marketplace, copy only that folder into the plugin cache, so a skill reaches only files inside it, such as the script next to it. The skill launches the pack from an Archon install or passes a checkout's pack folder to Archon as a workflow source.
 - A skill here covers only what is specific to the pack. General Archon CLI use belongs to Archon's `archon-cli` skill, which users install with `archon skill add`: point to it rather than repeating it. It is not a plugin, so the manifests cannot declare it as a dependency.
 - Write skills for both CLIs and for any user. Name a CLI-specific tool only as an option ("if your CLI has one"), and keep a user's machine, paths, and habits out of them.
 - Keep a skill in step with the pack: when the pack's workflow names, inputs, settings, roles, or the artifacts the skill reads change, update the skill in the same change.

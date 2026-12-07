@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher } from './helpers.ts';
-import { factoryIssue, factoryItem, factoryShown, mediaProblemDetails, visibleFactory } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
-import { emptyRanking, type Item, type RequiredItem } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { checkRanking, placeRanking } from '../.archon/workflows/codagent/.shared/lib/review-package.ts';
-import { embeddedJson, type PageEntry, sentBlock } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
-import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
-import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
+import { factoryIssue, factoryItem, factoryShown, mediaProblemDetails, visibleFactory } from '../.shared/lib/review-factory.ts';
+import { emptyRanking, type Item, type RequiredItem } from '../.shared/lib/review-inventory.ts';
+import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { embeddedJson, type PageEntry, sentBlock } from '../.shared/lib/review-pages.ts';
+import { startRound } from '../.shared/lib/review-round.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
 
 const decision: Item = { type: 'Agent decision', title: 'A decision', summary: 'Review the decision.',
   links: [{ label: 'Decision', target: 'log:D-1' }], source: ['D-1'] };

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, scriptPath, type Sandbox } from './helpers.ts';
-import { emptyRanking, type Ranking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { factoryItem } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
-import { parseAnswer, startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
-import { readPages } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
-import { checkResponse, recordRetest } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
+import { emptyRanking, type Ranking } from '../.shared/lib/review-inventory.ts';
+import { publishPackage } from '../.shared/lib/publish-review.ts';
+import { factoryItem } from '../.shared/lib/review-factory.ts';
+import { parseAnswer, startRound } from '../.shared/lib/review-round.ts';
+import { readPages } from '../.shared/lib/review-pages.ts';
+import { checkResponse, recordRetest } from '../.shared/lib/review-work.ts';
 
 let box: Sandbox;
 let forge: ReturnType<typeof reviewPublisher>;

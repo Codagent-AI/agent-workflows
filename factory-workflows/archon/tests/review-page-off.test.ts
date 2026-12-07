@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { emptyRanking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { endRun } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
-import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
+import { emptyRanking } from '../.shared/lib/review-inventory.ts';
+import { endRun } from '../.shared/lib/finish-run.ts';
+import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;

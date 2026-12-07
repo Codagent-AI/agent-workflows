@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
-import { checkForgeAccess } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
-import { maintenanceInputs, saveWorkItem } from '../.archon/workflows/codagent/.shared/lib/maintenance-intake.ts';
-import { targetKind } from '../.archon/workflows/codagent/.shared/lib/params.ts';
+import { checkForgeAccess } from '../.shared/lib/forge.ts';
+import { maintenanceInputs, saveWorkItem } from '../.shared/lib/maintenance-intake.ts';
+import { targetKind } from '../.shared/lib/params.ts';
 import { createSandbox, failed, type FakeResponse, ok, REPO, requestOf, rule, type Sandbox } from './helpers.ts';
 
 const url = 'https://github.com/owner/repo/issues/55';

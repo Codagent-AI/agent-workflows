@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
-import { emptyRanking, inventory, type Item } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
-import { itemPrints, printsPath } from '../.archon/workflows/codagent/.shared/lib/review-prints.ts';
-import { publishPackage } from '../.archon/workflows/codagent/.shared/lib/publish-review.ts';
-import { factoryItem, factoryShown } from '../.archon/workflows/codagent/.shared/lib/review-factory.ts';
-import { publishedItems, readPages } from '../.archon/workflows/codagent/.shared/lib/review-pages.ts';
-import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
-import { writeJson } from '../.archon/workflows/codagent/.shared/lib/run-files.ts';
+import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
+import { itemPrints, printsPath } from '../.shared/lib/review-prints.ts';
+import { publishPackage } from '../.shared/lib/publish-review.ts';
+import { factoryItem, factoryShown } from '../.shared/lib/review-factory.ts';
+import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
+import { startRound } from '../.shared/lib/review-round.ts';
+import { writeJson } from '../.shared/lib/run-files.ts';
 
 let box: Sandbox;
 let forge: ReturnType<typeof reviewPublisher>;

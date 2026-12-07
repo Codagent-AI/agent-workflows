@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { renderReport } from '../.archon/workflows/codagent/.shared/lib/ci-report.ts';
-import { blank, type Check, type CiStatus } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
+import { renderReport } from '../.shared/lib/ci-report.ts';
+import { blank, type Check, type CiStatus } from '../.shared/lib/ci.ts';
 
 const greenCheck = (name: string, detail: string): Check => ({
   name,
