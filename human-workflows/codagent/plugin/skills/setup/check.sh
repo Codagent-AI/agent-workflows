@@ -148,13 +148,12 @@ bin_on_path() (
 npm_install_command() (
     npm_package=$1
     command="npm install -g $npm_package@latest"
-    if ! has npm; then
+    if ! has npm || ! prefix=$(npm prefix -g 2>/dev/null) || [ -z "$prefix" ]; then
         printf '%s (select and check the npm prefix when npm is available)' "$command"
         return
     fi
 
-    prefix=$(npm prefix -g 2>/dev/null) || prefix=''
-    if [ -n "$prefix" ] && bin_on_path "$prefix/bin"; then
+    if bin_on_path "$prefix/bin"; then
         modules=$(npm root -g 2>/dev/null) || modules=''
         if [ -n "$modules" ] && writable_destination "$prefix/bin" &&
             writable_destination "$modules/$npm_package"; then
@@ -173,7 +172,7 @@ npm_install_command() (
     elif bin_on_path "$user_prefix/bin"; then
         printf 'npm_config_prefix="$HOME/.local" %s' "$command"
     else
-        printf 'manual: export PATH="$HOME/.local/bin:$PATH" && npm_config_prefix="$HOME/.local" %s' "$command"
+        printf 'manual: add export PATH="$HOME/.local/bin:$PATH" to your shell startup file (use the equivalent for your shell), then run npm_config_prefix="$HOME/.local" %s; start the coding CLI from a new terminal before rerunning setup' "$command"
     fi
 )
 
