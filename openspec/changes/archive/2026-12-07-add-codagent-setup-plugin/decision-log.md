@@ -202,3 +202,11 @@
 - Rationale. The instructions preserve the approved install routes and make the commands usable on the intended client.
 - What breaks if wrong. A user may attempt an unavailable command or invoke the setup skill before the client can load it.
 - Evidence. [Claude Code install documentation](https://code.claude.com/docs/en/plugins/install#add-and-install-in-a-session), `evidence/fix-pr-units.log`, and `evidence/fix-pr-bundle.log` in the run artifacts.
+
+## DECIDE-16: Report curl as a manual review-page prerequisite
+
+Settled in review round 1
+
+- The reviewer chose a manual curl prerequisite check. The approved automatic setup inventory remains the same.
+- Setup reports missing curl with a manual command and reports incomplete until curl is on PATH. This keeps setup readiness consistent with the existing serve dependency.
+- The targeted detector cases are recorded in `evidence/review-round-2-curl-check.log`. The launching session owns the deferred Ubuntu trial and Paul owns the clean macOS checks.

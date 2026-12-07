@@ -153,6 +153,17 @@ npm_tool() {
 
 report package-manager ok "${manager:-none detected}"
 for tool in git jq cloc; do system_tool "$tool"; done
+if has curl; then
+    report curl ok 'on PATH'
+elif [ -x /usr/bin/curl ]; then
+    report curl missing 'manual: export PATH="$PATH:/usr/bin"'
+elif [ "$manager" = brew ]; then
+    report curl missing 'manual: brew install curl && export PATH="$(brew --prefix curl)/bin:$PATH"'
+else
+    curl_install=$(install_detail curl)
+    case $curl_install in manual*) ;; *) curl_install="manual: $curl_install" ;; esac
+    report curl missing "$curl_install"
+fi
 node_state=$(version_state node "$node_version" 22)
 node_candidate_ok=false
 if version_at_least "$(printf '%s' "$node_candidate" | sed 's/[^0-9.].*$//')" 22; then

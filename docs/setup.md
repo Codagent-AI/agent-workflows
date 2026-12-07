@@ -87,7 +87,7 @@ For a release binary, setup adds the Claude and Codex providers when their CLIs 
 
 Setup installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
 
-Install `curl` and put it on PATH before using a review page. The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
+Review pages need `curl` on PATH. If it is missing, setup reports incomplete and gives you the command to install it yourself. The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
 
 ## The forge plugin
 

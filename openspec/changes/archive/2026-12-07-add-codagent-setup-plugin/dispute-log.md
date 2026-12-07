@@ -4,6 +4,10 @@
 - The comment asks setup to detect and install curl as a system tool.
 - The approved proposal names the tools setup installs, and the package-manager requirement does not include curl. Adding it to the approval plan and automatic installs expands that contract. Clarified the existing review page prerequisite in Setup and made serve tell users to install curl directly when it is missing.
 
+Settled in review round 1
+
+The reviewer chose to report a missing curl and give a manual installation command. Setup stays incomplete until curl is on PATH. The automatic installation list and archived requirements remain unchanged.
+
 ## DISPUTE-2: PR comment: Fall back to gh for default branch discovery
 
 - Thread `PRRT_kwDOVpnmKM7AfVqZ`, `human-workflows/openspec/plugin/server.mjs:46576`, coderabbitai.
