@@ -9,6 +9,7 @@ import {
 } from '../.shared/lib/ci.ts';
 import type { PrComments } from '../.shared/lib/ci-comments.ts';
 import { renderReport } from '../.shared/lib/ci-report.ts';
+import { finalizeProblems } from '../.shared/lib/finalize.ts';
 import {
   type FakeResponse,
   type FakeRule,
@@ -197,6 +198,16 @@ describe('waitForCi', () => {
     expect(result.passedChecks.map(entry => entry.name)).toEqual(['CodeRabbit']);
     expect(result.prUrl).toBe('https://github.com/owner/repo/pull/7');
     expect(waits).toEqual([]);
+  });
+
+  test('a skipped green check settles before the deadline and does not block finalize', () => {
+    const units = [unit('build', 'green', 'success'), unit('tests', 'green', 'skipped')];
+    const head = box.head();
+    const { result, waits } = wait({ mergeable: 'clean', head, units });
+    expect(waits).toEqual([]);
+    expect(result.status).toBe('passed');
+    expect(result.passedChecks.map(({ detail }) => detail)).toEqual(['success', 'skipped']);
+    expect(finalizeProblems(result, head)).toEqual([]);
   });
 
   test('asks for everything about the pull request the branch resolves to', () => {

@@ -60,7 +60,7 @@ CI is one job for each sub-project, run when a pull request changes its folder:
 | Job | Runs |
 |---|---|
 | `archon` | Lint, the script tests, and the dry-run fixtures, on Archon from the head of the fork's `dev` branch |
-| `openspec` | Lint, typecheck, the bundle check and the server tests, on Node 26 |
+| `openspec` | Lint, typecheck, the bundle check and the server tests, on Node 22 |
 
 A third job, `changes`, decides which of those two runs. All three are required status checks on `main`.
 

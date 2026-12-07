@@ -39,3 +39,9 @@ Paul changes the pack (`factory-workflows/archon`) in one Claude session:
 - Make that harness change in the same session, as its own PR from a sibling worktree of that repo. Make it work with both the branch and pack main, for example by keying it off a setting the pack declares, so the baseline and the weekly eval don't change.
 - After Paul merges it, fast-forward that main checkout (the launcher needs no install step), then launch the reps.
 - A rep that fails with owner `evaluation-harness`, or fails delivery verification, usually means a missed harness change. Fix it the same way, then rescore or rerun.
+
+## Releases
+
+- The repository has one version, in the root `VERSION` file. It covers both plugins and the Archon pack. Do not edit a version anywhere else: `node scripts/sync-versions.mjs` writes it into the plugin manifests, the define plugin's `server/package.json` and lockfile, and `--check` fails when any differs. Marketplace entries carry no version: Claude Code reads `plugin.json` when both are set, and `claude plugin validate` warns about an entry that has one. `VERSION` is `0.0.1` until the official `0.1.0` release. The Agent Validator runs the check.
+- A release is a pull request that bumps `VERSION` and adds a `CHANGELOG.md` section, made with the `release` skill in `.claude/skills/release/`. Nobody tags by hand. Merging to `main` runs `.github/workflows/release.yml`, which runs `node scripts/release.mjs`. The script does nothing when the tag `v<version>` exists. Otherwise it creates the tag and a GitHub release with the changelog section as notes. The release has no assets: the pack is installed from the git tag, with `archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@v<version>`.
+- Only the release PR changes `VERSION`. The workflow passes the push's before and after commits, and `release.mjs` releases only when the push changed `VERSION`, so a merge that does not change it releases nothing.

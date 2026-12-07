@@ -25,6 +25,7 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 - **The define plugin's own `setup` skill is removed.** It was the first version of onboarding, and `codagent:setup` replaces it. A refusal for a missing reviewer config or acpx now tells the user to install `codagent` and run its `setup` skill, with the install command, instead of naming the removed skill. The define plugin stays installable alone and does not depend on `codagent`.
 - **Define no longer requires `gh`.** When a define finishes on a branch, it pushes, then opens the pull request if `gh` is installed and signed in. Without `gh`, or if it fails, the branch stays pushed and the result tells the user to open the pull request themselves. The default branch is read from `git` alone when it can be.
 - **Install docs.** The README and quickstart give the shortest install commands for Claude Code and Codex.
+- **The new plugin joins the version sync.** The release process lands first and its sync script lists each plugin folder by hand, so this change adds `human-workflows/codagent` to that list.
 
 ## Capabilities
 
@@ -51,7 +52,7 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 
 - The pack install change: moving the pack files, `archon-plugin.json` and the installed names. This change uses the install and does not build it.
 - The fork's pre-built Archon release: its repository, version scheme and install script.
-- Changes to "chore: add the release process" that this plugin needs, such as syncing its version.
+- Other changes to "chore: add the release process". It lands before this change.
 - Running Archon's `archon setup` wizard.
 - Role bindings: choosing the agent and model for `@lead`, `@reviewer`, `@implementor` and `@tester` from the installed CLIs, in the way Agent Runner's setup recommended its four roles. That is purely additive and is the next change.
 - Making `implement-on-archon` launch from the installed pack with no checkout, which belongs with the pack install change.
@@ -60,7 +61,7 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 - Antigravity and any agent beyond Claude Code and Codex.
 - The update to the codagent.dev install instructions.
 
-These dependencies are listed in `~/codagent/handoffs/2026-12-06/setup-plugin-release-dependencies.md`. `setup` cannot install the pack or Archon until they land.
+These dependencies are tracked in the release tracker, `~/codagent/release/first-release.md`, items 1, 6 and 7. `setup` cannot install the pack or Archon until they land.
 
 ## Impact
 

@@ -14,11 +14,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       archon: ${{ steps.diff.outputs.archon }}
       openspec: ${{ steps.diff.outputs.openspec }}
     steps:
+      # Every pull request checks that the version files agree with VERSION.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/sync-versions.mjs --check
       - id: diff
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -78,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version: "22"
           cache: npm
           cache-dependency-path: human-workflows/openspec/server/package-lock.json
       - run: git config --global user.name ci && git config --global user.email ci@localhost
