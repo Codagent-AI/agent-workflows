@@ -302,11 +302,19 @@ With `review_page` off, after finalize a script SHALL write the pull request des
 - **THEN** the run's outcome is failed, and the state line says the run needs attention and names the archive
 
 ### Requirement: Every other value is a pack setting
-Every value other than `change_name` SHALL come from a pack setting with a default for an OpenSpec repository.
+Every value other than `change_name` SHALL come from a pack setting with a default for an OpenSpec repository. A project's settings SHALL be read from `.archon/packs/Codagent-AI.codagent.yaml`, under `settings:`, for a run of the installed pack and for a run from a checkout alike.
 
 #### Scenario: Project overrides a setting
-- **WHEN** `.archon/packs/codagent.yaml` under `settings:` sets `acceptance_rounds: 5`
-- **THEN** the run uses it
+- **WHEN** `.archon/packs/Codagent-AI.codagent.yaml` under `settings:` sets `acceptance_rounds: 5`
+- **THEN** the run uses it, whether it runs the installed pack or a checkout's
+
+#### Scenario: Only the old settings file
+- **WHEN** the project has `.archon/packs/codagent.yaml` and no `.archon/packs/Codagent-AI.codagent.yaml`
+- **THEN** the run does not read it, uses the defaults, and warns, naming both files
+
+#### Scenario: Owner installed in lowercase
+- **WHEN** the pack was installed as `codagent-ai/agent-workflows/factory-workflows/archon`
+- **THEN** runs from either source on that machine read `.archon/packs/codagent-ai.codagent.yaml`, and on a case-sensitive file system a run that finds only `Codagent-AI.codagent.yaml` warns, naming both files
 
 #### Scenario: One run overrides a setting
 - **WHEN** a launch passes `--input <setting>=<value>`
@@ -334,3 +342,14 @@ With `stop_after: acceptance`, the workflow SHALL end after the acceptance round
 #### Scenario: Review page is on
 - **WHEN** a launch sets `stop_after: acceptance` with `review_page` on
 - **THEN** the run writes no review page and does not wait
+
+### Requirement: The installed entry workflows take the same inputs
+The installed `implement-change` and `implement-maintenance` entry workflows SHALL take the same inputs, with the same rules, as `codagent-implement-change` and `codagent-implement-maintenance` from a checkout: a launch needs only `change_name` or `target`, and every input is validated before any other node.
+
+#### Scenario: An installed change launch
+- **WHEN** an end user launches `Codagent-AI/codagent:implement-change` with only `change_name`
+- **THEN** the run starts, with every other value from the pack settings
+
+#### Scenario: An installed maintenance launch with a rejected target
+- **WHEN** an end user launches `Codagent-AI/codagent:implement-maintenance` with a `target` the intake rules reject
+- **THEN** the run is refused before any other node, reporting every problem at once
