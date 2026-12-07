@@ -1,5 +1,11 @@
 # agent-workflows
 
+## 0.0.4
+
+### Patch Changes
+
+- [#94](https://github.com/Codagent-AI/agent-workflows/pull/94) Setup shows its plan as one table that says what each item is, why Codagent needs it and how it is installed, and leaves out what needs no action. It installs npm tools from the public npm registry, so a company registry behind a VPN no longer hangs them, and a slow Codex plugin list no longer holds up setup from Claude Code.
+
 ## 0.0.3
 
 ### Minor Changes
