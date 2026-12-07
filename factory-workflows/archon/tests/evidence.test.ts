@@ -1,11 +1,12 @@
-import { commands, reviewMedia } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
+import { commands, reviewMedia, roundProblems } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
 import { humanChecks } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { checkEvidence, evidenceRows, manualTestIds } from '../.archon/workflows/codagent/.shared/lib/evidence.ts';
 import { planProblems, namedByFinding } from '../.archon/workflows/codagent/.shared/lib/checklist-plan.ts';
 import { rawCells } from '../.archon/workflows/codagent/.shared/lib/checklist.ts';
-import { type Sandbox, createSandbox } from './helpers.ts';
+import { displayExcerpt } from '../.archon/workflows/codagent/.shared/lib/review-send.ts';
+import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;
 beforeEach(() => {
@@ -356,8 +357,8 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
   expect(media.problems.map(problem => problem.path)).toEqual(expect.arrayContaining([
     box.path(`${base}/missing.txt`), box.path(`${base}/long.txt`), box.path(`${base}/manifest.json`),
   ]));
-  const script = '../.archon/workflows/codagent/implement-change/scripts/finish.ts';
-  const result = Bun.spawnSync([process.execPath, new URL(script, import.meta.url).pathname], { cwd: box.dir, env: {
+  const script = scriptPath('finish');
+  const result = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: input.dir, INPUTS_OP: 'prepare-ranking', INPUTS_CHANGE_FOLDER: input.changeFolder,
   } });
   expect(result.exitCode).toBe(0);
@@ -365,6 +366,44 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
   expect(evidence.map((value: { round: number }) => value.round)).toEqual([2, 1, 1]);
   expect(JSON.parse(box.read('artifacts/review/media-problems.json'))).toHaveLength(6);
   expect(reviewMedia(box.path('empty'))).toMatchObject({ commands: [], shots: [], problems: [] });
+});
+
+test("a round's evidence problems name only that round's bad records, and the check reports them", () => {
+  const dir = box.path('artifacts');
+  const entry = { title: 'Check', shows: 'Exit', revision: 'abc', command: 'test', excerpt: 'reworded', output: 'run.txt' };
+  for (const round of [1, 10]) {
+    box.write(`artifacts/acceptance-commands/round-${round}/run.txt`, 'printed\n');
+    box.write(`artifacts/acceptance-commands/round-${round}/manifest.json`, JSON.stringify([entry]));
+    box.write(`artifacts/acceptance-journeys/round-${round}.json`, '{}');
+  }
+  const problems = [
+    `- ${box.path('artifacts/acceptance-commands/round-1/run.txt')}: Error: excerpt must match up to 20 whole lines of the saved output`,
+    `- ${box.path('artifacts/acceptance-journeys/round-1.json')}: Error: expected an array`,
+  ].join('\n');
+  expect(roundProblems(dir, 1)).toBe(problems);
+  expect(roundProblems(dir, 2)).toBe('none');
+  const script = scriptPath('check-round-evidence');
+  const result = Bun.spawnSync([process.execPath, script], {
+    cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: dir, INPUTS_ROUND: '1' },
+  });
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual({ problems });
+});
+
+test('a wide line of JSON is shown indented after its label, and every other line as printed', () => {
+  const wide = JSON.stringify({ final: { status: 'succeeded', reviewers: [{ cli: 'claude', response: 'x'.repeat(100) }] } });
+  const spaced = { status: 'failed', error: `\u2014${'y'.repeat(100)}` };
+  const printed = `CALL 2 ${JSON.stringify(spaced, null, 1).replaceAll('\n', '').replace('\u2014', '\\u2014')}`;
+  const text = `MCP error -32602: ${'z'.repeat(100)}`;
+  const precise = `{"id": 12345678901234567890, "note": "${'w'.repeat(100)}"}`;
+  const cut = `{"results":[{"note":"${'v'.repeat(100)}"},{"id":2}`;
+  const small = `${'u'.repeat(100)} exit codes [0]`;
+  const deep = `${' '.repeat(60)}{"step":"proposal","status":"done","rounds":[1,2,3]}`;
+  const indented = JSON.stringify(JSON.parse(wide), null, 2).split('\n').map(line => `  ${line}`);
+  const labelled = `CALL 2 ${JSON.stringify(spaced, null, 2)}`.split('\n');
+  const nested = JSON.stringify(JSON.parse(deep), null, 2).split('\n').map(line => `${' '.repeat(60)}${line}`);
+  expect(displayExcerpt(['{"ok":true}', `  ${wide}`, printed, text, precise, cut, small, deep].join('\n')).split('\n'))
+    .toEqual(['{"ok":true}', ...indented, ...labelled, text, precise, cut, small, ...nested]);
 });
 
 test('duplicate command outputs keep the first valid entry and report the colliding ID', () => {

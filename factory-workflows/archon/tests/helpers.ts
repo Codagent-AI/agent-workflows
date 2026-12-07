@@ -1,12 +1,12 @@
 // Shared fixtures for the check-module tests: temp git repos, fake archon/openspec binaries
 // and a no-op Sleep. Nothing here reaches a forge or the network.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { type Exec, runCommand } from '../.archon/workflows/codagent/.shared/lib/exec.ts';
-import { createForge } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
+import { createForge, type Reply } from '../.archon/workflows/codagent/.shared/lib/forge.ts';
 import type { Tools } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
 
 export interface FakeResponse {
@@ -160,6 +160,8 @@ export class Sandbox {
     const bare = join(this.dir, 'origin.git');
     this.gitIn(this.dir, 'init', '-q', '--bare', bare);
     this.git('remote', 'add', 'origin', bare);
+    this.git('push', '-q', 'origin', 'HEAD:refs/heads/main');
+    this.gitIn(bare, 'symbolic-ref', 'HEAD', 'refs/heads/main');
     return bare;
   }
 
@@ -192,9 +194,7 @@ export class Sandbox {
    */
   forgeTools(rules: FakeRule[]): Tools {
     if (!this.git('remote').split('\n').includes('origin')) {
-      const bare = this.addBareOrigin();
-      this.git('push', '-q', 'origin', 'feature:main');
-      this.gitIn(bare, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+      this.addBareOrigin();
     }
     this.fake('archon', [...rules, rule(['forge', 'resolve'], ok('resolve', RESOLVED))]);
     return { exec: this.exec, forge: createForge(this.exec, [join(this.binDir, 'archon')]) };
@@ -250,27 +250,152 @@ export const prView = (record: Record<string, unknown> = {}, extra: Record<strin
 /** The request an archon call carried in its data file. */
 export const requestOf = (call: FakeCall): Record<string, unknown> => JSON.parse(call.files.data) as Record<string, unknown>;
 
-// Pull request comment fixtures in the shape of the GraphQL reply.
-export type Author = { login: string; __typename: 'User' | 'Bot' } | null;
-export const user = (login: string): Author => ({ login, __typename: 'User' });
-export const bot = (login: string): Author => ({ login, __typename: 'Bot' });
+// Comment fixtures in the forge's shape.
+type Author = { id: string; login: string; type?: 'user' | 'bot' | null } | null;
+export const user = (login: string) => ({ id: login, login, type: 'user' as const });
+export const bot = (login: string, id = login) => ({ id, login, type: 'bot' as const });
 
-export interface RawComment {
-  author: Author;
-  body: string;
-  path?: string;
-  line?: number | null;
-  originalLine?: number | null;
+interface RawComment { author: Author; body: string; }
+export const comment = (author: Author, body: string): RawComment => ({ author, body });
+export const thread = (id: string, comments: RawComment[], fields: { resolved?: boolean; outdated?: boolean; path?: string | null; line?: number | null } = {}) => ({
+  id, comments, resolved: false, outdated: false, path: 'openspec/foo.md', line: 3, ...fields,
+});
+
+export const emptyCommentReads = () => [
+  rule(['forge', 'pr.threads'], ok('pr.threads', { threads: [] })),
+  rule(['forge', 'workitem.comments'], ok('workitem.comments', { comments: [] })),
+];
+
+/** Forge answers for publishing review pages: the description it was last given, merges that can be refused, and filed issues. */
+export function reviewPublisher(box: Sandbox) {
+  let body = 'Before\n<!-- codagent:generated-body:start -->\nold\n<!-- codagent:generated-body:end -->\nAfter';
+  const seen: { op: string; request: object }[] = [];
+  let state: 'open' | 'closed' | 'merged' = 'open';
+  let refuse = '';
+  let reportedHeads: string[] = [];
+  let mergeProblem = '';
+  let mergedOnError = false;
+  let issueProblem = '';
+  const tools = box.forgeTools([]);
+  const original = tools.forge.call.bind(tools.forge);
+  const edit = <T>(request: object) => {
+    if (refuse) return { ok: false as const, problem: refuse };
+    body = (request as { body: string }).body;
+    return { ok: true as const, value: {} as T };
+  };
+  const merge = <T>() => {
+    if (mergeProblem) {
+      if (mergedOnError) state = 'merged';
+      return { ok: false as const, problem: mergeProblem };
+    }
+    state = 'merged';
+    return { ok: true as const, value: {} as T };
+  };
+  const issue = <T>() => issueProblem ? { ok: false as const, problem: issueProblem }
+    : { ok: true as const, value: { workitem: { url: 'https://github.com/owner/repo/issues/31' } } as T };
+  const view = <T>() => ({ ok: true as const, value: prView({ state, head_revision: reportedHeads.length > 1 ? reportedHeads.shift() : reportedHeads[0] ?? box.head() }, { body }) as T });
+  tools.forge.call = <T>(op: string, request: object) => {
+    seen.push({ op, request });
+    const answers: Record<string, () => Reply<T>> = { 'pr.view': view, 'pr.edit-body': () => edit<T>(request), 'pr.merge': merge, 'workitem.create': issue };
+    return answers[op]?.() ?? original<T>(op, request);
+  };
+  return { tools, seen, heads: (...values: string[]) => { reportedHeads = values; }, get body() { return body; }, close: () => { state = 'closed'; },
+    merged: () => { state = 'merged'; }, refused: (reason: string, wasMerged = false) => { mergeProblem = reason; mergedOnError = wasMerged; },
+    denyDescription: () => { refuse = 'Description edit refused'; }, refuseIssues: (problem: string) => { issueProblem = problem; } };
 }
-export const inline = (author: Author, body: string, path = 'openspec/foo.md', line = 3): RawComment => ({
-  author,
-  body,
-  path,
-  line,
-  originalLine: null,
-});
-export const pr = (options: { threads?: { isResolved: boolean; comments: RawComment[] }[]; comments?: RawComment[] }) => ({
-  author: user('pr-author'),
-  reviewThreads: { nodes: (options.threads ?? []).map(t => ({ isResolved: t.isResolved, comments: { nodes: t.comments } })) },
-  comments: { nodes: options.comments ?? [] },
-});
+
+const WORKFLOWS = join(import.meta.dir, '../.archon/workflows/codagent');
+
+/** The path of a workflow script by file name, found in `.shared/scripts` or any block's `scripts` folder. */
+export function scriptPath(name: string): string {
+  const file = name.endsWith('.ts') ? name : `${name}.ts`;
+  const found = readdirSync(WORKFLOWS, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => join(WORKFLOWS, entry.name, 'scripts', file))
+    .filter(path => existsSync(path));
+  if (found.length !== 1) throw new Error(`Expected one script named ${file}, found ${found.length}: ${found.join(', ')}`);
+  return found[0];
+}
+
+/** The fields of a workflow node that the tests read. */
+export interface BlockNode {
+  id: string;
+  include?: string;
+  model?: string[];
+  context?: string | { resume: string };
+  output_format?: unknown;
+  depends_on?: string[];
+  script?: string;
+  timeout?: number;
+  when?: string;
+  with?: Record<string, unknown>;
+  loop_group?: { max_iterations: number; on_exhausted?: string; nodes: BlockNode[] };
+}
+
+interface BlockFile {
+  returns?: string | { node: string };
+  nodes: BlockNode[];
+}
+
+export interface PackNode {
+  id: string;
+  /** The node as written in its block file. */
+  node: BlockNode;
+  /** The block file that holds the node, without its `codagent-` prefix. */
+  block: string;
+  /** The include node that brought the node's block in; the parent's own nodes have none. */
+  via?: PackNode;
+}
+
+const parseYaml = (file: string): BlockFile => Bun.YAML.parse(readFileSync(file, 'utf8')) as BlockFile;
+const walk = (entries: BlockNode[]): BlockNode[] =>
+  entries.flatMap(entry => [entry, ...walk(entry.loop_group?.nodes ?? [])]);
+
+/**
+ * Every node of a workflow, with each `include:` followed (recursively) to the block file whose
+ * name matches. An include is listed too, and the nodes of its block carry it as `via`.
+ */
+export function packNodes(name = 'implement-change'): PackNode[] {
+  const expand = (block: string, via?: PackNode): PackNode[] => {
+    const workflow = parseYaml(join(WORKFLOWS, block, `${block}.yaml`));
+    return walk(workflow.nodes).flatMap(node => {
+      const entry: PackNode = { id: node.id, node, block, via };
+      return node.include === undefined ? [entry] : [entry, ...expand(String(node.include).replace(/^codagent-/, ''), entry)];
+    });
+  };
+  return expand(name);
+}
+
+/** The one node with an id, optionally the copy that came in through the include with the id `via`. */
+export function packNode(nodes: PackNode[], id: string, via?: string): PackNode {
+  const found = nodes.filter(entry => entry.id === id && (via === undefined || entry.via?.id === via));
+  if (found.length !== 1) throw new Error(`Expected one node ${id}${via ? ` via ${via}` : ''}, found ${found.length}`);
+  return found[0];
+}
+
+/** The node a `resume:` or `with: { implementor: }` name stands for, seen from an entry's own scope. */
+export function sessionNode(nodes: PackNode[], entry: PackNode, name: string): PackNode {
+  if (name.startsWith('$INPUTS.')) {
+    if (!entry.via) throw new Error(`${entry.id} reads ${name} without an include`);
+    return sessionNode(nodes, entry.via, String(entry.via.node.with?.[name.slice('$INPUTS.'.length)]));
+  }
+  const found = nodes.filter(other => other.id === name && other.block === entry.block && other.via === entry.via);
+  if (found.length !== 1) throw new Error(`Expected one node ${name} beside ${entry.id}, found ${found.length}`);
+  if (found[0].node.include === undefined) return found[0];
+  // An include stands for the `returns:` node of its block.
+  const block = String(found[0].node.include).replace(/^codagent-/, '');
+  const returns = parseYaml(join(WORKFLOWS, block, `${block}.yaml`)).returns;
+  return packNode(nodes.filter(other => other.via === found[0]), typeof returns === 'string' ? returns : (returns?.node ?? ''));
+}
+
+/** The session a node resumes, or undefined when it starts a fresh one. */
+export function resumedSession(nodes: PackNode[], entry: PackNode): PackNode | undefined {
+  const context = entry.node.context;
+  return typeof context === 'object' ? sessionNode(nodes, entry, String(context.resume)) : undefined;
+}
+
+/** A node's output schema: inline, or the named file in `.shared/schemas`. */
+export function outputSchema(entry: PackNode): unknown {
+  const format = entry.node.output_format;
+  return typeof format === 'string' ? Bun.YAML.parse(readFileSync(join(WORKFLOWS, '.shared/schemas', `${format}.yaml`), 'utf8')) : format;
+}

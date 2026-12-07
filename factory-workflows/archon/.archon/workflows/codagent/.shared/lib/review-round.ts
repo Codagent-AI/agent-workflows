@@ -1,47 +1,20 @@
+import { answersPath, type ReviewAnswer, type RoundInput, type SavedAnswer } from './review-answer.ts';
+export { answersPath, type Choice, type ReviewAnswer } from './review-answer.ts';
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { retainedChangeFolder } from './archive.ts';
+import { fileAfterMerge, fileFollowUps } from './review-filing.ts';
 import { OPS, type PrView } from './forge.ts';
 import type { Tools } from './pull-request.ts';
 import { description, type PageEntry, pagesPath, readPages, sentBlock, updateDescription, viewNumber } from './review-pages.ts';
+import { descriptionLinks, forgeBase } from './review-links.ts';
 import { readJson, readText, type StepResult, writeJson, writeText } from './run-files.ts';
-
-export interface Choice {
-  item: string;
-  question: number;
-  option: string;
-  label?: string;
-  detail?: string;
-  other?: string;
-  note?: string;
-}
-
-export interface ReviewAnswer {
-  action: 'merge' | 'feedback';
-  round: number;
-  head: string;
-  answers?: Choice[];
-  screenshotComments?: { file: string; round: number; comment: string }[];
-  commandComments?: { ref: string; round: number; comment: string }[];
-  note?: string;
-}
-
-interface SavedAnswer extends ReviewAnswer {
-  time: string;
-}
-
-interface RoundInput {
-  dir: string;
-  folder: string;
-  text: string;
-}
 
 type Mode = 'first' | 'feedback' | 'refused' | 'stale' | 'merged' | 'closed';
 
 export const outcomesPath = (dir: string) => join(dir, 'review/outcome.json');
-export const answersPath = (dir: string, round: number) => join(dir, `review-answers-round-${round}.json`);
 export const responsePath = (dir: string, round: number) => join(dir, `review-response-round-${round}.json`);
-export const roundFailures = ['merge-base', 'address-feedback', 'check-response', 'description', 'logs'];
+export const roundFailures = ['merge-base', 'follow-up', 'address-feedback', 'check-response', 'description', 'logs'];
 
 function pageAnswer(text: string): Partial<ReviewAnswer> | undefined {
   try {
@@ -59,20 +32,31 @@ function plainAnswer(text: string, current: { round: number; head: string }): Re
   return { ...current, action: 'feedback', note: text };
 }
 
-export function parseAnswer(text: string, page: PageEntry): ReviewAnswer | undefined {
+function structuredAnswer(page: { round: number; head: string }, answer: Partial<ReviewAnswer>): ReviewAnswer | undefined {
+  if (answer.action === 'merge') {
+    const answers = Array.isArray(answer.answers) ? answer.answers.filter(choice => choice?.option === 'file-issue') : [];
+    return { ...page, action: 'merge', ...(answers.length > 0 ? { answers } : {}) };
+  }
+  if (answer.action === 'feedback' && Array.isArray(answer.answers) && Array.isArray(answer.screenshotComments)) {
+    const commandComments = Array.isArray(answer.commandComments) ? answer.commandComments.filter(Boolean) : undefined;
+    return { ...page, action: 'feedback', answers: answer.answers.filter(Boolean),
+      screenshotComments: answer.screenshotComments.filter(Boolean), ...(commandComments && { commandComments }) };
+  }
+  return undefined;
+}
+
+export function parseAnswer(text: string, page: PageEntry, saved?: SavedAnswer | null): ReviewAnswer | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
   const current = { round: page.round, head: page.head };
   const answer = pageAnswer(trimmed);
-  if (!answer) return plainAnswer(text, current);
-  if (answer.round !== current.round || answer.head !== current.head) return undefined;
-  if (answer.action === 'merge') return { ...current, action: 'merge' };
-  if (answer.action === 'feedback' && Array.isArray(answer.answers) && Array.isArray(answer.screenshotComments)) {
-    const commandComments = Array.isArray(answer.commandComments) ? answer.commandComments.filter(Boolean) : undefined;
-    return { ...current, action: 'feedback', answers: answer.answers.filter(Boolean),
-      screenshotComments: answer.screenshotComments.filter(Boolean), ...(commandComments && { commandComments }) };
+  if (!answer) {
+    const plain = plainAnswer(text, current);
+    const answers = saved?.answers?.filter(choice => choice.option === 'file-issue');
+    return plain && (answers?.length ?? 0) > 0 ? { ...plain, answers } : plain;
   }
-  return undefined;
+  if (answer.round !== current.round || answer.head !== current.head) return undefined;
+  return structuredAnswer(current, answer);
 }
 
 function results(dir: string) {
@@ -137,8 +121,9 @@ function clearRound(dir: string, round: number): void {
   if (!snapshotted) writeJson(marker, { round });
 }
 
-function begin(input: RoundInput, page: PageEntry): ReturnType<typeof roundOutput> {
+function begin(tools: Tools, input: RoundInput, page: PageEntry): ReturnType<typeof roundOutput> {
   clearRound(input.dir, page.round);
+  fileFollowUps(tools, input, page);
   const refused = page.status === 'Merge refused';
   return roundOutput(input, page.round + 1, refused ? 'refused' : 'feedback', page.reason);
 }
@@ -158,9 +143,11 @@ function readPr(tools: Tools, page: PageEntry): PrView {
 function merged(tools: Tools, input: RoundInput, pages: PageEntry[], page: PageEntry) {
   page.status = 'merged';
   writeJson(pagesPath(input.dir), pages);
-  const outcome = finish(input, page, 'merged');
+  const reason = fileAfterMerge(tools, input, page);
+  const outcome = finish(input, page, 'merged', reason);
   try {
-    updateDescription(tools, readPr(tools, page), description(input.dir, pages));
+    const links = { base: forgeBase(page.ref.repo), head: page.head, dir: input.dir, folder: retainedChangeFolder(input.folder), exec: tools.exec };
+    updateDescription(tools, readPr(tools, page), description(descriptionLinks(readText(join(input.dir, 'pr-body.md')), links), pages, input.dir));
   } catch (error) {
     writeText(join(input.dir, 'review/merge-description-error.txt'), String(error));
   }
@@ -180,7 +167,7 @@ function handleRefusal(tools: Tools, input: RoundInput, pages: PageEntry[], repl
   page.time = time;
   page.refresh = needsRefresh(tools, page, observed?.head_revision);
   writeJson(pagesPath(input.dir), pages);
-  if (page.refresh) return begin(input, page);
+  if (page.refresh) return begin(tools, input, page);
   return roundOutput(input, page.round, 'stale', reason);
 }
 
@@ -214,14 +201,24 @@ export function startRound(tools: Tools, input: RoundInput) {
   const pages = readPages(input.dir);
   const page = pages.at(-1);
   if (!page) return roundOutput(input, 1, 'first');
+  const outcome = readJson<{ mode: 'merged' | 'closed'; reason: string } | null>(outcomesPath(input.dir), null);
+  if (outcome) return roundOutput(input, page.round, outcome.mode, outcome.reason);
   const saved = readJson<SavedAnswer | null>(answersPath(input.dir, page.round), null);
-  if (resumePending(page, saved)) return begin(input, page);
-  const answer = parseAnswer(input.text, page);
-  if (!answer && (!saved || page.status !== 'current')) return roundOutput(input, page.round, 'stale', page.reason);
+  if (resumePending(page, saved)) return begin(tools, input, page);
+  const answer = parseAnswer(input.text, page, saved);
+  if (!answer && (!(saved && ['current', 'merged'].includes(page.status)))) return roundOutput(input, page.round, 'stale', page.reason);
   const view = readPr(tools, page);
-  if (view.pr.state === 'merged') return saved?.action === 'merge' ? merged(tools, input, pages, page) : finish(input, page, 'merged');
+  if (view.pr.state === 'merged') return finishExistingMerge(tools, input, pages, answer);
   if (view.pr.state === 'closed') return finish(input, page, 'closed', `Pull request #${view.pr.number} was closed.`);
   return applyAnswer(tools, input, pages, { answer, saved });
+}
+
+// A merge made outside the page still marks the page merged and files the saved "File issue" choices.
+function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], answer?: ReviewAnswer) {
+  const page = pages.at(-1) as PageEntry;
+  const filesIssues = answer?.answers?.some(choice => choice.option === 'file-issue');
+  if (answer && (answer.action === 'merge' || filesIssues)) recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
+  return merged(tools, input, pages, page);
 }
 
 function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {
@@ -236,5 +233,5 @@ function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen
   delete page.refresh;
   page.time = response.time;
   writeJson(pagesPath(input.dir), pages);
-  return begin(input, page);
+  return begin(tools, input, page);
 }

@@ -1,0 +1,243 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
+import { emptyRanking, inventory, type Item, type Ranking } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
+import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
+import { rankingForPublication } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
+
+let box: Sandbox;
+const folder = 'openspec/changes/demo';
+const failed = { ok: false, problems: 'problem', remaining: 'repair' };
+const passed = { ...failed, ok: true };
+const input = () => ({ exec: box.exec, dir: box.path('artifacts'), changeFolder: folder });
+
+beforeEach(() => {
+  box = createSandbox();
+  box.write('tests/feature.test.ts', 'export {};');
+  box.write('tests/local-only.test.ts', 'export {};');
+  box.write(`${folder}/decision-log.md`, '## DECIDE-1: Choice\nOpen.\n');
+  box.write(`${folder}/checklist.md`, '| ID | Behavior | Evidence | Status |\n|---|---|---|---|\n| CHECK-1 | Covered feature | tests/feature.test.ts | not verified |\n| CHECK-2 | Missing feature | nothing | not verified |\n| CHECK-3 | Broken feature | failed check | failed |\n| CHECK-4 | Local-only feature | tests/local-only.test.ts is outside CI | not verified |\n');
+  box.git('add', '.');
+  const head = box.commit('definition and test');
+  box.write('artifacts/pull-request.json', JSON.stringify({ head_revision: head }));
+  box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, 'follow-up': failed, description: failed, finalize: passed }));
+  box.write('artifacts/ci/latest.json', JSON.stringify({ status: 'passed', headSha: head, hadChecks: true, passedChecks: [{ name: 'test' }] }));
+});
+afterEach(() => box.dispose());
+
+function run(op: string, ranking: Ranking, review = true) {
+  const result = Bun.spawnSync([process.execPath, scriptPath('finish')], { cwd: box.dir, env: {
+    ...process.env, ARTIFACTS_DIR: input().dir, INPUTS_OP: op, INPUTS_RESULT: JSON.stringify(ranking),
+    INPUTS_CHANGE_FOLDER: folder, INPUTS_REVIEW: String(review),
+  } });
+  expect(result.exitCode).toBe(0);
+  return JSON.parse(result.stdout.toString());
+}
+
+function ranked(acceptanceTier: 'red' | 'yellow' = 'yellow') {
+  const ranking = emptyRanking();
+  for (const row of inventory(input()).required) {
+    if (row.tier === 'list') continue;
+    const item = { ...row.item, questions: row.item.questions ?? [standardQuestion(row.item.type)] };
+    if (row.tier === 'any' && acceptanceTier === 'yellow') item.questions = [];
+    ranking[row.tier === 'any' ? acceptanceTier : row.tier].push(item);
+  }
+  ranking.notTriedLive.push({ feature: 'Covered feature', tests: 'tests/feature.test.ts', source: ['CHECK-1'] });
+  return ranking;
+}
+
+const factory = (type: string, ...source: string[]): Item => ({
+  type, source, title: 'A wasted round', summary: 'The run repeated a round.', links: [], questions: [],
+});
+
+test('INTEG-1 enforces inventory minima and requires the test-backed row on the list or in an item', () => {
+  expect(inventory(input()).required.map(row => [row.item.source[0], row.tier])).toEqual([
+    ['CHECK-1', 'list'], ['CHECK-2', 'red'], ['CHECK-3', 'red'], ['CHECK-4', 'red'], ['DECIDE-1', 'yellow'],
+    ['failure:acceptance', 'any'], ['failure:follow-up', 'orange'], ['failure:description', 'orange'],
+  ]);
+  const ranking = ranked();
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  const issue = ranking.orange.shift() as Item;
+  ranking.yellow.push(issue);
+  expect(run('check-ranking', ranking).problems).toContain('failure:follow-up');
+  ranking.orange.push(ranking.yellow.pop() as Item);
+  const other = structuredClone(ranking);
+  other.notTriedLive[0].tests = '';
+  expect(run('check-ranking', other).problems).toContain('Covered feature');
+  other.notTriedLive[0] = { ...ranking.notTriedLive[0], source: ['DECIDE-1'] };
+  const invalidSource = run('check-ranking', other).problems;
+  expect(invalidSource).toContain('invalid Not tried live entry Covered feature');
+  expect(invalidSource).toContain('CHECK-1');
+  ranking.notTriedLive = [];
+  expect(run('check-ranking', ranking).problems).toContain('CHECK-1');
+  const coveredItem = inventory(input()).required[0].item;
+  ranking.yellow.push(coveredItem);
+  expect(run('check-ranking', ranking).ok).toBe(true);
+});
+
+test('INTEG-1 factory stand-ins satisfy required sources and invalid factory shapes fail', () => {
+  const ranking = ranked();
+  ranking.yellow = [];
+  ranking.factory = [
+    factory('Factory, Agent decision', 'factory:wasted-round', 'DECIDE-1'),
+    factory('Factory, Failure', 'factory:external-cause', 'failure:acceptance'),
+  ];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  const variants: [Item, string][] = [
+    [factory('Factory', 'factory:wasted-round', 'DECIDE-1'), 'DECIDE-1'],
+    [factory('Factory, Risk', 'factory:wasted-round', 'CHECK-1'), 'CHECK-1'],
+    [factory('Factory, Failure', 'factory:wasted-round'), 'Unrepresented factory type Failure'],
+    [factory('Factory, Agent decision, Failure', 'factory:wasted-round', 'DECIDE-1'), 'Unrepresented factory type Failure'],
+    [factory('Factory, Agent decision', 'DECIDE-1'), 'A wasted round'],
+    [factory('Factory, Agent decision', 'factory:one', 'factory:two', 'DECIDE-1'), 'A wasted round'],
+    [{ ...ranking.factory[0], questions: [standardQuestion('Factory')] }, 'A wasted round'],
+  ];
+  for (const [item, problem] of variants) {
+    expect(run('check-ranking', { ...ranking, factory: [item, ranking.factory[1]] }).problems).toContain(problem);
+  }
+  expect(run('check-ranking', { ...ranking, yellow: [ranking.factory[0]] }).problems).toContain('Factory item in a tier');
+});
+
+test('INTEG-1 checks optional questions and fixes missing rows, overlong summaries and no-work questions', () => {
+  const ranking = ranked();
+  const decision = ranking.yellow[0];
+  decision.summary = 'A'.repeat(450);
+  decision.questions = [];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  const issue = ranking.orange[0];
+  issue.questions = [];
+  expect(run('check-ranking', ranking).problems).toContain(issue.title);
+  decision.questions = [{ prompt: 'Choose', options: [{ id: 'keep', label: 'Keep' }, { id: 'leave', label: 'Leave' }] }];
+  issue.questions = [standardQuestion(issue.type)];
+  expect(run('check-ranking', ranking).problems).toBe(`invalid questions or journeys for ${decision.title}`);
+  issue.questions = [];
+  decision.summary = 'A sentence. '.repeat(60);
+  ranking.notTriedLive = [];
+  expect(run('check-ranking', ranking).problems).toContain(decision.title);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(placed.yellow[0].summary.length).toBeLessThanOrEqual(400);
+  expect(placed.yellow[0].details).toStartWith('A sentence.');
+  expect(placed.yellow[0].questions).toEqual([]);
+  expect(placed.yellow[1].source).toEqual(['failure:acceptance']);
+  expect(placed.orange.some(item => item.source.includes(issue.source[0]) && item.questions?.[0].options[0].id === 'fix')).toBe(true);
+  expect(placed.notTriedLive).toEqual([{ feature: 'Covered feature', tests: 'tests/feature.test.ts', source: ['CHECK-1'] }]);
+  expect(placed.factory[0]).toMatchObject({ type: 'Factory', source: ['factory:placed'], questions: [] });
+  expect(placed.factory[0].details).toContain(decision.title);
+});
+
+test('INTEG-1 publication without saved ranking places acceptance red and records fallback diagnostics', () => {
+  box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, finalize: failed }));
+  const placed = rankingForPublication(input());
+  expect(placed.red.flatMap(item => item.source)).toContain('failure:acceptance');
+  expect(placed.red.flatMap(item => item.source)).toContain('failure:finalize');
+  expect(placed.factory[0].source).toEqual(['factory:placed']);
+});
+
+test('INTEG-1 the late commit exception applies only with review off and no journeys or other sources', () => {
+  const ranking = ranked();
+  const sha = box.commitFix();
+  const withCommit = inventory(input()).required.find(row => row.item.source.includes(sha));
+  if (!withCommit) throw new Error('Missing late commit');
+  ranking.notTriedLive = [];
+  ranking.red.push({ ...inventory(input()).required[0].item, questions: [standardQuestion('Risk')] });
+  ranking.orange.push(withCommit.item);
+  expect(run('check-ranking', ranking, false).ok).toBe(true);
+  expect(run('check-ranking', ranking, true).problems).toContain(withCommit.item.title);
+  expect(run('place-ranking', ranking, false).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(placed.orange.find(item => item.source.includes(sha))).toMatchObject({ source: [sha], questions: [] });
+  const decision = ranking.yellow.shift() as Item;
+  ranking.orange[2] = { ...withCommit.item, type: 'Late commit, Agent decision',
+    source: [sha, ...decision.source], links: [...withCommit.item.links, ...decision.links] };
+  expect(run('check-ranking', ranking, false).problems).toContain(withCommit.item.title);
+});
+
+test('INTEG-1 fallback splits an overlong first sentence at a word and preserves remaining details', () => {
+  const ranking = ranked();
+  const decision = ranking.yellow[0];
+  decision.summary = `${'word '.repeat(139)}end`;
+  decision.details = 'Previous details';
+  expect(run('check-ranking', ranking).problems).toContain(decision.title);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  const repaired = [...placed.yellow, ...placed.orange].find(item => item.source.includes('DECIDE-1'));
+  expect(repaired?.summary).toBe('word '.repeat(80).trim());
+  expect(repaired?.details).toMatch(/^word .*end\n\nPrevious details$/);
+});
+
+test('INTEG-1 a factory stand-in cannot cover a required red finalize failure', () => {
+  box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, finalize: failed }));
+  const ranking = ranked();
+  ranking.notTriedLive = [];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  ranking.red = ranking.red.filter(item => !item.source.includes('failure:finalize'));
+  ranking.factory = [factory('Factory, Failure', 'factory:finalize', 'failure:finalize')];
+  expect(run('check-ranking', ranking).problems).toContain('Invalid factory source failure:finalize');
+});
+
+test('INTEG-1 fallback preserves valid ranker factory stand-ins and Not tried live lines', () => {
+  const ranking = ranked();
+  const standIn = factory('Factory, Agent decision', 'factory:wasted-round', 'DECIDE-1');
+  const list = { feature: 'Whole feature', tests: 'tests/feature.test.ts', source: ['CHECK-1'] };
+  ranking.factory = [standIn];
+  ranking.notTriedLive = [list];
+  ranking.yellow = ranking.yellow.filter(item => !item.source.includes('DECIDE-1'));
+  ranking.red = [];
+  expect(run('check-ranking', ranking).problems).toContain('CHECK-2');
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(placed.factory).toContainEqual(standIn);
+  expect(placed.notTriedLive).toEqual([list]);
+  expect([...placed.red, ...placed.orange, ...placed.yellow].flatMap(item => item.source)).not.toContain('DECIDE-1');
+});
+
+test('INTEG-4 strips covered commit sources, keeps late ones and accepts a new finding', () => {
+  const covered = box.head();
+  const late = box.commitFix();
+  const ranking = ranked('red');
+  ranking.notTriedLive = [];
+  const finding = { title: 'New defect', summary: 'A fix is needed', type: 'New finding',
+    source: [covered, 'finding:new'], links: [{ label: 'Code', target: 'file.txt#L1' }], questions: [standardQuestion('Risk')] };
+  ranking.orange.push(finding);
+  ranking.yellow.push({ ...finding, title: 'Reviewed commit', source: [covered], questions: [] });
+  expect(run('check-ranking', ranking)).toMatchObject({ ok: true, problems: '' });
+  const saved = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(saved.orange.map(item => item.source)).toContainEqual([late]);
+  expect(saved.orange.map(item => item.source)).toContainEqual(['finding:new']);
+  expect(saved.yellow.some(item => item.title === 'Reviewed commit')).toBe(false);
+});
+
+test('INTEG-4 checks left-off reasons and adds a placement card only for substantive fixes', () => {
+  const ranking = ranked();
+  const decision = ranking.yellow.find(item => item.source.includes('DECIDE-1'));
+  if (!decision) throw new Error('Expected an open decision');
+  decision.questions = [];
+  decision.type = '';
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  const read = (): Ranking => JSON.parse(box.read('artifacts/review-attention.json'));
+  expect(read().yellow.find(item => item.source.includes('DECIDE-1'))?.type).toBe('Agent decision');
+  expect(read().factory).toEqual([]);
+
+  ranking.yellow = ranking.yellow.filter(item => item !== decision);
+  ranking.leftOff = [{ source: 'DECIDE-1', reason: 'Definition settled it' }];
+  expect(run('check-ranking', ranking).ok).toBe(true);
+  ranking.leftOff[0].reason = '  ';
+  expect(run('check-ranking', ranking).problems).toContain('DECIDE-1');
+  ranking.leftOff.push({ source: 'DISPUTE-1', reason: 'Not eligible' });
+  expect(run('check-ranking', ranking).problems).toContain('DISPUTE-1');
+  const failedRow = ranking.red.shift();
+  if (!failedRow) throw new Error('Expected a red item');
+  ranking.yellow.push(failedRow);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const repaired = read();
+  expect(repaired.leftOff).toEqual([]);
+  expect(repaired.factory[0].details).toContain('yellow to red');
+  expect(repaired.factory[0].details).toContain('Placed Choice in yellow');
+  expect(repaired.factory[0].details).toContain('DISPUTE-1');
+});
+
+test.each(['factory:page-review', 'factory:archive-links'])('INTEG-4 rejects a ranker-owned %s', code => {
+  const ranking = ranked();
+  ranking.factory.push(factory('Factory', code));
+  expect(run('check-ranking', ranking).problems).toContain(code);
+});

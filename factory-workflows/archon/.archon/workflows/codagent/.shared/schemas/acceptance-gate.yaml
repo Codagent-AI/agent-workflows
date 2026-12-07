@@ -1,0 +1,8 @@
+# What acceptance-gate returns.
+type: object
+properties:
+  ready: { type: boolean }
+  fix: { type: boolean }
+  reasons: { type: string }
+required: [ready, fix, reasons]
+additionalProperties: false

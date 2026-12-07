@@ -1,3 +1,4 @@
+import { ARTIFACTS } from './artifacts.ts';
 import { recordAcceptanceFailure } from './acceptance.ts';
 import { renderReport } from './ci-report.ts';
 // Adapters for finish nodes. All expected failures become reports so the package still runs.
@@ -5,21 +6,25 @@ import { join } from 'node:path';
 import { artifactsDir, type CheckResult, fail, pass } from './check.ts';
 import { runCommand, sleep } from './exec.ts';
 import { defaultTools } from './forge.ts';
-import { archiveChange, verifyArchive, recordArchive } from './archive.ts';
+import { archiveStep, verifyArchive, recordArchive } from './archive.ts';
 import { commitLogs, syncLogs } from './logs.ts';
 import { checklistPath } from './checklist.ts';
 import { evidenceRows } from './evidence.ts';
 import { acceptancePush, checkPush, markReady } from './pull-request.ts';
 import { blank, type CiResult } from './ci.ts';
-import { waitFinalize, finalCi, ciGate, recordFinalize, recordFinalizeCheck, finalizationBlocked, endCiCycle } from './finalize.ts';
+import { waitFinalize, finalCi, ciGate, recordFinalize, recordFinalizeCheck, finalizationBlocked, endCiCycle, postThreadDecisions, postingCheck } from './finalize.ts';
 import { acceptedHead, emptyRanking, stepFailures, humanChecks, inventory, type InventoryInput, type Ranking } from './review-inventory.ts';
+import { itemPrints, printsPath } from './review-prints.ts';
 import { reviewMedia } from './review-media.ts';
 import { refreshBase } from './review-revisions.ts';
-import { bindDisputeQuestions, checkRanking, placeRanking } from './review-package.ts';
+import { checkRanking, placeRanking } from './review-package.ts';
+import { applyPageReview, preparePageReview } from './page-review.ts';
+import { addPlacementCard, fillTypes, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
+import { settleRanking } from './settle-ranking.ts';
 import { settleQuestions } from './review-questions.ts';
 import { currentPage, publishPackage } from './publish-review.ts';
-import { flagItems, pageItems, passingRewrite, readerItems, readerNotes, type Flag } from './review-reader.ts';
 import { outcomesPath, startRound } from './review-round.ts';
+import { readPages } from './review-pages.ts';
 import { abortMerge, checkResponse, finishMerge, mergeBase, recordRetest } from './review-work.ts';
 import { readJson, writeJson, recordStep, readText, type StepResult, writeText } from './run-files.ts';
 interface FinishInputs {
@@ -27,7 +32,7 @@ interface FinishInputs {
   result: string; previous: string; status: string; step: string;
   /** False when stop_after is acceptance: the run ends after the acceptance rounds. */
   finish?: boolean; push?: boolean; strict?: boolean; review?: boolean;
-  answer?: string; mode?: string; round?: number; wait?: boolean; run?: string; archonUrl?: string; archiveNeeded?: boolean;
+  answer?: string; mode?: string; round?: number; reviewPage?: boolean; run?: string; archonUrl?: string; archiveNeeded?: boolean; logDir?: string;
 }
 export function finishInputs(env: NodeJS.ProcessEnv): FinishInputs {
   return { op: env.INPUTS_OP ?? '', name: env.INPUTS_CHANGE_NAME ?? '',
@@ -35,8 +40,8 @@ export function finishInputs(env: NodeJS.ProcessEnv): FinishInputs {
   reason: env.INPUTS_REASON ?? '', result: env.INPUTS_RESULT ?? '',
   previous: env.INPUTS_PREVIOUS ?? '', status: env.INPUTS_STATUS ?? '', step: env.INPUTS_STEP ?? '',
   answer: env.INPUTS_ANSWER, mode: env.INPUTS_MODE,
-  round: Number(env.INPUTS_ROUND || 1), wait: env.INPUTS_REVIEW_WAIT !== 'false',
-  run: env.WORKFLOW_ID, archonUrl: env.INPUTS_ARCHON_URL,
+  round: Number(env.INPUTS_ROUND || 1), reviewPage: env.INPUTS_REVIEW_PAGE !== 'false',
+  run: env.WORKFLOW_ID, logDir: env.LOG_DIR, archonUrl: env.INPUTS_ARCHON_URL,
   archiveNeeded: env.INPUTS_ARCHIVE_NEEDED !== 'false',
   finish: env.INPUTS_STOP_AFTER !== 'acceptance',
   push: env.INPUTS_PUSH === 'true', strict: env.INPUTS_STRICT === 'true', review: env.INPUTS_REVIEW !== 'false' };
@@ -50,7 +55,7 @@ function archiveNode(input: FinishInputs, dir: string): unknown {
     return recorded;
   }
   if (input.blocked) return { ...fail(`REPAIR_BLOCKED: ${input.reason}`), ...(input.op === 'verify-archive-commit' ? { archive_state: readText(join(dir, 'archive/state.json')) } : {}) };
-  if (input.op === 'archive-change') return archiveChange(args);
+  if (input.op === 'archive-change') return archiveStep(args);
   return { ...verifyArchive(args), archive_state: readText(join(dir, 'archive/state.json')) };
 }
 function runCiWait(input: FinishInputs, dir: string, cycle: number): unknown {
@@ -67,12 +72,26 @@ function latestCi(dir: string, fallback: string): { status: string; ciReport: st
   const latest = readJson<CiResult | null>(join(dir, 'ci/latest.json'), null);
   return latest ? { status: latest.status, ciReport: renderReport(latest) } : { status: fallback, ciReport: '' };
 }
+function ciCycle(input: FinishInputs): number {
+  const previous = Number(input.previous);
+  return Number.isFinite(previous) ? previous + 1 : 1;
+}
+function postDecisionsNode(input: FinishInputs, dir: string) {
+  const result = JSON.parse(input.result);
+  const posted = postThreadDecisions({ tools: defaultTools(), sleep, dir, actions: result.actions });
+  const step = postingCheck(ciCycle(input));
+  if (!posted.ok) recordFinalizeCheck(dir, step, posted);
+  if (posted.skipped) process.stderr.write(`${step} skipped thread decisions:\n${posted.skipped}\n`);
+  return posted;
+}
 function ciNode(input: FinishInputs, dir: string): unknown {
-  const previous = Number(input.previous); const cycle = Number.isFinite(previous) ? previous + 1 : 1;
+  const cycle = ciCycle(input);
   if (input.op === 'end-ci-cycle') return endCiCycle(dir, latestCi(dir, input.status).status, cycle);
   if (input.op === 'ci-cycle-status') {
     const latest = latestCi(dir, input.status);
-    return { ...ciGate(latest.status, input.blocked || finalizationBlocked(dir), cycle), ci_report: latest.ciReport };
+    // The head CI ran on, where a review of the cycle's fix starts.
+    const head = runCommand('git', ['rev-parse', 'HEAD']).stdout.trim();
+    return { ...ciGate(latest.status, input.blocked || finalizationBlocked(dir), cycle), ci_report: latest.ciReport, head };
   }
   const tools = defaultTools();
   if (input.op === 'record-finalize') return recordFinalize(tools, dir);
@@ -86,13 +105,13 @@ export function rankingForPublication(input: InventoryInput, review = true): Ran
   const saved = readJson<Ranking | null>(join(input.dir, 'review-attention.json'), null);
   if (saved) return saved;
   const inv = inventory(input);
-  return settleQuestions(placeRanking(emptyRanking(), inv.required, inv.context), review);
+  return settleQuestions(placeRanking(emptyRanking(), inv.required, { ...inv.context, review }), review);
 }
 function publishNode(input: FinishInputs, dir: string) {
   if (input.mode === 'stale') return { ...currentPage(dir, input.reason), succeeded: false };
-  const ranking = rankingForPublication({ exec: runCommand, dir, changeFolder: input.folder }, input.review);
+  const ranking = input.reviewPage === false ? emptyRanking() : rankingForPublication({ exec: runCommand, dir, changeFolder: input.folder }, input.review);
   return publishPackage(defaultTools(), { dir, folder: input.folder, ranking },
-    { round: input.round ?? 1, wait: input.wait ?? true, run: input.run ?? '', archonUrl: input.archonUrl ?? '' });
+    { round: input.round ?? 1, run: input.run ?? '', archonUrl: input.archonUrl ?? '', reviewPage: input.reviewPage, reason: input.reason });
 }
 
 function prepareRanking(input: FinishInputs, dir: string) {
@@ -102,59 +121,37 @@ function prepareRanking(input: FinishInputs, dir: string) {
   writeJson(join(dir, 'review/evidence.json'), [...media.shots, ...media.commands]);
   writeJson(join(dir, 'review/media-problems.json'), media.problems);
   writeJson(join(dir, 'review/required.json'), inv.required);
+  // What each item says on the page this round publishes, for telling later whether an answered item changed.
+  writeJson(printsPath(dir, (readPages(dir).at(-1)?.round ?? 0) + 1), itemPrints(dir, inv.required.map(row => row.item)));
   writeJson(join(dir, 'review/human-checks.json'), humanChecks(input.folder));
+  writeJson(join(dir, 'review/answered.json'), inv.context.answered);
   return { accepted_head: inv.accepted_head, later_commits: JSON.stringify(inv.later_commits) };
 }
 
 function rankingNode(input: FinishInputs, dir: string): unknown {
   const inv = inventory({ exec: runCommand, dir, changeFolder: input.folder });
-  const ranking = JSON.parse(input.result) as Ranking;
-  if (input.op === 'place-ranking') {
-    writeJson(join(dir, 'review-attention.json'), settleQuestions(placeRanking(ranking, inv.required, inv.context), input.review)); return pass();
+  const context = { ...inv.context, review: input.review };
+  const ranking = fillTypes(JSON.parse(input.result) as Ranking, inv.required);
+  const changes = stripCommitSources(ranking, context.commits);
+  const placed = input.op === 'place-ranking' ? placeRanking(ranking, inv.required, context) : ranking;
+  const checked = checkRanking(placed, inv.required, context, placed !== ranking);
+  if (!checked.ok && input.op === 'place-ranking') throw new Error(checked.problems);
+  if (checked.ok) {
+    changes.push(...takePlacementCard(placed));
+    addPlacementCard(placed, changes);
+    writeJson(join(dir, 'review-attention.json'), settleRanking(placed, inv.required, context));
   }
-  const checked = checkRanking(ranking, inv.required, inv.context);
-  if (checked.ok) writeJson(join(dir, 'review-attention.json'), settleQuestions(bindDisputeQuestions(ranking, inv.required), input.review));
   return checked;
 }
-// The reader check never fails its node: without a usable result the page publishes the ranking it has.
-const skipped = (step: string, error: unknown) => process.stderr.write(`reader check: ${step} skipped: ${String(error)}\n`);
-function prepareReader(input: FinishInputs, dir: string, ranking: Ranking | null) {
-  const skip = { ready: false, items: '', proposal: '' };
-  if (!ranking || pageItems(ranking).length === 0) return skip;
-  try {
-    const items = join(dir, 'review/reader-items.md');
-    writeText(items, `${readerItems(ranking)}\n`);
-    return { ready: true, items, proposal: join(input.folder, 'proposal.md') };
-  } catch (error) { skipped('prepare-reader', error); return skip; }
+
+function pageReviewNode(input: FinishInputs, dir: string): CheckResult {
+  const args = { exec: runCommand, dir, folder: input.folder, round: input.round ?? 1, review: input.review, reason: input.reason };
+  if (input.op === 'apply-page-edits') return applyPageReview(args, input.result);
+  return preparePageReview(args, join(input.logDir ?? '', `${input.run ?? ''}.jsonl`));
 }
-function flagReader(input: FinishInputs, dir: string, ranking: Ranking | null) {
-  try {
-    const reader = JSON.parse(input.result);
-    if (!Array.isArray(reader?.items)) skipped('flag-items', 'the reader returned no items');
-    const flags = ranking ? flagItems(ranking, reader) : [];
-    writeJson(join(dir, 'review/reader-flags.json'), flags);
-    return { flagged: flags.length > 0, notes: readerNotes(flags) };
-  } catch (error) { skipped('flag-items', error); return { flagged: false, notes: '' }; }
-}
-// A rewrite changes wording only, so it is checked as leniently as the ranking it rewrites.
-function applyReaderRewrite(input: FinishInputs, dir: string, ranking: Ranking | null): CheckResult {
-  if (!ranking) return fail('no ranking to rewrite');
-  const flagged = readJson<Flag[]>(join(dir, 'review/reader-flags.json'), []).map(flag => flag.number);
-  const inv = inventory({ exec: runCommand, dir, changeFolder: input.folder });
-  const next = passingRewrite(ranking, JSON.parse(input.result).items, flagged, candidate => checkRanking(candidate, inv.required, inv.context, true).ok);
-  if (next === ranking) return fail('no rewrite passed the ranking check');
-  writeJson(join(dir, 'review/ranking-before-rewrite.json'), ranking);
-  writeJson(join(dir, 'review-attention.json'), next);
-  return pass();
-}
-function readerNode(input: FinishInputs, dir: string): unknown {
-  const ranking = readJson<Ranking | null>(join(dir, 'review-attention.json'), null);
-  if (input.op === 'prepare-reader') return prepareReader(input, dir, ranking);
-  if (input.op === 'flag-items') return flagReader(input, dir, ranking);
-  return applyReaderRewrite(input, dir, ranking);
-}
+
 function readyNode(input: FinishInputs, dir: string): CheckResult {
-  if (input.push) checkPush(acceptancePush(runCommand, 'CI wait repair'), true, input.blocked ? input.reason : '');
+  if (input.push) checkPush(acceptancePush(runCommand, 'CI wait repair', undefined, dir), true, input.blocked ? input.reason : '');
   if (input.blocked) {
     // The node's output is only ok and problems; the terminal mark stays in the run file.
     const blocked = fail(`REPAIR_BLOCKED: ${input.reason}`);
@@ -171,22 +168,33 @@ export function unverifiedRows(folder: string): { rows: string } {
 /** The acceptance stop makes this push the top-level resume point. */
 export function pushRecheck(dir: string, strict = false, reason = ''): CheckResult {
   const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
-  return checkPush(acceptancePush(runCommand, 'checklist recheck'), strict || steps.acceptance?.push === true, reason);
+  return checkPush(acceptancePush(runCommand, 'checklist recheck', undefined, dir), strict || steps.acceptance?.push === true, reason);
 }
-/** A run that stops after acceptance publishes no package; it succeeds when acceptance converged. */
+/** A run that stops after acceptance publishes no package; it succeeds when acceptance ended ready. */
 export function endedAfterAcceptance(dir: string): { succeeded: boolean } {
   return { succeeded: stepFailures(dir).length === 0 };
 }
+export function endRun(dir: string): { succeeded: boolean; reason: string } {
+  const outcome = readJson<{ mode?: string; reason?: string }>(outcomesPath(dir), {});
+  return { succeeded: outcome.mode ? outcome.mode === 'merged' : endedAfterAcceptance(dir).succeeded, reason: outcome.reason ?? '' };
+}
+export function endMaintenanceRun(dir: string) {
+  const triage = readJson<{ verdict?: string; reason?: string }>(join(dir, ARTIFACTS.triage), {});
+  if (triage.verdict === 'stop') {
+    return { outcome: 'needs_attention', succeeded: false, reason: `TRIAGE_STOPPED: ${triage.reason}` };
+  }
+  const result = endRun(dir);
+  return { ...result, outcome: result.succeeded ? 'succeeded' : 'failed' };
+}
+
 function roundNode(input: FinishInputs, dir: string): unknown {
   const round = input.round ?? 1;
   switch (input.op) {
     case 'start-round':
       if (!readText(join(dir, 'review/accepted-head.txt'))) writeText(join(dir, 'review/accepted-head.txt'), acceptedHead({ exec: runCommand, dir, changeFolder: input.folder }));
       return startRound(defaultTools(), { dir, folder: input.folder, text: input.answer ?? '' });
-    case 'end-run': {
-      const outcome = readJson<{ mode?: string; reason?: string }>(outcomesPath(dir), {});
-      return { succeeded: outcome.mode ? outcome.mode === 'merged' : endedAfterAcceptance(dir).succeeded, reason: outcome.reason ?? '' };
-    }
+    case 'end-run': return endRun(dir);
+    case 'end-maintenance-run': return endMaintenanceRun(dir);
     case 'merge-base': {
       const merged = mergeBase(defaultTools(), dir);
       if (!merged.ok) recordStep(dir, 'merge-base', { ...merged, remaining: 'Merge the current remote branch tips.' });
@@ -202,7 +210,7 @@ function pushNode(input: FinishInputs, dir: string): CheckResult {
   if (input.blocked && !input.strict) {
     recordFinalizeCheck(dir, 'fix-pr', { ...fail(`REPAIR_BLOCKED: ${input.reason}`), terminal: true });
   }
-  const pushed = acceptancePush(runCommand, input.result || 'review feedback');
+  const pushed = acceptancePush(runCommand, input.result || 'review feedback', undefined, dir);
   return checkPush(pushed, input.strict === true, input.blocked ? input.reason : '');
 }
 
@@ -214,10 +222,9 @@ function dispatch(input: FinishInputs, dir: string): unknown {
     case 'list-unverified': return unverifiedRows(input.folder);
     case 'push-recheck': return pushRecheck(dir, input.strict, input.blocked ? input.reason : '');
     case 'publish-review-package': return input.finish === false ? endedAfterAcceptance(dir) : publishNode(input, dir);
+    case 'prepare-page-review':
+    case 'apply-page-edits': return pageReviewNode(input, dir);
     case 'prepare-ranking': return prepareRanking(input, dir);
-    case 'prepare-reader':
-    case 'flag-items':
-    case 'apply-rewrite': return readerNode(input, dir);
     case 'commit-logs': return commitLogs(runCommand, dir, input.name);
     case 'sync-logs': return syncLogs(runCommand, dir, input.folder, input.name);
     case 'archive-change':
@@ -228,6 +235,7 @@ function dispatch(input: FinishInputs, dir: string): unknown {
     case 'end-ci-cycle':
     case 'final-ci':
     case 'record-finalize': return ciNode(input, dir);
+    case 'post-thread-decisions': return postDecisionsNode(input, dir);
     case 'mark-ready': return readyNode(input, dir);
     case 'finalize-push':
     case 'push-round': return pushNode(input, dir);
@@ -242,6 +250,7 @@ function recordRoundException(input: FinishInputs, dir: string, failure: CheckRe
 }
 
 function failureOutput(op: string, dir: string) {
+  if (op === 'post-thread-decisions') return { skipped: '' };
   if (op === 'merge-base') return { conflict: false };
   if (op === 'verify-archive-commit') return { archive_state: readText(join(dir, 'archive/state.json')) };
   return {};
@@ -253,13 +262,14 @@ export function finishRun(input: FinishInputs): void {
   catch (error) {
     const failure = fail(String(error));
     recordRoundException(input, dir, failure);
+    if (input.op === 'post-thread-decisions') recordFinalizeCheck(dir, postingCheck(ciCycle(input)), failure);
     if (['wait-finalize-ci', 'final-ci'].includes(input.op)) {
       const result = blank(failure.problems); writeJson(join(dir, 'ci/latest.json'), result);
       recordFinalizeCheck(dir, input.step, failure);
       process.stdout.write(`${JSON.stringify({ status: 'error', had_checks: false, head_moved: false, report: '', ci_report: failure.problems, cycle: 0 })}\n`); return;
     }
     if (input.op === 'record-finalize') recordStep(dir, 'finalize', { ...failure, remaining: 'Repair finalization before merging.' });
-    if (['prepare-ranking', 'publish-review-package', 'start-round', 'end-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
+    if (['prepare-ranking', 'place-ranking', 'publish-review-package', 'start-round', 'end-run', 'end-maintenance-run', 'push-recheck', 'finalize-push', 'push-round'].includes(input.op) || input.push) { process.stderr.write(`${String(error)}\n`); process.exit(1); }
     const extra = failureOutput(input.op, dir);
     process.stdout.write(`${JSON.stringify({ ...failure, ...extra })}\n`);
   }

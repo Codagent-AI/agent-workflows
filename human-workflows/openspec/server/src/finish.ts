@@ -1,4 +1,4 @@
-import { artifactFiles, missingForSteps } from "./checks.js";
+import { artifactFiles, missingForSteps, validateStrict } from "./checks.js";
 import { type Context, logEvent } from "./context.js";
 import { output, type RunResult, run, tail } from "./proc.js";
 import { readStateText, type DefineState, writeState, writeStateText } from "./state.js";
@@ -112,17 +112,14 @@ function prBody(state: DefineState, root: string): string {
     "",
     ...files.map((file) => `- \`${file}\``),
     "",
-    `Validated with \`openspec validate --type change ${state.change_name}\`.`,
+    `Validated with \`openspec validate --type change ${state.change_name} --strict\`.`,
   ].join("\n");
 }
 
 /** The refusal to return when the change fails openspec validation or lacks any step's artifact. */
 async function validationRefusal(context: Context, root: string, state: DefineState): Promise<ToolText | undefined> {
   const name = state.change_name;
-  const validation = await run("openspec", ["validate", "--type", "change", name, "--no-interactive"], {
-    cwd: root,
-    env: context.env,
-  });
+  const { result: validation, command } = await validateStrict(root, name, context.env);
   const lacking = await missingForSteps(root, name, stepIds(context.workflow), context.env);
   if (validation.code === 0 && lacking.length === 0) {
     return undefined;
@@ -130,7 +127,7 @@ async function validationRefusal(context: Context, root: string, state: DefineSt
   logEvent(context, root, "finish_refused", { change: name, validation: validation.code, missing: lacking });
   const lines = [`Refused: OpenSpec change "${name}" failed validation, so nothing was committed.`];
   if (validation.code !== 0) {
-    lines.push("", `openspec validate --type change ${name}:`, tail(output(validation), 4000));
+    lines.push("", `${command}:`, tail(output(validation), 4000));
   }
   if (lacking.length > 0) {
     lines.push("", "Missing artifacts:", ...lacking.map((failure) => `- ${failure}`));

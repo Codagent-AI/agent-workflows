@@ -4,7 +4,7 @@ import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-revi
 import { standardQuestion } from '../.archon/workflows/codagent/.shared/lib/review-questions.ts';
 import { changeSize } from '../.archon/workflows/codagent/.shared/lib/review-media.ts';
 import { commitLogs, syncLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
-import { resolveTarget } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
+import { descriptionLinks, resolveTarget } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
 import { startRound } from '../.archon/workflows/codagent/.shared/lib/review-round.ts';
 import { emptyRanking, inventory, stepFailures } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { checkResponse, mergeBase, finishMerge } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
@@ -16,13 +16,12 @@ import { spawnSync } from 'node:child_process';
 import { ciGate, finalCi, finalizeProblems, waitFinalize, recordFinalize, recordFinalizeCheck } from '../.archon/workflows/codagent/.shared/lib/finalize.ts';
 import { blank, type CiResult } from '../.archon/workflows/codagent/.shared/lib/ci.ts';
 import { markReady, acceptancePush } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
-import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed } from './helpers.ts';
+import { createSandbox, type Sandbox, noSleep, ok, rule, prView, reply, failed, scriptPath, emptyCommentReads } from './helpers.ts';
 let box: Sandbox;
 beforeEach(()=>{box=createSandbox();});afterEach(()=>box.dispose());
 function report(): CiResult { return {...blank(''),status:'passed',headSha:box.head(),mergeable:'clean'}; }
 function tools() {
-  box.fake('gh',[rule(['api','graphql'],reply(JSON.stringify({data:{repository:{pullRequest:{}}}})))]);
-  const result=box.forgeTools([rule(['forge','pr.view'],ok('pr.view',prView({head_revision:box.head(),is_draft:false}))),rule(['forge','checks.state'],ok('checks.state',{units:[]})),rule(['forge','pr.reviews'],ok('pr.reviews',{items:[]})),rule(['forge','pr.merge-state'],ok('pr.merge-state',{mergeable:'clean'}))]);
+  const result=box.forgeTools([...emptyCommentReads(),rule(['forge','pr.view'],ok('pr.view',prView({head_revision:box.head(),is_draft:false}))),rule(['forge','checks.state'],ok('checks.state',{units:[]})),rule(['forge','pr.reviews'],ok('pr.reviews',{items:[]})),rule(['forge','pr.merge-state'],ok('pr.merge-state',{mergeable:'clean'}))]);
   box.git('push','--set-upstream','origin','feature');return result;
 }
 test.each(['passed','failed','comments','pending','error'])('INT-010 CI gate handles %s and stops after three cycles',status=>{
@@ -55,7 +54,7 @@ test('INT-010 final report reuse avoids waiting; pending or moved heads wait aga
 test('INT-010 cycle status and record-finalize scripts use saved reports across cycles',()=>{
   const api=tools();box.write('artifacts/ci/latest.json',JSON.stringify(report()));
   expect(recordFinalize(api,box.path('artifacts')).ok).toBe(true);
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_OP:'ci-cycle-status',INPUTS_STATUS:'',ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   box.write('artifacts/ci/latest.json',JSON.stringify({...report(),status:'pending'}));
   for(let i=0;i<3;i++){
@@ -69,11 +68,11 @@ test('INT-010 cycle gate reads the saved wait result, so comments reach fix-pr w
   tools();
   const comments={...report(),status:'comments' as const,comments:{hasComments:true,unresolvedThreads:[],deferredThreads:[],issueComments:[{author:'reviewer',body:'name the file in the error'}],informationalBotComments:[]}};
   box.write('artifacts/ci/latest.json',JSON.stringify(comments));
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),INPUTS_STATUS:'',INPUTS_PREVIOUS:'0',ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   const run=(op:string)=>{const r=spawnSync(process.execPath,[script],{cwd:box.dir,encoding:'utf8',env:{...env,INPUTS_OP:op}});expect(r.status).toBe(0);return JSON.parse(r.stdout);};
   const gate=run('ci-cycle-status');
-  expect(gate).toMatchObject({done:false,fix:true,cycle:1});expect(gate.ci_report).toContain('name the file in the error');
+  expect(gate).toMatchObject({done:false,fix:true,cycle:1,head:box.head()});expect(gate.ci_report).toContain('name the file in the error');
   expect(run('end-ci-cycle')).toEqual({done:false,fix:true,cycle:1});
 });
 test('INT-010 wait errors for missing upstream and draft return without polling',()=>{
@@ -97,7 +96,7 @@ test('INT-012 forge preflight requests pr.ready and reports its absence before a
 });
 test('INT-010 a blocked CI fix still pushes and remains a reportable finalize failure',()=>{
   const api=tools();box.write('artifacts/ci/latest.json',JSON.stringify(report()));
-  const script=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script=scriptPath('finish');
   const env={...process.env,ARTIFACTS_DIR:box.path('artifacts'),ARCHON_CLI_COMMAND:JSON.stringify([join(box.binDir,'archon')])};
   const run=(op:string,extra={})=>{
     const r=spawnSync(process.execPath,[script],{cwd:box.dir,encoding:'utf8',env:{...env,INPUTS_OP:op,...extra}});
@@ -175,7 +174,7 @@ test('INT-007 finish entry point resumes a saved feedback response and reports t
   const html = '<script type="application/json" id="sent-answers">null</script>';
   box.write('artifacts/review-page-round-1.html', html);
   box.write('artifacts/review-page.html', html);
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const run = (op: string, answer = '') => {
     const response = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
       ...process.env, ARTIFACTS_DIR: box.path('artifacts'), ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
@@ -220,7 +219,7 @@ test.each(['check-response', 'finish-merge', 'record-retest'])('round entry poin
     'check-response': 'review-answers-round-1.json', 'finish-merge': 'review/merge-targets.json', 'record-retest': 'review/retested-commits.json',
   };
   box.write(`artifacts/${files[op]}`, 'not json');
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const result = Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: dir, INPUTS_ROUND: '2', INPUTS_STATUS: 'true', INPUTS_OP: op,
   } });
@@ -281,8 +280,10 @@ test.each([
 
 test('acceptance recheck stops on a failed push and the post-round node retries without repair', () => {
   const dir = box.path('artifacts');
+  box.addBareOrigin();
+  box.write('file.txt', 'uncommitted');
   const script = (name: string, env: Record<string, string> = {}) =>
-    Bun.spawnSync([process.execPath, join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts', name)], {
+    Bun.spawnSync([process.execPath, scriptPath(name)], {
       cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: dir, ...env },
     });
   const initial = script('acceptance-push.ts', { INPUTS_STRICT: 'false' });
@@ -296,7 +297,7 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   const strict = script('finish.ts', { INPUTS_OP: 'push-recheck' });
   expect(strict.exitCode).toBe(1);
   expect(strict.stdout.toString()).toBe('');
-  box.addBareOrigin();
+  box.git('restore', 'file.txt');
   const resumed = script('finish.ts', { INPUTS_OP: 'push-recheck' });
   expect(resumed.exitCode).toBe(0);
   expect(JSON.parse(resumed.stdout.toString()).ok).toBe(true);
@@ -304,7 +305,6 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   const repaired = script('acceptance-push.ts', { INPUTS_STRICT: 'true', INPUTS_BLOCKED: 'true' });
   expect(JSON.parse(repaired.stdout.toString()).ok).toBe(true);
 });
-
 
   test('merges and pushes both sides of a branch that moved on the remote', () => {
     box.addBareOrigin();
@@ -334,16 +334,18 @@ test('acceptance recheck stops on a failed push and the post-round node retries 
   });
 
 test('GitHub targets use the reviewed head and reject paths or commits outside the pull request', () => {
+  const archived = 'openspec/changes/archive/2026-11-28-demo'; box.write(`${archived}/proposal.md`, 'Why\n'); box.git('add', 'openspec'); box.commit('archive');
   const changed = box.commitFix();
   const other = box.git('rev-parse', 'HEAD^');
   const links = { base: 'https://github.com/owner/repo', head: changed, dir: box.path('artifacts'), folder: 'openspec/changes/demo', exec: box.exec, bases: [other] };
+  expect(descriptionLinks('[Proposal](openspec/changes/demo/proposal.md), [File](./file.txt#L4), [Gone](missing.md), [Site](https://example.org/a), [Top](#top)', { ...links, folder: archived }))
+    .toBe(`[Proposal](${links.base}/blob/${changed}/${archived}/proposal.md), [File](${links.base}/blob/${changed}/file.txt#L4), Gone, [Site](https://example.org/a), [Top](#top)`);
   expect(resolveTarget('file.txt#L4-L7', links)).toEqual({ href: `${links.base}/blob/${changed}/file.txt#L4-L7` });
   expect(resolveTarget(`commit:${changed}`, links)).toEqual({ href: `${links.base}/commit/${changed}` });
   for (const target of ['artifacts/report.txt', box.path('file.txt'), 'https://example.org/path', `commit:${other}`]) {
     expect(resolveTarget(target, links)).toMatchObject({ problem: expect.stringContaining(target) });
   }
 });
-
 
   test('ignores untracked files', () => {
     box.addBareOrigin();
@@ -376,25 +378,24 @@ test('INT-010 cloc nonzero exit is an unavailable count after a good merge base'
   expect(box.calls('cloc')[0]?.args).toContain(box.head());
 });
 
-
 test.each([['ACCEPTANCE_COMPLETE',true],['ACCEPTANCE_FAILED',false]] as const)('stop_after acceptance: %s ends the run without a package, succeeded %s',(status,succeeded)=>{
   const dir=box.path('artifacts');box.write('artifacts/acceptance-preparation-status.txt',`${status}\n`);box.write('artifacts/acceptance-handoff.md','Acceptance did not converge.');
-  const finish=join(import.meta.dir,'../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const finish=scriptPath('finish');
   const run=(op:string)=>Bun.spawnSync([process.execPath,finish],{cwd:box.dir,env:{...process.env,ARTIFACTS_DIR:dir,INPUTS_OP:op,INPUTS_STEP:op,INPUTS_STOP_AFTER:'acceptance'}});
   const ended=run('end-after-acceptance');expect(ended.exitCode).toBe(0);expect(JSON.parse(ended.stdout.toString()).ok).toBe(true);
   const published=run('end-run');expect(published.exitCode).toBe(0);
   expect(JSON.parse(published.stdout.toString())).toEqual({succeeded, reason: ''});expect(box.exists('artifacts/review-package.md')).toBe(false);
 });
 
-
 test('a person-only acceptance push stops the rounds without failing the script', () => {
   box.fake('git', [
     rule(['branch'], reply('feature\n')),
     rule(['status'], reply('')),
     rule(['config'], { status: 1 }),
+    rule(['ls-remote'], reply('ref: refs/heads/main\tHEAD\n')),
     rule(['fetch'], { status: 128, stderr: 'fatal: Authentication failed for origin' }),
   ]);
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/acceptance-push.ts');
+  const script = scriptPath('acceptance-push');
   const run = Bun.spawnSync([process.execPath, script], { cwd: box.dir,
     env: { ...process.env, ARTIFACTS_DIR: box.path('artifacts'), INPUTS_STRICT: 'false' } });
   expect(run.exitCode).toBe(0);
@@ -420,7 +421,7 @@ test('the fixed finalize line comes from final check names, without the raw prob
   const failure = stepFailures(box.path('artifacts'))[0];
   expect(failure.failLine).toContain('Verify export');
   expect(failure.failLine).toContain('before merging');
-  expect(failure.detail).not.toContain('/tmp/raw output');
+  expect(failure.summary).not.toContain('/tmp/raw output');
 });
 
 test('late logs sync into the archive in one commit and preserve unrelated staged work', () => {
@@ -484,7 +485,7 @@ test('shared answers settle every grouped source while separate declined dispute
   ]));
   const result = inventory({ exec: box.exec, dir, changeFolder: folder });
   expect(result.required.map(row => [row.tier, ...row.item.source])).toEqual([
-    ['yellow', 'DECIDE-4'], ['red', 'DISPUTE-3'], ['yellow', 'DISPUTE-4'],
+    ['yellow', 'DECIDE-4'], ['orange', 'DISPUTE-3'], ['yellow', 'DISPUTE-4'],
   ]);
   expect(checkRanking(emptyRanking(), result.required, result.context).problems).toContain('DISPUTE-4');
   const placed = placeRanking(emptyRanking(), result.required, result.context);

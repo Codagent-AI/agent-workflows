@@ -11,6 +11,8 @@ on:
   push:
     branches: [main]
     paths: ['docs/**', 'scripts/sync-docs.sh', 'scripts/open-docs-sync-pr.sh']
+  # Run it by hand to sync now, for example after the secret changes.
+  workflow_dispatch:
 
 concurrency:
   group: sync-docs
@@ -22,7 +24,15 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      DOCS_SYNC_PAT: ${{ secrets.DOCS_SYNC_PAT }}
     steps:
+      - name: Check the token
+        if: env.DOCS_SYNC_PAT == ''
+        run: |
+          echo "DOCS_SYNC_PAT is not set. Add it to this repository's Actions secrets to sync the docs."
+          exit 1
+
       - name: Check out agent-workflows
         uses: actions/checkout@v4
         with:

@@ -6,6 +6,7 @@ import { runCheck } from '../.archon/workflows/codagent/.shared/lib/check.ts';
 import {
   FORGE_OPERATIONS,
   OPS,
+  type Repo,
   checkForgeAccess,
   cliFromEnv,
   interpret,
@@ -21,6 +22,7 @@ import {
   restoreDraft,
   spliceBody,
 } from '../.archon/workflows/codagent/.shared/lib/pull-request.ts';
+import { descriptionLinks, forgeBase } from '../.archon/workflows/codagent/.shared/lib/review-links.ts';
 import {
   type Sandbox,
   createSandbox,
@@ -28,6 +30,7 @@ import {
   ok,
   prView,
   recordingSleep,
+  REPO,
   requestOf,
   rule,
 } from './helpers.ts';
@@ -319,6 +322,14 @@ describe('publishDraftPr', () => {
     expect(opsCalled()).toEqual(['pr.view', 'pr.edit-body', 'pr.draft']);
   });
 
+  test('links the description against the repository it publishes to', () => {
+    const tools = box.forgeTools([rule(VIEW, ok('pr.view', null)), rule(CREATE, ok('pr.create', { outcome: 'applied', changed: true }))]);
+    const link = (block: string, repo: Repo) => descriptionLinks(block, { base: forgeBase(repo), head: box.head(), dir: box.dir, folder: '', exec: box.exec });
+    publishDraftPr(tools, { ...description, block: '[File](file.txt)\n', link });
+    const created = box.calls('archon').find(call => call.args[1] === 'pr.create');
+    expect(created && requestOf(created).body).toBe(markBlock(`[File](https://github.com/owner/repo/blob/${box.head()}/file.txt)`));
+  });
+
   test('a rerun on its own result sends the same body', () => {
     const body = markBlock('Fresh');
     const tools = box.forgeTools([found({}, { body }), rule(EDIT, ok('pr.edit-body', {})), rule(DRAFT, ok('pr.draft', {}))]);
@@ -373,7 +384,7 @@ describe('forge.ts', () => {
       for (const match of readFileSync(join(lib, file), 'utf8').matchAll(/OPS\.(\w+)/g)) named.add(match[1]);
     }
     expect([...named].sort()).toEqual(Object.keys(OPS).sort());
-    expect(new Set(FORGE_OPERATIONS)).toEqual(new Set(Object.values(OPS).filter(op => op !== OPS.merge)));
+    expect(new Set(FORGE_OPERATIONS)).toEqual(new Set(Object.values(OPS).filter(op => op !== OPS.merge && op !== OPS.createIssue)));
   });
 
   test.each([
@@ -423,7 +434,7 @@ describe('forge.ts', () => {
     };
 
     test('asks the plugin of the remote host for exactly the pack operations', () => {
-      onGithub([rule(CHECK, accessOk)]);
+      onGithub([rule(CHECK, accessOk), rule(['forge', 'actor.self'], ok('actor.self', { repo: REPO, actor: { type: 'user' } }))]);
       const result = checkForgeAccess(box.exec, cliEnv());
       expect(result).toEqual({ ok: true, problems: '', message: 'forge ready: github 0.14.0 serves github.com, credential from GH_TOKEN' });
       const call = box.calls('archon').find(entry => entry.args[1] === 'check');
@@ -450,7 +461,10 @@ test.each([true, false])('INT-007 checks merge capability only when the review w
   try {
     const response = wait ? failed('unsupported_op', 'missing pr.merge') :
       ok('check', { plugin: { name: 'test-plugin', version: '1.0.0' }, credentialSource: 'test' });
-    repo.forgeTools([rule(['forge', 'check'], response)]);
+    repo.forgeTools([
+      rule(['forge', 'check'], response),
+      rule(['forge', 'actor.self'], ok('actor.self', { repo: REPO, actor: { type: 'user' } })),
+    ]);
     repo.git('remote', 'set-url', 'origin', 'git@github.com:owner/repo.git');
     const env = { ARCHON_CLI_COMMAND: JSON.stringify([join(repo.binDir, 'archon')]) };
     const result = checkForgeAccess(repo.exec, env, wait);
@@ -469,11 +483,13 @@ test.each([false, true])('wait-enabled forge preflight checks declared merge con
   box.forgeTools([
     rule(['forge', 'check'], ok('check', { plugin: { name: 'github', version: '1' } })),
     rule(['forge', 'metadata'], ok('metadata', { mutationConditions: { 'pr.merge': conditions } })),
+    rule(['forge', 'actor.self'], ok('actor.self', { repo: REPO, actor: { type: 'user' } })),
   ]);
   box.git('remote', 'set-url', 'origin', 'git@github.com:owner/repo.git');
   const env = { ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]) };
   const result = checkForgeAccess(box.exec, env, true);
   expect(result.ok).toBe(conditions.includes('head'));
   if (!result.ok) expect(result.problems).toContain('head condition for pr.merge');
-  expect(box.calls('archon').map(call => call.args[1])).toEqual(['check', 'metadata']);
+  expect(box.calls('archon').map(call => call.args[1])).toEqual(enforcesHead ? ['check', 'metadata', 'resolve', 'actor.self'] : ['check', 'metadata']);
+  expect(requestOf(box.calls('archon')[0])).toMatchObject({ operations: [...FORGE_OPERATIONS, 'pr.merge', 'workitem.create'] });
 });

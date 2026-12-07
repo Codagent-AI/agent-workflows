@@ -1,0 +1,6 @@
+# What check-round-evidence returns.
+type: object
+properties:
+  problems: { type: string }
+required: [problems]
+additionalProperties: false

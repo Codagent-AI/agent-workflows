@@ -1,3 +1,4 @@
+import { ARTIFACTS } from './artifacts.ts';
 import { join } from 'node:path';
 import { OPS, type PrView, type Repo } from './forge.ts';
 import { type Tools, markBlock, spliceBody } from './pull-request.ts';
@@ -23,15 +24,20 @@ export const pagesPath = (dir: string) => join(dir, 'review/pages.json');
 export const readPages = (dir: string) => readJson<PageEntry[]>(pagesPath(dir), []);
 export const prefix = (round: number) => `Review round ${round}:`;
 
-interface PageItem { source: string[]; unlinkedSources?: string[]; questions?: { source?: string }[] }
+export interface PageItem { type?: string; title: string; summary: string; details?: string; source: string[]; unlinkedSources?: string[]; questions?: { source?: string }[] }
+
+/** The items a published page asked about, in every tier. */
+export function publishedItems(dir: string, page: PageEntry): PageItem[] {
+  const block = /<script type="application\/json" id="page-data">([^<]*)<\/script>/.exec(readText(join(dir, page.file)))?.[1];
+  const data = JSON.parse(block ?? '{}') as Record<string, PageItem[] | undefined>;
+  return ['red', 'orange', 'yellow', 'factory'].flatMap(tier => data[tier] ?? []).map(item => ({ ...item, summary: item.summary ?? (item as PageItem & { detail?: string }).detail ?? '' }));
+}
 
 /** Each source behind an item's shared question on a published page, with all the sources that question answers for. A question of its own source answers for that source only. */
 export function sharedSources(dir: string, page: PageEntry): Map<string, string[]> {
-  const block = /<script type="application\/json" id="page-data">([^<]*)<\/script>/.exec(readText(join(dir, page.file)))?.[1];
-  const data = JSON.parse(block ?? '{}') as Record<string, PageItem[] | undefined>;
   const shared = new Map<string, string[]>();
-  for (const item of ['red', 'orange', 'yellow'].flatMap(tier => data[tier] ?? [])) {
-    if (!item.questions?.some(question => !question.source)) continue;
+  for (const item of publishedItems(dir, page)) {
+    if (item.type?.startsWith('Factory') || (item.questions?.length && !item.questions.some(question => !question.source))) continue;
     const own = new Set(item.questions?.map(question => question.source).filter(Boolean));
     const sources = item.source.filter(source => !(own.has(source) || item.unlinkedSources?.includes(source)));
     for (const source of sources) shared.set(source, sources);
@@ -50,10 +56,15 @@ function pageEntry(page: PageEntry): string {
   return `- ${where} — ${status.join(' · ')}`;
 }
 
-export function description(dir: string, pages: PageEntry[]): string {
+export function description(summary: string, pages: PageEntry[], artifacts?: string, state = pages.at(-1)?.state): string {
+  const url = artifacts ? readText(join(artifacts, ARTIFACTS.workItemUrl)).trim() : '';
+  const intro = url ? `${summary.trim()}
+
+Closes ${url}` : summary.trim();
   const page = pages.at(-1);
-  const guidance = page?.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-change skill.';
-  return [readText(join(dir, 'pr-body.md')).trim(), page?.state ?? '', pages.map(pageEntry).join('\n') + guidance].join('\n\n');
+  if (!page) return [intro, state].filter(Boolean).join('\n\n');
+  const guidance = page.archonUrl ? '' : '\n\nOpen the pages from Archon’s UI or with the implement-on-archon skill.';
+  return [intro, state, pages.map(pageEntry).join('\n') + guidance].join('\n\n');
 }
 
 export function viewNumber(tools: Tools, ref: PageEntry['ref']) {

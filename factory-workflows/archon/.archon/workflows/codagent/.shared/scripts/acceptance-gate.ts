@@ -1,0 +1,9 @@
+// The convergence gate. It never fails: a round that has not converged is fixed, unless it
+// is the last round, which ends the rounds with the findings for the handoff.
+import { artifactsDir, required } from '../lib/check.ts';
+import { checkGate } from '../lib/acceptance.ts';
+import { runCommand } from '../lib/exec.ts';
+
+const gate = checkGate(runCommand, artifactsDir(), required(process.env.INPUTS_LAST, 'last') === 'true');
+if (gate.reasons) process.stderr.write(`Acceptance is not ready:\n${gate.reasons}\n`);
+process.stdout.write(`${JSON.stringify(gate)}\n`);

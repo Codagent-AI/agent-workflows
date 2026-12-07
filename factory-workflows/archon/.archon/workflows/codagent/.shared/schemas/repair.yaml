@@ -1,0 +1,6 @@
+type: object
+properties:
+  blocked: { type: boolean }
+  reason: { type: string }
+required: [blocked, reason]
+additionalProperties: false

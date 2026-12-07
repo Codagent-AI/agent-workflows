@@ -4,7 +4,7 @@ import { type CheckResult, fail, pass } from './check.ts';
 import { type Exec, output } from './exec.ts';
 import { OPS, remoteOf } from './forge.ts';
 import type { Tools } from './pull-request.ts';
-import { readPages } from './review-pages.ts';
+import { publishedItems, readPages } from './review-pages.ts';
 import { readJson, readText, recordStep, writeJson, writeText } from './run-files.ts';
 import { answersPath, responsePath, selectedJourneys } from './review-round.ts';
 
@@ -73,10 +73,7 @@ function responseEntries(file: string): Response[] | undefined {
 }
 function responseSources(dir: string) {
   const page = readPages(dir).at(-1);
-  const html = page ? readText(join(dir, page.file)) : '';
-  const block = /<script type="application\/json" id="page-data">([^<]*)<\/script>/.exec(html)?.[1];
-  const data = JSON.parse(block ?? '{}') as Record<string, { source: string[] }[]>;
-  return new Set(['note', ...['red', 'orange', 'yellow'].flatMap(tier => (data[tier] ?? []).flatMap(item => item.source))]);
+  return new Set(['note', ...(page ? publishedItems(dir, page).flatMap(item => item.source) : [])]);
 }
 
 export function checkResponse(dir: string, round: number, blocked: boolean, reason: string) {

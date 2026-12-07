@@ -23,18 +23,29 @@ export const OPS = {
   reviews: 'pr.reviews',
   mergeState: 'pr.merge-state',
   merge: 'pr.merge',
+  createIssue: 'workitem.create',
+  threads: 'pr.threads',
+  comments: 'workitem.comments',
+  reply: 'pr.thread.reply',
+  resolveThread: 'pr.thread.resolve',
+  self: 'actor.self',
 } as const;
 
-export const FORGE_OPERATIONS: string[] = Object.values(OPS).filter(op => op !== OPS.merge);
+/** Only a run that waits for review merges and files follow-up issues, so only it checks for those operations. */
+const REVIEW_OPERATIONS: string[] = [OPS.merge, OPS.createIssue];
+export const FORGE_OPERATIONS: string[] = Object.values(OPS).filter(op => !REVIEW_OPERATIONS.includes(op));
 
 export interface Repo {
   host: string;
   path: string;
 }
 
-export interface PrRecord {
+export interface PrRef {
   repo: Repo;
   number: number;
+}
+
+export interface PrRecord extends PrRef {
   url: string;
   head: string;
   base: string;
@@ -52,7 +63,7 @@ export interface PrView {
   author?: { login: string | null } | null;
 }
 
-export type Reply<T> = { ok: true; value: T } | { ok: false; problem: string };
+export type Reply<T> = { ok: true; value: T } | { ok: false; problem: string; kind?: string };
 
 export const problem = (text: string): { ok: false; problem: string } => ({ ok: false, problem: text });
 
@@ -76,15 +87,14 @@ function parseEnvelope(stdout: string): Envelope | undefined {
   }
 }
 
-/** Why an operation failed: a write names its outcome, any other failure its error kind. */
-function describeFailure(op: string, envelope: Envelope): string {
-  const message = envelope.error?.message ?? 'no reason given';
-  const { mutation } = envelope;
-  if (mutation?.outcome !== undefined) {
-    const left = mutation.leaveBehind === undefined ? '' : ` (may remain on the forge: ${mutation.leaveBehind})`;
-    return `forge ${op} ${mutation.outcome}: ${message}${left}`;
-  }
-  return `forge ${op} failed (${envelope.error?.kind ?? 'unknown'}): ${message}`;
+/** Return the error kind to callers. For mutations, include the outcome and possible side effects. */
+function failedEnvelope(op: string, envelope: Envelope): Reply<never> {
+  const { error, mutation } = envelope;
+  const kind = error?.kind;
+  const message = error?.message ?? 'no reason given';
+  const left = mutation?.leaveBehind === undefined ? '' : ` (may remain on the forge: ${mutation.leaveBehind})`;
+  const detail = mutation?.outcome ?? `failed (${kind ?? 'unknown'})`;
+  return { ok: false, problem: `forge ${op} ${detail}: ${message}${left}`, kind };
 }
 
 /** The reply to one operation, from the CLI's exit status and its envelope. */
@@ -99,7 +109,9 @@ export function interpret(op: string, status: number, stdout: string, stderr: st
     const said = envelope.ok === true ? 'succeeded' : (envelope.mutation?.outcome ?? 'failed');
     return problem(`forge ${op} ${said}, but its run audit could not be persisted; check the forge before retrying`);
   }
-  if (envelope.ok !== true) return problem(describeFailure(op, envelope));
+  if (envelope.ok !== true || ['refused', 'verification_failed', 'outcome_unknown'].includes(envelope.mutation?.outcome ?? '')) {
+    return failedEnvelope(op, envelope);
+  }
   if (envelope.result?.op !== op) return problem(`forge ${op} answered for ${envelope.result?.op ?? 'no operation'}`);
   return { ok: true, value: envelope.result.value };
 }
@@ -206,12 +218,38 @@ interface Access {
   credentialSource?: string;
 }
 
-/**
- * Whether the forge serving the remote's host is ready for every operation the pack uses: a
- * plugin that advertises them all and a credential that resolves. It contacts no forge, so
- * a missing plugin or token refuses a run before any agent spends.
- */
-export function checkForgeAccess(exec: Exec, env: NodeJS.ProcessEnv, reviewWait = false): CheckResult & { message: string } {
+/** Older plugins omit type entirely. GitHub App tokens cannot read their acting account. */
+function actorTypeProblem(exec: Exec, forge: Forge): string | undefined {
+  const repo = resolveRepo(exec, forge);
+  if (!repo.ok) return repo.problem;
+  const account = forge.call<{ actor: { type?: string | null } }>(OPS.self, { repo: repo.value });
+  if (!account.ok) return account.kind === 'authorization' ? undefined : account.problem;
+  if (!Object.hasOwn(account.value?.actor ?? {}, 'type')) {
+    return "the forge plugin is too old to report an author's type and tell bots from people. Run archon plugin update.";
+  }
+  return undefined;
+}
+
+interface IssueAccess { host?: string; operations: string[] }
+
+function checkOperations(forge: Forge, host: string, waitsForReview: boolean, issue?: IssueAccess): Reply<Access> {
+  const operations = waitsForReview ? [...FORGE_OPERATIONS, ...REVIEW_OPERATIONS] : FORGE_OPERATIONS;
+  const issueHost = issue?.host || host;
+  const combined = issue && issueHost === host ? [...new Set([...operations, ...issue.operations])] : operations;
+  const delivery = forge.call<Access>('check', { host, operations: combined });
+  if (!(delivery.ok && issue) || issueHost === host) return delivery;
+
+  const intake = forge.call<Access>('check', { host: issueHost, operations: issue.operations });
+  return intake.ok ? delivery : intake;
+}
+
+/** Checks plugin capabilities and credential resolution, then probes the acting account. */
+export function checkForgeAccess(
+  exec: Exec,
+  env: NodeJS.ProcessEnv,
+  waitsForReview = false,
+  issue?: IssueAccess
+): CheckResult & { message: string } {
   const cli = cliFromEnv(env);
   if (cli === undefined) return { ...fail('ARCHON_CLI_COMMAND is not set to a JSON argv array'), message: '' };
   const remote = remoteOf(exec);
@@ -219,10 +257,10 @@ export function checkForgeAccess(exec: Exec, env: NodeJS.ProcessEnv, reviewWait 
   const host = remoteHost(remote.value.url);
   if (host === undefined) return { ...fail(`cannot read a host from the git remote '${remote.value.name}'`), message: '' };
   const forge = createForge(exec, cli);
-  const checked = forge.call<Access>('check', { host, operations: reviewWait ? [...FORGE_OPERATIONS, OPS.merge] : FORGE_OPERATIONS });
+  const checked = checkOperations(forge, host, waitsForReview, issue);
   if (!checked.ok) return { ...fail(checked.problem), message: '' };
-  const mergeProblem = reviewWait ? mergeConditionProblem(forge, host) : undefined;
-  if (mergeProblem) return { ...fail(mergeProblem), message: '' };
+  const accessProblem = (waitsForReview ? mergeConditionProblem(forge, host) : undefined) ?? actorTypeProblem(exec, forge);
+  if (accessProblem) return { ...fail(accessProblem), message: '' };
   const { plugin, credentialSource } = checked.value;
   const source = credentialSource === undefined ? '' : `, credential from ${credentialSource}`;
   return { ...pass(), message: `forge ready: ${plugin.name} ${plugin.version} serves ${host}${source}` };

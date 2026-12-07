@@ -1,0 +1,67 @@
+name: codagent-triage
+description: Decide whether maintenance can proceed, then validate and commit its definition.
+returns: check-triage
+
+nodes:
+  - id: snapshot-triage
+    script: snapshot-triage
+    runtime: bun
+    output_format:
+      type: object
+      properties:
+        change_folders: { type: string }
+      required: [change_folders]
+      additionalProperties: false
+
+  - id: triage-agent
+    depends_on: [snapshot-triage]
+    model: ['@reviewer', large]
+    context: fresh
+    command: triage
+    output_format:
+      type: object
+      properties:
+        verdict: { type: string, enum: [stop, proceed] }
+        reason: { type: string }
+        change_name: { type: string }
+      required: [verdict, reason, change_name]
+      additionalProperties: false
+
+  - id: check-triage
+    depends_on: [triage-agent]
+    script: check-triage
+    runtime: bun
+    with:
+      start: $triage-agent.execution.checkoutStart
+      change_folders: $snapshot-triage.output.change_folders
+      verdict: $triage-agent.output.verdict
+      reason: $triage-agent.output.reason
+      change_name: $triage-agent.output.change_name
+    output_format:
+      type: object
+      properties:
+        verdict: { type: string, enum: [stop, proceed] }
+        change_name: { type: string }
+        change_dir: { type: string }
+        artifact_validation_instruction: { type: string }
+      required: [verdict, change_name, change_dir, artifact_validation_instruction]
+      additionalProperties: false
+
+  - id: check-definition
+    depends_on: [check-triage]
+    when: "$check-triage.output.verdict == 'proceed'"
+    include: codagent-check-definition
+    with: &definition
+      change_name: $check-triage.output.change_name
+      change_dir: $check-triage.output.change_dir
+
+  - id: commit-definition
+    depends_on: [check-definition]
+    include: codagent-commit-definition
+    with: *definition
+
+  - id: done
+    depends_on: [check-triage, commit-definition]
+    trigger_rule: none_failed_min_one_success
+    script: join
+    runtime: bun

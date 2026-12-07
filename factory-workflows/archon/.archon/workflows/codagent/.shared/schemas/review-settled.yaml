@@ -1,0 +1,6 @@
+type: object
+properties:
+  settled: { type: boolean }
+  findings: { type: string }
+required: [settled, findings]
+additionalProperties: false

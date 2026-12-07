@@ -17,6 +17,13 @@ may use sub-agents if they would help, but you are not required to.
 - Write automated tests for code only, never for prompts. Do not write a test that checks whether a
   prompt, such as a `SKILL.md`, contains certain text.
 
+For maintenance changes that declare `skip_specs: true`, follow the outcome in the proposal.
+When that outcome forces an observable change and the definition and repository evidence point
+to one reasonable result, make it and record the decision in `$ARTIFACTS_DIR/decision-log.md`.
+Consider the proposal, design, test plan, tests, docs, code comments and any existing specs. Leave
+specs alone. If multiple reasonable results remain, write the question and options in
+`$ARTIFACTS_DIR/implementation-blocked.md`, return blocked and stop.
+
 ## Running tests
 
 Use three tiers, each kept inside its time limit with a timeout (for example

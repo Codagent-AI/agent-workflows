@@ -1,19 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { output, sleep as pause } from './exec.ts';
-import { remoteOf } from './forge.ts';
+import { type PrView, remoteOf } from './forge.ts';
 import { type Tools, lookupPr } from './pull-request.ts';
 import { stepFailures, type Item, type Ranking } from './review-inventory.ts';
-import { forgeBase, type LinkContext, logUrl, resolveTarget, urlPath } from './review-links.ts';
-import { changeSize, journeys, reviewMedia } from './review-media.ts';
+import { itemPrints, printsPath } from './review-prints.ts';
+import { descriptionLinks, forgeBase, type LinkContext, logUrl } from './review-links.ts';
+import { changeSize, journeys } from './review-media.ts';
 import { description, embeddedJson, type PageEntry, pagesPath, prefix, readPages, sentBlock, updateDescription } from './review-pages.ts';
-import { standardQuestion } from './review-questions.ts';
+import { recordFactory } from './review-factory.ts';
+import { buildPageData } from './review-page-data.ts';
 import { readJson, readText, recordStep, type StepResult, writeJson, writeText } from './run-files.ts';
 
 export interface PublishOptions {
-  round: number; wait: boolean; run: string; archonUrl: string; reason?: string; stale?: boolean;
+  round: number; run: string; archonUrl: string; reason?: string; stale?: boolean; reviewPage?: boolean;
 }
-interface ResponseEntry { item: string; status: string; commit?: string; note: string }
 
 const asset = (name: string) => readFileSync(join(import.meta.dir, name), 'utf8');
 const script = () => new Bun.Transpiler({ loader: 'ts' }).transformSync(asset('review-send.ts').replaceAll('export function', 'function').replaceAll('export async function', 'async function'));
@@ -40,13 +41,12 @@ export function stateLine(failures: Item[], red: number, blocked: string[]): str
   return `${state}${reason} ${red} red ${red === 1 ? 'item needs' : 'items need'} your call.`;
 }
 
-function recap(dir: string, round: number, reason: string) {
-  if (round === 1) return [];
-  const responses = readJson<ResponseEntry[]>(join(dir, `review-response-round-${round - 1}.json`), []);
-  const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
-  const results = [steps['merge-base'], steps.retest?.round === round ? steps.retest : undefined];
-  const notes = results.flatMap(result => result?.ok ? [result.remaining] : []);
-  return [...responses, ...[reason, ...notes].filter(Boolean).map(note => ({ item: '', status: '', note }))] as ResponseEntry[];
+// The round's prints were saved before the description failed while publishing, so save the failure's print as this page
+// shows it. A later page can then tell whether it changed after an answer that asked for no work.
+function saveDescriptionPrint(dir: string, round: number) {
+  const path = printsPath(dir, round);
+  const failure = stepFailures(dir).filter(item => item.source[0] === 'failure:description');
+  writeJson(path, { ...readJson<Record<string, string>>(path, {}), ...itemPrints(dir, failure) });
 }
 
 export function currentPage(dir: string, reason = '') {
@@ -69,121 +69,86 @@ function matchedHead(tools: Tools, head: string, sleep: typeof pause) {
   }
 }
 
-function redConcerns(ranking: Ranking, failures: Item[]): Item[] {
-  const red = ranking.red.map(item => {
-    const lines = failures.filter(failure => item.source.includes(failure.source[0])).map(failure => failure.failLine);
-    return lines.length > 0? { ...item, failLine: lines.join(' ') } : item;
-  });
-  const missing = failures.filter(failure => !red.some(item => item.source.includes(failure.source[0])));
-  return [...missing, ...red];
-}
-
 export function publishPackage(tools: Tools, source: PackageSource,
-  options: PublishOptions = { round: 1, wait: false, run: '', archonUrl: '' }, sleep = pause) {
-  const { dir, folder, ranking } = source;
+  options: PublishOptions = { round: 1, run: '', archonUrl: '' }, sleep = pause) {
+  const { dir, folder } = source;
   if (options.stale) return { ...currentPage(dir, options.reason), succeeded: false };
   const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']) ?? '';
   const { repo, view } = matchedHead(tools, head, sleep);
   const links = { base: forgeBase(repo), head, dir, folder, exec: tools.exec };
+  if (options.reviewPage === false) return publishWithoutPage(tools, view, links);
   const blocked = blockedSteps(dir);
   const failures = stepFailures(dir);
-  const redCount = redConcerns(ranking, failures).length;
+  const summary = descriptionLinks(readText(join(dir, 'pr-body.md')), links);
+  const content = { ...options, summary };
+  let data = buildPageData(source, links, content);
   const entries = readPages(dir).filter(entry => entry.round < options.round);
   const newPage: PageEntry = { round: options.round, file: `review-page-round-${options.round}.html`, head,
     message: `${prefix(options.round)} Review the page and answer with feedback or merge.`,
-    state: stateLine(failures, redCount, blocked),
+    state: stateLine(failures, data.red.length, blocked),
     status: 'current', time: new Date().toISOString(), run: options.run, archonUrl: options.archonUrl,
     ref: { repo, number: view.pr.number } };
   entries.push(newPage);
   try {
-    updateDescription(tools, view, description(dir, entries));
+    updateDescription(tools, view, description(summary, entries, dir));
   } catch (error) {
     if (options.round === 1) throw error;
     recordStep(dir, 'description', { ok: false, problems: String(error), remaining: 'Retry publishing the pull request description.' });
+    saveDescriptionPrint(dir, options.round);
+    data = buildPageData(source, links, content);
+    newPage.state = stateLine(stepFailures(dir), data.red.length, blocked);
   }
-  const rendered = renderPage(source, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title });
-  const html = rendered.html;
+  const html = renderPage(data, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title });
+  saveJourneys(dir, options.round, [...data.red, ...data.orange, ...data.yellow]);
   writeText(join(dir, newPage.file), html);
   writeText(join(dir, 'review-page.html'), html);
   writeJson(pagesPath(dir), entries);
-  writeText(join(dir, 'review-package.md'), description(dir, entries));
-  writeJson(join(dir, 'review-attention.json'), ranking);
-  return { succeeded: rendered.succeeded, page: newPage.file, message: newPage.message };
+  writeText(join(dir, 'review-package.md'), description(summary, entries, dir));
+  recordFactory(dir, options.round, data.factory);
+  return { succeeded: stepFailures(dir).length === 0, page: newPage.file, message: newPage.message };
+}
+
+export function pageOffState(dir: string): { succeeded: boolean; message: string } {
+  const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
+  const failures = stepFailures(dir);
+  const failed = new Set(Object.entries(steps).filter(([, result]) => !result.ok).map(([name]) => name));
+  for (const item of failures) failed.add(item.source[0].slice('failure:'.length));
+  const succeeded = failures.length === 0;
+  const state = succeeded ? 'Run succeeded.' : 'Run needs attention.';
+  const details = failed.size > 0 ? ` Failed steps: ${[...failed].join(', ')}.` : '';
+  return { succeeded, message: state + details };
+}
+
+function publishWithoutPage(tools: Tools, view: PrView, links: LinkContext) {
+  const { dir } = links;
+  const state = pageOffState(dir);
+  const summary = descriptionLinks(readText(join(dir, 'pr-body.md')), links);
+  updateDescription(tools, view, description(summary, [], dir, state.message));
+  return { ...state, page: '' };
 }
 
 function blockedSteps(dir: string) {
   const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
   return ['archive', 'finalize'].filter(step => !steps[step]?.ok);
 }
-function acceptanceRecaps(media: ReturnType<typeof reviewMedia>) {
-  const rounds = new Map<number, { journeys: string[]; evidence: string[] }>();
-  const add = (round: number, type: 'journeys' | 'evidence', text: string) => {
-    const found = rounds.get(round) ?? { journeys: [], evidence: [] };
-    found[type].push(text);
-    rounds.set(round, found);
-  };
-  for (const entry of [...media.shots, ...media.commands]) add(entry.round, 'evidence', entry.shows);
-  for (const journey of media.journeys) {
-    const round = /round-(\d+)\.json$/.exec(journey.artifact)?.[1];
-    if (round !== undefined) add(Number(round), 'journeys', journey.title);
-  }
-  return Object.fromEntries([...rounds].map(([round, detail]) => {
-    const text = detail.journeys.length > 0 ? `Exercised ${detail.journeys.join(', ')}.` : detail.evidence[0];
-    return [round, text];
-  }));
-}
-
-function renderPage(source: PackageSource, links: LinkContext, newPage: PageEntry,
+function renderPage(data: ReturnType<typeof buildPageData>, links: LinkContext, newPage: PageEntry,
   options: PublishOptions & { title: string; base: string; mergeAllowed: boolean }) {
-  const { dir, ranking } = source;
-  const { head, exec } = links;
-  const media = reviewMedia(dir);
-  const screenshots = media.shots.map(shot => ({ ...shot, href: urlPath(shot.file), kind: 'screenshot' }));
-  const commands = media.commands.map(command => ({ ...command, kind: 'command' }));
-  const picks = (ranking.keyEvidence ?? []).slice(0, 5).flatMap(pick => {
-    const entry = [...screenshots, ...commands].find(candidate => candidate.file === pick.file);
-    return entry ? [{ ...entry, ...pick }] : [];
-  });
-  const failures = stepFailures(dir, media.problems);
-  const red = redConcerns(ranking, failures);
-  const orange = [...ranking.orange].sort((a, b) => Number(b.type.includes('Late commit')) - Number(a.type.includes('Late commit')));
-  const yellow = ranking.yellow;
-  const visible = (items: Item[]) => items.map(item => ({
-    ...item, links: item.links.flatMap(({ target, label }) => {
-      const resolved = resolveTarget(target, links);
-      return 'href' in resolved ? [{ label, href: resolved.href }] : [];
-    }),
-    evidence: commands.find(command => command.file === item.evidence),
-    questions: item.questions?.length ? item.questions : [standardQuestion(item.type)],
-  }));
-  newPage.state = stateLine(failures, red.length, blockedSteps(dir));
+  const { dir, head, exec } = links;
   const remote = remoteOf(exec);
   const size = changeSize(exec, `${remote.ok ? remote.value.name : 'origin'}/${options.base}`);
-  const html = pageHtml({ title: options.title, repository: newPage.ref.repo.path, pullRequest: newPage.ref.number,
+  return pageHtml({ title: options.title, repository: newPage.ref.repo.path, pullRequest: newPage.ref.number,
     pullRequestUrl: `${links.base}/pull/${newPage.ref.number}`, forgeBase: links.base,
     round: options.round, head, run: options.run,
     logs: { decisions: logUrl(links, 'decision'), disputes: logUrl(links, 'dispute') },
-    acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), wait: options.wait, merge: options.mergeAllowed,
-    summary: readText(join(dir, 'pr-body.md')), recap: recapLinks(links, options), size, screenshots, commands, keyEvidence: picks, acceptanceRecaps: acceptanceRecaps(media),
-    red: visible(red), orange: visible(orange), yellow: visible(yellow) });
-  saveJourneys(dir, options.round, [...red, ...orange, ...yellow]);
-  return { html, succeeded: failures.length === 0 };
+    acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), merge: options.mergeAllowed,
+    size, ...data });
 }
 
-function saveJourneys(dir: string, round: number, items: Item[]): void {
+function saveJourneys(dir: string, round: number, items: Pick<Item, 'journeys' | 'source'>[]): void {
   const chosen = items.flatMap(item => (item.journeys ?? []).map(journey => ({
     ...journey, sources: item.source, coveredCommits: item.source.filter(code => /^[a-f0-9]{40,64}$/.test(code)),
   })));
   const known = journeys(dir);
   writeJson(join(dir, 'review', `journeys-round-${round}.json`),
     chosen.map(item => ({ ...known.find(journey => journey.code === item.code), ...item })));
-}
-
-function recapLinks(links: LinkContext, options: PublishOptions) {
-  return recap(links.dir, options.round, options.reason ?? '').map(entry => {
-    const resolved = entry.commit ? resolveTarget(`commit:${entry.commit}`, links) : undefined;
-    if (!(resolved && ('href' in resolved))) return { note: entry.note };
-    const subject = output(links.exec, 'git', ['show', '-s', '--format=%s', entry.commit ?? '']) || 'Review fix';
-    return { note: entry.note, label: subject, href: resolved.href };
-  });
 }

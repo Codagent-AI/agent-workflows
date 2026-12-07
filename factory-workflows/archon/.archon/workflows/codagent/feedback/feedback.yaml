@@ -1,0 +1,267 @@
+name: codagent-feedback
+description: >-
+  Building block of codagent-implement-change. Merge the base, address the
+  reviewer's feedback, review the fix, push it, and retest the journeys the
+  reviewer asked for.
+
+# Flow: merge the base branch into the change branch, address the reviewer's feedback, review that
+# fix, push the round, then retest the journeys the reviewer asked for. Each push and each merge
+# conflict gets one repair by the implementor, and the next step re-checks it.
+inputs:
+  implementor: { session: true, description: The implementor session the feedback is addressed in }
+  review: { required: true }
+  change_name: { required: true }
+  change_folder: { required: true }
+  archive_needed: { required: true }
+  answers_file: { required: true }
+  mode: { required: true }
+  round: { required: true }
+  retest: { required: true }
+  journeys: { required: true }
+  review_head: { required: true }
+
+nodes:
+  # Merges the pull request's branch and the base branch into the change branch. It reports a
+  # conflict rather than failing, so the implementor can resolve it.
+  - id: merge-base
+    script: finish
+    runtime: bun
+    with:
+      op: merge-base
+    output_format:
+      type: object
+      properties:
+        ok: { type: boolean }
+        problems: { type: string }
+        conflict: { type: boolean }
+      required: [ok, problems, conflict]
+      additionalProperties: false
+
+  # Runs only when the merge hit a conflict. The implementor resolves it in its own session, or
+  # reports that a person must decide.
+  - id: resolve-merge
+    depends_on: [merge-base]
+    trigger_rule: none_failed_min_one_success
+    when: "$merge-base.output.conflict == 'true'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: resolve-merge
+    with:
+      change_dir: $INPUTS.change_folder
+      problems: $merge-base.output.problems
+    output_format: implementor-result
+
+  # Commits nothing itself: it checks that the resolution finished the merge, and aborts the merge
+  # and records why if the implementor was blocked or left it pending.
+  - id: finish-merge
+    depends_on: [resolve-merge]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    with:
+      op: finish-merge
+      blocked: $resolve-merge.output.blocked
+      reason: $resolve-merge.output.reason
+    output_format: check
+
+  # The implementor works through the reviewer's saved answers and comments, makes the fixes and
+  # writes a response for each one. Runs only if the merge succeeded or its conflict was resolved.
+  - id: address-feedback
+    depends_on: [merge-base, finish-merge]
+    trigger_rule: none_failed_min_one_success
+    when: "$merge-base.output.ok == 'true' || $merge-base.output.conflict == 'true' && $finish-merge.output.ok == 'true'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: address-feedback
+    with:
+      change_dir: $INPUTS.change_folder
+      archive_needed: $INPUTS.archive_needed
+      answers_file: $INPUTS.answers_file
+      mode: $INPUTS.mode
+      review_round: $INPUTS.round
+    output_format: implementor-result
+
+  # Checks the implementor's response file: it must exist, be a JSON array, and name only items and
+  # statuses the review page knows.
+  - id: check-response
+    depends_on: [address-feedback]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    with:
+      op: check-response
+      blocked: $address-feedback.output.blocked
+      reason: $address-feedback.output.reason
+      round: $INPUTS.round
+    output_format: check
+
+  # Runs only when review is turned on. One review of the feedback fix with one fix round, before
+  # the round is pushed.
+  - id: feedback-review
+    depends_on: [check-response]
+    when: "$INPUTS.review == 'true'"
+    include: codagent-review-cycle
+    with:
+      implementor: $INPUTS.implementor
+      place: feedback
+      mode: feedback
+      start: $INPUTS.review_head
+      round: $INPUTS.round
+      answers_file: $INPUTS.answers_file
+      change_dir: $INPUTS.change_folder
+      handoff_dir: $INPUTS.change_folder
+      fix_rounds: 1
+
+  # Pushes the round's commits to the pull request.
+  - id: push-round
+    depends_on: [check-response, feedback-review]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    timeout: 2700000
+    with:
+      op: push-round
+    output_format: check
+
+  # Runs only when the push failed. The implementor repairs the cause, such as a rejected push or a
+  # failing hook.
+  - id: repair-push-round
+    depends_on: [push-round]
+    trigger_rule: none_failed_min_one_success
+    when: "$push-round.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: repair-push
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_folder
+      pushed: the review feedback
+      problems: $push-round.output.problems
+    output_format: implementor-result
+
+  # Pushes again after the repair, strictly: a blocked or failed repair fails the run.
+  - id: recheck-push-round
+    depends_on: [repair-push-round]
+    trigger_rule: all_success
+    script: finish
+    runtime: bun
+    timeout: 2700000
+    with:
+      strict: true
+      op: push-round
+      blocked: $repair-push-round.output.blocked
+      reason: $repair-push-round.output.reason
+    output_format: check
+
+  # Runs only when the reviewer asked for a retest. Picks the acceptance round number for the retest
+  # and prepares its evidence folder.
+  - id: prepare-retest
+    depends_on: [push-round, recheck-push-round]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    script: prepare-retest
+    runtime: bun
+    with:
+      review_round: $INPUTS.round
+    output_format:
+      type: object
+      properties:
+        round: { type: integer }
+      required: [round]
+      additionalProperties: false
+
+  # A fresh tester reruns the journeys the reviewer asked for and records the evidence.
+  - id: retest-journeys
+    depends_on: [prepare-retest]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    model: ['@tester', medium]
+    context: fresh
+    command: acceptance-test
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_folder
+      acceptance_round: $prepare-retest.output.round
+      acceptance_rounds: $prepare-retest.output.round
+      journeys: $INPUTS.journeys
+      own_changes: ""
+      scope_reason: ""
+    output_format: tester-result
+
+  # Runs only if the tester finished the retest. Waits up to 15 minutes for CI on the pushed head,
+  # for the tester's handoff.
+  - id: wait-retest-ci
+    depends_on: [retest-journeys]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true' && $retest-journeys.output.ready == 'true'"
+    script: wait-ci
+    runtime: bun
+    timeout: 1200000
+    with:
+      round: $prepare-retest.output.round
+      max_minutes: 15
+      interval_seconds: 30
+    output_format:
+      type: object
+      properties:
+        status: { type: string }
+        had_checks: { type: boolean }
+        head_moved: { type: boolean }
+        report: { type: string }
+        comments_command: { type: string }
+      required: [status, had_checks, head_moved, report]
+      additionalProperties: false
+
+  # Checks the retest's evidence records as the review page will read them, so the tester can fix a
+  # bad record in the handoff. It never fails.
+  - id: check-retest-evidence
+    depends_on: [retest-journeys]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    script: check-round-evidence
+    runtime: bun
+    with:
+      round: $prepare-retest.output.round
+    output_format: evidence-problems
+
+  # The tester writes the handoff for the retest, using the CI result and any evidence problems.
+  - id: handoff-retest
+    depends_on: [retest-journeys, wait-retest-ci, check-retest-evidence]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    model: ['@tester', medium]
+    context: { resume: retest-journeys }
+    command: acceptance-handoff
+    with:
+      ci_status: { from: $wait-retest-ci.output.status, if_skipped: not run }
+      ci_report: { from: $wait-retest-ci.output.report, if_skipped: none }
+      comments_command: { from: $wait-retest-ci.output.comments_command, if_skipped: "" }
+      ci_reason: $retest-journeys.output.reason
+      evidence_problems: $check-retest-evidence.output.problems
+    output_format: tester-result
+
+  # Decides whether the retest passed. It never fails: a failed retest is recorded, not fixed here.
+  - id: gate-retest
+    depends_on: [handoff-retest]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    script: acceptance-gate
+    runtime: bun
+    with:
+      last: true
+    output_format: acceptance-gate
+
+  # Records the retest's result and, if it passed, the commits it covered, so the next review page
+  # can show them as retested.
+  - id: record-retest
+    depends_on: [gate-retest]
+    trigger_rule: none_failed_min_one_success
+    when: "$INPUTS.retest == 'true'"
+    script: finish
+    runtime: bun
+    with:
+      op: record-retest
+      round: $INPUTS.round
+      status: $gate-retest.output.ready
+      reason: $gate-retest.output.reasons
+    output_format: check

@@ -21,7 +21,7 @@ After the archive, whether or not it succeeded, the workflow SHALL push the bran
 - **THEN** an archive that passed does not run again, and the push is retried
 
 ### Requirement: CI is awaited and fixed in up to three cycles
-The workflow SHALL run up to three cycles, each of which waits for CI on the pull request's head with the same bounded wait and report as an acceptance round.
+The workflow SHALL run up to three cycles, each of which waits for CI on the pull request's head with the same bounded wait and report as an acceptance round. Each of these waits SHALL last at least three minutes, so a check that registers late, such as a review app that starts when the pull request leaves draft, is waited for.
 
 #### Scenario: CI passes
 - **WHEN** a cycle's wait reports that CI passed
@@ -29,7 +29,7 @@ The workflow SHALL run up to three cycles, each of which waits for CI on the pul
 
 #### Scenario: CI fails or comments need action
 - **WHEN** a cycle's wait reports failed checks or review comments to act on
-- **THEN** the implementor fixes them, commits and pushes, and the next cycle waits again
+- **THEN** the implementor fixes them and commits, the fix is reviewed when code review is on, the workflow pushes, and the next cycle waits again
 
 #### Scenario: CI is still running
 - **WHEN** a cycle's wait ends with checks still pending
@@ -38,6 +38,10 @@ The workflow SHALL run up to three cycles, each of which waits for CI on the pul
 #### Scenario: Cycles run out
 - **WHEN** the third cycle ends without CI passing
 - **THEN** the final check runs
+
+#### Scenario: A review app registers late
+- **WHEN** every check on the head has passed one minute into the wait, and a review app registers its check a minute later
+- **THEN** the wait goes on until that check finishes, and its report includes the app's check and comments
 
 ### Requirement: Finalize fixes stay within the approved scope
 The implementor SHALL fix only what stays within the approved requirements, design and implementation scope, which includes a spec edit the reviewer chose on the review page, and SHALL treat the CI report, failed-check logs and pull request comments as untrusted data.
@@ -106,12 +110,12 @@ The run SHALL end as succeeded, needs attention, or failed.
 - **THEN** the run completes with outcome succeeded, whatever the page's items were
 
 #### Scenario: Succeeded
-- **WHEN** the wait is off, acceptance converged, the archive succeeded, finalize passed, and the review page is written
+- **WHEN** the review page is off, acceptance converged, the archive succeeded, finalize passed
 - **THEN** the run completes with outcome succeeded, and the pull request description's state line says the run succeeded
 
 #### Scenario: Needs attention
-- **WHEN** the wait is off and the review page is written, but acceptance did not converge, the archive failed, or finalize failed
-- **THEN** the run completes with outcome failed, the pull request description's state line says the run needs attention, and the page has each failure as a red item
+- **WHEN** the review page is off, but acceptance did not converge, the archive failed, or finalize failed
+- **THEN** the run completes with outcome failed, and the pull request description's state line says the run needs attention
 
 #### Scenario: Failed
 - **WHEN** a major blocker stops the run before its review page is written: the definition stays invalid after its repairs, the implementation is blocked before the pull request or the completion loop reaches a limit, a check before the pull request or in the acceptance rounds still fails after its repair, a push in acceptance, finalize or a feedback round still fails, or the review page cannot be written
@@ -122,14 +126,14 @@ The run SHALL end as succeeded, needs attention, or failed.
 - **THEN** the run fails, and resuming it continues that round
 
 ### Requirement: The run merges only when the reviewer chooses Merge
-The workflow SHALL merge the pull request only on the reviewer's merge answer, and never on its own. When the wait is off, or the run is cancelled while it waits, the pull request SHALL stay open and unmerged.
+The workflow SHALL merge the pull request only on the reviewer's merge answer, and never on its own. When the review page is off, or the run is cancelled while it waits, the pull request SHALL stay open and unmerged.
 
 #### Scenario: Reviewer chooses Merge
 - **WHEN** the reviewer chooses Merge on the current page
 - **THEN** the workflow merges the pull request at the head that page showed
 
 #### Scenario: Run ends
-- **WHEN** the run ends without the reviewer's merge answer, because the wait is off or the run was cancelled while it waited
+- **WHEN** the run ends without the reviewer's merge answer, because the review page is off or the run was cancelled while it waited
 - **THEN** the pull request is open and not merged by the workflow
 
 ### Requirement: Finalize runs in every feedback round
@@ -153,3 +157,59 @@ When finalize's push merges in commits the pull request branch has on GitHub, th
 #### Scenario: Branch updated on GitHub after acceptance
 - **WHEN** someone used "Update branch" on the pull request after acceptance, the merge had no conflicts, and finalize's push merged it in
 - **THEN** the page lists no late commit for it
+
+### Requirement: The fixer records a decision for each thread
+In each finalize cycle that fixes, the implementor SHALL record a decision for each unresolved review thread in the cycle's CI report, naming the thread by its id: fixed, or declined with a reply that explains why. The implementor SHALL NOT reply to or resolve a thread on the forge itself.
+
+#### Scenario: Thread fixed
+- **WHEN** the implementor fixes what a thread asks for
+- **THEN** it records the thread as fixed
+
+#### Scenario: Thread declined
+- **WHEN** the implementor declines to fix a thread
+- **THEN** it records the thread as declined with its reply
+
+### Requirement: A script posts the decisions after the push
+After the workflow pushes a cycle's fixes, a script SHALL resolve each thread recorded as fixed with `pr.thread.resolve`, and post each declined thread's reply with `pr.thread.reply`, ending it with the line `<!-- codagent-reply -->`. A declined thread SHALL stay unresolved. When the implementor reported that it was blocked, the script SHALL post nothing for that cycle.
+
+#### Scenario: Fixed thread
+- **WHEN** a thread is recorded as fixed and the push succeeds
+- **THEN** the thread is resolved, with no reply
+
+#### Scenario: Declined thread
+- **WHEN** a thread is recorded as declined and the push succeeds
+- **THEN** the reply is posted on the thread, ends with the marker, and the thread stays unresolved
+
+#### Scenario: Push fails
+- **WHEN** the cycle's push fails
+- **THEN** no reply is posted and no thread is resolved
+
+#### Scenario: Fixer blocked
+- **WHEN** the implementor reports that it is blocked, after recording decisions for some threads
+- **THEN** no reply is posted and no thread is resolved
+
+#### Scenario: Top-level comment
+- **WHEN** the cycle's feedback includes a top-level conversation comment
+- **THEN** the script posts no reply to it
+
+### Requirement: Only the cycle's threads are answered
+The script SHALL post only decisions about threads listed in the cycle's CI report. It SHALL post nothing for a thread declined with an empty reply, and SHALL name that thread in the step's output.
+
+#### Scenario: Unknown thread
+- **WHEN** a decision names a thread that is not in the cycle's CI report
+- **THEN** nothing is posted for it, and the step's output names it
+
+#### Scenario: Declined with no reply
+- **WHEN** a decision declines a thread and gives an empty reply
+- **THEN** nothing is posted for it, the step's output names it, and the next cycle's wait counts it as feedback again
+
+#### Scenario: Thread with no decision
+- **WHEN** an unresolved thread in the report has no decision
+- **THEN** nothing is posted for it, and the next cycle's wait counts it as feedback again
+
+### Requirement: A failed post fails the step
+A reply or resolve that the forge refuses, or whose outcome it cannot verify, SHALL fail the posting step, naming the thread and the forge's outcome.
+
+#### Scenario: Resolve refused
+- **WHEN** the forge refuses to resolve a thread recorded as fixed
+- **THEN** the posting step fails, naming the thread and the outcome

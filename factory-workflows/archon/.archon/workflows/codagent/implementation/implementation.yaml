@@ -1,0 +1,134 @@
+name: codagent-implementation
+description: >-
+  Building block of codagent-implement-change. The implementor builds the change
+  in the checklist's session, and the implementation is continued until a judge
+  finds it complete.
+
+# The implementor builds the change once. A loop then checks completion each round, asks a judge to
+# rule when the checks call for it, and sends the implementor back to work until the judge rules
+# complete. The loop fails the run if it is blocked, stalls or runs out of rounds.
+
+inputs:
+  change_name: { required: true }
+  change_dir: { required: true }
+  artifact_validation_instruction: { required: true }
+  implementor: { session: true, description: The implementor session the checklist started. }
+
+returns: implement
+
+nodes:
+  # The implementor, resuming the checklist session, builds the change and records each row's
+  # evidence as it goes.
+  - id: implement
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: implement
+    with: &change-and-validation
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_dir
+      artifact_validation_instruction: $INPUTS.artifact_validation_instruction
+    output_format: implementor-result
+
+  # Saves the implementor's reply to a file so the completion judge can read it.
+  - id: save-implementor-response
+    depends_on: [implement]
+    script: save-implementor-response
+    runtime: bun
+    with:
+      result: $implement.output
+
+  # Up to twelve rounds that end when the judge finds the implementation complete. Each round checks
+  # completion, has the judge rule if the checks pass, and sends the implementor back to work if the
+  # judge says to continue. Exhausting the loop fails the run.
+  - id: complete-implementation
+    depends_on: [save-implementor-response]
+    loop_group:
+      max_iterations: 12
+      on_exhausted: fail
+      until_bash: 'done=$check-completion-verdict.output.done; [ "$done" = true ]'
+      nodes:
+        # Checks without a judge that the implementation made a commit, has a completion record and
+        # valid evidence, and made progress since the last round. Stops the run if the implementor
+        # was blocked or stalled.
+        - id: check-completion
+          script: check-completion
+          runtime: bun
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $implement.execution.checkoutStart
+            blocked: $LOOP_PREV.continue-implementation.output.blocked
+            initial_blocked: $implement.output.blocked
+            previous: $LOOP_PREV.check-completion-verdict.output.iteration
+          output_format:
+            type: object
+            properties:
+              complete: { type: boolean }
+              judge: { type: boolean }
+              iteration: { type: integer }
+              start: { type: string }
+            required: [complete, judge, iteration, start]
+            additionalProperties: false
+
+        # A tester session reads the checklist, the evidence and the diff and rules blocked,
+        # continue, fix-record or complete. Runs only when the checks say a ruling is needed.
+        - id: judge-completion
+          depends_on: [check-completion]
+          when: "$check-completion.output.judge == 'true'"
+          model: ['@tester', medium]
+          context: fresh
+          command: judge-completion
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $check-completion.output.start
+            change_name: $INPUTS.change_name
+          output_format:
+            type: object
+            properties:
+              verdict: { type: string, enum: [blocked, continue, fix-record, complete] }
+              reason: { type: string }
+              remaining: { type: string }
+            required: [verdict, reason, remaining]
+            additionalProperties: false
+
+        # Checks the judge's ruling against the repository and says whether the loop is done and, if
+        # not, what remains.
+        - id: check-completion-verdict
+          depends_on: [check-completion, judge-completion]
+          trigger_rule: none_failed_min_one_success
+          script: check-completion-verdict
+          runtime: bun
+          with:
+            change_dir: $INPUTS.change_dir
+            start: $implement.execution.checkoutStart
+            iteration: $check-completion.output.iteration
+            result: { from: $judge-completion.output, if_skipped: "" }
+          output_format:
+            type: object
+            properties:
+              done: { type: boolean }
+              verdict: { type: string }
+              remaining: { type: string }
+              iteration: { type: integer }
+            required: [done, verdict, remaining, iteration]
+            additionalProperties: false
+
+        # The implementor resumes the session and works through the list of remaining work. Runs
+        # only when the judge ruled continue.
+        - id: continue-implementation
+          depends_on: [check-completion-verdict]
+          when: "$check-completion-verdict.output.verdict == 'continue'"
+          model: ['@implementor', large]
+          context: { resume: implement }
+          command: continue-implementation
+          with:
+            <<: *change-and-validation
+            remaining: $check-completion-verdict.output.remaining
+          output_format: implementor-result
+
+        # Saves the implementor's reply for the next completion check.
+        - id: save-continue-response
+          depends_on: [continue-implementation]
+          script: save-implementor-response
+          runtime: bun
+          with:
+            result: $continue-implementation.output

@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 import { checkCompletion, checkVerdict, type CompletionInput } from '../.archon/workflows/codagent/.shared/lib/completion.ts';
-import { createSandbox, type Sandbox } from './helpers.ts';
+import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
 let box: Sandbox; let input: CompletionInput;
-const scripts = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts');
 const plan = '| ID | Behavior | Spec reference | How to verify |\n|---|---|---|---|\n| I-1 | works | spec | unit |\n';
 function checklist(status = 'verified', evidence = '`check.log`'): string {
   const tails = [' Code | Evidence | Status |', '---|---|---|', ` code | ${evidence} | ${status} |`];
@@ -22,7 +20,7 @@ beforeEach(() => {
 afterEach(() => box.dispose());
 test('INT-007 completion scripts print schemas and save implementor output', () => {
   const env = { ...process.env, ARTIFACTS_DIR: input.dir, INPUTS_CHANGE_DIR: input.changeDir, INPUTS_START: JSON.stringify({ kind: 'git', commit: input.start }), INPUTS_BLOCKED: 'false', INPUTS_PREVIOUS: '' };
-  const run = (name: string, extra = {}) => spawnSync(process.execPath, [join(scripts, `${name}.ts`)], { cwd: box.dir, env: { ...env, ...extra }, encoding: 'utf8' });
+  const run = (name: string, extra = {}) => spawnSync(process.execPath, [scriptPath(name)], { cwd: box.dir, env: { ...env, ...extra }, encoding: 'utf8' });
   const checked = run('check-completion'); expect(checked.status).toBe(0); expect(JSON.parse(checked.stdout)).toEqual({ complete: true, judge: false, iteration: 1, start: input.start });
   const verdict = run('check-completion-verdict', { INPUTS_ITERATION: '1', INPUTS_RESULT: '' });
   expect(verdict.status).toBe(0); expect(JSON.parse(verdict.stdout).done).toBe(true);
@@ -105,13 +103,13 @@ test('INT-007 replay after a continue commit keeps the original progress snapsho
 test('INT-007 malformed JSON and malformed remaining get the required verdict diagnostic',()=>{
   box.write('artifacts/implementation-complete.md','');checkCompletion(input);
   expect(()=>checkVerdict(input,{verdict:'continue',reason:'work',remaining:[]} as never)).toThrow('no valid verdict');
-  const result=spawnSync(process.execPath,[join(scripts,'check-completion-verdict.ts')],{cwd:box.dir,encoding:'utf8',env:{...process.env,ARTIFACTS_DIR:input.dir,INPUTS_CHANGE_DIR:input.changeDir,INPUTS_START:JSON.stringify({kind:'git',commit:input.start}),INPUTS_ITERATION:'1',INPUTS_RESULT:'{bad'}});
+  const result=spawnSync(process.execPath,[scriptPath('check-completion-verdict')],{cwd:box.dir,encoding:'utf8',env:{...process.env,ARTIFACTS_DIR:input.dir,INPUTS_CHANGE_DIR:input.changeDir,INPUTS_START:JSON.stringify({kind:'git',commit:input.start}),INPUTS_ITERATION:'1',INPUTS_RESULT:'{bad'}});
   expect(result.status).toBe(1);expect(result.stderr).toContain('judge returned no valid verdict');
 });
 test('INT-007 valid blocked judge record stops the actual verifier with its question',()=>{
   box.write('artifacts/implementation-blocked.md','Question: which fallback is approved?\nDecision needed: choose the fallback.');
   box.write('artifacts/completion-check.json',JSON.stringify({passed:false,only_unverified_with_reason:false}));
-  const result=spawnSync(process.execPath,[join(scripts,'check-completion-verdict.ts')],{cwd:box.dir,encoding:'utf8',env:{...process.env,ARTIFACTS_DIR:input.dir,INPUTS_CHANGE_DIR:input.changeDir,INPUTS_START:JSON.stringify({kind:'git',commit:input.start}),INPUTS_ITERATION:'1',INPUTS_RESULT:JSON.stringify({verdict:'blocked',reason:'human choice',remaining:''})}});
+  const result=spawnSync(process.execPath,[scriptPath('check-completion-verdict')],{cwd:box.dir,encoding:'utf8',env:{...process.env,ARTIFACTS_DIR:input.dir,INPUTS_CHANGE_DIR:input.changeDir,INPUTS_START:JSON.stringify({kind:'git',commit:input.start}),INPUTS_ITERATION:'1',INPUTS_RESULT:JSON.stringify({verdict:'blocked',reason:'human choice',remaining:''})}});
   expect(result.status).toBe(1);expect(result.stdout).toBe('');expect(result.stderr).toContain('which fallback is approved?');expect(result.stderr).toContain('Update the definition and start a new run');expect(result.stderr).not.toContain('without record');
   expect(JSON.parse(box.read('artifacts/completion-verdict.json')).verdict).toBe('blocked');
 });

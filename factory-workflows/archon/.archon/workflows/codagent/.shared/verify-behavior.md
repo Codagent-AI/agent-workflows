@@ -6,6 +6,10 @@ Read the change's proposal, specs, design, and test plan, but not the code. For 
 spec describes, including its error, failure, and cleanup cases, say how you will verify it: an
 automated test (unit, integration, or end-to-end), a scripted command whose exit code or output
 decides the result (such as a build, lint, or verify script), or inspection of the code or files.
+When the approved change has no specs, write a row for the proposal’s outcome and the observation that
+distinguishes success from no change. Write a row for each thing the test plan says must keep
+working. Cite the proposal or test plan in the Spec reference cell.
+
 Never plan a check in which an agent operates the product as a user would; that testing happens
 once, in acceptance testing after implementation. Do not cite the test plan's acceptance (`JOURNEY-` or legacy `AT-`) or
 human-only (`HUMAN-` or legacy `HT-`) tests as a check, and add no rows for them. Several behaviors may share one

@@ -4,7 +4,7 @@ import { type Exec, output } from './exec.ts';
 import { remoteOf } from './forge.ts';
 import { gitNetwork } from './git-network.ts';
 import { readPages, sharedSources } from './review-pages.ts';
-import { readJson, writeJson } from './run-files.ts';
+import { readJson, readText, writeJson } from './run-files.ts';
 
 export function commitParents(exec: Exec, sha: string): string[] {
   return gitOutput(exec, ['show', '-s', '--format=%P', sha]).split(' ').filter(Boolean);
@@ -72,6 +72,10 @@ export function feedbackScope(exec: Exec, dir: string, start: string, end: strin
 const reviewedPath = (dir: string) => join(dir, 'review/reviewed-commits.json');
 const requestedPath = (dir: string) => join(dir, 'review/review-round-commits.json');
 export const reviewedCommits = (dir: string) => readJson<string[]>(reviewedPath(dir), []);
+/** Records the commits a review covered outside a review round, so they are not Late commit items. */
+export function markReviewed(exec: Exec, dir: string, start: string, end: string): void {
+  writeJson(reviewedPath(dir), [...new Set([...reviewedCommits(dir), ...reviewRevisions(exec, dir, start, end)])]);
+}
 
 const isCommit = (code: string) => /^[0-9a-f]{40}$/.test(code);
 const answersFile = (dir: string, round: number) => join(dir, `review-answers-round-${round}.json`);
@@ -128,4 +132,16 @@ function sentCommits(dir: string): Map<string, string[]> {
 export function pendingReviewRound(dir: string): string[] {
   const reviewed = new Set(reviewedCommits(dir));
   return [...new Set([...sentCommits(dir)].filter(([sha]) => !reviewed.has(sha)).flatMap(([, sources]) => sources))];
+}
+
+export function acceptanceChanges(exec: Exec, dir: string, round: number) {
+  if (round <= 1) return { own_changes: '', scope_reason: 'First acceptance round.' };
+  const tested = readText(join(dir, 'acceptance-tested-revision.txt')).trim();
+  if (!output(exec, 'git', ['rev-parse', '--verify', `${tested}^{commit}`])) {
+    return { own_changes: '', scope_reason: 'The tested revision is missing or unreadable.' };
+  }
+  refreshBase(exec, dir);
+  const revisions = reviewRevisions(exec, dir, tested, 'HEAD');
+  const changes = revisions.map(sha => gitOutput(exec, ['show', '-s', '--format=%H %s', sha]));
+  return { own_changes: changes.join('\n'), scope_reason: changes.length > 0 ? '' : 'No branch revisions since the tested revision.' };
 }

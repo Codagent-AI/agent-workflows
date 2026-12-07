@@ -25,13 +25,10 @@ If you find a test of static content in a test file you touch, delete it in the 
 
 ## Paul's workflow
 
-Paul changes the pack (`factory-workflows/archon`) in one Claude session, from definition to evals:
+Paul changes the pack (`factory-workflows/archon`) in one Claude session:
 
 1. **Define.** Paul writes the change with the `define-openspec-change` plugin's `define` skill. It lands in `openspec/changes/<name>`.
-2. **Implement.** When Paul says so, run it with the `codagent-archon` plugin's `implement-change` skill, with this checkout as the pack. The pack on main builds the change on its own branch, archives it, and marks its PR ready for review with a "Review first" section in the description.
-3. **Human verification.** Help Paul verify the PR. Walk through its "Review first" section, the change's decision and dispute logs, and any human-only checks in the change's test plan. Change the implementation branch only when he asks.
-4. **Evals.** Run the reps Paul asks for (default 1) with the `archon-fly-eval` skill, setting `agent_workflows_ref` to the implementation branch. Paul rates reps first, and only then do you report scores.
-5. Paul merges the pack PR.
+2. **Implement.** When Paul says so, run it with the `codagent-archon` plugin's `implement-on-archon` skill, with this checkout as the pack. The pack on main builds the change on its own branch, archives it, and marks its PR ready for review, then waits at a review page. The PR description holds the summary, the run's state and links to the page and logs. The page holds the ranked items.
 
 **When the eval harness needs a change too.** Only the pack can be on a branch. agent-evals (which holds the Fly launcher, `evals/agent-runner/archon-fly/launcher/bin/fly-eval`) and Archon (a commit on the fork's `dev`) run only merged code.
 
@@ -45,10 +42,6 @@ Paul changes the pack (`factory-workflows/archon`) in one Claude session, from d
 
 ## Releases
 
-- The repository has one version, in the root `VERSION` file. It covers both plugins and the Archon pack. Do not edit a version anywhere else: `node scripts/sync-versions.mjs` writes it into the plugin manifests, the define plugin's `server/package.json` and lockfile, and the Claude Code marketplace entries, and `--check` fails when any differs. The Agent Validator runs the check.
-- A release is a pull request that bumps `VERSION` and adds a `CHANGELOG.md` section, made with the `release` skill in `.claude/skills/release/`. Nobody tags by hand. Merging to `main` runs `.github/workflows/release.yml`, which runs `node scripts/release.mjs`. The script does nothing when the tag `v<version>` exists. Otherwise it creates the tag and a GitHub release, with the changelog section as notes and the pack (`factory-workflows/archon/.archon/`) attached as `agent-workflows-pack_<version>.tar.gz` with a `checksums.txt`.
+- The repository has one version, in the root `VERSION` file. It covers both plugins and the Archon pack. Do not edit a version anywhere else: `node scripts/sync-versions.mjs` writes it into the plugin manifests, the define plugin's `server/package.json` and lockfile, and `--check` fails when any differs. Marketplace entries carry no version: Claude Code reads `plugin.json` when both are set, and `claude plugin validate` warns about an entry that has one. `VERSION` is `0.0.1` until the official `0.1.0` release. The Agent Validator runs the check.
+- A release is a pull request that bumps `VERSION` and adds a `CHANGELOG.md` section, made with the `release` skill in `.claude/skills/release/`. Nobody tags by hand. Merging to `main` runs `.github/workflows/release.yml`, which runs `node scripts/release.mjs`. The script does nothing when the tag `v<version>` exists. Otherwise it creates the tag and a GitHub release with the changelog section as notes. The release has no assets: the pack is installed from the git tag, with `archon plugin add Codagent-AI/agent-workflows/factory-workflows/archon@v<version>`.
 - Only the release PR changes `VERSION`. The workflow passes the push's before and after commits, and `release.mjs` releases only when the push changed `VERSION`, so a merge that does not change it releases nothing.
-
-## Design doc
-
-The design of Codagent on Archon as a whole, with the architecture of the factory, is a private claude.ai artifact: https://claude.ai/artifact/VoxywQB5VkgqcNDTHsaV1q. The pack's own design doc is named in `factory-workflows/archon/AGENTS.md`. Keep this one up to date as the repository changes. When you define a change that alters the big picture (the architecture, the layout, how the projects connect, or what Archon provides), update the doc during the define workflow, ideally at the proposal stage, and mark what the change adds until it merges. Don't update it while implementing a change, or list it as implementation work in a proposal: an implementation run, such as Archon's, can't open or republish a private claude.ai page. To update it, read it with the Artifact tool, edit that copy, and republish to the same URL. Don't make it more detailed: it should have all the important details, and everything in it should be accurate.

@@ -6,8 +6,12 @@
   const status = document.querySelector('#send-status');
   const actions = document.querySelector('#send-actions');
   const rows = [];
+  const notes = [];
+  const factoryChoices = [];
   const comments = new Map((stored?.screenshotComments ?? []).map(comment => [comment.file, comment.comment]));
   const commands = data.commands ?? [];
+  const picked = new Set(data.keyEvidence.map(entry => entry.file));
+  const evidenceCards = new Map();
   const tierNames = { red: 'High', orange: 'Medium', yellow: 'Low' };
   for (const entry of stored?.commandComments ?? []) comments.set(entry.ref, entry.comment);
   const storedNote = (stored?.answers ?? []).find(entry => entry.item === 'note')?.note;
@@ -29,7 +33,13 @@
     if (href) {
       try {
         const target = new URL(href, location.href);
-        if (['https:', 'http:', 'file:'].includes(target.protocol)) anchor.href = href;
+        if (['https:', 'http:', 'file:'].includes(target.protocol)) {
+          anchor.href = href;
+          if (!href.startsWith('#')) {
+            anchor.setAttribute('target', '_blank');
+            anchor.setAttribute('rel', 'noopener');
+          }
+        }
       } catch { /* An unusable source has no navigation target. */ }
     }
     return anchor;
@@ -87,7 +97,7 @@
     return block;
   }
 
-  function section(id, title, inContents = true) {
+  function section(id, title, count) {
     const block = node('section');
     block.id = id;
     const heading = node('div', '', 'section-head');
@@ -95,10 +105,8 @@
     block.append(heading);
     panels.append(block);
     const sectionLink = node('li');
-    if (inContents) {
-      sectionLink.append(link(title, '#' + id));
-      contents.append(sectionLink);
-    }
+    sectionLink.append(link(count === undefined ? title : `${title} (${count})`, '#' + id));
+    contents.append(sectionLink);
     return { block, sectionLink };
   }
 
@@ -142,17 +150,18 @@
     field.id = 'summary-comment';
     field.setAttribute('aria-label', 'Comment on the summary');
     field.placeholder = 'Comment on the summary, the change size, or anything without its own comment box';
-    field.disabled = sent || sending || !data.wait;
+    field.disabled = sent || sending;
     field.value = comments.get('#summary') ?? '';
     let editing = false;
     const edit = button('Comment on the summary', 'comment-btn', () => { editing = true; refresh(); field.focus(); });
     const refresh = () => {
       field.hidden = !field.value && !editing;
-      edit.hidden = editing || Boolean(field.value) || !data.wait || sent;
+      edit.hidden = editing || Boolean(field.value) || sent;
     };
     openComments.add(field);
     field.addEventListener('input', () => { comments.set('#summary', field.value); });
-    footer.append(edit, field);
+    if (!stored) footer.append(edit);
+    footer.append(field);
     refresh();
     return footer;
   }
@@ -234,11 +243,11 @@
       image.alt = current.alt;
       title.textContent = current.title;
       detail.replaceChildren(story(current.shows));
-      position.textContent = `Acceptance round ${current.round + 1} · ${index + 1} of ${shots.length}`;
+      position.textContent = `Acceptance round ${current.round} · ${index + 1} of ${shots.length}`;
       previous.disabled = index === 0;
       next.disabled = index === shots.length - 1;
       comment.value = comments.get(current.file) ?? '';
-      comment.hidden = !(data.wait && !sent) && !comment.value;
+      comment.hidden = sent && !comment.value;
     }
     comment.addEventListener('input', () => {
       const current = shots[index];
@@ -254,7 +263,8 @@
   }
 
   function shotButton(shot, className) {
-    const control = button('', className, () => showShot(shot));
+    const control = stored ? link('', shot.href) : button('', className, () => showShot(shot));
+    control.className = className;
     const image = node('img');
     image.src = shot.href;
     image.alt = shot.alt || shot.title;
@@ -271,7 +281,7 @@
     const cap = node('div', '', 'cap');
     cap.append(node('b', shot.title), story(shot.shows));
     caption.append(cap);
-    if (data.wait && !sent) caption.append(button('Comment', 'comment-btn', () => showShot(shot, true)));
+    if (!sent) caption.append(button('Comment', 'comment-btn', () => showShot(shot, true)));
     const note = node('p', '', 'shot-note');
     note.dataset.showText = 'true';
     markComment(shot, note);
@@ -291,12 +301,12 @@
     });
     field.setAttribute('aria-label', 'Command evidence comment');
     field.placeholder = 'Comment on command evidence';
-    field.disabled = sent || sending || !data.wait;
+    field.disabled = sent || sending;
     const refresh = () => {
       const current = comments.get(entry.file) ?? '';
       if (field.value !== current) field.value = current;
       field.hidden = !current && !editing;
-      edit.hidden = editing || !data.wait || sent;
+      edit.hidden = editing || sent;
       footer.hidden = field.hidden && (!card.classList.contains('cmd-row') || edit.hidden);
       card.classList.toggle('has-comment', Boolean(current.trim()));
     };
@@ -312,32 +322,68 @@
     return { footer, edit };
   }
 
+  function evidenceId(file) {
+    return `evidence-${encodeURIComponent(file).replaceAll('_', '_5F').replaceAll('%', '_')}`;
+  }
+
+  function registerEvidence(entry, card) {
+    card.id = evidenceId(entry.file);
+    evidenceCards.set(entry.file, card);
+    return card;
+  }
+
+  function evidenceLink(entry) {
+    const anchor = link(entry.title, `#${evidenceId(entry.file)}`);
+    anchor.addEventListener('click', () => {
+      const card = evidenceCards.get(entry.file);
+      if (card?.tagName?.toLowerCase() === 'details') card.open = true;
+      card?.scrollIntoView?.();
+    });
+    return anchor;
+  }
+
   function commandEvidence(entry, collapsible = false) {
     const card = node(collapsible ? 'details' : 'figure', '', collapsible ? 'cmd-row' : 'cmd');
     const header = node(collapsible ? 'summary' : 'figcaption', '', collapsible ? '' : 'cmd-head');
     const cap = node(collapsible ? 'span' : 'div', '', 'cap');
-    if (!collapsible) cap.append(node('span', `Round ${entry.round + 1}${revisionLabel([entry])}`, 'cmd-meta'));
+    if (!collapsible) cap.append(node('span', `Round ${entry.round}${revisionLabel([entry])}`, 'cmd-meta'));
     cap.append(node('b', entry.title), inline(node(collapsible ? 'span' : 'p'), entry.shows));
     const { footer, edit } = commandComment(entry, card);
     header.append(cap);
-    if (collapsible) footer.prepend(edit);
-    else header.append(edit);
+    if (!stored) {
+      if (collapsible) footer.prepend(edit);
+      else header.append(edit);
+    }
     const command = node('div', '', 'cmd-line');
     command.append(node('span', '$', 'prompt'), node('code', entry.command));
-    card.append(header, command, node('pre', entry.excerpt, 'excerpt'), footer);
-    return card;
+    card.append(header, command, node('pre', displayExcerpt(entry.excerpt), 'excerpt'));
+    if (entry.output) card.append(link('Full output', entry.output));
+    card.append(footer);
+    return registerEvidence(entry, card);
   }
 
   function thumbnails(shots) {
     const list = node('ul', '', 'thumbs');
     for (const shot of shots) {
+      if (picked.has(shot.file)) {
+        const entry = node('li');
+        entry.append(evidenceLink(shot));
+        list.append(entry);
+        continue;
+      }
       const thumb = shotButton(shot, 'thumb');
       const mark = node('span', 'Commented', 'thumb-mark');
       markComment(shot, mark);
       thumb.append(node('span', shot.title, 'thumb-label'), mark);
       const entry = node('li');
       entry.append(thumb);
-      list.append(entry);
+      if (stored) {
+        const note = node('p', '', 'shot-note');
+        note.dataset.showText = 'true';
+        markComment(shot, note);
+        entry.append(note);
+      }
+      list.append(registerEvidence(shot, entry));
     }
     return list;
   }
@@ -351,14 +397,14 @@
     const shots = data.screenshots.filter(shot => shot.round === round);
     const entries = commands.filter(entry => entry.round === round);
     const group = node('div', '', 'round');
-    group.append(node('h4', `Acceptance round ${round + 1}${revisionLabel([...entries, ...shots])}`));
+    group.append(node('h4', `Acceptance round ${round}${revisionLabel([...entries, ...shots])}`));
     const recap = data.acceptanceRecaps?.[round];
     if (recap) group.append(story(recap));
     if (entries.length) {
       const list = node('ul', '', 'cmds');
       for (const entry of entries) {
         const row = node('li');
-        row.append(commandEvidence(entry, true));
+        row.append(picked.has(entry.file) ? evidenceLink(entry) : commandEvidence(entry, true));
         list.append(row);
       }
       group.append(node('h5', `Commands (${entries.length})`), list);
@@ -372,7 +418,7 @@
     if (data.keyEvidence.length) {
       key = section('key-evidence', 'Key evidence').block;
       const list = node('div', '', 'key-shots');
-      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry) : primaryShot(entry));
+      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry) : registerEvidence(entry, primaryShot(entry)));
       key.append(list);
     }
     const rounds = [...new Set([...data.screenshots, ...commands].map(entry => entry.round))].sort((a, b) => b - a);
@@ -439,7 +485,7 @@
     const itemCode = question.source ?? item.source.find(source => !owned.has(source) && !item.unlinkedSources?.includes(source)) ?? item.source[0];
     const field = node('fieldset', '', 'q');
     const answer = stored?.answers?.find(value => value.item === itemCode && value.question === number);
-    field.disabled = sent || !data.wait;
+    field.disabled = sent;
     const legend = node('legend');
     const eyebrow = node('span', item.questions.length > 1 ? `Question ${number + 1} of ${item.questions.length}` : 'Question', 'q-eyebrow');
     if (tier !== 'yellow') eyebrow.append(node('span', 'Answer required', 'req'));
@@ -489,26 +535,94 @@
     }).join(', ');
   }
 
-  function concern(item, tier, number, id) {
-    const entry = node('article', '', 'item');
-    entry.id = id;
-    const body = node('div', '', 'item-body');
+  function itemText(body, item, tier) {
     const tags = node('div', '', 'tags');
-    tags.append(node('span', tierNames[tier], 'tier ' + tier));
+    if (tier) tags.append(node('span', tierNames[tier], 'tier ' + tier));
     for (const kind of item.type.split(',')) tags.append(node('span', kind.trim(), 'kind'));
     body.append(tags, inline(node('h3'), item.title));
     if (item.failLine) body.append(node('p', item.failLine, 'fail-line'));
-    body.append(prose(item.detail));
-    if (item.evidence) body.append(commandEvidence(item.evidence));
-    const ask = node('div', '', 'ask');
-    item.questions.forEach((question, offset) => ask.append(questionField(item, question, offset, tier, id, number)));
-    body.append(ask);
+    if (item.answered) {
+      const earlier = node('p', answeredLine(item.answered), 'answered-line');
+      if (item.answered.issue) earlier.append(' ', link('The issue filed for it', item.answered.issue));
+      body.append(earlier);
+    }
+    body.append(prose(item.summary ?? item.detail ?? ''));
+    const evidence = commands.find(entry => entry.file === (item.evidence?.file ?? item.evidence));
+    if (item.details || evidence) {
+      const more = node('details', '', 'item-more');
+      more.append(node('summary', 'More'));
+      if (item.details) more.append(prose(item.details));
+      if (evidence) more.append(evidenceLink(evidence));
+      body.append(more);
+    }
+  }
+
+  function itemLinks(body, item) {
     if (item.links?.length) {
       const links = node('div', '', 'links');
       links.append(node('span', 'On GitHub', 'links-label'));
       for (const source of item.links) links.append(link(source.label, source.href));
       body.append(links);
     }
+  }
+
+  function itemNote(code, option) {
+    const field = node('textarea', '', 'note');
+    field.placeholder = 'Add a note (optional)';
+    field.setAttribute('aria-label', 'Note');
+    field.value = stored?.answers?.find(choice => choice.item === code && choice.option === option)?.note ?? '';
+    field.disabled = Boolean(stored);
+    openComments.add(field);
+    return field;
+  }
+
+  function renderNotTriedLive() {
+    if (!data.notTriedLive?.length) return;
+    const { block } = section('not-tried-live', 'Not tried live', data.notTriedLive.length);
+    const list = node('ul');
+    for (const line of data.notTriedLive) list.append(inline(node('li'), `${line.feature} — ${line.tests}`));
+    block.append(list);
+  }
+
+  function renderFactory() {
+    if (!data.factory?.length) return;
+    const { block } = section('factory-problems', 'Factory problems', data.factory.length);
+    for (const item of data.factory) {
+      const card = node('article', '', 'item');
+      const body = node('div', '', 'item-body');
+      itemText(body, item);
+      itemLinks(body, item);
+      const code = item.source.find(source => source.startsWith('factory:'));
+      const box = node('input');
+      box.type = 'checkbox';
+      box.checked = Boolean(stored?.answers?.some(choice => choice.item === code && choice.option === 'file-issue'));
+      box.disabled = Boolean(stored);
+      const label = node('label', '', 'opt');
+      label.append(box, 'File issue (public, in Codagent-AI/agent-workflows)');
+      const note = itemNote(code, 'file-issue');
+      factoryChoices.push({ code, box, note });
+      body.append(label, note);
+      card.append(body);
+      block.append(card);
+    }
+  }
+
+  function concern(item, tier, number, id) {
+    const entry = node('article', '', 'item');
+    entry.id = id;
+    const body = node('div', '', 'item-body');
+    itemText(body, item, tier);
+    const ask = node('div', '', 'ask');
+    if (item.questions.length) {
+      item.questions.forEach((question, offset) => ask.append(questionField(item, question, offset, tier, id, number)));
+    } else {
+      const code = item.source.find(source => !item.unlinkedSources?.includes(source)) ?? item.source[0];
+      const note = itemNote(code, 'note');
+      notes.push({ code, note });
+      ask.append(note);
+    }
+    body.append(ask);
+    itemLinks(body, item);
     entry.append(node('div', number, 'n'), body);
     return entry;
   }
@@ -553,9 +667,13 @@
 
   async function send(action) {
     if (sending || sent) return;
-    const answer = collectReview({ action, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
+    const extra = notes.map(({ code, note }) => ({ item: code, question: 0, option: 'note', note: note.value }));
+    const filing = factoryChoices.filter(({ box }) => box.checked)
+      .map(({ code, note }) => ({ item: code, question: 0, option: 'file-issue', note: note.value }));
+    const answer = collectReview({ action, extra, filing, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
     sending = true;
     for (const row of rows) row.field.disabled = true;
+    for (const { box } of factoryChoices) box.disabled = true;
     for (const comment of openComments) comment.disabled = true;
     for (const button of actions.querySelectorAll('button')) button.disabled = true;
     const result = await sendReview({ address: location.href, run: data.run, round: data.round, answer, fetch: (url, options) => window.fetch(url, options) });
@@ -563,10 +681,11 @@
     if (result.kind === 'sent') {
       sent = true;
       status.textContent = `${recordText({ ...answer, time: Date.now() })} ${result.message}`;
-      if (action === 'merge') status.textContent += ' Page answers were not sent.';
+      if (action === 'merge' && filing.length === 0) status.textContent += ' Page answers were not sent.';
       return;
     }
     for (const row of rows) row.field.disabled = false;
+    for (const { box } of factoryChoices) box.disabled = false;
     for (const comment of openComments) comment.disabled = false;
     updateStatus();
     if (feedback) feedback.disabled = false;
@@ -585,7 +704,9 @@
     const counts = tierCounts(tier => tier === 'yellow' ? 0 : data[tier].length);
     if (!counts) { void send('merge'); return; }
     const dialog = node('dialog', '', 'confirm');
-    dialog.append(node('h3', 'Merge pull request?'), node('p', `Open concerns: ${counts}. Answers on this page will not be sent.`));
+    const issues = factoryChoices.filter(({ box }) => box.checked).length;
+    dialog.append(node('h3', 'Merge pull request?'), node('p',
+      `Open concerns: ${counts}. Other answers will not be sent. ${issues} factory ${issues === 1 ? 'issue' : 'issues'} will be filed.`));
     const cancel = node('button', 'Cancel', 'merge');
     const confirm = node('button', 'Merge', 'send');
     cancel.onclick = () => dialog.close();
@@ -631,12 +752,14 @@
   if (stored) document.body.classList.add('answered');
   renderSummary();
   renderEvidence();
+  renderNotTriedLive();
   renderConcerns();
+  renderFactory();
   let mergeButton;
   if (stored) {
     status.textContent = recordText(stored);
     if (stored.note) status.append(story(stored.note));
-  } else if (data.wait) {
+  } else {
     feedback = node('button', 'Send feedback', 'send');
     feedback.onclick = sendFeedback;
     actions.append(feedback);

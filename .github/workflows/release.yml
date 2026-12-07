@@ -1,10 +1,8 @@
-# Save as .github/workflows/release.yml.
-#
 # A push to main that changes VERSION makes a release. scripts/release.mjs exits when
 # the push did not change VERSION or when the tag v<version> exists, so any other push
 # does nothing and a rerun is safe.
 # A tag created with GITHUB_TOKEN does not start other workflows, which is why this
-# one workflow does everything: checks, tag, notes, and assets.
+# one workflow does everything: checks, tag and notes. The release has no assets.
 # To recover after a failed release whose fix did not change VERSION, run this workflow
 # by hand on main (workflow_dispatch). A manual run skips the push check and relies on
 # the tag check.

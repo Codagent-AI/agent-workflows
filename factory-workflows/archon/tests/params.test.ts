@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -11,6 +11,7 @@ import {
   nonEmptyProblems,
   validationInstruction,
 } from '../.archon/workflows/codagent/.shared/lib/params.ts';
+import { outputSchema, type PackNode, packNode, packNodes, resumedSession } from './helpers.ts';
 
 describe('changeNameProblems (validate-change-name.sh)', () => {
   test.each(['demo', 'a', '0demo', 'plateng-1949-promote-to-eod', 'a-b-c', 'x1'])('accepts %s', name => {
@@ -106,10 +107,9 @@ describe('inputProblems', () => {
     expect(inputProblems({ ...valid, stopAfter: 'acceptance' })).toEqual([]);
   });
 
-  test('review wait rejects non-boolean input while accepting either boolean string', () => {
-    expect(inputProblems({ ...valid, reviewWait: 'maybe' })).toContain('review_wait must be true or false');
-    expect(inputProblems({ ...valid, reviewWait: 'false' })).toEqual([]);
-    expect(inputProblems({ ...valid, reviewWait: 'true' })).toEqual([]);
+  test('review_page rejects non-boolean input and accepts either boolean string', () => {
+    expect(inputProblems({ ...valid, reviewPage: 'maybe' })).toEqual(['review_page must be true or false']);
+    for (const reviewPage of ['true', 'false']) expect(inputProblems({ ...valid, reviewPage })).toEqual([]);
   });
 
   test('reports every problem at once', () => {
@@ -125,8 +125,9 @@ describe('check script bindings', () => {
   const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
   const workflows = readdirSync(pack).filter(name => !name.startsWith('.'));
   const checkScripts = (workflow: string): Set<string> => {
-    const dir = join(pack, workflow, 'scripts');
-    const names = readdirSync(dir).filter(file => /runCheck\(/.test(readFileSync(join(dir, file), 'utf8')));
+    // A script is the block's own or one several blocks share.
+    const dirs = [join(pack, workflow, 'scripts'), join(pack, '.shared', 'scripts')].filter(dir => existsSync(dir));
+    const names = dirs.flatMap(dir => readdirSync(dir).filter(file => /runCheck\(/.test(readFileSync(join(dir, file), 'utf8'))));
     return new Set(names.map(file => file.replace(/\.ts$/, '')));
   };
   interface Node {
@@ -150,38 +151,24 @@ describe('check script bindings', () => {
 // Timing values live in the YAML, next to the loop or timeout they depend on, and reach the
 // scripts through bindings. These tests fail when the two drift apart.
 describe('timing bindings', () => {
-  const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
-  interface Node {
-    id: string;
-    with?: Record<string, number | string>;
-    timeout?: number;
-    loop_group?: { max_iterations: number; nodes: Node[] };
-  }
-  const load = (workflow: string): Node[] =>
-    (Bun.YAML.parse(readFileSync(join(pack, workflow, `${workflow}.yaml`), 'utf8')) as { nodes: Node[] }).nodes;
-  const find = (nodes: Node[], id: string): Node => {
-    const all = nodes.flatMap(node => [node, ...(node.loop_group?.nodes ?? [])]);
-    const found = all.find(node => node.id === id);
-    if (!found) throw new Error(`no node ${id}`);
-    return found;
-  };
+  const nodes = packNodes();
 
   test('max_rounds is the implement acceptance loop ceiling', () => {
-    const ceiling = find(load('implement-change'), 'acceptance-rounds').loop_group?.max_iterations;
+    const ceiling = packNode(nodes, 'acceptance-rounds').node.loop_group?.max_iterations;
     expect(ceiling).toBeGreaterThan(0);
-    expect(find(load('implement-change'), 'validate-inputs').with?.max_rounds).toBe(ceiling);
+    expect(packNode(nodes, 'validate-inputs').node.with?.max_rounds).toBe(ceiling);
+    expect(packNode(packNodes('implement-maintenance'), 'validate-target').node.with?.max_rounds).toBe(ceiling);
   });
 
   test('the wait-ci timeout outlasts the minutes it polls', () => {
-    const node = find(load('implement-change'), 'wait-ci');
+    const { node } = packNode(nodes, 'wait-ci');
     expect(node.timeout).toBeGreaterThan(Number(node.with?.max_minutes) * 60_000);
   });
 
   test('every draft pull request check binds its retry interval', () => {
-    const checks = load('implement-change').flatMap(node => [node, ...(node.loop_group?.nodes ?? [])]);
-    const draftChecks = checks.filter(node => node.with?.attempts !== undefined);
+    const draftChecks = nodes.filter(entry => entry.node.with?.attempts !== undefined);
     expect(draftChecks.length).toBeGreaterThan(0);
-    for (const node of draftChecks) expect(node.with?.interval_seconds).toBe(3);
+    for (const entry of draftChecks) expect(entry.node.with?.interval_seconds).toBe(3);
   });
 });
 
@@ -196,7 +183,11 @@ describe('pack settings reach the included blocks', () => {
   }
   const read = (path: string): Workflow => Bun.YAML.parse(readFileSync(join(pack, path), 'utf8')) as Workflow;
   const settings = Object.keys((read('.pack/pack.yaml').inputs ?? {}) as Record<string, unknown>);
-  const includes = read('implement-change/implement-change.yaml').nodes.filter(node => node.include !== undefined);
+  const entries = ['implement-change', 'implement-maintenance'];
+  const readEntry = (entry: string) => read(`${entry}/${entry}.yaml`);
+  const includes = entries.flatMap(entry => readEntry(entry).nodes
+    .filter(node => node.include !== undefined)
+    .map(node => [`${entry}/${node.id}`, node] as const));
 
   test('the pack declares the project constants', () => {
     expect(settings.sort()).toEqual(
@@ -204,19 +195,26 @@ describe('pack settings reach the included blocks', () => {
         'acceptance_fix_scope',
         'acceptance_rounds',
         'archon_url',
+        'review_page',
         'review_strategy',
-        'review_wait',
         'stop_after',
       ].sort()
     );
   });
 
-  test('the run declares no input a setting already declares', () => {
-    const own = Object.keys(read('implement-change/implement-change.yaml').inputs ?? {});
-    expect(own.filter(name => settings.includes(name))).toEqual([]);
+  test.each(entries)('%s declares its sole required input and no pack settings', entry => {
+    expect(readEntry(entry).inputs).toEqual({
+      [entry === 'implement-maintenance' ? 'target' : 'change_name']: expect.objectContaining({ required: true }),
+    });
   });
 
-  test.each(includes.map(node => [node.id, node] as const))('%s is given every input it declares', (_id, node) => {
+  test('both entries share acceptance and review defaults', () => {
+    const input = read('.pack/pack.yaml').inputs;
+    expect(input?.acceptance_rounds).toMatchObject({ default: '3' });
+    expect(input?.review_page).toMatchObject({ default: 'true' });
+  });
+
+  test.each(includes)('%s is given every input it declares', (_id, node) => {
     const target = node.include?.replace(/^codagent-/, '') ?? '';
     const declared = Object.entries(read(`${target}/${target}.yaml`).inputs ?? {}).filter(
       ([, spec]) => (spec as { default?: string }).default === undefined
@@ -225,7 +223,7 @@ describe('pack settings reach the included blocks', () => {
     expect(Object.keys(node.with ?? {}).filter(name => !(name in (read(`${target}/${target}.yaml`).inputs ?? {})))).toEqual([]);
   });
 
-  test.each(includes.map(node => [node.id, node] as const))('%s passes each setting on unchanged', (_id, node) => {
+  test.each(includes)('%s passes each setting on unchanged', (_id, node) => {
     const passed = Object.entries(node.with ?? {}).filter(([name]) => settings.includes(name));
     expect(passed.filter(([name, value]) => value !== `$INPUTS.${name}`)).toEqual([]);
   });
@@ -249,25 +247,13 @@ describe('skipped-branch fallbacks', () => {
 // Declarative workflow contracts that must remain true after merging verification.
 describe('merged workflow contracts', () => {
   const pack = join(import.meta.dir, '..', '.archon', 'workflows', 'codagent');
-  interface WorkflowNode {
-    id: string;
-    model?: string[];
-    context?: string | { resume: string };
-    output_format?: unknown;
-    depends_on?: string[];
-    loop_group?: { max_iterations: number; on_exhausted?: string; nodes: WorkflowNode[] };
-  }
   const load = (name: string) => Bun.YAML.parse(readFileSync(join(pack, name, `${name}.yaml`), 'utf8')) as {
-    nodes: WorkflowNode[]; returns: string; outcome_field: string;
+    nodes: { id: string }[]; returns: { node: string; outcome: string; ends?: string[] };
   };
   const workflow = load('implement-change');
-  const flatten = (entries: WorkflowNode[]): WorkflowNode[] => entries.flatMap(entry => [entry, ...flatten(entry.loop_group?.nodes ?? [])]);
-  const nodes = flatten(workflow.nodes);
-  const node = (id: string) => {
-    const value = nodes.find(candidate => candidate.id === id);
-    if (!value) throw new Error(`missing ${id}`);
-    return value;
-  };
+  const nodes = packNodes();
+  const node = (id: string, via?: string) => packNode(nodes, id, via);
+  const schema = (id: string, via?: string) => outputSchema(node(id, via));
 
   test('strategy and kind are launch enums with approved defaults', () => {
     const settings = (Bun.YAML.parse(readFileSync(join(pack, '.pack/pack.yaml'), 'utf8')) as {
@@ -279,60 +265,136 @@ describe('merged workflow contracts', () => {
   });
 
   test('validation is first and authored outcome comes from acceptance status', () => {
-    expect(workflow.nodes[0]?.id).toBe('validate-inputs');
-    expect(workflow.returns).toBe('end-run');
-    expect(workflow.outcome_field).toBe('succeeded');
+    expect(workflow.nodes[0]?.id).toBe('setup');
+    expect(load('setup').nodes[0]?.id).toBe('validate-inputs');
+    expect(workflow.returns).toMatchObject({ node: 'end-run', outcome: 'succeeded', ends: ['succeeded'] });
     expect(readdirSync(pack)).not.toContain('verify-change');
   });
 
-  test('every agent declares an approved role, fallback tier and context', () => {
-    const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium' };
-    const all = ['implement-change', 'check-definition', 'commit-definition'].flatMap(name => flatten(load(name).nodes));
-    for (const entry of all.filter(candidate => candidate.model)) {
-      expect(entry.model).toHaveLength(2);
-      expect(entry.model?.[1]).toBe(entry.id === 'audit' ? 'large' : tiers[entry.model?.[0] ?? '']);
-      expect(entry.context).toBeDefined();
+  test('maintenance maps terminal needs attention without ending its item', () => {
+    const entry = load('implement-maintenance');
+    const finish = packNode(packNodes('implement-maintenance'), 'end-run');
+    expect(finish.node.with?.op).toBe('end-maintenance-run');
+    expect(entry.returns).toEqual({ node: 'end-run', outcome: 'outcome', ends: ['succeeded'] });
+    expect(outputSchema(finish)).toMatchObject({
+      properties: { outcome: { enum: ['succeeded', 'failed', 'needs_attention'] } },
+      required: expect.arrayContaining(['outcome']),
+    });
+  });
+
+  const entries = ['implement-change', 'implement-maintenance'];
+  test.each(entries)('%s agents declare approved roles, fallback tiers and context', entry => {
+    const tiers: Record<string, string> = { '@implementor': 'large', '@reviewer': 'medium', '@tester': 'medium', '@lead': 'large' };
+    const agents = packNodes(entry).filter(agent => agent.node.model);
+    expect(agents.length).toBeGreaterThan(0);
+    for (const { id, node: agent } of agents) {
+      expect(agent.model).toHaveLength(2);
+      expect(agent.model?.[1]).toBe(id === 'audit' || id === 'triage-agent' ? 'large' : tiers[agent.model?.[0] ?? '']);
+      expect(agent.context).toBeDefined();
+    }
+    if (entry === 'implement-maintenance') {
+      expect(packNode(agents, 'triage-agent').node).toMatchObject({ context: 'fresh', model: ['@reviewer', 'large'] });
     }
   });
 
   test('pre-pr and round reviewers fork the correct session owners', () => {
-    for (const id of ['review-change', 'tail-review', 'round-review']) expect(node(id).context).toBe('fresh');
-    expect(node('fix-review-findings').context).toEqual({ resume: 'session-report' });
-    expect(node('re-review').context).toEqual({ resume: 'review-change' });
-    expect(node('fix-round-findings').context).toEqual({ resume: 'acceptance-fix' });
-    expect(node('round-re-review').context).toEqual({ resume: 'round-review' });
-    expect(node('acceptance-fix').context).toEqual({ resume: 'session-report' });
-    expect(node('open-draft-pr').context).toBe('fresh');
+    for (const via of ['before-pr-review', 'acceptance-review']) {
+      expect(node('review-change', via).node.context).toBe('fresh');
+      expect(resumedSession(nodes, node('re-review', via))).toBe(node('review-change', via));
+    }
+    expect(node('tail-review').node.context).toBe('fresh');
+    expect(resumedSession(nodes, node('fix-review-findings', 'before-pr-review'))).toBe(node('session-report'));
+    expect(resumedSession(nodes, node('fix-review-findings', 'acceptance-review'))).toBe(node('acceptance-fix'));
+    expect(resumedSession(nodes, node('acceptance-fix'))).toBe(node('session-report'));
+    expect(node('open-draft-pr').node.context).toBe('fresh');
   });
 
   // A step whose schema differs from the session's previous step misses the provider's
   // prompt cache, so every step on a session returns that session's one schema.
-  test('every step on a session returns the schema its session started with', () => {
-    const root = (entry: WorkflowNode): WorkflowNode =>
-      typeof entry.context === 'object' ? root(node(entry.context.resume)) : entry;
-    const sessions = ['implementor-checklist', 'review-change', 'round-review', 'feedback-review', 'retest-journeys'];
-    for (const start of sessions) {
-      const members = nodes.filter(entry => entry.model && root(entry).id === start);
+  test.each(entries)('%s resumed steps keep the schema of their session root', entry => {
+    const sessionNodes = packNodes(entry);
+    const session = (id: string, via?: string) => packNode(sessionNodes, id, via);
+    const root = (member: PackNode): PackNode => {
+      const next = resumedSession(sessionNodes, member);
+      return next ? root(next) : member;
+    };
+    const starts = [
+      session('implementor-checklist'), session('retest-journeys'),
+      ...['before-pr-review', 'acceptance-review', 'feedback-review', 'ci-fix-review'].map(via => session('review-change', via)),
+    ];
+    for (const start of starts) {
+      const members = sessionNodes.filter(member => member.node.model && root(member) === start);
       expect(members.length).toBeGreaterThan(1);
-      for (const member of members) expect([member.id, member.output_format]).toEqual([member.id, node(start).output_format]);
+      for (const member of members) expect([member.id, outputSchema(member)]).toEqual([member.id, outputSchema(start)]);
     }
-    expect(nodes.filter(entry => entry.model && root(entry).id === 'implementor-checklist')).toHaveLength(28);
+    expect(sessionNodes.filter(member => member.node.model && root(member) === session('implementor-checklist'))).toHaveLength(29);
   });
 
   test('post-round push gates both finish routes and feedback log sync precedes the finalize push', () => {
-    for (const id of ['end-after-acceptance', 'review-rounds']) {
-      expect(node(id).depends_on).toEqual(['push-recheck', 'recheck-push-recheck']);
+    // A node that depends on an include waits on the block's last nodes, which `done` joins here.
+    expect(node('done', 'acceptance').node.depends_on).toEqual(['push-recheck', 'recheck-push-recheck']);
+    const parent = nodes.filter(entry => entry.via === undefined);
+    for (const id of ['end-after-acceptance', 'review-rounds']) expect(packNode(parent, id).node.depends_on).toEqual(['acceptance']);
+    expect(node('sync-logs').node.depends_on).toEqual(['archive']);
+    expect(node('record-archive').node.depends_on).toContain('archive-change');
+    expect(node('finalize').node.depends_on).toContain('sync-logs');
+    expect(node('finalize-push').node.depends_on).toBeUndefined();
+    expect(node('record-finalize').node.depends_on).toContain('finalize-push');
+    expect(schema('rank-review')).toEqual(schema('repair-ranking'));
+    expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'factory', 'notTriedLive', 'evidence', 'keyEvidence', 'leftOff'] });
+  });
+
+  test('INTEG-9 wires the fresh review and its edits after every ranking exit', () => {
+    expect(node('prepare-page-review').node.depends_on).toEqual(['check-ranking', 'recheck-ranking', 'place-ranking']);
+    expect(node('review-page').node).toMatchObject({ model: ['@lead', 'large'], context: 'fresh', mutates_checkout: false,
+      depends_on: ['prepare-page-review'], retry: { max_attempts: 1, on_error: 'schema_unmet' } });
+    expect(schema('review-page')).toMatchObject({ required: ['edits'], properties: { edits: { type: 'array' } } });
+    expect(node('apply-page-edits').node).toMatchObject({ depends_on: ['review-page'], with: { result: '$review-page.output' } });
+    expect(schema('rank-review')).toMatchObject({ properties: { keyEvidence: { items: { required: ['file'] } } } });
+    expect(node('publish-review-package').node.depends_on).toContain('review-package');
+  });
+
+  test('INTEG-9 pushes before publishing and repairs in the draft agent session', () => {
+    expect(node('publish-draft-pr').node.depends_on).toContain('push-draft-branch');
+    expect(resumedSession(nodes, node('repair-draft-push'))).toBe(node('open-draft-pr'));
+    expect(schema('repair-draft-push')).toEqual(schema('open-draft-pr'));
+    expect(node('recheck-draft-push').node.with?.strict).toBe(true);
+  });
+
+  test('INTEG-6 ranking schema and acceptance round data flow directly to their consumers', () => {
+    const rank = schema('rank-review');
+    expect(rank).toMatchObject({ properties: { red: { items: { required: expect.arrayContaining(['summary', 'details']) } },
+      factory: { type: 'array' }, notTriedLive: { type: 'array' } } });
+    expect(rank).not.toHaveProperty('properties.red.items.properties.detail');
+    expect(rank).toEqual(schema('repair-ranking'));
+    const removed = ['prepare-reader', 'read-review', 'flag-items', 'rewrite-items', 'apply-rewrite'];
+    expect(nodes.map(entry => entry.id).some(id => removed.includes(id))).toBe(false);
+    expect(node('acceptance-test').node.with?.own_changes).toEqual('$reset-round-evidence.output.own_changes');
+    expect(node('retest-journeys').node.with?.own_changes).toEqual('');
+    expect(node('acceptance-fix').node.with?.ci_report).toEqual({ from: '$wait-ci.output.report', if_skipped: 'none' });
+  });
+
+  test('each handoff reads the evidence problems of the round its tester just ran', () => {
+    const checks = [
+      ['acceptance-handoff', 'check-round-evidence', '$reset-round-evidence.output.round'],
+      ['handoff-retest', 'check-retest-evidence', '$prepare-retest.output.round'],
+    ];
+    for (const [handoff = '', check = '', round] of checks) {
+      const tester = resumedSession(nodes, node(handoff))?.id;
+      expect(node(handoff).node.depends_on).toContain(check);
+      expect(node(handoff).node.with?.evidence_problems).toBe(`$${check}.output.problems`);
+      expect(node(check).node).toMatchObject({ script: 'check-round-evidence', depends_on: [tester], with: { round } });
     }
-    expect(node('sync-logs').depends_on).toContain('record-archive');
-    expect(node('finalize-push').depends_on).toContain('sync-logs');
-    expect(node('rank-review').output_format).toEqual(node('repair-ranking').output_format);
-    expect(node('rank-review').output_format).toMatchObject({ required: ['red', 'orange', 'yellow', 'evidence', 'keyEvidence'] });
   });
 
   test('review exhaustion completes at three and acceptance uses one plain fixer', () => {
-    expect(node('review-fixes').loop_group).toMatchObject({ max_iterations: 3, on_exhausted: 'complete' });
-    const body = node('acceptance-rounds').loop_group?.nodes ?? [];
-    expect(body.filter(entry => entry.id === 'fix-round-findings')).toHaveLength(1);
+    // Every review cycle shares one loop of up to three fix rounds; each include says how many it runs.
+    expect(node('review-fixes', 'before-pr-review').node.loop_group).toMatchObject({ max_iterations: 3, on_exhausted: 'complete' });
+    expect(node('before-pr-review').node.with?.fix_rounds).toBe(3);
+    for (const id of ['acceptance-review', 'feedback-review', 'ci-fix-review']) expect(node(id).node.with?.fix_rounds).toBe(1);
+    const body = node('acceptance-rounds').node.loop_group?.nodes ?? [];
+    expect(body.filter(entry => entry.id === 'acceptance-fix')).toHaveLength(1);
+    expect(body.filter(entry => entry.id === 'acceptance-review')).toHaveLength(1);
     expect(body.some(entry => entry.loop_group)).toBe(false);
   });
 });

@@ -6,14 +6,14 @@
 // a manual workflow_dispatch run to recover from a failed release, passes neither and
 // relies on the tag check alone.
 //
-//   node scripts/release.mjs            checks, builds the assets, creates the release
+//   node scripts/release.mjs            checks, creates the release
 //   node scripts/release.mjs --dry-run  does everything except create the tag and release
 //
 // It exits without doing anything when the tag v<version> exists, so a rerun is
-// safe. The release is a draft until its assets are up, and publishing the draft
-// creates the tag at GITHUB_SHA. A draft left by a failed run is replaced.
+// safe. The release has no assets: the pack is installed from the git tag. It is made
+// as a draft and then published, which creates the tag at GITHUB_SHA. A draft left by
+// a failed run is replaced.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,16 +92,10 @@ if (!dryRun && !process.env.GITHUB_SHA) {
 
 const out = mkdtempSync(join(tmpdir(), "agent-workflows-release-"));
 try {
-  const asset = `agent-workflows-pack_${version}.tar.gz`;
-  run("tar", ["-czf", join(out, asset), "-C", "factory-workflows/archon", ".archon"]);
-  const digest = createHash("sha256").update(readFileSync(join(out, asset))).digest("hex");
-  writeFileSync(join(out, "checksums.txt"), `${digest}  ${asset}\n`);
   writeFileSync(join(out, "notes.md"), `${notes}\n`);
 
   if (dryRun) {
-    console.log(`Dry run: would release ${tag} with ${asset} and checksums.txt. Notes:\n\n${notes}\n`);
-    console.log(`Tarball starts with:\n${run("tar", ["-tzf", join(out, asset)]).split("\n").slice(0, 5).join("\n")}`);
-    console.log(`checksums.txt:\n${readFileSync(join(out, "checksums.txt"), "utf8")}`);
+    console.log(`Dry run: would release ${tag}. Notes:\n\n${notes}\n`);
   } else {
     // Drafts are found through the API: a draft has no tag, so the tag lookups of
     // `gh release view` and `gh release edit` may not see it, and GitHub allows several
@@ -114,7 +108,7 @@ try {
     for (const id of draftIds()) run("gh", ["api", "-X", "DELETE", `repos/${repo}/releases/${id}`]);
     runShown("gh", [
       "release", "create", tag, "--repo", repo, "--draft", "--target", process.env.GITHUB_SHA, "--title", tag,
-      "--notes-file", join(out, "notes.md"), join(out, asset), join(out, "checksums.txt"),
+      "--notes-file", join(out, "notes.md"),
     ]);
     const created = draftIds();
     if (created.length !== 1) throw new Error(`Expected one draft release for ${tag}, found ${created.length}.`);
