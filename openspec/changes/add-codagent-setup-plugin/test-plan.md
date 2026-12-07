@@ -16,29 +16,46 @@ The change is for the human-workflows plugins: the new `codagent` plugin in `hum
 
 ## End-to-End Tests
 
-No new automated end-to-end test is warranted. A real setup needs the fork's pre-built Archon, the pack install change, package installs on a machine and a live agent. That is too costly and slow for a test that runs on every change, and not all the dependencies exist yet. The acceptance pass covers it with a paid run in a fresh container.
+No new automated end-to-end test is warranted. A real setup needs package installs on a machine and a live agent, which is too costly and slow for a test that runs on every change.
+
+The live trial covers it, after the build and outside the run (Paul, December 7). The session that launched the run carries it out:
+- Start from a fresh Ubuntu container with none of the dependencies, as a user with `sudo`.
+- Install Claude Code, then the plugins from the branch.
+- Run `/codagent:setup` through the real agent with headless calls: a first call for the plan, then a second call in the same session to approve it.
+- The Claude Code login and the GitHub credential come from the eval credentials file, passed in with `--env-file` and never printed.
+- Check that a declined plan installs nothing, that a second run changes nothing, that an install made to fail stops there and continues on the next run, and that a run without the GitHub credential lists the sign-in.
+- Fix what fails on the branch, and repeat the trial until it passes.
 
 ## Acceptance Testing Envelope
 
-- Environments and sandboxes: this checkout and its worktrees; a throwaway `HOME` for running `check.sh` with stub tools first on `PATH`, to produce each state; the real `archon` run by `serve.sh` on a non-default port (such as 3199) with a throwaway Archon home, to cover `serve`: start, reuse, a server for another home, the session that started it ending, and `stop`; a throwaway Claude Code config for installing `codagent` from this checkout as a marketplace, to confirm both dependencies arrive; and a fresh `ubuntu:22.04` container with none of the dependencies installed, where the pass installs Claude Code and the plugins from the README commands, then runs `/codagent:setup` through the real agent with headless calls: the first call to get the plan, a second call in the same session to approve it. Run one container at a time, because the machine has 16 GB of memory and Docker's VM has about 8 GB.
-- Credentials and secrets: none are copied into the container. The user signs in to Claude Code inside the container once (HUMAN-1), and that login stays in the container. The pass never reads or prints a credential file or token.
-- Authorized effects: live agent usage in the container, which is paid; real package installs inside the container; starting and stopping `archon serve` on the test port. Cleanup is required: remove the container, its image and its volumes, and stop the test server.
-- Off limits: the user's own `~/.archon`, `~/.claude`, `~/.codex` and `~/.agent-workflows`; the server on port 3090 and any other session's processes; Chrome and candidate-server processes another session started; any other container, image or volume; installing anything on the user's machine outside the container.
-- Permitted substitutes: a stub `archon` in the container, answering only `version` (with the marker, as the fork's release binary gives it), `provider add`, `plugin add` and `skill add`, for the steps that depend on the fork's first release and the pack install change, until they land; everything else installs for real. A run with the stub is provisional and is expected to report incomplete, with the sign-ins listed. A second run on the same container must change nothing, and a run with one install made to fail must stop there and continue on the next run. A stock package manager mirror may stand in when the network blocks a package. When the dependencies land, the same test runs again with no stub.
-- Known risk areas: package manager coverage and installs that need `sudo`; a detached server not surviving a Codex sandbox, which the pass checks on both CLIs by ending the session that started it; Node 22 on a package manager that offers an older Node, such as `ubuntu:22.04`; how Codex invokes the `codagent` plugin's `setup` skill; the check that tells the fork from a stock Archon, which the stub stands in for until the fork's first release exists; and the first start of `archon serve`, which downloads the server first.
+- Environments and sandboxes:
+  - this checkout and its worktrees;
+  - a throwaway `HOME` for running `check.sh`, with the fork's real release binary installed into a throwaway folder (`install.sh` with `INSTALL_DIR`) and stub tools first on `PATH` to produce the other states;
+  - the real `archon` run by `serve.sh` on a non-default port (such as 3199) with a throwaway Archon home, to cover `serve`: start, reuse, a server for another home, the session that started it ending, and `stop`;
+  - a throwaway Claude Code config for installing `codagent` from this checkout as a marketplace, to confirm both dependencies arrive.
+- Credentials and secrets: the pass never reads or prints a credential file or token.
+- Authorized effects: downloading the fork's release into throwaway folders; starting and stopping `archon serve` on the test port. Cleanup is required: stop the test server and remove the throwaway folders.
+- Off limits:
+  - the user's own `~/.archon`, `~/.claude`, `~/.codex` and `~/.agent-workflows`;
+  - the server on port 3090 and any other session's processes;
+  - Chrome and candidate-server processes another session started;
+  - Docker, since the live trial runs after the build;
+  - installing anything on the user's machine outside the throwaway folders.
+- Permitted substitutes: stub tools first on `PATH` that report a stock Archon, an old or current source build, an old release binary, an old `acpx` or `openspec`, and a platform with no release binary.
+- Known risk areas:
+  - package manager coverage and installs that need `sudo`;
+  - a detached server not surviving a Codex sandbox, which the pass checks on both CLIs by ending the session that started it;
+  - Node 22 on a package manager that offers an older Node;
+  - how Codex invokes the `codagent` plugin's `setup` skill;
+  - the check that tells the fork from a stock Archon;
+  - the first start of `archon serve`, which downloads the server first.
 
 ## Human-Only Testing
 
-### HUMAN-1: sign in to Claude Code inside the test container
-- Reason: the login is the user's personal credential, and the pass does not copy credential files or hold a token.
-- Prerequisites: the pass has built the container with Claude Code installed and every other dependency missing.
-- Instructions: attach to the container with `docker exec -it <container> bash`, run `claude`, finish the sign-in, then exit.
-- Required decision or observation: tell the pass the sign-in is done, so it can drive the paid run.
-
-### HUMAN-2: first run on a clean macOS account, with Claude Code and with Codex
-- A subset of the release tracker's clean-machine run-through (Claude Code on macOS, Codex on macOS, and Linux, each from define to an accepted pull request). The full run belongs to release testing. This change's own acceptance is the provisional pass with the stub `archon`, and HUMAN-2 stays open until the dependencies land.
+### HUMAN-1: first run on a clean macOS account, with Claude Code and with Codex
+- A subset of the release tracker's clean-machine run-through (Claude Code on macOS, Codex on macOS, and Linux, each from define to an accepted pull request). The full run belongs to release testing.
 - Reason: an agent cannot create a fresh macOS account, and the test needs the user's own logins.
-- Prerequisites: the acceptance pass has passed in the container, and the fork's first release, with the embedded Bun change, and the pack install change have landed.
+- Prerequisites: the live trial has passed.
 - Instructions: on a fresh account, follow the README's install commands, run `setup`, approve the plan, finish the sign-ins it lists, then define a small change and run it to the review page. Do it once with Claude Code and once with Codex.
 - Required decision or observation: whether `setup` reported ready, whether the review page's Send button continued the run, and anything that confused you. It does not replace the tracker's full run-through.
 
@@ -49,7 +66,7 @@ No new automated end-to-end test is warranted. A real setup needs the fork's pre
 | A pull request is opened after the push, with or without `gh` | INTEG-1 | — | — |
 | An unknown default branch is not pushed, and is asked from the remote | INTEG-1 | — | — |
 | A failed pull request is reported once | INTEG-1 | — | — |
-| A new user's setup, from install to ready | — | — | HUMAN-1, HUMAN-2 |
-| Setup stops at the first failure, declines cleanly and re-runs with no change | — | — | Acceptance pass |
+| A new user's setup, from install to ready | — | Live trial | HUMAN-1 |
+| Setup stops at the first failure, declines cleanly and re-runs with no change | — | Live trial | — |
 | `serve` reuses, starts, survives its session and stops only its own home's server | — | — | Acceptance pass |
 | An answer nothing continues warns once | — | — | Acceptance pass |

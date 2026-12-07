@@ -8,8 +8,8 @@ See proposal.md for why. The relevant current state:
 - Claude Code supports `dependencies` in `plugin.json`. Codex has no plugin dependencies.
 - Archon's CLI offers what setup needs: `provider add`, `plugin add`, `skill add [path]`, `serve`, `workflow status --all`, and a public `GET /api/health`. `archon skill add <home>` writes `~/.claude/skills` and `~/.agents/skills`. The CLI loads `~/.archon/.env` as user-scope settings. A server writes `server.json` in the Archon home while it listens, and `GET /api/health` returns the home's store id, so a client can check that a server serves the home it means.
 - The fork's change `add-codagent-fork-release` has landed on the fork's `dev`. `archon version --json` gives `version`, `distribution` (`codagent`), `build` (`binary` or `source`), `platform`, `arch` and `commit`. Releases are tagged `v<upstream triple>+codagent.<N>`, a release binary reports that version, and a source build reports the bare triple. A release has binaries for macOS and Linux, on x64 and arm64, and an `install.sh`. The fork ships no analytics key.
-- A release binary runs the pack's bun script steps on its own Bun once the fork's "feat: run script steps on the binary's own bun" merges. A source build runs them on the `bun` on `PATH`, which it needs anyway.
-- The release process has landed, and agent-workflows v0.0.1 is released. Not yet landed: the embedded Bun change, the fork's first release tag (`v0.18.0+codagent.1`, which follows it) and the pack install change. They are tracked in the release tracker, `~/codagent/release/first-release.md`, items 4, 6 and 7.
+- A release binary runs the pack's bun script steps on its own Bun, through the fork's "feat: run script steps on the binary's own bun". The fork's first release, `v0.18.0+codagent.1`, includes it. A source build runs them on the `bun` on `PATH`, which it needs anyway.
+- The release process and the pack install change have landed. agent-workflows v0.0.1 came before the pack install change, so 0.0.2 is the first release whose pack `setup` can install.
 - The define plugin's finish step (`human-workflows/openspec/server/src/finish.ts`) calls `gh` in two places: the default-branch fallback and `gh pr create`.
 
 ## Goals / Non-Goals
@@ -70,7 +70,7 @@ See proposal.md for why. The relevant current state:
 - The tests go in `human-workflows/openspec/server/test/finish.test.ts`, using the fixture's option for a missing `gh`. The helper that builds the restricted `PATH` must leave `/usr/bin` out, so a preinstalled `gh` on a CI runner cannot leak in. The bundle `human-workflows/openspec/plugin/server.mjs` is rebuilt.
 
 **Docs**
-- The README, `docs/development.md` (layout table), `docs/quickstart.md`, `docs/defining-a-change.md` and `docs/setup.md` show the short install commands and drop the `gh` requirement. `docs/archon-fork.md` points to Setup for installing the fork, and says Setup describes running the fork from source. Both follow the new install. `human-workflows/archon/AGENTS.md` allows the `serve` skill. A new `human-workflows/codagent/AGENTS.md` records the folder's rules.
+- The README, `docs/development.md` (layout table), `docs/quickstart.md`, `docs/defining-a-change.md` and `docs/setup.md` give the install commands of codagent.dev's install box, in its three parts (Claude Code, Codex, other agents), and drop the `gh` requirement. The other-agents part installs the three plugins from their folders with the agent's own installer, runs the `setup` skill, and says only Claude Code and Codex are tested. `docs/archon-fork.md` points to Setup for installing the fork, and says Setup describes running the fork from source. Both follow the new install. `human-workflows/archon/AGENTS.md` allows the `serve` skill. A new `human-workflows/codagent/AGENTS.md` records the folder's rules.
 
 ## Decisions
 
@@ -87,9 +87,8 @@ See proposal.md for why. The relevant current state:
 - **Package managers vary, and some installs need `sudo`.** The plan shows the exact command and the report stays incomplete until the person runs it.
 - **A detached server may not survive a Codex sandbox.** `serve` is tested on both CLIs by ending the session that started it. If it dies on Codex, the `serve` skill says the server needs starting by hand, and the limit is recorded.
 - **Codex needs a restart after plugins install.** The report says so.
-- **This change merges after its dependencies.** The docs it edits give an install that ends incomplete until the fork's first release, with the embedded Bun change, and the pack install change land, and the docs sync workflow (`sync-docs.yml`, live since December 6) carries `docs/` to codagent.dev as soon as it merges.
-- **Setup cannot finish before the dependencies land.** The embedded Bun change, the fork's first release and the pack install change are tracked in the release tracker, `~/codagent/release/first-release.md`.
+- **The docs go live on merge.** The docs sync workflow (`sync-docs.yml`) carries `docs/` to codagent.dev as soon as this merges, and codagent.dev's install box gives the same commands.
 
 ## Open Questions
 
-- How Codex invokes the `codagent` plugin's `setup` skill. The define plugin's `setup`, which answered to `$setup`, is removed, so there is no clash. The acceptance pass confirms the invocation on Codex.
+- How Codex invokes the `codagent` plugin's `setup` skill. The define plugin's `setup`, which answered to `$setup`, is removed, so there is no clash. codagent.dev's install box gives `$codagent:setup`. The acceptance pass confirms the invocation on Codex, and the docs give what it finds.

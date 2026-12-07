@@ -25,7 +25,10 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 - **`implement-on-archon` uses `serve`.** When a run will wait at a review page, the skill uses `serve` before it launches, before it gives a page address, when it resumes a watch, and when an answer is not continued. It never stops a server. Its stale lines about `archon setup` and `bun` are corrected, and a watch restarted after `serve` gets a fresh window before it warns about an answer nothing continues.
 - **The define plugin's own `setup` skill is removed.** It was the first version of onboarding, and `codagent:setup` replaces it. A refusal for a missing reviewer config or acpx now tells the user to install `codagent` and run its `setup` skill, with the install command, instead of naming the removed skill. The define plugin stays installable alone and does not depend on `codagent`.
 - **Define no longer requires `gh`.** When a define finishes on a branch, it pushes, then opens the pull request if `gh` is installed and signed in. Without `gh`, or if it fails, the branch stays pushed and the result tells the user to open the pull request themselves. The default branch is read from `git` alone when it can be.
-- **Install docs.** The README and quickstart give the shortest install commands for Claude Code and Codex.
+- **Install docs.** The README and quickstart give the same install commands as codagent.dev's install box, in its three parts (Paul, December 7):
+  - Claude Code: `/plugin install codagent --marketplace Codagent-AI/agent-workflows`, then `/codagent:setup`.
+  - Codex: `codex plugin marketplace add Codagent-AI/agent-workflows`, `codex plugin add codagent@agent-workflows`, then `$codagent:setup`.
+  - Other agents: install the three plugins from their folders with the agent's own installer, then run the `setup` skill. Only Claude Code and Codex are tested.
 - **The new plugin joins the version sync.** The release process has landed, and its sync script lists each plugin folder by hand, so this change adds `human-workflows/codagent` to that list.
 
 ## Capabilities
@@ -45,9 +48,9 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 
 - **One plugin for onboarding.** `codagent` holds only the dependency list and the `setup` skill. The define and Archon plugins keep their own skills, so each can still be installed alone. The define plugin's `setup` skill is removed, and `codagent:setup` writes the same reviewer config format itself, so it never depends on a skill that is not loaded yet.
 - **Check, plan, approve once, install.** `setup` runs read-only checks first and builds one plan with the crosscheck explanation. Where the machine's package manager cannot supply a required version, the plan hands over an exact command. After one approval it installs in dependency order. Required sign-ins are handed to the user and checked on the next run.
-- **Pre-built Archon, with a minimum version.** `setup` installs the fork's pre-built binary when Archon is missing or below a minimum version, not a source checkout. The pack's script steps run on the binary's own Bun, through the fork's "feat: run script steps on the binary's own bun", so `setup` installs no `bun`. The minimum starts at `0.18.0+codagent.1`, the fork's first release, which is tagged after that change merges.
+- **Pre-built Archon, with a minimum version.** `setup` installs the fork's pre-built binary when Archon is missing or below a minimum version, not a source checkout. The pack's script steps run on the binary's own Bun, through the fork's "feat: run script steps on the binary's own bun", so `setup` installs no `bun`. The minimum starts at `0.18.0+codagent.1`, the fork's first release, which includes that change.
 - **`serve` is shared.** `implement-on-archon` calls the `serve` skill, so there is one procedure. The change also amends `human-workflows/archon/AGENTS.md`, which limits a skill there to what is specific to the pack, to allow `serve`, because the review page needs the server.
-- **Claude Code and Codex first.** Other agents get manual install steps in the docs, with no support claimed. With the define plugin's `setup` gone, `codagent`'s is the only `setup` skill, and acceptance confirms how Codex invokes it.
+- **Claude Code and Codex first.** Other agents get install steps in the docs: install the three plugins from their folders, then run `setup`. They are not tested. With the define plugin's `setup` gone, `codagent`'s is the only `setup` skill, and acceptance confirms how Codex invokes it.
 
 ## Out of Scope
 
@@ -60,10 +63,10 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 - Making `implement-on-archon` launch from the installed pack with no checkout, which belongs with the pack install change.
 - Replacing `codagent-archon` with a skill shipped in the pack.
 - Archon's macOS wake timer, and restarting `archon serve` after a crash or reboot.
-- Antigravity and any agent beyond Claude Code and Codex.
-- The update to the codagent.dev install instructions.
+- Testing on Antigravity or any agent beyond Claude Code and Codex. The docs give them install steps only.
+- The update to the codagent.dev install box, which is made separately and gives the same commands as these docs.
 
-These dependencies are tracked in the release tracker, `~/codagent/release/first-release.md`, items 4, 6 and 7. `setup` cannot install the pack or Archon until they land.
+These dependencies have landed: the fork's first release, `v0.18.0+codagent.1`, with the embedded Bun change, and the pack install change, which reaches users in agent-workflows 0.0.2.
 
 ## Impact
 
@@ -74,5 +77,4 @@ These dependencies are tracked in the release tracker, `~/codagent/release/first
 - `README.md`, `docs/development.md`, `docs/quickstart.md`, `docs/defining-a-change.md`, `docs/roles-and-settings.md`, `docs/troubleshooting.md` and `docs/setup.md`: the layout table, the install commands, the `gh` requirement, and every mention of the define plugin's `setup` skill.
 - `docs/archon-fork.md`: it points to Setup for installing the fork, and says Setup describes running the fork from source. Both follow the new install.
 - `openspec/specs/plugin-packaging/`, `openspec/specs/crosscheck-review/`, `openspec/specs/define-finish/`, `openspec/specs/change-launch/` and `openspec/specs/review-response/`: delta specs.
-- Needs, before it can run end to end: the fork's first release, with the embedded Bun change, and the pack install change. The release process, which moved the define plugin to Node 22, has landed.
-- Merges only after that dependency work lands (Paul, December 6), because the docs it changes give an install that ends incomplete until then.
+- Its dependencies have landed: the fork's first release, with the embedded Bun change, the pack install change, first released in agent-workflows 0.0.2, and the release process, which moved the define plugin to Node 22.
