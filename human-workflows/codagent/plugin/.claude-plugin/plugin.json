@@ -1,6 +1,6 @@
 {
   "name": "codagent",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Set up Codagent and its prerequisites to define, implement, and review changes.",
   "author": {
     "name": "Codagent-AI",

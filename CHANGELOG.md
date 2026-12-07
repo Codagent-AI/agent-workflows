@@ -1,5 +1,15 @@
 # agent-workflows
 
+## 0.0.3
+
+### Minor Changes
+
+- [#91](https://github.com/Codagent-AI/agent-workflows/pull/91) New `codagent` plugin for Claude Code and Codex: its `setup` skill checks the machine, shows one plan for approval, installs and configures what Codagent needs (Node, OpenSpec, acpx, the Codagent Archon release 0.18.0+codagent.1 or later, the pack, the companion plugins and the crosscheck reviewer), and reports whether you are ready. `codagent-archon` adds a `serve` skill that checks, reuses or starts the Archon server for review pages.
+
+### Patch Changes
+
+- [#75](https://github.com/Codagent-AI/agent-workflows/pull/75) The docs mark the review page as experimental and give the Archon commands that answer a review wait from the CLI.
+
 ## 0.0.2
 
 ### Minor Changes

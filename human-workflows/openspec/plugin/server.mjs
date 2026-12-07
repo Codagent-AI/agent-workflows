@@ -46998,7 +46998,7 @@ function sessionCwdFromMeta(meta3) {
 
 // src/server.ts
 var SERVER_NAME = "define";
-var SERVER_VERSION = false ? "0.0.0-unbundled" : "0.0.2";
+var SERVER_VERSION = false ? "0.0.0-unbundled" : "0.0.3";
 function toResult(result) {
   return {
     content: [{ type: "text", text: result.text }],
