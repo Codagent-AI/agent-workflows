@@ -562,8 +562,8 @@ The ranking agent MAY match a decision or dispute to an earlier item whose lates
 - **WHEN** the ranking matches a failed step to an earlier item
 - **THEN** the script ignores the match
 
-### Requirement: Factory items report what the run did wrong
-The ranking agent SHALL write a factory item, of type Factory, for each thing the run itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. Run behavior that no step explained, such as a push the pull request did not call for, SHALL also be a factory item. Since its issue is public, a factory item MUST NOT include private details of the run's repository, such as its code, file contents or log output. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
+### Requirement: Factory items report what the factory did wrong
+The ranking agent SHALL write a factory item, of type Factory, for each thing the factory itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. The factory is the pack's workflows, commands and scripts and the Archon engine that runs them. Run behavior that no step explained, such as a push the pull request did not call for, SHALL also be a factory item. What happened outside the factory, such as a pull request review bot that skipped the pull request, a CI service, the forge, a model provider or the repository's own instructions, MUST NOT be a factory item, since the factory cannot fix it. Since its issue is public, a factory item MUST NOT include private details of the run's repository, such as its code, file contents or log output. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
 
 #### Scenario: Wasted round
 - **WHEN** an acceptance round was repeated without fixing the merge conflict that stopped it
@@ -578,6 +578,10 @@ The ranking agent SHALL write a factory item, of type Factory, for each thing th
 #### Scenario: Unexplained run behavior
 - **WHEN** a trial pull request was merged during acceptance and no step's records say why
 - **THEN** it is a factory item, not a concern that asks the reviewer to explain it
+
+#### Scenario: Review bot skipped the pull request
+- **WHEN** the pull request review bot skipped the pull request and reported its check as passing
+- **THEN** no factory item reports it
 
 ### Requirement: A factory item can stand in for a decision, a dispute or a failed acceptance
 A factory item MAY list as its source an open decision, an open dispute or a failed acceptance whose entry is only about what the run did and changed nothing in the pull request. The check SHALL count it as that required item, so the same mistake does not appear twice. The check SHALL reject a factory item that lists any other required item, such as a checklist row, another failed step or a late commit.
@@ -710,7 +714,7 @@ The page review MUST NOT review the pull request's code. It SHALL read a changed
 - **THEN** the page review does not read that file's diff
 
 ### Requirement: The page review traces factory items to a cause
-The page review SHALL trace each factory item the ranker wrote, and each run behavior the records do not explain, to its cause in the run's records, and SHALL add the cause and the evidence for it to the item. When the cause is in the pull request, the item SHALL become a red concern of type Failure. Factory items a script wrote SHALL NOT be traced.
+The page review SHALL trace each factory item the ranker wrote, and each run behavior the records do not explain, to its cause in the run's records, and SHALL add the cause and the evidence for it to the item. When the cause is in the pull request, the item SHALL become a red concern of type Failure. When the cause is outside the factory, the page review SHALL remove the item, or make it an ordinary concern when it changed the pull request. Factory items a script wrote SHALL NOT be traced.
 
 #### Scenario: Unexplained merge
 - **WHEN** a trial pull request was merged and no item says why
@@ -718,7 +722,11 @@ The page review SHALL trace each factory item the ranker wrote, and each run beh
 
 #### Scenario: Cause in the repository's instructions
 - **WHEN** a factory item says the pack's rule made an agent remove tests, and the records show the agent followed a rule in the repository's own instructions
-- **THEN** the item names that rule and where it is written
+- **THEN** the item becomes an ordinary concern that names that rule and links to where it is written
+
+#### Scenario: Cause in an outside service
+- **WHEN** a factory item says the run let the pull request through without the review bot's review, and the records show the bot skipped it on its own
+- **THEN** the page review removes the item
 
 #### Scenario: Cause in the pull request
 - **WHEN** the page review traces a factory item to code the pull request changes
