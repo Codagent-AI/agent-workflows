@@ -84,3 +84,7 @@
 - Rationale: The base reserves version bumps for the release PR. The existing v0.0.1 tag points at an older tree, and the version check confirms every tracked version field agrees with VERSION.
 - What breaks if wrong: Distributing the new skill from the branch under version 0.0.1 would make its missing-pack guidance target v0.0.1, where Archon cannot load the pack manifest.
 - Evidence: `evidence/acceptance-round-2-release-tag.txt` records the published tag and the absent manifest, and `evidence/acceptance-round-2-version-check.txt` records the version sync result.
+
+- Reviewer answer: Kept the release separate and chose to cut it promptly after merge.
+
+Settled in review round 1
