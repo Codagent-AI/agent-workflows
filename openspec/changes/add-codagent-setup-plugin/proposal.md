@@ -60,7 +60,7 @@ This change is for the human-workflows plugins: a new plugin, one new skill in a
 - Antigravity and any agent beyond Claude Code and Codex.
 - The update to the codagent.dev install instructions.
 
-These dependencies are listed in `~/codagent/handoffs/2026-12-06/setup-plugin-release-dependencies.md`. `setup` cannot install the pack or Archon until they land.
+These dependencies are tracked in the release tracker, `~/codagent/release/first-release.md`, items 1, 6 and 7. `setup` cannot install the pack or Archon until they land.
 
 ## Impact
 
