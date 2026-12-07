@@ -56,10 +56,56 @@ function checkPackagedSource(archon: string[], pack: string, repo: string, env: 
   console.log(`INTEG-2: owner-qualified settings validate and the legacy warning names both files\n${warnings[0]}`);
 }
 
-interface StopTrace {
+interface RunTrace {
   outcome: string;
   completedOutcome: string;
-  trace: { nodeId: string; state: string; output?: string }[];
+  trace: { nodeId: string; state: string; output?: string; reason?: string }[];
+}
+
+function dryRun(archon: string[], repo: string, env: NodeJS.ProcessEnv, args: string[]) {
+  const [program = '', ...prefix] = archon;
+  return spawnSync(program, [...prefix, 'workflow', 'run', ...args, '--dry-run', '--json'], { cwd: repo, env, encoding: 'utf8' });
+}
+
+function checkInvalidEnums(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
+  const settings = [
+    ['review_strategy', 'builtin, none'],
+    ['stop_after', 'finish, acceptance'],
+  ] as const;
+  for (const [key, choices] of settings) {
+    const result = dryRun(archon, repo, env, [
+      'codagent-implement-change', '--input', 'change_name=valid-change', '--input', `${key}=invalid`,
+    ]);
+    const output = result.stdout + result.stderr;
+    assert.equal(result.status, 1, result.error?.message ?? output);
+    assert.ok(output.includes(key) && output.includes(`must be one of ${choices}, got 'invalid'`), output);
+    const response = result.stdout.trim() ? JSON.parse(result.stdout) : {};
+    assert.equal(response.trace, undefined, output);
+    console.log(`CHECK-19: ${key} refused before simulation produced a node trace\n${output.trim()}`);
+  }
+}
+
+function checkRejectedMaintenance(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
+  const stubFile = join(dirname(repo), 'rejected-maintenance.json');
+  // If validation regresses, the setup must still make no forge calls.
+  writeFileSync(stubFile, JSON.stringify({ 'setup__check-forge': '', 'setup__read-work-item': '' }));
+  const result = dryRun(archon, repo, env, [
+    'codagent-implement-maintenance', '--exec-code', '--stubs', stubFile,
+    '--input', 'target=https://', '--input', 'acceptance_rounds=11',
+  ]);
+  assert.equal(result.status, 1, result.error?.message ?? result.stderr);
+  // Archon writes the trace first, then a separate JSON error document on failure.
+  const [traceJson = ''] = result.stdout.trim().split('\n{\n', 1);
+  const { outcome, trace } = JSON.parse(traceJson) as RunTrace;
+  assert.equal(outcome, 'failed');
+  const executed = trace.filter(node => node.state !== 'skipped');
+  assert.deepEqual(executed.map(({ nodeId, state }) => ({ nodeId, state })), [
+    { nodeId: 'setup__validate-target', state: 'failed' },
+  ]);
+  const reason = executed[0]?.reason ?? '';
+  assert.match(reason, /target issue URL must have a host/);
+  assert.match(reason, /acceptance_rounds must be a whole number from 1 to 10/);
+  console.log(`CHECK-20: only setup__validate-target ran; ${trace.length - executed.length} nodes skipped\n${reason}`);
 }
 
 function checkTriageStop(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
@@ -71,13 +117,12 @@ function checkTriageStop(archon: string[], repo: string, env: NodeJS.ProcessEnv)
   };
   const stubFile = join(dirname(repo), 'triage-stop.json');
   writeFileSync(stubFile, JSON.stringify(stubs));
-  const [program = '', ...prefix] = archon;
-  const args = [...prefix, 'workflow', 'run', 'codagent-implement-maintenance', '--dry-run', '--stubs', stubFile, '--json'];
+  const args = ['codagent-implement-maintenance', '--stubs', stubFile];
   if (execCode) args.push('--exec-code');
   for (const [name, value] of Object.entries(inputs)) args.push('--input', `${name}=${value}`);
-  const result = spawnSync(program, args, { cwd: repo, env, encoding: 'utf8' });
+  const result = dryRun(archon, repo, env, args);
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  const { outcome, completedOutcome, trace } = JSON.parse(result.stdout) as StopTrace;
+  const { outcome, completedOutcome, trace } = JSON.parse(result.stdout) as RunTrace;
   assert.equal(outcome, 'completed');
   assert.equal(completedOutcome, 'needs_attention');
   const end = trace.find(node => node.nodeId === 'end-run');
@@ -104,8 +149,11 @@ try {
   if (!process.argv.includes('--packaged-source')) {
     commitPack(pack, repo);
     run([...archon, 'validate', 'workflows'], repo, env);
-    run([...archon, 'workflow', 'test', STAGED_PACK], repo, env);
+    const target = process.argv.includes('--entry-inputs') ? 'codagent-commit-definition' : STAGED_PACK;
+    run([...archon, 'workflow', 'test', target], repo, env);
     checkTriageStop(archon, repo, env);
+    checkInvalidEnums(archon, repo, env);
+    checkRejectedMaintenance(archon, repo, env);
   }
   checkPackagedSource(archon, pack, join(scratch, 'project'), env);
 } catch (error) {
