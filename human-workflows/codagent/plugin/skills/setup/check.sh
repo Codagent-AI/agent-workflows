@@ -147,7 +147,9 @@ bin_on_path() (
 
 npm_install_command() (
     npm_package=$1
-    command="npm install -g $npm_package@latest"
+    # Name the public registry, since a default registry set to a company
+    # mirror can hang off its VPN.
+    command="npm install -g --registry=https://registry.npmjs.org/ $npm_package@latest"
     if ! has npm || ! prefix=$(npm prefix -g 2>/dev/null) || [ -z "$prefix" ]; then
         printf '%s (select and check the npm prefix when npm is available)' "$command"
         return

@@ -120,11 +120,11 @@ The skill SHALL NOT run a sign-in and SHALL NOT require `gh`. For each provider 
 - **THEN** no push access check is made
 
 ### Requirement: The crosscheck is explained in the plan
-The plan SHALL explain the crosscheck in a few plain sentences, for a user who has never heard of it: what it is, that it is read-only, that it runs on another CLI when one is installed, and that it uses the user's own login.
+When the plan installs acpx or changes the crosscheck reviewer list, those steps SHALL explain the crosscheck in plain words, for a user who has never heard of it: what it is, that it is read-only, that it runs on another CLI when one is installed, and that it uses the user's own login. The plan SHALL NOT have a separate crosscheck section.
 
 #### Scenario: Explanation shown
-- **WHEN** the plan is shown
-- **THEN** the same message contains the explanation
+- **WHEN** the plan adds a reviewer
+- **THEN** the reviewer step explains the crosscheck
 
 ### Requirement: Reviewer entries are written by setup
 The skill SHALL put in the plan one crosscheck reviewer entry for each installed CLI among `claude`, `codex` and `agy`, and SHALL write the approved entries in the format the define plugin reads. It SHALL keep any existing entry for a CLI and change only the crosscheck list.
