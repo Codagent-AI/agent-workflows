@@ -97,22 +97,23 @@ try {
   if (dryRun) {
     console.log(`Dry run: would release ${tag}. Notes:\n\n${notes}\n`);
   } else {
-    // Drafts are found through the API: a draft has no tag, so the tag lookups of
+    // Old drafts are found through the API: a draft has no tag, so the tag lookups of
     // `gh release view` and `gh release edit` may not see it, and GitHub allows several
     // drafts for one tag name. A failed lookup stops the run instead of being ignored.
-    const draftIds = () =>
-      run("gh", [
-        "api", "--paginate", `repos/${repo}/releases`,
-        "--jq", `.[] | select(.draft and .tag_name == "${tag}") | .id`,
-      ]).split("\n").filter(Boolean);
-    for (const id of draftIds()) run("gh", ["api", "-X", "DELETE", `repos/${repo}/releases/${id}`]);
-    runShown("gh", [
-      "release", "create", tag, "--repo", repo, "--draft", "--target", process.env.GITHUB_SHA, "--title", tag,
-      "--notes-file", join(out, "notes.md"),
-    ]);
-    const created = draftIds();
-    if (created.length !== 1) throw new Error(`Expected one draft release for ${tag}, found ${created.length}.`);
-    run("gh", ["api", "-X", "PATCH", `repos/${repo}/releases/${created[0]}`, "-F", "draft=false"]);
+    const oldDrafts = run("gh", [
+      "api", "--paginate", `repos/${repo}/releases`,
+      "--jq", `.[] | select(.draft and .tag_name == "${tag}") | .id`,
+    ]).split("\n").filter(Boolean);
+    for (const id of oldDrafts) run("gh", ["api", "-X", "DELETE", `repos/${repo}/releases/${id}`]);
+    // The new draft is published by the id its creation returns. The release list can
+    // lag behind a new draft, so looking it up there can miss it.
+    const id = run("gh", [
+      "api", "-X", "POST", `repos/${repo}/releases`,
+      "-f", `tag_name=${tag}`, "-f", `target_commitish=${process.env.GITHUB_SHA}`, "-f", `name=${tag}`,
+      "-F", `body=@${join(out, "notes.md")}`, "-F", "draft=true", "--jq", ".id",
+    ]).trim();
+    if (!/^\d+$/.test(id)) throw new Error(`Creating the draft release for ${tag} returned no id.`);
+    run("gh", ["api", "-X", "PATCH", `repos/${repo}/releases/${id}`, "-F", "draft=false"]);
     console.log(`Released ${tag}.`);
   }
 } finally {
