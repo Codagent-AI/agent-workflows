@@ -210,3 +210,10 @@ Settled in review round 1
 - The reviewer chose a manual curl prerequisite check. The approved automatic setup inventory remains the same.
 - Setup reports missing curl with a manual command and reports incomplete until curl is on PATH. This keeps setup readiness consistent with the existing serve dependency.
 - The targeted detector cases are recorded in `evidence/review-round-2-curl-check.log`. The launching session owns the deferred Ubuntu trial and Paul owns the clean macOS checks.
+
+## DECIDE-17: Require Codex registration confirmation after an inventory timeout
+
+- Setup keeps the timeout fallback from the Ubuntu trial so it can plan installations in the first Codex session. Only a watchdog timeout opens that fallback. The detector requires a version directory, labels cached copies as unverified, and keeps setup incomplete until a fresh session confirms registration. A hard inventory or parser error supplies no cache-based install plan.
+- The watchdog sends TERM and escalates to KILL after a two-second grace period. Its timeout marker distinguishes a watchdog timeout from a command returning the same exit code.
+- Alternatives were to trust the cache as final evidence or disable it entirely. Cache alone can hide missing registrations. Removing the fallback would again leave the first Codex session unable to plan missing companions.
+- The targeted shell probes covered jq and Node parsing, malformed and unexpected output, temp failures, exit statuses 124 and 143, normal timeout, TERM resistance, and empty cache directories. Evidence is in `evidence/feedback-round-3-codex-unit.log`.
