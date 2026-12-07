@@ -158,3 +158,47 @@
 - Rationale. The two tester artifacts disagree. CI has no actionable failure, the Archon pack job is skipped because the pack did not change, and PR #91 is mergeable at the tested head. The draft-only bot notice is informational.
 - What breaks if wrong. Treating the prose alone as approval could advance a revision whose tester verdict is still negative. Treating the flag alone as a new product defect would trigger an unnecessary fix cycle.
 - Evidence. `acceptance-findings.md`, `acceptance-round-status.txt`, `ci/round-2.md`, and `evidence/acceptance-round-2-pr-state.log`.
+
+## PR review: Verify server availability separately from stop authority
+
+- Step. Fix PR review findings.
+- Question. What evidence permits reuse or stop when the listener is healthy but the discovery record is unavailable?
+- Requirement. Reuse a healthy server for the selected home. Stop only a verified process after user confirmation.
+- Decision. Reuse a responding listener when an HTTP health check succeeds and its store ID matches the selected home. Keep discovery record, health, and process verification mandatory before sending a stop signal. An unverified recorded server or known listener without a record yields a stop failure.
+- Alternatives. Require a valid record for all actions, or allow a matching health response alone to authorize a stop.
+- Rationale. Health establishes availability and home identity, while stop also needs a reliable PID. An API timeout does not establish that the process exited.
+- What breaks if wrong. A usable server may be refused, or the stop flow may claim completion while the server remains running.
+- Evidence. `evidence/fix-pr-shell-probes.log` in the run artifacts.
+
+## PR review: Carry an unfinished Archon CLI skill refresh across setup sessions
+
+- Step. Fix PR review findings.
+- Question. How can a later setup run distinguish old skill files after an interrupted binary update?
+- Requirement. Install the user-scope Archon CLI skill as planned and pick up incomplete setup work on a rerun.
+- Decision. Record a user-scope pending refresh after approval and before the Archon installer, including in manual handoffs. Clear it only after a successful skill install. Existing user-managed skill installations without an interrupted setup update keep their previous readiness behavior.
+- Alternatives. Rely on the current session's installer result, or require a permanent per-version receipt for every existing Archon CLI skill.
+- Rationale. The pending marker survives the failure window without forcing a rewrite of all manually managed skills.
+- What breaks if wrong. A rerun can report ready with the old skill, or request a needless refresh when no upgrade was attempted.
+- Evidence. `evidence/fix-pr-shell-probes.log` in the run artifacts.
+
+## PR review: Use registered Codex plugins for readiness
+
+- Step. Fix PR review findings.
+- Question. What should setup conclude from cached files when registration cannot be read?
+- Requirement. Include missing companion plugins in the Codex plan and report unfinished work.
+- Decision. Use installed plugin IDs returned by Codex. Report a failed inventory as incompatible on Codex. Do not infer that a plugin is available from cache files.
+- Alternatives. Accept a cache directory when a plugin is absent from the list, or take a failed command to mean all plugins are missing.
+- Rationale. Cache files do not establish which companions the next session can load, and an inventory failure needs a different handoff from a missing installation.
+- What breaks if wrong. Setup could skip a missing companion or tell the user to reinstall a registered plugin without first resolving the inventory failure.
+- Evidence. `evidence/fix-pr-shell-probes.log` in the run artifacts.
+
+## PR review: Present compatible installation and session instructions
+
+- Step. Fix PR review findings.
+- Question. How should the supported install commands be presented when an older client lacks a shorthand or an existing session lacks a newly installed skill?
+- Requirement. Preserve the approved marketplace commands and direct refused callers to Codagent setup.
+- Decision. Keep the approved Claude Code command with its documented in-session minimum. Include the separate market-add and install commands in the refusal hint for earlier plugin-capable versions. Direct Codex users to start a new session after installing Codagent and again after setup adds companions.
+- Alternatives. Replace the approved shorthand throughout the docs, or leave the guidance without version and session prerequisites.
+- Rationale. The instructions preserve the approved install routes and make the commands usable on the intended client.
+- What breaks if wrong. A user may attempt an unavailable command or invoke the setup skill before the client can load it.
+- Evidence. [Claude Code install documentation](https://code.claude.com/docs/en/plugins/install#add-and-install-in-a-session), `evidence/fix-pr-units.log`, and `evidence/fix-pr-bundle.log` in the run artifacts.

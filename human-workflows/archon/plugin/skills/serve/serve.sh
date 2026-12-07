@@ -12,9 +12,8 @@ case $home in /*) ;; *) home=$PWD/$home ;; esac
 record=$home/server.json
 log=$home/codagent-serve.log
 
-for tool in jq curl; do
-    command -v "$tool" >/dev/null 2>&1 || { printf '%s is required. Run codagent:setup.\n' "$tool" >&2; exit 2; }
-done
+command -v jq >/dev/null 2>&1 || { printf 'jq is required. Run codagent:setup.\n' >&2; exit 2; }
+command -v curl >/dev/null 2>&1 || { printf 'Install curl or put it on PATH to check the Archon server.\n' >&2; exit 2; }
 
 record_status() {
     if [ ! -f "$record" ]; then
@@ -77,21 +76,28 @@ status() {
         *:*) probe_host="[$probe_host]" ;;
     esac
     probe_address=http://$probe_host:$requested_port
-    response=$(curl -sS --noproxy '*' --max-time 2 -w '\n%{remote_ip}' "$probe_address/api/health" 2>/dev/null) || :
+    health_complete=false
+    if response=$(curl -fsS --noproxy '*' --max-time 2 -w '\n%{remote_ip}' "$probe_address/api/health" 2>/dev/null); then
+        health_complete=true
+    fi
     newline='
 '
     if [ -z "${response##*"$newline"}" ]; then
         printf '%s\n' "$discovery"
         return 1
     fi
-    peer_store=$(printf '%s' "${response%"$newline"*}" | jq -er 'select(.status == "ok") | .storeId | strings' 2>/dev/null) || peer_store=''
+    peer_store=''
+    if "$health_complete"; then
+        peer_store=$(printf '%s' "${response%"$newline"*}" | jq -er 'select(.status == "ok") | .storeId | strings' 2>/dev/null) || peer_store=''
+    fi
     home_store=$(cat "$home/store-id" 2>/dev/null) || home_store=''
     if [ -z "$peer_store" ]; then
         printf 'A listener at %s did not identify an Archon store. Free the port or specify another port.\n' "$probe_address"
     elif [ "$peer_store" != "$home_store" ]; then
         printf 'The server at %s serves another Archon home. Specify another port.\n' "$probe_address"
     else
-        printf 'The server at %s serves this home without a usable discovery record. Restore its record or restart it from its terminal.\n' "$probe_address"
+        printf '%s\n' "$probe_address"
+        return 0
     fi
     return 3
 }
@@ -180,9 +186,19 @@ is_serve_process() {
 }
 
 stop() {
-    if ! record_status >/dev/null; then
-        printf 'No running server for %s.\n' "$home"
+    if [ ! -e "$record" ]; then
+        target_port
+        status >/dev/null
+        if [ "$?" -ne 1 ]; then
+            printf 'A listener answered for the requested port. Cannot verify the Archon process for %s without its discovery record.\n' "$home" >&2
+            return 1
+        fi
+        printf 'No running server found for %s.\n' "$home"
         return 0
+    fi
+    if ! record_status >/dev/null; then
+        printf 'Cannot verify the Archon server for %s. No stop signal sent.\n' "$home" >&2
+        return 1
     fi
     if ! is_serve_process || ! jq -e --argjson pid "$pid" --arg id "$store_id" \
         '.pid == $pid and .storeId == $id' "$record" >/dev/null 2>&1; then

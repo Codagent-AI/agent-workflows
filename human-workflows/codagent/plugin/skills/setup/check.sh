@@ -306,10 +306,12 @@ else
     report codagent-pack "$pack_state" "archon plugin $(plugin_action "$pack_receipt") $pack_id@$tag"
 fi
 
-if [ -f "$HOME/.claude/skills/archon-cli/SKILL.md" ] && [ -f "$HOME/.agents/skills/archon-cli/SKILL.md" ]; then
-    report archon-cli ok 'installed at user scope'
-else
+if [ ! -f "$HOME/.claude/skills/archon-cli/SKILL.md" ] || [ ! -f "$HOME/.agents/skills/archon-cli/SKILL.md" ]; then
     report archon-cli missing 'archon skill add "$HOME"'
+elif [ -f "$HOME/.agent-workflows/archon-cli-refresh-pending" ]; then
+    report archon-cli outdated 'archon skill add "$HOME" (refresh pending after an Archon install or upgrade)'
+else
+    report archon-cli ok 'installed at user scope'
 fi
 
 # Never print the variables or read a credential file. The vendor CLIs own
@@ -375,25 +377,32 @@ else
     report reviewer-config missing 'no user crosscheck config'
 fi
 
-plugin_found() {
-    printf '%s\n' "$1" | grep -Fq "\"$2@agent-workflows\"" ||
-        [ -d "${CODEX_HOME:-"$HOME/.codex"}/plugins/cache/agent-workflows/$2" ]
+codex_plugin_ids() {
+    # Without --available the list contains installed registrations only.
+    if has jq; then
+        jq -er '.installed | arrays | map(.pluginId) | join("\n")'
+    else
+        tr ',{}' '\n' | sed -n 's/^[[:space:]]*"pluginId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+    fi
 }
 
 if has codex; then
-    codex_plugins=$(codex plugin list --json </dev/null 2>/dev/null) || codex_plugins=''
-    if [ "$session" = codex ]; then
-        for plugin in define-openspec-change codagent-archon; do
-            if plugin_found "$codex_plugins" "$plugin"; then
-                report "$plugin" ok 'installed on Codex'
-            else
-                report "$plugin" missing "codex plugin add $plugin@agent-workflows"
-            fi
-        done
-    fi
-    if printf '%s\n' "$codex_plugins" | grep -Fq '"codagent@agent-skills"' ||
-        [ -d "${CODEX_HOME:-"$HOME/.codex"}/plugins/cache/agent-skills/codagent" ]; then
-        report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
+    if codex_plugins=$(codex plugin list --json </dev/null 2>/dev/null) &&
+        codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null); then
+        if [ "$session" = codex ]; then
+            for plugin in define-openspec-change codagent-archon; do
+                if printf '%s\n' "$codex_ids" | grep -Fxq "$plugin@agent-workflows"; then
+                    report "$plugin" ok 'installed on Codex'
+                else
+                    report "$plugin" missing "codex plugin add $plugin@agent-workflows"
+                fi
+            done
+        fi
+        if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
+            report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
+        fi
+    elif [ "$session" = codex ]; then
+        report codex-plugins incompatible 'cannot check registrations; resolve the codex plugin list --json error'
     fi
 fi
 

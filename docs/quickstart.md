@@ -13,7 +13,7 @@ This page takes a small change from idea to merged pull request. Start with a gi
 
 ### Claude Code
 
-In Claude Code, install Codagent and run setup:
+The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:
 
 ```text
 /plugin install codagent --marketplace Codagent-AI/agent-workflows
@@ -29,7 +29,7 @@ codex plugin marketplace add Codagent-AI/agent-workflows
 codex plugin add codagent@agent-workflows
 ```
 
-In Codex, run `$codagent:setup`. After setup installs the companion plugins, start a new Codex session.
+Open a new Codex session and run `$codagent:setup`. After setup installs the companion plugins, restart Codex to load them.
 
 ### Other agents
 
@@ -52,7 +52,7 @@ Open your session in the repository and start a define. Name the change, and say
 | Claude Code | `/define-openspec-change:define add-dark-mode a dark theme toggle in settings` |
 | Codex | `$define add-dark-mode a dark theme toggle in settings` |
 
-Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`. For an independent review from another vendor, install and sign in to a second CLI before you run setup. See [Crosschecks](crosschecks.md).
+Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`. Setup detects Claude Code (`claude`), Codex (`codex`), and Antigravity (`agy`). For a cross-vendor review, install and sign in to another one of those CLIs before running setup, or [configure another acpx reviewer](roles-and-settings.md#the-crosscheck-config). See [Crosschecks](crosschecks.md).
 
 Then work through the five steps with the agent: proposal, specs, design, test plan and approach review. The agent can't move on until the step's file is written. At the end the plugin validates the change and commits `openspec/changes/add-dark-mode/`. [Defining a change](defining-a-change.md) has the details.
 

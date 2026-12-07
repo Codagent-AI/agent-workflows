@@ -95,7 +95,7 @@ The repository root is also a plugin marketplace for both CLIs:
 
 ### Claude Code
 
-In Claude Code, install Codagent and run setup:
+The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:
 
 ```text
 /plugin install codagent --marketplace Codagent-AI/agent-workflows
@@ -111,7 +111,7 @@ codex plugin marketplace add Codagent-AI/agent-workflows
 codex plugin add codagent@agent-workflows
 ```
 
-In Codex, run `$codagent:setup`. After setup installs the companion plugins, start a new Codex session.
+Open a new Codex session and run `$codagent:setup`. After setup installs the companion plugins, restart Codex to load them.
 
 ### Other agents
 

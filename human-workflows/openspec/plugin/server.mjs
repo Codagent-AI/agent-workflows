@@ -44637,8 +44637,9 @@ var LOCAL_CLIS = /* @__PURE__ */ new Set(["claude", "codex", "agy"]);
 var CROSSCHECK_KEY = "`human-workflows.crosscheck`";
 var SETUP_HINT = [
   "Install the codagent plugin and run its setup skill, then try again.",
-  "Claude Code: `/plugin install codagent --marketplace Codagent-AI/agent-workflows`, then `/codagent:setup`.",
-  "Codex: `codex plugin marketplace add Codagent-AI/agent-workflows`, then `codex plugin add codagent@agent-workflows` and `$codagent:setup`."
+  "Claude Code 2.1.275 or later: `/plugin install codagent --marketplace Codagent-AI/agent-workflows`.",
+  "For earlier Claude Code versions, add the marketplace with `/plugin marketplace add Codagent-AI/agent-workflows` and install with `/plugin install codagent@agent-workflows`. Then run `/codagent:setup`.",
+  "Codex: `codex plugin marketplace add Codagent-AI/agent-workflows`, then `codex plugin add codagent@agent-workflows`. Start a new Codex session, then run `$codagent:setup`."
 ].join(" ");
 function configPath(env) {
   return join5(env.HOME || homedir(), ".agent-workflows", "config.yaml");

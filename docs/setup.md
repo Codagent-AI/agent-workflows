@@ -13,7 +13,7 @@ Install Codagent from the agent-workflows marketplace, then run setup from any d
 
 ### Claude Code
 
-In Claude Code, install Codagent and run setup:
+The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:
 
 ```text
 /plugin install codagent --marketplace Codagent-AI/agent-workflows
@@ -29,7 +29,7 @@ codex plugin marketplace add Codagent-AI/agent-workflows
 codex plugin add codagent@agent-workflows
 ```
 
-In Codex, run `$codagent:setup`. After setup installs the companion plugins, start a new Codex session.
+Open a new Codex session and run `$codagent:setup`. After setup installs the companion plugins, restart Codex to load them.
 
 ### Other agents
 
@@ -83,9 +83,11 @@ Update the fork by pulling `dev`. Setup accepts a source checkout at or above th
 
 ## Set up Archon
 
-Setup adds the providers for your installed coding CLIs, the GitHub forge for a release binary, and the pack at the tag matching the plugin version. It installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
+For a release binary, setup adds the Claude and Codex providers when their CLIs are on PATH. It adds the GitHub forge and installs the pack at the tag matching the plugin version. If you want to use Pi and its provider is missing, run `archon provider add pi` before binding a role to it. A source checkout supplies its providers from source.
 
-The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
+Setup installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
+
+Install `curl` and put it on PATH before using a review page. The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
 
 ## The forge plugin
 
