@@ -93,6 +93,8 @@ The repository root is also a plugin marketplace for both CLIs:
 
 ## Install
 
+Claude Code and Codex fetch the plugins with `git`, so install it first if it's missing. Setup installs the rest.
+
 ### Claude Code
 
 The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:

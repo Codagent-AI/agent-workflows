@@ -9,7 +9,7 @@ description: What each part needs, how to install Archon and its fork, and how A
 
 ## Install the plugins
 
-Install Codagent from the agent-workflows marketplace, then run setup from any directory.
+Install Codagent from the agent-workflows marketplace, then run setup from any directory. Claude Code and Codex fetch the plugins with `git`, so install it first if it's missing. Setup installs the rest.
 
 ### Claude Code
 

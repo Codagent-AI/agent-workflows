@@ -11,6 +11,8 @@ This page takes a small change from idea to merged pull request. Start with a gi
 
 ## 1. Install and run setup
 
+Claude Code and Codex fetch the plugins with `git`, so install it first if it's missing. Setup installs the rest.
+
 ### Claude Code
 
 The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:
