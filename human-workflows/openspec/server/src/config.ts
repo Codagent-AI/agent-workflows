@@ -19,7 +19,12 @@ export interface CrosscheckChoice {
 }
 const CROSSCHECK_KEY = "`human-workflows.crosscheck`";
 
-export const SETUP_HINT = "Use the define-openspec-change:setup skill to set it up with the user, then try again.";
+export const SETUP_HINT = [
+  "Install the codagent plugin and run its setup skill, then try again.",
+  "Claude Code 2.1.275 or later: `/plugin install codagent --marketplace Codagent-AI/agent-workflows`.",
+  "For earlier Claude Code versions, add the marketplace with `/plugin marketplace add Codagent-AI/agent-workflows` and install with `/plugin install codagent@agent-workflows`. Then run `/codagent:setup`.",
+  "Codex: `codex plugin marketplace add Codagent-AI/agent-workflows`, then `codex plugin add codagent@agent-workflows`. Start a new Codex session, then run `$codagent:setup`.",
+].join(" ");
 
 /** The user's agent-workflows config file, under HOME as the server sees it. */
 export function configPath(env: NodeJS.ProcessEnv): string {

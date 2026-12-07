@@ -86,7 +86,7 @@ Rename an existing `.archon/packs/codagent.yaml` to the owner-qualified filename
 
 ## The crosscheck config
 
-`~/.agent-workflows/config.yaml` lists the reviewers a define's crosscheck uses. The first define offers to write it with you. To change it later, run the `setup` skill: `/define-openspec-change:setup`, or `$setup` in Codex.
+`~/.agent-workflows/config.yaml` lists the reviewers a define's crosscheck uses. Codagent setup offers to write it with you. Run `/codagent:setup` in Claude Code or `$codagent:setup` in Codex. [Setup](setup.md#install-the-plugins) has the install commands.
 
 ```yaml
 human-workflows:
@@ -108,4 +108,4 @@ human-workflows:
 | `model` | Optional. A model ID the agent offers. Without it the agent's default model. |
 | `effort` | Optional. Defaults to `high`. Applied for Claude, Codex and agy. Not passed for other agents. |
 
-An entry with another key, a repeated `cli`, or an empty list makes the config invalid. The setup skill recommends one entry per installed CLI, shows you the list, and writes nothing until you confirm. It checks that acpx is installed and keeps any other keys in the file. See [Crosschecks](crosschecks.md) for which entries run.
+An entry with another key, a repeated `cli`, or an empty list makes the config invalid. The setup skill recommends one entry per installed CLI among `claude`, `codex`, and `agy`. It shows you the list and writes it after you confirm. For another agent acpx can start, install and authenticate it, then add an entry with its `cli` name under `human-workflows.crosscheck`. It checks the acpx version, preserves existing reviewer entries unless you change them, and keeps the other keys in the file. See [Crosschecks](crosschecks.md) for which entries run.

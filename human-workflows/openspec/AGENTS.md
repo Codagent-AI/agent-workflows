@@ -13,7 +13,6 @@ human-workflows/openspec/
     .codex-mcp.json            Codex: node ./server.mjs in the plugin folder
     server.mjs                 bundled server, committed
     skills/define/             the entry point on both CLIs
-    skills/setup/              writes ~/.agent-workflows/config.yaml with the user
     steps/                     step files, named after their step, that the server adds to its prompt
     reviews/                   review instructions the server inlines in step prompts
     workflow.yaml              the steps, their prompts, and the shared text added to them

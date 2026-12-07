@@ -149,7 +149,7 @@ For feedback, pass your note as the `--text` value instead of `merge`. An answer
 
 ## What an answered run needs to continue
 
-Archon stores your answer, but the run goes on only on a host that is running. Use `archon serve`, or run `archon workflow wake`. The host also needs `bun`, the forge and provider logins, and optionally `cloc`.
+Archon stores your answer, but the run goes on only on a host that is running. Use `archon serve`, or run `archon workflow wake`. The host also needs the forge and provider logins, and optionally `cloc`. The fork release binary provides Bun for the pack’s scripts. If the host runs the fork from source, put `bun` on `PATH`.
 
 The page sends only to an Archon server without web login, or with its web UI origin configured. If the page can't reach the wait, it says so. See [Troubleshooting](troubleshooting.md#a-review-page-answer-does-not-continue-the-run).
 

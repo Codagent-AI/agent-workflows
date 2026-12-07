@@ -2,44 +2,50 @@
 title: Quickstart
 group: Getting Started
 order: 2
-description: Install both plugins, define a small change, implement it with Archon, and review the result.
+description: Set up Codagent, define a small change, implement it with Archon, and review the result.
 ---
 
 # Quickstart
 
-This page takes one small change from idea to merged pull request. It assumes you have a git repository with an `openspec/` folder, a GitHub remote you can push to, `gh` signed in, and Claude Code or Codex signed in. [Setup](setup.md) lists every requirement and explains the Archon step.
+This page takes a small change from idea to merged pull request. Start with a git repository with an `openspec/` folder, a GitHub remote you can push to, and a signed-in coding CLI.
 
-## 1. Clone the repository and install the plugins
+## 1. Install and run setup
 
-The plugins install straight from GitHub. Archon reads the workflows from a clone of this repository, so clone it too:
+Claude Code and Codex fetch the plugins with `git`, so install it first if it's missing. Setup installs the rest.
 
-```bash
-git clone https://github.com/Codagent-AI/agent-workflows.git
-```
+### Claude Code
 
-On Claude Code, add the marketplace and install both plugins:
+The one-command install requires Claude Code 2.1.275 or later. In your Claude Code session, install Codagent and run setup:
 
 ```text
-/plugin marketplace add Codagent-AI/agent-workflows
-/plugin install define-openspec-change@agent-workflows
-/plugin install codagent-archon@agent-workflows
+/plugin install codagent --marketplace Codagent-AI/agent-workflows
+/codagent:setup
 ```
 
-On Codex, add the marketplace from GitHub and install both plugins. You don't need a clone for this:
+### Codex
+
+In your terminal:
 
 ```bash
 codex plugin marketplace add Codagent-AI/agent-workflows
-codex plugin add define-openspec-change@agent-workflows
-codex plugin add codagent-archon@agent-workflows
+codex plugin add codagent@agent-workflows
 ```
 
-To install a branch or tag, add a ref. On Claude Code, write `Codagent-AI/agent-workflows#<ref>`. On Codex, write `Codagent-AI/agent-workflows@<ref>`, or pass `--ref <ref>`.
+Open a new Codex session and run `$codagent:setup`. After setup installs the companion plugins, restart Codex to load them.
 
-## 2. Set up Archon
+### Other agents
 
-Implementation runs on Archon, run from a fork that the pack needs. Follow [Setup](setup.md#install-archon) to install it, run `archon setup`, and add Archon's `archon-cli` skill to your repository.
+Use your agent's installer to install the plugins from these three folders, then run the `setup` skill:
 
-## 3. Define a small change
+- `human-workflows/codagent/plugin`
+- `human-workflows/openspec/plugin`
+- `human-workflows/archon/plugin`
+
+Codagent is tested on Claude Code and Codex.
+
+Review and approve the setup plan. It checks tools and installs the Codagent fork of Archon, its providers and forge plugin, the matching pack, and the reviewer config. Run the sign-in or manual install commands that setup leaves for you, then rerun setup. See [Setup](setup.md) for requirements and [Roles and settings](roles-and-settings.md#roles) for binding the pack's roles.
+
+## 2. Define a small change
 
 Open your session in the repository and start a define. Name the change, and say what you want:
 
@@ -48,13 +54,13 @@ Open your session in the repository and start a define. Name the change, and say
 | Claude Code | `/define-openspec-change:define add-dark-mode a dark theme toggle in settings` |
 | Codex | `$define add-dark-mode a dark theme toggle in settings` |
 
-The first time, the agent offers to set up the crosscheck, which is the review by agents from other vendors. Say yes. It writes `~/.agent-workflows/config.yaml`. See [Crosschecks](crosschecks.md).
+Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`. Setup detects Claude Code (`claude`), Codex (`codex`), and Antigravity (`agy`). For a cross-vendor review, install and sign in to another one of those CLIs before running setup, or [configure another acpx reviewer](roles-and-settings.md#the-crosscheck-config). See [Crosschecks](crosschecks.md).
 
 Then work through the five steps with the agent: proposal, specs, design, test plan and approach review. The agent can't move on until the step's file is written. At the end the plugin validates the change and commits `openspec/changes/add-dark-mode/`. [Defining a change](defining-a-change.md) has the details.
 
-Run the define on a branch, or on the default branch. Either way the change must be committed where Archon can find it. On a branch, the define also pushes it and opens a pull request.
+Run the define on a branch, or on the default branch. Either way the change must be committed where Archon can find it. On a branch with an origin, the define also pushes it. It opens a pull request if `gh` is available and signed in. Otherwise it tells you which branch and base to use.
 
-## 4. Implement it with Archon
+## 3. Implement it with Archon
 
 In the same repository, ask for the change to be implemented:
 
@@ -65,7 +71,7 @@ In the same repository, ask for the change to be implemented:
 
 The skill checks where the change is, launches the run, waits without using the model, and tells you when it stops. The run builds the change on its own branch in an Archon worktree and opens a draft pull request. It can take half an hour or more. You can define your next change in the meantime. See [Implementing a change](implementing-a-change.md).
 
-## 5. Review and merge
+## 4. Review and merge
 
 When the run finishes its work, it publishes a review page and waits. The skill gives you the page's address. Open it, answer the questions on each concern, and choose:
 

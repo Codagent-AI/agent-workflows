@@ -18,7 +18,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
   process.exit(1);
 }
 
-const plugins = ["human-workflows/openspec", "human-workflows/archon"];
+const plugins = ["human-workflows/openspec", "human-workflows/archon", "human-workflows/codagent"];
 
 // Each target is a file and the key paths inside it that hold the version.
 const targets = [

@@ -32,7 +32,7 @@ Codex asks under your own approval settings, and the plugin pre-approves nothing
 
 ### The crosscheck says it isn't configured
 
-A refusal with the code `crosscheck_not_configured` means the config is missing or invalid, no reviewer is available, or acpx 0.23 or later isn't on `PATH`. Run the `setup` skill (`/define-openspec-change:setup`, or `$setup` in Codex). It checks acpx, recommends one entry per installed CLI, and writes nothing until you confirm.
+A refusal with the code `crosscheck_not_configured` means the config is missing or invalid, no reviewer is available, or acpx 0.23 or later isn't on `PATH`. Install Codagent and run `/codagent:setup` in Claude Code or `$codagent:setup` in Codex. [Setup](setup.md#install-the-plugins) gives the install commands. Setup checks acpx and recommends entries for installed `claude`, `codex`, and `agy` CLIs. For another acpx reviewer, add an entry in [the crosscheck config](roles-and-settings.md#the-crosscheck-config).
 
 ### The crosscheck says the folder isn't trusted
 

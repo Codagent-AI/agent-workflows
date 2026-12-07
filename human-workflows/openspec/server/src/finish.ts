@@ -89,12 +89,8 @@ export async function defaultBranch(root: string, env: NodeJS.ProcessEnv): Promi
   }
   const origin = await git("remote", "get-url", "origin");
   if (origin.code === 0) {
-    const gh = await run("gh", ["repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"], {
-      cwd: root,
-      env: { ...env, GH_PROMPT_DISABLED: "1" },
-    });
-    const name = gh.stdout.trim();
-    return gh.code === 0 && name !== "" ? name : undefined;
+    const head = await git("ls-remote", "--symref", "origin", "HEAD");
+    return head.code === 0 ? /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(head.stdout)?.[1] : undefined;
   }
   const configured = (await git("config", "--get", "init.defaultBranch")).stdout.trim();
   for (const candidate of [configured, "main", "master"]) {
@@ -208,10 +204,16 @@ async function pushAndOpenPr(root: string, env: NodeJS.ProcessEnv, state: Define
     ["pr", "create", "--base", base, "--head", branch, "--title", `Define OpenSpec change ${state.change_name}`, "--body", prBody(state, root)],
     { cwd: root, env: { ...env, GH_PROMPT_DISABLED: "1" } },
   );
+  if (pr.launchError) {
+    return {
+      outcome: "pr_skipped",
+      lines: [`Pushed ${branch} to origin. Open the pull request from ${branch} against ${base} manually (gh could not start).`],
+    };
+  }
   if (pr.code !== 0) {
     return {
       outcome: "pr_failed",
-      lines: [`Pushed ${branch} to origin, but opening the pull request failed: ${tail(output(pr), 1500)}`, "Nothing was retried."],
+      lines: [`Pushed ${branch} to origin, but opening the pull request against ${base} failed: ${tail(output(pr), 1500)}`, "Open the pull request manually. Nothing was retried."],
     };
   }
   const url = pr.stdout.trim().split("\n").pop() ?? "";
@@ -233,6 +235,9 @@ async function publishBranch(root: string, env: NodeJS.ProcessEnv, state: Define
   }
   if (branch === base) {
     return { base, outcome: "default_branch", lines: [`On the default branch ${branch}, so nothing was pushed. The user pushes when ready.`] };
+  }
+  if ((await gitRunner(root, env)("remote", "get-url", "origin")).code !== 0) {
+    return { base, outcome: "no_origin", lines: [`No origin remote, so ${branch} was not pushed.`] };
   }
   return { base, ...(await pushAndOpenPr(root, env, state, { branch, base })) };
 }

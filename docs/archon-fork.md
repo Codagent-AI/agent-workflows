@@ -9,7 +9,7 @@ description: What the Codagent-AI fork of Archon changes, which of its changes t
 
 The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI/Archon), on its `dev` branch. The fork is upstream Archon's `dev` plus the changes on this page. It takes every upstream change. When upstream gains its own version of a fork change, the fork switches to upstream's code and the change leaves this page.
 
-[Setup](setup.md#install-archon) says how to install the fork.
+[Setup](setup.md#install-archon) explains installing the fork release binary and running the fork from source.
 
 ## Changes the pack needs
 
