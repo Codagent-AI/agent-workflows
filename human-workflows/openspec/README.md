@@ -6,7 +6,7 @@ A Claude Code and Codex plugin that defines an OpenSpec change with you, in your
 
 - macOS or Linux.
 - Node.js 22 or later and the `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
-- A git repository with an `openspec/` folder. To finish on a branch other than the default branch, `gh` must be signed in.
+- A git repository with an `openspec/` folder. On a feature branch, Git push access to `origin` lets define push the branch. A signed-in `gh` is optional and lets it open a pull request.
 - acpx 0.23 or later on `PATH` and at least one configured reviewer. Sign in to the agents you use, such as `claude`, `codex` and `agy`.
 
 [Setup](../../docs/setup.md#requirements) has the details.

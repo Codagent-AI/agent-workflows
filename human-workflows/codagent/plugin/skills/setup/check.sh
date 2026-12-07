@@ -1,0 +1,361 @@
+#!/bin/sh
+# Read-only inventory. Each line is item<TAB>state<TAB>detail.
+set -u
+
+skill=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+minimum_archon=$(cat "$skill/minimum-archon-version") || exit 1
+forge_id=Codagent-AI/Archon/plugins/forge-github
+pack_id=Codagent-AI/agent-workflows/factory-workflows/archon
+session=${1:-other}
+os=$(uname -s)
+architecture=$(uname -m)
+archon_home=${ARCHON_HOME:-"$HOME/.archon"}
+case $archon_home in '~/'*) archon_home=$HOME/${archon_home#??} ;; esac
+if [ "${ARCHON_DOCKER:-}" = true ] || [ "${WORKSPACE_PATH:-}" = /workspace ] ||
+    { [ "$HOME" = /root ] && [ -n "${WORKSPACE_PATH:-}" ]; }; then
+    archon_home=/.archon
+fi
+
+has() { command -v "$1" >/dev/null 2>&1; }
+report() { printf '%s\t%s\t%s\n' "$1" "$2" "$3"; }
+
+# Version probes can run before jq or Node is installed. The fallback is for
+# individual string fields in the CLI's JSON, not for parsing user config.
+json_string() {
+    if has jq; then
+        jq -er "$2 | strings" 2>/dev/null
+    else
+        tr '\n' ' ' | sed -n 's|.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([a-zA-Z0-9._+@/-]*\)".*|\1|p'
+    fi
+}
+
+version_at_least() {
+    awk -v actual="$1" -v floor="$2" -v kind="${3:-standard}" 'BEGIN {
+        sub(/^v/, "", actual)
+        if (actual !~ /^[0-9]+(\.[0-9]+)?(\.[0-9]+)?([-+][a-zA-Z0-9.+-]+)?$/) exit 1
+        split(actual, a, /[.+-]/)
+        split(floor, b, /[.+-]/)
+        if (kind == "binary" && actual !~ /^[0-9]+\.[0-9]+\.[0-9]+\+codagent\.[0-9]+$/) exit 1
+        if (kind == "source" && actual !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 1
+        for (i = 1; i <= 3; i++) {
+            if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+        }
+        if (kind == "binary") exit !(a[5] + 0 >= b[5] + 0)
+        exit (kind == "standard" && actual ~ /^[^+]*-/)
+    }'
+}
+
+# A Linux system package operation requires root. Homebrew runs as the user.
+privilege=''
+[ "$(id -u)" = 0 ] || privilege='sudo '
+node_version=$(node --version 2>/dev/null) || node_version=''
+if [ "$os" = Darwin ] && has brew; then
+    manager=brew
+    package_command='brew install'
+    node_package=node
+    # Query formula metadata without invoking Homebrew's cache or auto-update.
+    node_candidate=''
+    if ! version_at_least "$node_version" 22; then
+        node_candidate=$(curl -fsS --max-time 5 https://formulae.brew.sh/api/formula/node.json 2>/dev/null |
+            json_string stable .versions.stable) || node_candidate=''
+    fi
+elif has apt-get && has apt-cache; then
+    manager=apt
+    package_command="${privilege}apt-get install -y"
+    node_package=nodejs
+    node_candidate=$(apt-cache policy nodejs 2>/dev/null | awk '/Candidate:/ {sub(/^[0-9]+:/, "", $2); print $2; exit}')
+elif has pacman; then
+    manager=pacman
+    package_command="${privilege}pacman -S --needed --noconfirm"
+    node_package=nodejs
+    node_candidate=$(pacman -Si nodejs 2>/dev/null | awk '$1 == "Version" {sub(/^[0-9]+:/, "", $3); print $3; exit}')
+elif has apk; then
+    manager=apk
+    package_command="${privilege}apk add"
+    node_package=nodejs
+    node_candidate=$(apk policy nodejs 2>/dev/null | awk 'NR == 2 {sub(/:$/, "", $1); print $1}')
+elif has dnf; then
+    manager=dnf
+    package_command="${privilege}dnf install -y"
+    node_package=nodejs
+    node_candidate=$(dnf -q -C list --available nodejs 2>/dev/null | awk '$1 ~ /^nodejs\./ {sub(/^[0-9]+:/, "", $2); print $2; exit}')
+else
+    manager=''
+    package_command=''
+    node_package=nodejs
+    node_candidate=''
+fi
+
+install_detail() {
+    case $package_command in
+        sudo\ *) printf 'manual (requires sudo): %s %s' "$package_command" "$1" ;;
+        '') printf 'manual (no supported package manager): install %s for %s' "$1" "$os" ;;
+        *) printf '%s %s' "$package_command" "$1" ;;
+    esac
+}
+
+system_tool() {
+    if has "$1"; then
+        report "$1" ok 'on PATH'
+    else
+        report "$1" missing "$(install_detail "$1")"
+    fi
+}
+
+version_state() {
+    if ! has "$1"; then
+        printf missing
+    elif version_at_least "$2" "$3"; then
+        printf ok
+    else
+        printf outdated
+    fi
+}
+
+writable_destination() {
+    destination=$1
+    [ -n "$destination" ] || return 1
+    while [ ! -e "$destination" ]; do
+        destination=$(dirname -- "$destination") || return 1
+    done
+    [ -w "$destination" ]
+}
+
+npm_tool() {
+    tool=$1
+    package=$2
+    floor=$3
+    detected=$("$tool" --version 2>/dev/null) || detected=''
+    state=$(version_state "$tool" "$detected" "$floor")
+    if [ "$state" = ok ]; then
+        report "$tool" ok "$detected"
+        return
+    fi
+    command="npm install -g $package@latest"
+    if has npm; then
+        prefix=$(npm prefix -g 2>/dev/null) || prefix=''
+        modules=$(npm root -g 2>/dev/null) || modules=''
+        if [ -z "$prefix" ] || [ -z "$modules" ] ||
+            ! writable_destination "$prefix/bin" || ! writable_destination "$modules/$package"; then
+            command="manual (global npm location needs write access): sudo $command"
+        fi
+    fi
+    report "$tool" "$state" "$command (requires $floor or later)"
+}
+
+report package-manager ok "${manager:-none detected}"
+for tool in git jq cloc; do system_tool "$tool"; done
+node_state=$(version_state node "$node_version" 22)
+if [ "$node_state" = ok ]; then
+    report node ok "$node_version"
+elif version_at_least "$(printf '%s' "$node_candidate" | sed 's/[^0-9.].*$//')" 22; then
+    report node "$node_state" "$(install_detail "$node_package") (requires Node 22 or later)"
+else
+    report node "$node_state" 'manual: no Node 22+ candidate; install an official Node 22+ build on PATH'
+fi
+npm_tool openspec @fission-ai/openspec 1.17.0
+npm_tool acpx acpx 0.23.0
+
+release_target=false
+case "$os/$architecture" in
+    Darwin/x86_64 | Darwin/arm64 | Linux/x86_64 | Linux/aarch64 | Linux/arm64) release_target=true ;;
+esac
+
+archon_probe() { ARCHON_TELEMETRY_DISABLED=1 archon "$@" </dev/null 2>/dev/null; }
+
+archon_state=missing
+archon_build=''
+archon_version=''
+if has archon; then
+    archon_info=$(archon_probe version --json) || archon_info=''
+    distribution=$(printf '%s' "$archon_info" | json_string distribution .distribution) || distribution=''
+    archon_build=$(printf '%s' "$archon_info" | json_string build .build) || archon_build=''
+    archon_version=$(printf '%s' "$archon_info" | json_string version .version) || archon_version=''
+    if [ "$distribution" != codagent ]; then
+        archon_state=incompatible
+        report archon incompatible 'stock or unrecognized Archon; leave it in place and resolve the PATH conflict'
+    elif [ "$archon_build" = source ]; then
+        if version_at_least "$archon_version" "$minimum_archon" source; then
+            archon_state=ok
+            report archon ok "Codagent source build $archon_version"
+        else
+            archon_state=incompatible
+            report archon incompatible "source build below $minimum_archon; update your Archon checkout"
+        fi
+    elif [ "$archon_build" != binary ]; then
+        archon_state=incompatible
+        report archon incompatible 'unrecognized Codagent build; leave it in place'
+    elif version_at_least "$archon_version" "$minimum_archon" binary; then
+        archon_state=ok
+        report archon ok "Codagent release binary $archon_version"
+    else
+        archon_state=outdated
+    fi
+fi
+case $archon_state in
+    missing | outdated)
+        if "$release_target"; then
+            report archon "$archon_state" "install the latest Codagent release (minimum $minimum_archon)"
+        else
+            archon_state=incompatible
+            report archon incompatible "no Codagent release binary for $os/$architecture"
+        fi ;;
+esac
+
+tag=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([0-9.]*\)".*/v\1/p' "$skill/../../.claude-plugin/plugin.json")
+inventory=''
+case $archon_state in
+    ok | outdated)
+        if ! inventory=$(archon_probe plugin list); then
+            report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
+        fi ;;
+esac
+plugin_tag() {
+    printf '%s\n' "$inventory" | awk -v id="$1" -v kind="$2" 'tolower($1) == tolower(id) && $2 == kind {print $3; exit}'
+}
+
+for cli in claude codex agy; do
+    has "$cli" && report "reviewer-$cli" ok 'CLI on PATH'
+done
+
+# These are the maintained providers corresponding to the onboarding CLIs.
+# agy participates in the crosscheck and has no maintained Archon provider.
+for provider in claude codex; do
+    has "$provider" || continue
+    installed=$(plugin_tag "Codagent-AI/Archon/plugins/provider-$provider" provider)
+    if [ "$archon_state" = ok ] && { [ "$archon_build" = source ] || [ "$installed" = "v$archon_version" ]; }; then
+        report "provider-$provider" ok 'available'
+    else
+        provider_state=missing
+        [ -z "$installed" ] || provider_state=outdated
+        report "provider-$provider" "$provider_state" "archon provider add $provider"
+    fi
+    case $provider in
+        claude) set -- claude auth status; login='claude auth login' ;;
+        codex) set -- codex login status; login='codex login' ;;
+    esac
+    if "$@" </dev/null >/dev/null 2>&1; then
+        report "$provider-login" ok 'signed in'
+    else
+        report "$provider-login" needs-signin "$login"
+    fi
+done
+
+forge_tag=$(plugin_tag "$forge_id" forge)
+forge_state=missing
+if [ -n "$forge_tag" ] || [ -n "$(plugin_tag coleam00/Archon/plugins/forge-github forge)" ]; then
+    forge_state=outdated
+fi
+if [ "$archon_state" = ok ]; then
+    metadata=$(archon_probe forge metadata --data '{"host":"github.com"}') || metadata=''
+    forge_version=$(printf '%s' "$metadata" | json_string version .result.value.version) || forge_version=''
+    if [ "$archon_build" = source ]; then
+        if version_at_least "$forge_version" 0.15.0; then
+            report forge-github ok "source plugin $forge_version"
+        else
+            report forge-github incompatible 'source GitHub forge needs version 0.15 or later; update the Archon checkout'
+        fi
+    elif [ "$forge_tag" = "v$archon_version" ] && version_at_least "$forge_version" 0.15.0; then
+        report forge-github ok "$forge_version ($forge_tag)"
+    else
+        report forge-github "$forge_state" "archon plugin add $forge_id@v$archon_version"
+    fi
+else
+    report forge-github "$forge_state" 'install the fork plugin at the running release tag after Archon is available'
+fi
+
+if [ "$(plugin_tag "$pack_id" workflow-pack)" = "$tag" ] && [ -n "$tag" ]; then
+    report codagent-pack ok "$tag"
+else
+    pack_state=missing
+    [ -z "$(plugin_tag "$pack_id" workflow-pack)" ] || pack_state=outdated
+    report codagent-pack "$pack_state" "archon plugin add $pack_id@$tag"
+fi
+
+if [ -f "$HOME/.claude/skills/archon-cli/SKILL.md" ] && [ -f "$HOME/.agents/skills/archon-cli/SKILL.md" ]; then
+    report archon-cli ok 'installed at user scope'
+else
+    report archon-cli missing 'archon skill add "$HOME"'
+fi
+
+# Never print the variables or read a credential file. The vendor CLIs own
+# their login probes and all of their output is discarded.
+if [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ] ||
+    { has gh && gh auth status --hostname github.com </dev/null >/dev/null 2>&1; } ||
+    { [ "$archon_state" = ok ] && archon_probe forge check --data '{"host":"github.com","operations":[]}' >/dev/null; }; then
+    report github-credential ok 'credential present'
+else
+    report github-credential needs-signin 'set GH_TOKEN or GITHUB_TOKEN, or use gh auth login --hostname github.com if installed'
+fi
+
+if has git && git rev-parse --is-inside-work-tree 2>/dev/null | grep -qx true; then
+    push_ref=$(git symbolic-ref --quiet HEAD 2>/dev/null) || push_ref=refs/heads/codagent-setup-access-check
+    if ! git remote get-url origin >/dev/null 2>&1; then
+        report git-push needs-signin 'configure origin with git remote add origin <repository-url>, then check push access'
+    elif GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=never \
+        GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
+        git push --dry-run --no-verify origin "HEAD:$push_ref" </dev/null >/dev/null 2>&1; then
+        report git-push ok 'origin accepted a dry-run push'
+    else
+        report git-push needs-signin "configure write access to origin and check with git push --dry-run --no-verify origin HEAD:$push_ref"
+    fi
+fi
+
+# A healthy server from the previous release remains pending until it is
+# restarted by the user. Keep the comparison home-specific on subsequent runs.
+if [ "$archon_build" = binary ] && has jq && has curl && [ -r "$archon_home/server.json" ] && [ -r "$archon_home/store-id" ]; then
+    server_version=$(jq -er '.version | strings' "$archon_home/server.json" 2>/dev/null) || server_version=''
+    server_port=$(jq -er '.port | select(type == "number" and floor == . and . >= 1 and . <= 65535)' "$archon_home/server.json" 2>/dev/null) || server_port=''
+    server_host=$(jq -er '.host | strings | select(test("^[a-zA-Z0-9.:_-]+$"))' "$archon_home/server.json" 2>/dev/null) || server_host=''
+    case $server_host in
+        0.0.0.0 | ::) server_host=localhost ;;
+        *:*) server_host="[$server_host]" ;;
+    esac
+    store_id=$(cat "$archon_home/store-id")
+    if [ -n "$server_version" ] && [ -n "$server_port" ] && [ -n "$server_host" ] && [ -n "$store_id" ] &&
+        curl -fsS --noproxy '*' --max-time 2 "http://$server_host:$server_port/api/health" 2>/dev/null |
+            jq -e --arg id "$store_id" '.status == "ok" and .storeId == $id' >/dev/null 2>&1; then
+        if [ "$server_version" = "$archon_version" ]; then
+            report server-restart ok 'server on the running Archon release'
+        else
+            report server-restart outdated 'restart the running server manually through the serve skill'
+        fi
+    fi
+fi
+
+# The config is a non-credential YAML file. The skill inspects and edits the
+# crosscheck list only, using the reviewer CLI inventory above.
+if [ -f "$HOME/.agent-workflows/config.yaml" ]; then
+    report reviewer-config ok 'config exists; check its crosscheck list'
+else
+    report reviewer-config missing 'no user crosscheck config'
+fi
+
+plugin_found() {
+    printf '%s\n' "$1" | grep -Fq "\"$2@agent-workflows\"" ||
+        [ -d "${CODEX_HOME:-"$HOME/.codex"}/plugins/cache/agent-workflows/$2" ]
+}
+
+if has codex; then
+    codex_plugins=$(codex plugin list --json </dev/null 2>/dev/null) || codex_plugins=''
+    if [ "$session" = codex ]; then
+        for plugin in define-openspec-change codagent-archon; do
+            if plugin_found "$codex_plugins" "$plugin"; then
+                report "$plugin" ok 'installed on Codex'
+            else
+                report "$plugin" missing "codex plugin add $plugin@agent-workflows"
+            fi
+        done
+    fi
+    if printf '%s\n' "$codex_plugins" | grep -Fq '"codagent@agent-skills"' ||
+        [ -d "${CODEX_HOME:-"$HOME/.codex"}/plugins/cache/agent-skills/codagent" ]; then
+        report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
+    fi
+fi
+
+if has claude; then
+    claude_plugins=$(claude plugin list --json </dev/null 2>/dev/null) || claude_plugins=''
+    if printf '%s\n' "$claude_plugins" | grep -Fq '"codagent@agent-skills"'; then
+        report retired-codagent-claude incompatible 'claude plugin uninstall codagent@agent-skills'
+    fi
+fi

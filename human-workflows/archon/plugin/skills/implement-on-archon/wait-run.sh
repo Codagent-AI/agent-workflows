@@ -2,7 +2,7 @@
 # Waits on one Archon run in the background without model time.
 #
 # Usage: wait-run.sh <run-id> <launch-checkout> [--out FILE] [--max-hours N]
-#        [--stall-minutes N] [--answer --pause ID] [--quiet-continuation]
+#        [--stall-minutes N] [--answer --pause ID] [--continuation-since EPOCH] [--quiet-continuation]
 # Exit 0 with STOPPED or ANSWERED, 1 after repeated read errors, 2 at the time limit.
 
 set -u
@@ -17,6 +17,7 @@ stall_minutes=65
 answer_mode=false
 pause=""
 quiet_continuation=false
+continuation_since=0
 while [ $# -gt 0 ]; do
   case $1 in
     --out) out=$2; shift 2 ;;
@@ -24,6 +25,9 @@ while [ $# -gt 0 ]; do
     --stall-minutes) stall_minutes=$2; shift 2 ;;
     --answer) answer_mode=true; shift ;;
     --pause) pause=$2; shift 2 ;;
+    --continuation-since)
+      case ${2:-} in '' | *[!0-9]*) echo '--continuation-since needs a Unix timestamp' >&2; exit 64 ;; esac
+      continuation_since=$((10#$2)); shift 2 ;;
     --quiet-continuation) quiet_continuation=true; shift ;;
     *) echo "unknown option: $1" >&2; exit 64 ;;
   esac
@@ -137,6 +141,9 @@ answered_at() {
 
 wait_for_continuation() {
   answered_seconds=$("$jq" -nr --arg at "$1" '$at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601')
+  if [ -n "$answered_seconds" ] && [ "$continuation_since" -gt "$answered_seconds" ]; then
+    answered_seconds=$continuation_since
+  fi
   if ! "$quiet_continuation" && [ -n "$answered_seconds" ] && [ "$(date +%s)" -ge "$((answered_seconds + 600))" ]; then
     finish "STOPPED not-continued"
   fi

@@ -147,10 +147,8 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 if (process.env.FAKE_LOG) fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ bin: "gh", args }) + "\\n");
 if (args[0] === "pr" && args[1] === "create") {
-  if (process.env.FAKE_GH_FAIL) { console.error("GraphQL: pull request create failed"); process.exit(1); }
+  if (process.env.FAKE_GH_FAIL) { console.error(process.env.FAKE_GH_FAIL); process.exit(1); }
   console.log("https://github.com/example/fixture/pull/7");
-} else if (args[0] === "repo" && args[1] === "view") {
-  if (process.env.FAKE_GH_DEFAULT) console.log(process.env.FAKE_GH_DEFAULT); else { console.error("no repo"); process.exit(1); }
 } else { console.error("fake gh: unsupported"); process.exit(2); }
 `;
 
@@ -300,7 +298,8 @@ export function pathWithout(fixture: Fixture, missing: string[]): string {
     copyFileSync(join(fixture.dir, "bin", name), join(bin, name));
     chmodSync(join(bin, name), 0o755);
   }
-  return [bin, "/usr/bin", "/bin"].join(delimiter);
+  symlinkSync("/usr/bin/git", join(bin, "git"));
+  return bin;
 }
 
 export function fakeLog(fixture: Fixture): Array<{ bin: string; args: string[]; cwd?: string; env?: Record<string, string>; prompt?: string; agent?: string; started?: number; ended?: number; pids?: number[] }> {

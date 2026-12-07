@@ -32,6 +32,13 @@
         "implementation"
       ],
       "repository": "https://github.com/Codagent-AI/agent-workflows"
+    },
+    {
+      "name": "codagent",
+      "source": "./human-workflows/codagent/plugin",
+      "description": "Set up Codagent and its prerequisites to define, implement, and review changes.",
+      "license": "MIT",
+      "repository": "https://github.com/Codagent-AI/agent-workflows"
     }
   ]
 }

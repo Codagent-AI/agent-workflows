@@ -7,7 +7,7 @@ description: Implement an approved OpenSpec change or maintenance work with the 
 
 Launches a run from the installed Codagent pack or a checkout of agent-workflows and reports its outcome.
 
-For general Archon CLI use (run states, reading a run and its artifacts, answer forms, resume, end-turn, cancel versus abandon, logs, worktree cleanup), use Archon's `archon-cli` skill. This skill adds only what is specific to the pack. If `archon-cli` is not installed or `archon doctor` fails, point the user to the Setup page of the docs, https://github.com/Codagent-AI/agent-workflows/blob/main/docs/setup.md (`archon setup`, then `archon skill add`) before launching.
+For general Archon CLI use (run states, reading a run and its artifacts, answer forms, resume, end-turn, cancel versus abandon, logs, worktree cleanup), use Archon's `archon-cli` skill. This skill adds only what is specific to the pack. If `archon-cli` is not installed or `archon doctor` fails, point the user to the Setup page of the docs, https://github.com/Codagent-AI/agent-workflows/blob/main/docs/setup.md (install `codagent` and run its `setup` skill) before launching.
 
 Never print tokens or read credential files.
 
@@ -66,6 +66,10 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
 
 ## 2. Launch
 
+Before running a launch command, resolve `stop_after` and `review_page` the way the chosen pack will read them. Use explicit run inputs first, then the matching owner-qualified `.archon/packs/<owner>.codagent.yaml` under `settings:`, then the selected pack's `.pack/pack.yaml` defaults (`finish` and `true` in the released Codagent pack). Check the project file that will reach the run worktree: use the existing implementation branch's head when reusing it, otherwise the selected start ref. Include local files that Archon's effective `worktree.copyFiles` will copy. For an installed pack use its recorded install tag and owner. If a setting is invalid or cannot be determined, report the problem before launching.
+
+If the effective values are `stop_after=finish` and `review_page=true`, use the sibling `serve` skill (read `../serve/SKILL.md` relative to this skill) to ensure a server for this Archon home. Launch only if it succeeds. If it fails, report one reason from `serve` and launch nothing. For `stop_after=acceptance` or `review_page=false`, skip `serve` and launch normally.
+
 For an approved change from a checkout:
 
 ```sh
@@ -117,12 +121,13 @@ The ordinary wait stops for a run outcome, a pause asking for an answer, a lost 
 
 ## 4. Review pages and run outcome
 
-When the ordinary wait stops at an attention message beginning `Review round <n>:`, give the user the page URL, `<archon address>/api/artifacts/<run id>/review-page.html`. Use the Archon server serving this run. If its address is unavailable, give the run ID and file name so the user can find the artifact.
+When the ordinary wait stops at an attention message beginning `Review round <n>:`, use the sibling `serve` skill to ensure a server for the run's Archon home before giving a page address. Use the address it reports to give `<archon address>/api/artifacts/<run id>/review-page.html`. Use this same procedure whenever giving a page address, including lookup. If `serve` fails, report its reason and give the run ID and file name so the user can find the artifact. Keep watching. Never stop a server from this skill.
 
-The page sends feedback or a merge request. Archon's CLI or UI can also submit a note or `merge`. The host that continues the run needs bun and the forge and provider logins, plus cloc if it reports the optional size count. Leave the answer to the user and immediately start the wait script in the background again with `--answer --pause <id>`. Use the pause printed by the ordinary wait, which identifies the pause in the saved run record even if a new pause has appeared. Follow the same foreground fallback as step 3.
+The page sends feedback or a merge request. Archon's CLI or UI can also submit a note or `merge`. The host that continues the run needs the forge and provider logins, plus cloc if it reports the optional size count. A fork release binary includes the Bun runtime for the pack’s script steps. A source build uses the Bun on PATH. Leave the answer to the user and immediately start the wait script in the background again with `--answer --pause <id>`. Use the pause printed by the ordinary wait, which identifies the pause in the saved run record even if a new pause has appeared. Follow the same foreground fallback as step 3.
 
 - On `ANSWERED feedback` or `ANSWERED note`, acknowledge the kind and say you are watching round n+1. On `ANSWERED merge`, say you got the merge request and are watching the merge. On `ANSWERED unknown`, acknowledge the answer. Then start the ordinary wait again. Give each new review round's page and watch its answer the same way.
-- On `STOPPED not-continued`, say the answer was submitted and the run needs `archon serve` or `archon workflow wake` to continue. Restart the ordinary wait with `--quiet-continuation` so this notice is given once. Use the ordinary wait's standard arguments for the next round after this one continues.
+- On the first `STOPPED not-continued` for an answer, use the sibling `serve` skill to ensure a server for this home. If successful, record the current Unix time with `date +%s` and immediately restart the ordinary wait with `--continuation-since <that time>`. Keep the same timestamp if the watch command itself needs restarting. This gives the answer a further ten minutes.
+- If `serve` fails, or that restarted wait returns `STOPPED not-continued` again, tell the user once that the answer was submitted and the run needs `archon serve` or `archon workflow wake` to continue. Include the failure reason when there is one. Restart the ordinary wait with `--quiet-continuation` so this notice is given once. Use the ordinary wait's standard arguments for the next round after this one continues.
 - On a terminal stop from either mode, first read `.terminal_record.returns.value.reason` from the saved run record. If it starts with `TRIAGE_STOPPED:`, give the complete reason after that prefix. Tell the person to edit the issue and launch again, or update the text and launch again for a text target. End the watch there. This is a triage stop, with no PR lookup or resume.
 - For other terminal outcomes, report how the run ended. Read `review/outcome.json` for a recorded merge or close and `pull-request.json` for the PR URL. After a merge, name each factory issue the run could not file and point to its title and body in `review/unfiled-issues.md`. With `stop_after: acceptance`, report whether acceptance converged and the draft PR, and summarize open findings from the handoff. With `review_page: false`, report the outcome and PR. Investigate failures, cancellations, lost owners and stalls as described below. For a just-launched run cancelled by an item hold, use the hold report in step 2.
 
@@ -134,7 +139,7 @@ For a PR lookup, or when no run on a change-name item has a page, use the Archon
 
 ### Resume a watch in a later session
 
-Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. For a paused run at an unanswered review page, give its page and start answer mode. Take the pause from `metadata.wait.pauseId`, or `legacy:<step>` for an old wait (use `nodeId.bodyWaitId` for a loop wait). For a pending, running or answered-but-paused run, start the ordinary wait. If the run has ended, report how it ended.
+Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. Before resuming a watch on an open run that waits at a review page, use the sibling `serve` skill, even if the answer was already submitted. Use its reported address for the page, and avoid repeating the serve check when page lookup just ensured the same server. If it fails, report the reason and keep watching without guessing an address. For a paused run at an unanswered review page, give its page and start answer mode. Take the pause from `metadata.wait.pauseId`, or `legacy:<step>` for an old wait (use `nodeId.bodyWaitId` for a loop wait). For a pending, running or answered-but-paused run, start the ordinary wait. If the run has ended, report how it ended.
 
 ## 5. A failed or stuck run
 

@@ -7,7 +7,7 @@ description: The five steps of a define, how to start and resume one, what is ch
 
 # Defining a change
 
-A define takes an OpenSpec change from an idea to committed documents. It runs in your own Claude Code or Codex session, with you in the loop at every step. Requirements are on the [Setup](setup.md#requirements) page.
+A define takes an OpenSpec change from an idea to committed documents. It runs in your own Claude Code or Codex session, with you in the loop at every step. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
 
 ## The five steps
 
@@ -69,7 +69,7 @@ When the agent completes `approach-review`, the plugin finishes the define:
 1. It runs `openspec validate --type change <name> --strict --no-interactive` and checks every step's file again. If either fails, nothing is committed and you get the output.
 2. It marks the state file complete and commits only `openspec/changes/<name>/`, with the message `chore: add change documents for <name>`. The state file goes in the same commit. Your other staged and unstaged work is left as it was. The result lists up to ten of the paths it left out, and a count of the rest.
 3. On the default branch it stops. You push when ready.
-4. On any other branch it pushes the branch to `origin`, then opens a pull request against the default branch, titled `Define OpenSpec change <name>`. This needs `gh`.
+4. On any other branch with an `origin`, it pushes the branch, then uses a signed-in `gh` to open a pull request against the default branch, titled `Define OpenSpec change <name>`. If `gh` is unavailable or fails, the branch stays pushed and the result tells you to open the pull request. A repository without `origin` only gets the local commit.
 
 It never pushes the default branch, and never pushes from a detached HEAD or when the default branch can't be found. It reports a failed push or a failed pull request once and does not retry. If the commit fails, the state file and your staged entries are put back, and you can complete the step again. A change folder with merge conflicts is refused before anything is staged.
 
@@ -79,7 +79,6 @@ It never pushes the default branch, and never pushes from a detached HEAD or whe
 |---|---|---|---|
 | `define` | `/define-openspec-change:define` | `$define` | You or the agent when you ask to define a change |
 | `crosscheck` | `/define-openspec-change:crosscheck` | `$crosscheck` | You |
-| `setup` | `/define-openspec-change:setup` | `$setup` | You, or the agent when a crosscheck is not configured |
 
 The agent can use `ask-questions` during a define. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 

@@ -43,7 +43,7 @@ The repository root is a plugin marketplace for both CLIs, so you install the tw
 
 ## Where to go next
 
-- [Quickstart](quickstart.md): install both plugins and take one small change through all three steps.
+- [Quickstart](quickstart.md): set up Codagent and take one small change through all three steps.
 - [Setup](setup.md): what each part needs.
 - [Glossary](glossary.md): the terms used across these docs.
 - [The Archon fork](archon-fork.md): what the fork of Archon changes, and which changes the pack needs.

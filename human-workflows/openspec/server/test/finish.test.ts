@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { STATE_FILE } from "../src/state.js";
-import { CHANGE, defined, driveToApproachReview, fakeLog, makeContext, makeFixture, session } from "./helpers.js";
+import { CHANGE, defined, driveToApproachReview, fakeLog, makeContext, makeFixture, pathWithout, session } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
 const STRICT_ARGS = ["validate", "--type", "change", CHANGE, "--strict", "--no-interactive"];
@@ -16,6 +16,12 @@ function validationCalls(fixture: ReturnType<typeof makeFixture>): string[][] {
 
 function committedFiles(fixture: ReturnType<typeof makeFixture>): string[] {
   return fixture.git("show", "--name-only", "--format=", "HEAD").split("\n").filter(Boolean).sort();
+}
+
+async function finish(fixture: ReturnType<typeof makeFixture>, extraEnv?: NodeJS.ProcessEnv) {
+  const { next } = session(makeContext(fixture, extraEnv ? { extraEnv } : {}));
+  await driveToApproachReview(next, fixture);
+  return { result: await next({ change_name: CHANGE }), next };
 }
 
 test("on the default branch it validates, commits only the change folder, and pushes nothing", async () => {
@@ -54,19 +60,18 @@ test("on the default branch it validates, commits only the change folder, and pu
 
 test("on a feature branch it pushes the branch and opens a pull request against the default branch", async () => {
   const fixture = makeFixture({ remote: true, branch: "feat/reading-time" });
-  const { next } = session(makeContext(fixture));
-  await driveToApproachReview(next, fixture);
-
-  const result = await next({ change_name: CHANGE });
+  const hook = join(fixture.repo, ".git", "hooks", "pre-push");
+  writeFileSync(hook, `#!/bin/sh\nprintf '%s\\n' '{"bin":"push","args":[]}' >> "$FAKE_LOG"\n`, { mode: 0o755 });
+  const { result } = await finish(fixture);
   assert.equal(result.isError, undefined, result.text);
   assert.match(
     result.text,
     /Pushed feat\/reading-time to origin and opened a pull request against main: https:\/\/github\.com\/example\/fixture\/pull\/7/,
   );
   assert.equal(fixture.git("ls-remote", "origin", "refs/heads/feat/reading-time").split("\t")[0], fixture.git("rev-parse", "HEAD"));
-  const gh = fakeLog(fixture).filter((entry) => entry.bin === "gh");
-  assert.equal(gh.length, 1);
-  const args = defined(gh[0]).args;
+  const publication = fakeLog(fixture).filter(({ bin }) => bin === "push" || bin === "gh");
+  assert.deepEqual(publication.map(({ bin }) => bin), ["push", "gh"]);
+  const args = defined(publication[1]).args;
   assert.deepEqual(args.slice(0, 8), ["pr", "create", "--base", "main", "--head", "feat/reading-time", "--title", `Define OpenSpec change ${CHANGE}`]);
   assert.equal(args[8], "--body");
   const body = defined(args[9]);
@@ -93,21 +98,61 @@ test("a push failure is reported once, with the commit kept and no pull request"
   assert.match(again.text, /is already defined/, "a later call does not retry the push");
 });
 
-test("a pull request failure is reported after the push", async () => {
-  const fixture = makeFixture({ remote: true, branch: "feat/reading-time" });
-  const { next } = session(makeContext(fixture, { extraEnv: { FAKE_GH_FAIL: "1" } }));
-  await driveToApproachReview(next, fixture);
+for (const failure of ["GraphQL: pull request create failed", "To get started with GitHub CLI, please run: gh auth login"]) {
+  test(`a pull request failure is reported after the push: ${failure}`, async () => {
+    const fixture = makeFixture({ remote: true, branch: "feat/reading-time" });
+    const { result, next } = await finish(fixture, { FAKE_GH_FAIL: failure });
 
-  const result = await next({ change_name: CHANGE });
-  assert.match(result.text, /Pushed feat\/reading-time to origin, but opening the pull request failed: GraphQL: pull request create failed/);
-  assert.equal(fakeLog(fixture).filter((entry) => entry.bin === "gh").length, 1);
+    assert.equal(result.isError, undefined, result.text);
+    assert.match(result.text, /Pushed feat\/reading-time to origin, but opening the pull request against main failed/);
+    assert.equal(result.text.split(failure).length, 2, "the failure appears once");
+    assert.equal(fixture.git("ls-remote", "origin", "refs/heads/feat/reading-time").split("\t")[0], fixture.git("rev-parse", "HEAD"));
+    assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "pr_failed");
+    await next({ change_name: CHANGE });
+    assert.equal(fakeLog(fixture).filter((entry) => entry.bin === "gh").length, 1);
+  });
+}
+
+for (const recordedDefault of [true, false]) {
+  test(`INTEG-1: pushes without gh with ${recordedDefault ? "a local" : "only a remote"} default branch record`, async () => {
+    const branch = "feat/reading-time";
+    const fixture = makeFixture({ remote: true, branch });
+    if (!recordedDefault) fixture.git("symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+    const { result } = await finish(fixture, { PATH: pathWithout(fixture, ["gh"]) });
+    assert.equal(result.isError, undefined, result.text);
+    assert.match(result.text, /Pushed feat\/reading-time to origin\..* against main/);
+    assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
+    assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0], fixture.git("rev-parse", "HEAD"));
+    assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "pr_skipped");
+  });
+}
+
+test("INTEG-1: commits without pushing when the remote cannot identify its default branch", async () => {
+  const branch = "feat/reading-time";
+  const fixture = makeFixture({ remote: true, branch });
+  fixture.git("symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+  fixture.git(`--git-dir=${fixture.remote}`, "symbolic-ref", "HEAD", "refs/heads/nonexistent");
+  const { result } = await finish(fixture, { PATH: pathWithout(fixture, ["gh"]) });
+  assert.equal(result.isError, undefined, result.text);
+  assert.match(result.text, /feat\/reading-time was not pushed/);
+  assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "unknown_default");
+  assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
+  assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`), "");
+});
+
+test("INTEG-1: a feature branch without origin commits only", async () => {
+  const fixture = makeFixture({ branch: "feat/reading-time" });
+  const { result } = await finish(fixture);
+  assert.equal(result.isError, undefined, result.text);
+  assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "no_origin");
+  assert.equal(fixture.events().find(({ event }) => event === "finished")?.base, "main");
+  assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
+  assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
 });
 
 test("a repository with no remote on main commits only", async () => {
   const fixture = makeFixture();
-  const { next } = session(makeContext(fixture));
-  await driveToApproachReview(next, fixture);
-  const result = await next({ change_name: CHANGE });
+  const { result } = await finish(fixture);
   assert.match(result.text, /On the default branch main, so nothing was pushed\./);
   assert.equal(fixture.git("remote"), "");
 });

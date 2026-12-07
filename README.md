@@ -56,7 +56,7 @@ Agent Workflows adds:
 ## Documentation
 
 - [Introduction](docs/introduction.md)
-- [Quickstart](docs/quickstart.md): install both plugins and take one small change from definition to merge
+- [Quickstart](docs/quickstart.md): set up Codagent and take one small change from definition to merge
 - [Setup](docs/setup.md): requirements, Archon and its fork
 - [Defining a change](docs/defining-a-change.md)
 - [Crosschecks](docs/crosschecks.md)
@@ -78,6 +78,7 @@ Top-level folders are named by purpose. The folders under them are named by what
 
 | Folder | What it holds |
 |---|---|
+| [`human-workflows/codagent/`](human-workflows/codagent/) | `codagent`, the setup plugin for the other plugins, tools, and the Archon pack |
 | [`human-workflows/openspec/`](human-workflows/openspec/) | `define-openspec-change`, a Claude Code and Codex plugin for defining an OpenSpec change and running independent reviews through acpx |
 | [`human-workflows/archon/`](human-workflows/archon/) | `codagent-archon`, a Claude Code and Codex plugin that runs the factory workflows on Archon from your own session and follows each run |
 | [`factory-workflows/archon/`](factory-workflows/archon/) | Codagent's factory workflows for the Archon engine |
@@ -90,21 +91,39 @@ The repository root is also a plugin marketplace for both CLIs:
 - `.claude-plugin/marketplace.json` for Claude Code
 - `.agents/plugins/marketplace.json` for Codex
 
-Both list the plugins under `human-workflows/`. On Claude Code, install one with:
+## Install
 
+### Claude Code
+
+In Claude Code, install Codagent and run setup:
+
+```text
+/plugin install codagent --marketplace Codagent-AI/agent-workflows
+/codagent:setup
 ```
-/plugin marketplace add Codagent-AI/agent-workflows
-/plugin install define-openspec-change@agent-workflows
-```
 
-On Codex:
+### Codex
 
-```sh
+In your terminal:
+
+```bash
 codex plugin marketplace add Codagent-AI/agent-workflows
-codex plugin add define-openspec-change@agent-workflows
+codex plugin add codagent@agent-workflows
 ```
 
-The [Quickstart](docs/quickstart.md) has the full install steps for both CLIs.
+In Codex, run `$codagent:setup`. After setup installs the companion plugins, start a new Codex session.
+
+### Other agents
+
+Use your agent's installer to install the plugins from these three folders, then run the `setup` skill:
+
+- `human-workflows/codagent/plugin`
+- `human-workflows/openspec/plugin`
+- `human-workflows/archon/plugin`
+
+Codagent is tested on Claude Code and Codex.
+
+[Quickstart](docs/quickstart.md) takes you from setup through your first change.
 
 ## License
 

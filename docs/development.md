@@ -15,6 +15,7 @@ Top-level folders are named by purpose. The folders under them are named by what
 
 | Folder | What it holds |
 |---|---|
+| `human-workflows/codagent/` | `codagent`, the onboarding plugin and its setup detector |
 | `human-workflows/openspec/` | `define-openspec-change`, a Claude Code and Codex plugin, and its TypeScript tool server |
 | `human-workflows/archon/` | `codagent-archon`, a Claude Code and Codex plugin that runs the pack on Archon and follows each run |
 | `factory-workflows/archon/` | The Codagent pack: the workflows Archon runs |
@@ -35,12 +36,15 @@ The rule, from the root [AGENTS.md](../AGENTS.md):
 
 The repository root is a plugin marketplace for both CLIs: `.claude-plugin/marketplace.json` for Claude Code, and `.agents/plugins/marketplace.json` for Codex. Both list the plugins under `human-workflows/`. Keep each plugin's name the same in both manifests and both marketplace files, and its version the same in both manifests.
 
+The [Setup page](setup.md#install-the-plugins) gives all three install paths.
+
 The CLIs copy only a plugin's `plugin/` folder into their cache. So a skill reaches only files inside it. Archon reads the pack from its own plugin install or a checkout passed as a workflow source.
 
 ## Rules for each project
 
 Read the project's `AGENTS.md` before you change it.
 
+- [`human-workflows/codagent/AGENTS.md`](../human-workflows/codagent/AGENTS.md) covers onboarding and detection.
 - [`human-workflows/openspec/AGENTS.md`](../human-workflows/openspec/AGENTS.md): the plugin, its server, the committed bundle, lint limits, and how Codex runs the server.
 - [`human-workflows/archon/AGENTS.md`](../human-workflows/archon/AGENTS.md): the plugin, and what a skill here may cover.
 - [`factory-workflows/archon/AGENTS.md`](../factory-workflows/archon/AGENTS.md): the pack, its layout, the files a run writes, tests, and live trials.
