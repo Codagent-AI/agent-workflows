@@ -129,6 +129,54 @@ writable_destination() {
     [ -w "$destination" ]
 }
 
+bin_on_path() (
+    target=${1%/}
+    physical_target=$(CDPATH='' cd -P -- "$target" 2>/dev/null && pwd -P) || physical_target=''
+    path_left=${PATH-}:
+    while [ -n "$path_left" ]; do
+        entry=${path_left%%:*}
+        path_left=${path_left#*:}
+        [ "${entry%/}" != "$target" ] || return 0
+        if [ -n "$physical_target" ]; then
+            physical_entry=$(CDPATH='' cd -P -- "${entry:-.}" 2>/dev/null && pwd -P) || continue
+            [ "$physical_entry" != "$physical_target" ] || return 0
+        fi
+    done
+    return 1
+)
+
+npm_install_command() (
+    npm_package=$1
+    command="npm install -g $npm_package@latest"
+    if ! has npm; then
+        printf '%s (select and check the npm prefix when npm is available)' "$command"
+        return
+    fi
+
+    prefix=$(npm prefix -g 2>/dev/null) || prefix=''
+    if [ -n "$prefix" ] && bin_on_path "$prefix/bin"; then
+        modules=$(npm root -g 2>/dev/null) || modules=''
+        if [ -n "$modules" ] && writable_destination "$prefix/bin" &&
+            writable_destination "$modules/$npm_package"; then
+            printf '%s' "$command"
+        else
+            printf 'manual (global npm location needs write access): sudo %s' "$command"
+        fi
+        return
+    fi
+
+    user_prefix=$HOME/.local
+    user_modules=$(npm_config_prefix="$user_prefix" npm root -g 2>/dev/null) || user_modules=''
+    if [ -z "$user_modules" ] || ! writable_destination "$user_prefix/bin" ||
+        ! writable_destination "$user_modules/$npm_package"; then
+        printf 'manual: configure a writable npm prefix with its bin directory on PATH before running %s' "$command"
+    elif bin_on_path "$user_prefix/bin"; then
+        printf 'npm_config_prefix="$HOME/.local" %s' "$command"
+    else
+        printf 'manual: export PATH="$HOME/.local/bin:$PATH" && npm_config_prefix="$HOME/.local" %s' "$command"
+    fi
+)
+
 npm_tool() {
     tool=$1
     package=$2
@@ -139,15 +187,7 @@ npm_tool() {
         report "$tool" ok "$detected"
         return
     fi
-    command="npm install -g $package@latest"
-    if has npm; then
-        prefix=$(npm prefix -g 2>/dev/null) || prefix=''
-        modules=$(npm root -g 2>/dev/null) || modules=''
-        if [ -z "$prefix" ] || [ -z "$modules" ] ||
-            ! writable_destination "$prefix/bin" || ! writable_destination "$modules/$package"; then
-            command="manual (global npm location needs write access): sudo $command"
-        fi
-    fi
+    command=$(npm_install_command "$package")
     report "$tool" "$state" "$command (requires $floor or later)"
 }
 
