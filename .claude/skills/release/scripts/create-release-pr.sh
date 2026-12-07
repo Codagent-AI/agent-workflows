@@ -92,6 +92,8 @@ git add "$VERSION_FILE" "$CHANGELOG" .claude-plugin/marketplace.json \
   human-workflows/openspec/plugin/server.mjs \
   human-workflows/archon/plugin/.claude-plugin/plugin.json \
   human-workflows/archon/plugin/.codex-plugin/plugin.json \
+  human-workflows/codagent/plugin/.claude-plugin/plugin.json \
+  human-workflows/codagent/plugin/.codex-plugin/plugin.json \
   "$SERVER_DIR/package.json" "$SERVER_DIR/package-lock.json"
 git diff --cached --quiet || git commit -q -m "chore: release v${NEW_VERSION}"
 if [ "$CURRENT_BRANCH" = "main" ]; then
