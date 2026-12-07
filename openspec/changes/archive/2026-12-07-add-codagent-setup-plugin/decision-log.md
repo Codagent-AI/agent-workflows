@@ -217,3 +217,9 @@ Settled in review round 1
 - The watchdog sends TERM and escalates to KILL after a two-second grace period. Its timeout marker distinguishes a watchdog timeout from a command returning the same exit code.
 - Alternatives were to trust the cache as final evidence or disable it entirely. Cache alone can hide missing registrations. Removing the fallback would again leave the first Codex session unable to plan missing companions.
 - The targeted shell probes covered jq and Node parsing, malformed and unexpected output, temp failures, exit statuses 124 and 143, normal timeout, TERM resistance, and empty cache directories. Evidence is in `evidence/feedback-round-3-codex-unit.log`.
+
+## DECIDE-18: Bind an explicit stop port to the recorded server
+
+- A stop request with `--port` applies only to a verified server on that port. If the recorded server listens on a different port, the stop reports both ports and sends no signal. Without `--port`, stop still uses the verified home record.
+- The script also rechecks the recorded port together with the PID and store ID before signaling. This keeps the stop tied to the server that passed verification without changing how status or start selects a server.
+- If the port comparison is wrong, an explicitly targeted stop could terminate a different healthy server in the same home. The targeted shell probes covered explicit match and mismatch, discovery-only stop, a port changed before signaling, unhealthy discovery, and an unrecorded listener. Evidence is in `evidence/fix-pr-round-3-stop-port.log`.
