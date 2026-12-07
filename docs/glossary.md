@@ -54,7 +54,7 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 - **Dispute.** A finding or comment left unfixed without both sides agreeing.
 - **Decision log, dispute log.** `decision-log.md` and `dispute-log.md`, with entries numbered `DECIDE-n` and `DISPUTE-n`. See [Reviewing a run](reviewing-a-run.md#the-two-logs).
 - **Review package.** What the run writes for your review: the ranked concerns, the key evidence, and the logs.
-- **Review page.** An HTML page, served by Archon, that shows one review round's package. Each concern has a question, and the page has Send feedback and Merge buttons.
+- **Review page.** An experimental HTML page, served by Archon, that shows one review round's package. Each concern has a question, and the page has Send feedback and Merge buttons.
 - **Concern.** One ranked item on the page, in the tier High, Medium or Low.
 - **Review round.** One pass of the review loop: the run publishes a page and waits, and on your feedback it merges in the base branch, addresses each answer, and publishes the next page.
 - **Late commit.** A commit made after the accepted head. Its concern offers Retest and a review round.

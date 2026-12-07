@@ -9,6 +9,8 @@ description: The review page and its rounds, how concerns are ranked, the decisi
 
 Your review comes at the end of a run. The run publishes a review page that lists what needs your call, and waits. You answer its questions. You then send feedback, which runs another round, or you merge.
 
+> **The review page is experimental.** It may change in any release, including how you answer from it. If it doesn't work for you, Archon's CLI and web UI answer the same wait. See [Answer from Archon's CLI or UI](#answer-from-archons-cli-or-ui).
+
 The wait has no time limit, and the run keeps its worktree while it waits. With `review_page: false` or `stop_after: acceptance`, the run publishes no page and does not wait. See [Roles and settings](roles-and-settings.md#pack-settings).
 
 ## Find the page
@@ -134,6 +136,16 @@ Archon's CLI and web UI answer the same wait with plain text:
 - `merge` merges at the current page's head.
 - Any other text is feedback for the current round, with the text as a note.
 - An answer carrying an earlier round, or an empty answer, starts nothing. The run keeps waiting.
+
+From a shell, look up the wait's id, then send the answer:
+
+```sh
+run=<run-id>
+pause=$(archon workflow get "$run" --json | jq -er '.metadata.wait.pauseId')
+archon workflow answer "$run" --occurrence "$pause" --text merge
+```
+
+For feedback, pass your note as the `--text` value instead of `merge`. An answer for an earlier pause is refused, and Archon names the current one.
 
 ## What an answered run needs to continue
 
