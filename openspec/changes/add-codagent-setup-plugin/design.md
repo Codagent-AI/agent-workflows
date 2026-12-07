@@ -45,7 +45,7 @@ See proposal.md for why. The relevant current state:
 
 **Node and system tools**
 - `check.sh` finds the machine's package manager. Node is installed through it only when it can supply Node 22 or later. Otherwise, for example on Ubuntu 22.04 or a Mac with no Homebrew, the plan gives an exact install command and the report stays incomplete until it is run. The same holds for any install that needs `sudo`, global npm installs of `openspec` and `acpx` included.
-- The define plugin still declares Node 26. Moving it to Node 22 is in the release process (handoff doc), which lands before this change merges. `check.sh` uses the floor of 22 and the docs name Node 22 only from then on.
+- The define plugin still declares Node 26. Moving it to Node 22 is in the release process (release tracker, item 1), which lands before this change merges. `check.sh` uses the floor of 22 and the docs name Node 22 only from then on.
 
 **Versions**
 - The pack and plugins share the repository's `VERSION`. The release process writes it into each manifest. `setup` reads its own plugin version from the manifest next to the skill and installs the pack at the tag `v<version>`. No extra sync is needed.
@@ -86,7 +86,7 @@ See proposal.md for why. The relevant current state:
 - **A detached server may not survive a Codex sandbox.** `serve` is tested on both CLIs by ending the session that started it. If it dies on Codex, the `serve` skill says the server needs starting by hand, and the limit is recorded.
 - **Codex needs a restart after plugins install.** The report says so.
 - **This change merges after its dependencies.** The docs it edits give an install that ends incomplete until the fork release, the pack install change and the release process land, and the docs sync workflow (`sync-docs.yml`, live since December 6) carries `docs/` to codagent.dev as soon as it merges.
-- **Setup cannot finish before the dependencies land.** The fork release, the fork marker, the pack install change and the release process are in the handoff doc.
+- **Setup cannot finish before the dependencies land.** The fork release, the fork marker, the pack install change and the release process are tracked in the release tracker, `~/codagent/release/first-release.md`.
 
 ## Open Questions
 
