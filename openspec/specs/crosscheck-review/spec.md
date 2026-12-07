@@ -101,11 +101,11 @@ The system SHALL, for `crosscheck`, run no acpx process, including its version c
 - **THEN** the reviewers start
 
 ### Requirement: Refusals point to the setup skill
-The system SHALL name the `setup` skill in a refusal caused by the crosscheck config or by acpx.
+The system SHALL name the `codagent` plugin's `setup` skill, and the command that installs the plugin, in a refusal caused by the crosscheck config or by acpx.
 
 #### Scenario: Setup hint
 - **WHEN** a call is refused for the config or for acpx
-- **THEN** the message names the setup skill
+- **THEN** the message names the `codagent` plugin and its `setup` skill, and gives the command that installs the plugin
 
 ### Requirement: A prompt is required
 The system SHALL refuse a call with an empty prompt.

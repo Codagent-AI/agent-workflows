@@ -107,31 +107,6 @@ The system SHALL have the `define` skill call `next_step` with `start: true` and
 - **WHEN** the user asks the agent to define a change and the agent starts the `define` skill
 - **THEN** the skill calls `next_step` with the change's name and carries out each result
 
-### Requirement: The setup skill recommends entries
-The system SHALL ship a `setup` skill that finds which of `claude`, `codex`, and `agy` are installed and recommends one entry for each.
-
-#### Scenario: One CLI
-- **WHEN** only one CLI is installed
-- **THEN** the skill says the review will run on the same CLI as the lead
-
-#### Scenario: agy installed
-- **WHEN** `agy` is on `PATH`
-- **THEN** the skill recommends an agy entry with model `gemini-4-neon` and effort `high`
-
-### Requirement: The setup skill writes only after confirmation
-The system SHALL have the `setup` skill write `~/.agent-workflows/config.yaml` only after the user confirms.
-
-#### Scenario: Unconfirmed
-- **WHEN** the user has not confirmed the entries
-- **THEN** no file is written
-
-### Requirement: The setup skill keeps the rest of the config
-The system SHALL have the `setup` skill change only the `human-workflows.crosscheck` list of an existing file.
-
-#### Scenario: Existing config
-- **WHEN** the file already exists
-- **THEN** every other key is kept as it was
-
 ### Requirement: Review instructions are bundled
 The system SHALL ship review instruction files for the proposal and the approach, and the review steps SHALL give the lead their text to send to the reviewers inside the prompt, not as a path.
 
@@ -152,17 +127,6 @@ The system SHALL show an internal error to the model as its message only, and se
 #### Scenario: Internal error
 - **WHEN** a tool throws unexpectedly
 - **THEN** the result is an error with the message, and the stack goes to stderr
-
-### Requirement: The setup skill checks for acpx
-The system SHALL have the `setup` skill check that acpx 0.23 or later is installed, and install it only after the user confirms.
-
-#### Scenario: acpx missing
-- **WHEN** acpx is not on `PATH` or is older than 0.23
-- **THEN** the skill says so and gives the install command
-
-#### Scenario: Unconfirmed install
-- **WHEN** the user has not confirmed the install
-- **THEN** acpx is not installed
 
 ### Requirement: Only the user starts a crosscheck skill
 The system SHALL ship a `crosscheck` skill that models cannot start on their own: `disable-model-invocation: true` on Claude Code and implicit invocation turned off on Codex.
@@ -231,12 +195,33 @@ The system SHALL have the `define` skill continue the in-progress define that ma
 - **THEN** the skill asks which one, saying what each is about
 
 ### Requirement: Step files are bundled
-The system SHALL ship a step file in `steps/` for each of the proposal, specs, design, and test-plan steps, and the `define`, `crosscheck`, `ask-questions`, and `setup` skills under `skills/`.
+The system SHALL ship a step file in `steps/` for each of the proposal, specs, design, and test-plan steps, and the `define`, `crosscheck` and `ask-questions` skills under `skills/`.
 
 #### Scenario: Plugin folder
 - **WHEN** the plugin folder is read
-- **THEN** each step file is under `steps/`, each of those skills is under `skills/`, and there is no `propose`, `spec`, `design`, `test-plan`, or `call-agent` skill
+- **THEN** each step file is under `steps/`, each of those skills is under `skills/`, and there is no `setup`, `propose`, `spec`, `design`, `test-plan`, or `call-agent` skill
 
 #### Scenario: No agent starts a step on its own
 - **WHEN** either CLI lists the plugin's skills for the model
 - **THEN** no step's process is among them
+
+### Requirement: The codagent plugin has one name
+The system SHALL give the setup plugin the name `codagent` in both manifests and both marketplace files.
+
+#### Scenario: Names
+- **WHEN** the setup plugin's manifests and marketplace entries are read
+- **THEN** the name is `codagent` in all four
+
+### Requirement: The repository is a marketplace for codagent on both CLIs
+The system SHALL make `codagent@agent-workflows` installable from `human-workflows/codagent/plugin` on both CLIs.
+
+#### Scenario: Marketplace install
+- **WHEN** the repository is added as a marketplace on either CLI
+- **THEN** `codagent` can be installed
+
+### Requirement: The other plugins stay installable alone
+The system SHALL keep `define-openspec-change` and `codagent-archon` installable without `codagent`.
+
+#### Scenario: Install one alone
+- **WHEN** a user installs only `define-openspec-change@agent-workflows`
+- **THEN** it installs and works without `codagent`
