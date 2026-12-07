@@ -1,11 +1,11 @@
 {
   "name": "define-openspec-change-server",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Tool server for the define-openspec-change plugin. Bundled into ../plugin/server.mjs.",
   "type": "module",
   "engines": {
-    "node": ">=26"
+    "node": ">=22"
   },
   "scripts": {
     "build": "node scripts/build.mjs",

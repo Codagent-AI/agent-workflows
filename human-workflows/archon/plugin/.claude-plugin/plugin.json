@@ -1,6 +1,6 @@
 {
   "name": "codagent-archon",
-  "version": "0.1.2",
+  "version": "0.0.1",
   "description": "Use implement-on-archon to launch codagent-implement-change for an approved OpenSpec change or codagent-implement-maintenance for an issue or text, then follow the run.",
   "author": {
     "name": "Codagent-AI",
