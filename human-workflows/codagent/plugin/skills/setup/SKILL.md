@@ -9,13 +9,14 @@ description: Check this machine and install or configure the prerequisites for d
 
 Show the user one plan and nothing before it: no summary of the checks, no list of what is missing, and no separate explanation of the crosscheck. Open with one line saying the steps run one at a time and stop at the first failure. The user knows common tools such as git and npm, but probably not Archon, acpx or Codagent. Leave out anything already fine and anything that does not need to happen, such as a plugin with nothing to remove, a server with nothing to restart, plugins only another CLI needs, or providers an earlier Archon install may have kept. Do not describe the checks, their timeouts or retries.
 
-Give each step a heading that names the item and its state, such as "not installed", "older than 0.23" or "waiting for you to sign in", then three lines:
+Show the plan as a table with one row per step and the columns Step, What, Why and How:
 
+- **Step:** a number and what is being done, starting with a verb such as Install, Upgrade, Add, Connect, Remove or Sign in. The verb carries the item's state, so add no state such as "not installed".
 - **What:** what the item is. For a well-known tool, only its name. For anything else, say what it actually is.
 - **Why:** what Codagent uses it for, in one short sentence.
 - **How:** the command setup will run, or the one the user must run, and where it installs. Leave out bookkeeping such as the refresh marker and version checks.
 
-Give Archon's providers, GitHub connection, pack and skill their own steps after Archon. End with one question asking to approve the plan, which also invites changes to the reviewer entries. Use these for What and Why:
+Give Archon's providers, GitHub connection, pack and skill their own rows after Archon. Put anything that cannot fit in a cell, such as the reviewer list's YAML, below the table, and point to it from the row. End with one question asking to approve the plan, which also invites changes to the reviewer entries. Use these for What and Why:
 
 | Item | What | Why |
 | --- | --- | --- |

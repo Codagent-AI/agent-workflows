@@ -44,11 +44,11 @@ The skill SHALL show one plan of everything to install or configure, and SHALL t
 - **THEN** nothing is installed or written
 
 ### Requirement: Each item shows its state
-The plan SHALL name each item's state: missing, outdated, incompatible, or waiting for a sign-in. An item that is present and compatible SHALL NOT be in the plan.
+Each step of the plan SHALL show the item's state through what the step does: it installs a missing item, upgrades an outdated one, tells the user what to change for an incompatible one, or asks the user to sign in. An item that is present and compatible SHALL NOT be in the plan.
 
 #### Scenario: Mixed machine
 - **WHEN** `jq` is missing, `acpx` is below 0.23, and `git` is current
-- **THEN** the plan lists `jq` as missing and `acpx` as outdated, and does not list `git`
+- **THEN** the plan installs `jq` and upgrades `acpx`, and does not list `git`
 
 ### Requirement: Minimum versions are checked
 The skill SHALL treat Node below 22, `openspec` below 1.17, `acpx` below 0.23, a GitHub forge plugin below 0.15, and an Archon below the minimum version the plugin names (comparing only the three numbers for a source build, which reports no fork revision) as outdated, and SHALL put each upgrade in the plan.
