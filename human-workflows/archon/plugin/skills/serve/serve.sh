@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: serve.sh status | start [--port PORT] | stop
+# Usage: serve.sh {status|start} [--port PORT] | stop
 set -u
 
 home=${ARCHON_HOME:-"$HOME/.archon"}
@@ -8,6 +8,7 @@ if [ "${ARCHON_DOCKER:-}" = true ] || [ "${WORKSPACE_PATH:-}" = /workspace ] ||
     { [ "$HOME" = /root ] && [ -n "${WORKSPACE_PATH:-}" ]; }; then
     home=/.archon
 fi
+case $home in /*) ;; *) home=$PWD/$home ;; esac
 record=$home/server.json
 log=$home/codagent-serve.log
 
@@ -15,7 +16,7 @@ for tool in jq curl; do
     command -v "$tool" >/dev/null 2>&1 || { printf '%s is required. Run codagent:setup.\n' "$tool" >&2; exit 2; }
 done
 
-status() {
+record_status() {
     if [ ! -f "$record" ]; then
         printf 'No server recorded for %s.\n' "$home"
         return 1
@@ -54,17 +55,56 @@ EOF_RECORD
     printf '%s\n' "$address"
 }
 
-start() {
+target_port() {
     case $# in
-        0) ;;
-        2) [ "$1" = --port ] || usage
-           case $2 in '' | *[!0-9]*) usage ;; esac
-           [ "$2" -ge 1 ] && [ "$2" -le 65535 ] || usage ;;
+        0) requested_port=${PORT:-${ARCHON_DEV_SERVER_PORT:-3090}} ;;
+        2) [ "$1" = --port ] || usage; requested_port=$2 ;;
         *) usage ;;
     esac
+    case $requested_port in '' | *[!0-9]*) usage ;; esac
+    [ "$requested_port" -ge 1 ] && [ "$requested_port" -le 65535 ] || usage
+}
 
-    if initial=$(status); then printf '%s\n' "$initial"; return 0; fi
+# A listener for another home cannot have a discovery record in this one.
+# curl's peer address distinguishes a connected TCP listener from no listener,
+# even if it returns an HTTP error or never completes the HTTP handshake.
+status() {
+    if discovery=$(record_status); then printf '%s\n' "$discovery"; return 0; fi
+    probe_host=${HOST:-127.0.0.1}
+    case $probe_host in
+        0.0.0.0) probe_host=127.0.0.1 ;;
+        ::) probe_host='[::1]' ;;
+        *:*) probe_host="[$probe_host]" ;;
+    esac
+    probe_address=http://$probe_host:$requested_port
+    response=$(curl -sS --noproxy '*' --max-time 2 -w '\n%{remote_ip}' "$probe_address/api/health" 2>/dev/null) || :
+    newline='
+'
+    if [ -z "${response##*"$newline"}" ]; then
+        printf '%s\n' "$discovery"
+        return 1
+    fi
+    peer_store=$(printf '%s' "${response%"$newline"*}" | jq -er 'select(.status == "ok") | .storeId | strings' 2>/dev/null) || peer_store=''
+    home_store=$(cat "$home/store-id" 2>/dev/null) || home_store=''
+    if [ -z "$peer_store" ]; then
+        printf 'A listener at %s did not identify an Archon store. Free the port or specify another port.\n' "$probe_address"
+    elif [ "$peer_store" != "$home_store" ]; then
+        printf 'The server at %s serves another Archon home. Specify another port.\n' "$probe_address"
+    else
+        printf 'The server at %s serves this home without a usable discovery record. Restore its record or restart it from its terminal.\n' "$probe_address"
+    fi
+    return 3
+}
+
+start() {
+    if initial=$(status); then
+        printf '%s\n' "$initial"
+        return 0
+    else
+        probe_exit=$?
+    fi
     printf '%s\n' "$initial" >&2
+    [ "$probe_exit" -ne 3 ] || return 1
     archon=$(command -v archon) || { printf 'Archon is missing. Run codagent:setup.\n' >&2; return 1; }
     umask 077
     mkdir -p "$home" || return 1
@@ -76,7 +116,18 @@ start() {
     trap 'rmdir "$lock"' 0
     trap 'exit 1' HUP INT TERM
     # A previous concurrent start may have completed before we got the lock.
-    if status >/dev/null; then printf '%s\n' "$address"; return 0; fi
+    if initial=$(status); then
+        printf '%s\n' "$initial"
+        return 0
+    elif [ "$?" -eq 3 ]; then
+        printf '%s\n' "$initial" >&2
+        return 1
+    fi
+
+    # A home-level server uses Archon's regular default port regardless of
+    # the repository or worktree that asked for it.
+    cd "$home" || return 1
+    export ARCHON_HOME="$home"
 
     version=$(ARCHON_TELEMETRY_DISABLED=1 "$archon" version --json </dev/null 2>/dev/null) || version=''
     build=$(printf '%s' "$version" | jq -er '.build | strings' 2>/dev/null) || build=''
@@ -98,7 +149,7 @@ start() {
     deadline=$(($(date +%s) + 60))
     while remaining=$((deadline - $(date +%s))) && [ "$remaining" -gt 0 ]; do
         [ "$remaining" -le 2 ] || remaining=2
-        if status "$remaining" >/dev/null; then printf '%s\n' "$address"; return 0; fi
+        if record_status "$remaining" >/dev/null; then printf '%s\n' "$address"; return 0; fi
         [ "$(date +%s)" -lt "$deadline" ] && sleep 1
     done
     printf 'Archon did not become healthy. See %s, or try archon serve from a terminal.\n' "$log" >&2
@@ -129,7 +180,7 @@ is_serve_process() {
 }
 
 stop() {
-    if ! status >/dev/null; then
+    if ! record_status >/dev/null; then
         printf 'No running server for %s.\n' "$home"
         return 0
     fi
@@ -143,13 +194,13 @@ stop() {
 }
 
 usage() {
-    printf 'Usage: %s status | start [--port PORT] | stop\n' "$0" >&2
+    printf 'Usage: %s {status|start} [--port PORT] | stop\n' "$0" >&2
     exit 64
 }
 
 case ${1:-} in
-    status) [ "$#" = 1 ] || usage; status ;;
-    start) shift; start "$@" ;;
+    status) shift; target_port "$@"; status ;;
+    start) shift; target_port "$@"; start "$@" ;;
     stop) [ "$#" = 1 ] || usage; stop ;;
     *) usage ;;
 esac

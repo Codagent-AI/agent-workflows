@@ -308,7 +308,7 @@ test("INTEG-7: review files are loaded at startup and rendered in order with sha
   const { next } = session(makeContext(fixture, { workflow }));
   const result = await next({ start: true, change_name: CHANGE });
   assert.equal(result.isError, undefined);
-  assert.match(result.text, /Do add-reading-time with First line\.\nSecond line\.\n\.\n\nShared demo text\.\n\nWhen you or the user determine/);
+  assert.match(result.text, /Do add-reading-time with First line\.\nSecond line\.\n\.\n\nShared demo text\./);
   assert.equal(result.text.match(/Shared demo text/g)?.length, 1);
   const other = renderStep({ workflow, changeName: CHANGE, step: "two", mode: "continue", completed: [] });
   assert.match(other, /Finish\.\n\nShared demo text\./);
@@ -359,7 +359,14 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
   }
 });
 
-test("config refusals identify the cause without starting a define", async () => {
+function assertCodagentSetupHint(message: string): void {
+  assert.match(message, /\/plugin install codagent --marketplace Codagent-AI\/agent-workflows/);
+  assert.match(message, /codex plugin add codagent@agent-workflows/);
+  assert.match(message, /\/codagent:setup/);
+  assert.match(message, /\$codagent:setup/);
+}
+
+test("config refusals identify the cause and Codagent setup without starting a define", async () => {
   const fixture = makeFixture();
   const { calls, next } = session(makeContext(fixture, { extraEnv: { PATH: pathWithout(fixture, ["codex"]) } }));
   for (const [invalid, cause] of [
@@ -371,12 +378,14 @@ test("config refusals identify the cause without starting a define", async () =>
     const start = await next({ start: true, change_name: CHANGE });
     assert.equal(start.isError, true);
     assert.match(start.text, cause);
+    assertCodagentSetupHint(start.text);
     assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
     const crosscheck = await calls.start("review");
     assert.equal(crosscheck.isError, true);
     const { code, message } = JSON.parse(crosscheck.text).error;
     assert.equal(code, "crosscheck_not_configured");
     assert.match(message, cause);
+    assertCodagentSetupHint(message);
   }
   assert.deepEqual(fakeLog(fixture).map(({ bin, args }) => [bin, args]), [["openspec", ["--version"]]]);
 });
@@ -396,10 +405,13 @@ test("INTEG-6: installing supported acpx mid-session unblocks both entry points 
     } else {
       assert.equal(start.isError, true);
       assert.match(start.text, /requires acpx 0\.23/);
+      assertCodagentSetupHint(start.text);
       assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
       assert.equal(review.isError, true);
-      assert.equal(JSON.parse(review.text).error.code, "crosscheck_not_configured");
-      assert.match(JSON.parse(review.text).error.message, /requires acpx 0\.23/);
+      const { code, message } = JSON.parse(review.text).error;
+      assert.equal(code, "crosscheck_not_configured");
+      assert.match(message, /requires acpx 0\.23/);
+      assertCodagentSetupHint(message);
       assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
     }
   }

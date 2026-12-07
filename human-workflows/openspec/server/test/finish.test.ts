@@ -120,7 +120,7 @@ for (const recordedDefault of [true, false]) {
     if (!recordedDefault) fixture.git("symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
     const { result } = await finish(fixture, { PATH: pathWithout(fixture, ["gh"]) });
     assert.equal(result.isError, undefined, result.text);
-    assert.match(result.text, /Pushed feat\/reading-time to origin\..* against main/);
+    assert.match(result.text, /Pushed feat\/reading-time to origin\. Open the pull request from feat\/reading-time against main/);
     assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
     assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0], fixture.git("rev-parse", "HEAD"));
     assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "pr_skipped");

@@ -49,6 +49,7 @@ version_at_least() {
 privilege=''
 [ "$(id -u)" = 0 ] || privilege='sudo '
 node_version=$(node --version 2>/dev/null) || node_version=''
+npm_package=''
 if [ "$os" = Darwin ] && has brew; then
     manager=brew
     package_command='brew install'
@@ -63,21 +64,28 @@ elif has apt-get && has apt-cache; then
     manager=apt
     package_command="${privilege}apt-get install -y"
     node_package=nodejs
-    node_candidate=$(apt-cache policy nodejs 2>/dev/null | awk '/Candidate:/ {sub(/^[0-9]+:/, "", $2); print $2; exit}')
+    apt_candidate=$(apt-cache policy nodejs 2>/dev/null | awk '/Candidate:/ {print $2; exit}')
+    node_candidate=${apt_candidate#*:}
+    if ! apt-cache show "nodejs=$apt_candidate" 2>/dev/null | grep -Eq '^Provides:.*[ ,]npm([ ,(:]|$)'; then
+        npm_package=npm
+    fi
 elif has pacman; then
     manager=pacman
     package_command="${privilege}pacman -S --needed --noconfirm"
     node_package=nodejs
+    npm_package=npm
     node_candidate=$(pacman -Si nodejs 2>/dev/null | awk '$1 == "Version" {sub(/^[0-9]+:/, "", $3); print $3; exit}')
 elif has apk; then
     manager=apk
     package_command="${privilege}apk add"
     node_package=nodejs
+    npm_package=npm
     node_candidate=$(apk policy nodejs 2>/dev/null | awk 'NR == 2 {sub(/:$/, "", $1); print $1}')
 elif has dnf; then
     manager=dnf
     package_command="${privilege}dnf install -y"
     node_package=nodejs
+    npm_package=npm
     node_candidate=$(dnf -q -C list --available nodejs 2>/dev/null | awk '$1 ~ /^nodejs\./ {sub(/^[0-9]+:/, "", $2); print $2; exit}')
 else
     manager=''
@@ -146,12 +154,25 @@ npm_tool() {
 report package-manager ok "${manager:-none detected}"
 for tool in git jq cloc; do system_tool "$tool"; done
 node_state=$(version_state node "$node_version" 22)
+node_candidate_ok=false
+if version_at_least "$(printf '%s' "$node_candidate" | sed 's/[^0-9.].*$//')" 22; then
+    node_candidate_ok=true
+fi
 if [ "$node_state" = ok ]; then
     report node ok "$node_version"
-elif version_at_least "$(printf '%s' "$node_candidate" | sed 's/[^0-9.].*$//')" 22; then
+elif "$node_candidate_ok"; then
     report node "$node_state" "$(install_detail "$node_package") (requires Node 22 or later)"
 else
     report node "$node_state" 'manual: no Node 22+ candidate; install an official Node 22+ build on PATH'
+fi
+if [ "$node_state" = ok ] && has npm && npm --version >/dev/null 2>&1; then
+    report npm ok 'available'
+elif [ -n "$npm_package" ] && { [ "$node_state" = ok ] || "$node_candidate_ok"; }; then
+    report npm missing "$(install_detail "$npm_package") (requires Node 22 or later)"
+elif [ "$node_state" != ok ] && "$node_candidate_ok"; then
+    report npm missing 'included in the planned Node package'
+else
+    report npm missing 'manual: put the npm supplied with a compatible Node installation on PATH'
 fi
 npm_tool openspec @fission-ai/openspec 1.17.0
 npm_tool acpx acpx 0.23.0
@@ -210,26 +231,35 @@ case $archon_state in
             report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
         fi ;;
 esac
-plugin_tag() {
-    printf '%s\n' "$inventory" | awk -v id="$1" -v kind="$2" 'tolower($1) == tolower(id) && $2 == kind {print $3; exit}'
+# Keep the receipt row even when Archon reports it as unavailable or unreadable.
+plugin_receipt() {
+    printf '%s\n' "$inventory" | awk -v id="$1" 'tolower($1) == tolower(id) {print $2, $3; exit}'
+}
+
+plugin_action() {
+    if [ -n "$1" ]; then printf update; else printf add; fi
 }
 
 for cli in claude codex agy; do
     has "$cli" && report "reviewer-$cli" ok 'CLI on PATH'
 done
 
-# These are the maintained providers corresponding to the onboarding CLIs.
-# agy participates in the crosscheck and has no maintained Archon provider.
-for provider in claude codex; do
-    has "$provider" || continue
-    installed=$(plugin_tag "Codagent-AI/Archon/plugins/provider-$provider" provider)
-    if [ "$archon_state" = ok ] && { [ "$archon_build" = source ] || [ "$installed" = "v$archon_version" ]; }; then
+# Preserve every existing maintained provider, including Pi and providers whose
+# CLI is absent. A new onboarding install selects Claude and Codex from PATH.
+for provider in claude codex pi; do
+    installed=$(plugin_receipt "Codagent-AI/Archon/plugins/provider-$provider")
+    upstream=$(plugin_receipt "coleam00/Archon/plugins/provider-$provider")
+    if [ -z "$installed$upstream" ]; then
+        [ "$provider" != pi ] && has "$provider" || continue
+    fi
+    if [ "$archon_state" = ok ] && { [ "$archon_build" = source ] || [ "$installed" = "provider v$archon_version" ]; }; then
         report "provider-$provider" ok 'available'
     else
         provider_state=missing
-        [ -z "$installed" ] || provider_state=outdated
+        [ -z "$installed$upstream" ] || provider_state=outdated
         report "provider-$provider" "$provider_state" "archon provider add $provider"
     fi
+    [ "$provider" != pi ] || continue
     case $provider in
         claude) set -- claude auth status; login='claude auth login' ;;
         codex) set -- codex login status; login='codex login' ;;
@@ -241,9 +271,10 @@ for provider in claude codex; do
     fi
 done
 
-forge_tag=$(plugin_tag "$forge_id" forge)
+forge_receipt=$(plugin_receipt "$forge_id")
+forge_action=$(plugin_action "$forge_receipt")
 forge_state=missing
-if [ -n "$forge_tag" ] || [ -n "$(plugin_tag coleam00/Archon/plugins/forge-github forge)" ]; then
+if [ -n "$forge_receipt" ] || [ -n "$(plugin_receipt coleam00/Archon/plugins/forge-github)" ]; then
     forge_state=outdated
 fi
 if [ "$archon_state" = ok ]; then
@@ -255,21 +286,22 @@ if [ "$archon_state" = ok ]; then
         else
             report forge-github incompatible 'source GitHub forge needs version 0.15 or later; update the Archon checkout'
         fi
-    elif [ "$forge_tag" = "v$archon_version" ] && version_at_least "$forge_version" 0.15.0; then
-        report forge-github ok "$forge_version ($forge_tag)"
+    elif [ "$forge_receipt" = "forge v$archon_version" ] && version_at_least "$forge_version" 0.15.0; then
+        report forge-github ok "$forge_version (v$archon_version)"
     else
-        report forge-github "$forge_state" "archon plugin add $forge_id@v$archon_version"
+        report forge-github "$forge_state" "archon plugin $forge_action $forge_id@v$archon_version"
     fi
 else
-    report forge-github "$forge_state" 'install the fork plugin at the running release tag after Archon is available'
+    report forge-github "$forge_state" "archon plugin $forge_action $forge_id@v<running-archon-version>"
 fi
 
-if [ "$(plugin_tag "$pack_id" workflow-pack)" = "$tag" ] && [ -n "$tag" ]; then
+pack_receipt=$(plugin_receipt "$pack_id")
+if [ "$pack_receipt" = "workflow-pack $tag" ] && [ -n "$tag" ]; then
     report codagent-pack ok "$tag"
 else
     pack_state=missing
-    [ -z "$(plugin_tag "$pack_id" workflow-pack)" ] || pack_state=outdated
-    report codagent-pack "$pack_state" "archon plugin add $pack_id@$tag"
+    [ -z "$pack_receipt" ] || pack_state=outdated
+    report codagent-pack "$pack_state" "archon plugin $(plugin_action "$pack_receipt") $pack_id@$tag"
 fi
 
 if [ -f "$HOME/.claude/skills/archon-cli/SKILL.md" ] && [ -f "$HOME/.agents/skills/archon-cli/SKILL.md" ]; then
@@ -289,15 +321,17 @@ else
 fi
 
 if has git && git rev-parse --is-inside-work-tree 2>/dev/null | grep -qx true; then
-    push_ref=$(git symbolic-ref --quiet HEAD 2>/dev/null) || push_ref=refs/heads/codagent-setup-access-check
+    # Contact receive-pack without depending on a local commit, branch, or
+    # fast-forward. The deletion refspec is only ever used in a dry run.
+    push_probe=:refs/heads/codagent-setup-access-check
     if ! git remote get-url origin >/dev/null 2>&1; then
         report git-push needs-signin 'configure origin with git remote add origin <repository-url>, then check push access'
     elif GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=never \
         GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
-        git push --dry-run --no-verify origin "HEAD:$push_ref" </dev/null >/dev/null 2>&1; then
+        git push --dry-run --no-verify origin "$push_probe" </dev/null >/dev/null 2>&1; then
         report git-push ok 'origin accepted a dry-run push'
     else
-        report git-push needs-signin "configure write access to origin and check with git push --dry-run --no-verify origin HEAD:$push_ref"
+        report git-push needs-signin "configure write access to origin and check with git push --dry-run --no-verify origin $push_probe"
     fi
 fi
 
