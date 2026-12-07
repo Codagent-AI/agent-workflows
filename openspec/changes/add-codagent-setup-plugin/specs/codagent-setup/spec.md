@@ -23,11 +23,15 @@ On Codex, which has no plugin dependencies, the `setup` skill SHALL install `def
 <!-- confirmed in acceptance: how Codex invokes the plugin's `setup` skill. The define plugin no longer has one. -->
 
 ### Requirement: Setup reads before it changes
-The `setup` skill SHALL make only read-only checks until the user approves the plan.
+The `setup` skill SHALL make only read-only checks until the user approves the plan. It SHALL run Archon's version check with `ARCHON_TELEMETRY_DISABLED=1`. An installed Archon refreshing its own install record while it runs is not a change by `setup`.
 
 #### Scenario: Checks only
 - **WHEN** `setup` starts
 - **THEN** it installs nothing and writes nothing until the user approves the plan
+
+#### Scenario: A stock Archon is checked
+- **WHEN** the installed `archon` is a stock Archon with telemetry on
+- **THEN** the check sends no usage event
 
 ### Requirement: The plan is shown once
 The skill SHALL show one plan of everything to install or configure, and SHALL take one approval of the whole plan. It SHALL NOT ask about items one by one, and SHALL offer no way to leave an item out.
@@ -48,7 +52,7 @@ The plan SHALL name each item's state: missing, outdated, incompatible, or waiti
 - **THEN** the plan lists `jq` as missing and `acpx` as outdated, and does not list `git`
 
 ### Requirement: Minimum versions are checked
-The skill SHALL treat Node below 22, `openspec` below 1.17, `acpx` below 0.23, a GitHub forge plugin below 0.15, and an Archon below the minimum version the plugin names as outdated, and SHALL put each upgrade in the plan.
+The skill SHALL treat Node below 22, `openspec` below 1.17, `acpx` below 0.23, a GitHub forge plugin below 0.15, and an Archon below the minimum version the plugin names (comparing only the three numbers for a source build, which reports no fork revision) as outdated, and SHALL put each upgrade in the plan.
 
 #### Scenario: Old acpx
 - **WHEN** `acpx` 0.20 is installed
@@ -122,17 +126,6 @@ The skill SHALL put in the plan one crosscheck reviewer entry for each installed
 #### Scenario: Existing entry
 - **WHEN** the config already has an entry for `codex`
 - **THEN** the plan shows it beside the recommendation and keeps it unless the user changes it
-
-### Requirement: The telemetry question is in the plan
-The plan SHALL ask whether to turn off Archon's anonymous usage events, with the default on. An opt-out SHALL be written to `~/.archon/.env` as `ARCHON_TELEMETRY_DISABLED=1`. Staying on SHALL write nothing.
-
-#### Scenario: Opt out
-- **WHEN** the user approves the plan with telemetry off
-- **THEN** `~/.archon/.env` holds `ARCHON_TELEMETRY_DISABLED=1`
-
-#### Scenario: A choice exists
-- **WHEN** `ARCHON_TELEMETRY_DISABLED` or `DO_NOT_TRACK` is set, or `~/.archon/.env` holds a choice
-- **THEN** the question is not asked and the choice is not changed
 
 ### Requirement: The archon-cli skill is installed at user scope
 The skill SHALL install Archon's `archon-cli` skill for the user, so it is available from any directory, and SHALL NOT write into a repository's working tree.

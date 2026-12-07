@@ -6,8 +6,8 @@ See proposal.md for why. The relevant current state:
 
 - The two existing plugins are `human-workflows/openspec/plugin` (a bundled tool server and skills) and `human-workflows/archon/plugin` (skills and a POSIX shell script, `wait-run.sh`, with no unit tests). Codex and a Git marketplace copy only a plugin's own folder, so a skill reaches only files inside it.
 - Claude Code supports `dependencies` in `plugin.json`. Codex has no plugin dependencies.
-- Archon's CLI offers what setup needs: `provider add`, `plugin add`, `skill add [path]`, `serve`, `telemetry status`, `workflow status --all`, and a public `GET /api/health`. `archon skill add <home>` writes `~/.claude/skills` and `~/.agents/skills`. The CLI loads `~/.archon/.env` as user-scope settings. A server writes `server.json` in the Archon home while it listens, and `GET /api/health` returns the home's store id, so a client can check that a server serves the home it means.
-- `archon version` has no marker that tells the fork from stock Archon. The fork's pre-built release, the pack install change and the release process do not exist yet. They are tracked in `~/codagent/handoffs/2026-12-06/setup-plugin-release-dependencies.md`.
+- Archon's CLI offers what setup needs: `provider add`, `plugin add`, `skill add [path]`, `serve`, `workflow status --all`, and a public `GET /api/health`. `archon skill add <home>` writes `~/.claude/skills` and `~/.agents/skills`. The CLI loads `~/.archon/.env` as user-scope settings. A server writes `server.json` in the Archon home while it listens, and `GET /api/health` returns the home's store id, so a client can check that a server serves the home it means.
+- `archon version` has no marker that tells the fork from stock Archon today. The fork's change `add-codagent-fork-release` adds `archon version --json` with `distribution` (`codagent`) and `build` (`binary` or `source`). Its releases are tagged `v<upstream triple>+codagent.<N>`, a release binary reports that version, and a source build reports the bare triple. The fork ships no analytics key. The fork's pre-built release, the pack install change and the release process do not exist yet. They are tracked in `~/codagent/handoffs/2026-12-06/setup-plugin-release-dependencies.md`.
 - The define plugin's finish step (`human-workflows/openspec/server/src/finish.ts`) calls `gh` in two places: the default-branch fallback and `gh pr create`.
 
 ## Goals / Non-Goals
@@ -38,9 +38,9 @@ See proposal.md for why. The relevant current state:
 
 **Setup flow**
 
-1. `check.sh` reports every item. Items are the system tools, Node-based tools (`openspec`, `acpx`), Archon, its providers, the forge plugin, the pack, the `archon-cli` skill, the plugins on Codex, the reviewer entries, the telemetry choice, and the sign-ins.
-2. The skill turns every item that is not `ok` into one plan, adds the crosscheck explanation and the telemetry question, and asks once.
-3. After approval it installs in this order, and stops at the first failure: system tools, Node-based tools, Archon, providers, forge plugin, pack, `archon-cli`, plugins (Codex only), reviewer entries, then telemetry. When Archon is installed or upgraded in this run, the providers step adds every provider again, because an installed provider must match the CLI version.
+1. `check.sh` reports every item. Items are the system tools, Node-based tools (`openspec`, `acpx`), Archon, its providers, the forge plugin, the pack, the `archon-cli` skill, the plugins on Codex, the reviewer entries, and the sign-ins.
+2. The skill turns every item that is not `ok` into one plan, adds the crosscheck explanation, and asks once.
+3. After approval it installs in this order, and stops at the first failure: system tools, Node-based tools, Archon, providers, forge plugin, pack, `archon-cli`, plugins (Codex only), then reviewer entries. When Archon is installed or upgraded in this run, the providers step adds every provider again, because an installed provider must match the CLI version.
 4. It reports ready or incomplete, and lists the sign-ins left.
 
 **Node and system tools**
@@ -49,7 +49,8 @@ See proposal.md for why. The relevant current state:
 
 **Versions**
 - The pack and plugins share the repository's `VERSION`. The release process writes it into each manifest. `setup` reads its own plugin version from the manifest next to the skill and installs the pack at the tag `v<version>`. No extra sync is needed.
-- Archon is checked against a minimum version, as `acpx` and `openspec` are. The floor changes only when the pack needs a newer feature. A fork at or above it is left alone, and a pre-built fork binary below it is upgraded to the latest fork release. After an upgrade, a server that was already running keeps the old version, so the report lists a restart as left for the person (through the `serve` skill's stop). A stock Archon is a blocker, never replaced. So is an Archon built from source, which runs through a wrapper on `PATH`: installing the binary beside it would leave two `archon` commands, so `setup` reports it, and below the minimum tells the person to update their checkout. The check needs the fork's `archon version` to carry a marker, and to say whether the build is a binary or a source build (handoff doc).
+- Archon is checked against a minimum version, as `acpx` and `openspec` are. The floor changes only when the pack needs a newer feature. A fork at or above it is left alone, and a pre-built fork binary below it is upgraded to the latest fork release. After an upgrade, a server that was already running keeps the old version, so the report lists a restart as left for the person (through the `serve` skill's stop). A stock Archon is a blocker, never replaced. So is an Archon built from source, which runs through a wrapper on `PATH`: installing the binary beside it would leave two `archon` commands, so `setup` reports it, and below the minimum tells the person to update their checkout. `check.sh` reads `archon version --json`, run with `ARCHON_TELEMETRY_DISABLED=1`. A binary is compared with the minimum by its three numbers, then its fork revision `N`. A source build reports only the three numbers, so only they are compared. An installed Archon refreshes its own `install.json` when it runs, which is Archon's bookkeeping, not a change by `setup`.
+- The forge plugin comes from the fork at the running Archon version's tag. The fork's install replaces upstream's build of a first-party plugin, so an upstream forge plugin is upgraded in place.
 - The retired `codagent@agent-skills` plugin has the same name as the new plugin. `check.sh` reports it as incompatible, and the plan gives the uninstall command for the person to run. `setup` never uninstalls it.
 
 **Server**
@@ -74,6 +75,7 @@ See proposal.md for why. The relevant current state:
 - **A script for detection, a skill for the rest.** Putting every check in the skill text would cost model time, vary between runs and could not run before Node exists. Cost: one more file to keep in step with the plan's items.
 - **The define plugin's `setup` is removed.** It was the first onboarding skill and `codagent:setup` supersedes it, so two skills would write the same config. A define-only user who hits a refusal is told how to install `codagent`. Cost: the define plugin's message names a plugin it does not depend on.
 - **Reviewer entries carry no model.** `setup` writes `cli` and `effort: high` only. The define plugin's own setup lists model names that go stale, and copying them would create a second place to update.
+- **No telemetry question.** The fork sends no usage events by default, so asking would only add a question with nothing behind it.
 - **Minimum Archon version, not an exact pin.** An exact pin is a second value to edit each time the fork moves.
 - **`serve` is a skill with a script, in `codagent-archon`.** Both skills that use it are in that plugin, which is cached on its own, so they can share the script. `setup` does not start a server, so it never reaches into that plugin.
 - **Stop is explicit and names the runs.** A server may be serving paused runs from other sessions, so stopping needs the person's say.
