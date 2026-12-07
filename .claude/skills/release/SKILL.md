@@ -11,8 +11,8 @@ Create a release PR by gathering release candidates, calculating the semver
 bump, writing a changelog section, and opening or updating the release PR.
 
 The repository has one version, in the root `VERSION` file. It covers both
-plugins and the Archon pack, so the pack tarball and the plugins that download
-it always match. Merging the release PR runs `.github/workflows/release.yml`,
+plugins and the Archon pack, so the pack and the plugins always match. The
+pack is installed from the git tag; the release has no assets. Merging the release PR runs `.github/workflows/release.yml`,
 which tags `v<version>` and creates the GitHub release. Nobody tags by hand.
 
 ## Steps
@@ -111,7 +111,7 @@ bash .claude/skills/release/scripts/create-release-pr.sh <new_version> <tmpfile_
 
 The script writes `VERSION`, prepends the changelog section, runs
 `node scripts/sync-versions.mjs` to update every manifest, `server/package.json`,
-its lockfile and the marketplace entries, and rebuilds the define plugin's
+and its lockfile (marketplace entries carry no version), and rebuilds the define plugin's
 `server.mjs` (it carries the version). It then commits and pushes.
 
 When run on `main`, it creates `release/v<new_version>` and opens a release PR.

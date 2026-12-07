@@ -100,3 +100,49 @@ After the archive, a feedback round SHALL add its decision and dispute log entri
 #### Scenario: Decision in a later round
 - **WHEN** a feedback round after the archive settles a question on its own
 - **THEN** its entry goes into the decision log in the change's archive folder
+
+### Requirement: A change that declares no spec changes archives without touching specs
+A change that declares `skip_specs: true` SHALL be archived into `openspec/changes/archive/<date>-<name>` like any other change, with no spec merge. The archive SHALL NOT create or change anything under `openspec/specs/`, including in a repository that has no such folder. The archive commit SHALL hold only the removal of the active change folder and the new archive folder.
+
+#### Scenario: Archive in a repository with no specs
+- **WHEN** a change that declares `skip_specs: true` is archived in a repository that has no `openspec/specs/` folder
+- **THEN** the archive folder exists, the active change folder is gone, and no `openspec/specs/` folder was created
+
+#### Scenario: Archive in a repository that has specs
+- **WHEN** a change that declares `skip_specs: true` is archived in a repository that has specs
+- **THEN** no spec is changed and the archive commit holds only the archive's own paths
+
+#### Scenario: The archive commit passes its check
+- **WHEN** the archive of such a change is committed
+- **THEN** the check that verifies the archive commit passes without any spec path in the commit
+
+#### Scenario: No delta repair
+- **WHEN** such a change is archived
+- **THEN** no delta repair runs, because the change has no delta
+
+### Requirement: The archive keeps relative links working
+When the archive moves the change folder, the script SHALL rewrite each relative Markdown link in the moved folder's `.md` files whose target is outside the folder, so it reaches the same path, anchor included, from the new location. It MUST NOT change links inside the folder, full URLs, links starting with `/`, or code. The rewrite SHALL land in the archive commit, and only once per change.
+
+#### Scenario: Link to a pack file
+- **WHEN** `design.md` links to `../../../factory-workflows/archon/README.md#L40` and the change is archived
+- **THEN** the archived `design.md` links to `../../../../factory-workflows/archon/README.md#L40`
+
+#### Scenario: Links left alone
+- **WHEN** a document links to `./design.md`, to a full URL and to `/docs/roles.md`, and quotes a relative link inside a code block
+- **THEN** none of them changes
+
+#### Scenario: Broken link
+- **WHEN** a link's target did not exist before the archive
+- **THEN** it is rewritten for the new depth like any other link, and the archive does not fail
+
+#### Scenario: Resumed after the archive
+- **WHEN** a resumed run finds the change already archived
+- **THEN** the links are not rewritten a second time
+
+### Requirement: A failed link rewrite does not stop the archive
+When rewriting the links fails, the script SHALL leave the archived documents' links as they were, and the archive, its commit and the commit's check SHALL go on. The review package SHALL show a factory item saying the links were not rewritten and why.
+
+#### Scenario: Rewrite fails
+- **WHEN** the link rewrite fails on a document it cannot read
+- **THEN** the archive is committed with the links as they were
+- **AND** the page has a factory item saying the links were not rewritten and why

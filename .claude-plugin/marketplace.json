@@ -18,8 +18,7 @@
         "workflow",
         "planning"
       ],
-      "repository": "https://github.com/Codagent-AI/agent-workflows",
-      "version": "0.1.0"
+      "repository": "https://github.com/Codagent-AI/agent-workflows"
     },
     {
       "name": "codagent-archon",
@@ -32,8 +31,7 @@
         "workflow",
         "implementation"
       ],
-      "repository": "https://github.com/Codagent-AI/agent-workflows",
-      "version": "0.1.0"
+      "repository": "https://github.com/Codagent-AI/agent-workflows"
     }
   ]
 }

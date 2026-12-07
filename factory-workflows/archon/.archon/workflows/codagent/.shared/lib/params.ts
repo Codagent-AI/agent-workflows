@@ -36,24 +36,36 @@ export function validationInstruction(changeName: string): string {
 }
 
 /** Inputs checked before any other implement workflow node. */
-export interface WorkflowInputs {
-  changeName: string;
+export interface PackInputs {
   acceptanceRounds: string;
   /** The most acceptance rounds the workflow allows: the loop's max_iterations. */
   maxRounds: number;
   acceptanceFixScope: string;
   reviewStrategy: string;
   stopAfter: string;
-  reviewWait?: string;
+  reviewPage?: string;
+}
+
+export interface WorkflowInputs extends PackInputs {
+  changeName: string;
+}
+
+export function targetKind(target: string): 'empty' | 'url' | 'number' | 'text' {
+  if (!target.trim()) return 'empty';
+  if (/^https?:\/\//.test(target)) return 'url';
+  return /^#[0-9]+$/.test(target) ? 'number' : 'text';
 }
 
 /** Problems with any of the inputs, empty when they are all valid. */
 export function inputProblems(inputs: WorkflowInputs): Problems {
+  return [...changeNameProblems(inputs.changeName), ...packInputProblems(inputs)];
+}
+
+export function packInputProblems(inputs: PackInputs): Problems {
   return [
-    ...changeNameProblems(inputs.changeName),
     ...(inputs.reviewStrategy === 'builtin' || inputs.reviewStrategy === 'none' ? [] : ['review_strategy must be builtin or none']),
     ...(inputs.stopAfter === 'finish' || inputs.stopAfter === 'acceptance' ? [] : ['stop_after must be finish or acceptance']),
-    ...(['true', 'false'].includes(inputs.reviewWait ?? 'true') ? [] : ['review_wait must be true or false']),
+    ...(['true', 'false'].includes(inputs.reviewPage ?? 'true') ? [] : ['review_page must be true or false']),
     ...nonEmptyProblems('acceptance_fix_scope', inputs.acceptanceFixScope),
     ...acceptanceRoundsProblems(inputs.acceptanceRounds, inputs.maxRounds),
   ];
@@ -79,11 +91,17 @@ export function validateRun(inputs: WorkflowInputs, extra: Record<string, unknow
 export function readInputs(env: NodeJS.ProcessEnv): WorkflowInputs {
   return {
     changeName: required(env.INPUTS_CHANGE_NAME, 'change_name'),
+    ...readPackInputs(env),
+  };
+}
+
+export function readPackInputs(env: NodeJS.ProcessEnv): PackInputs {
+  return {
     maxRounds: Number(required(env.INPUTS_MAX_ROUNDS, 'max_rounds')),
     acceptanceRounds: required(env.INPUTS_ACCEPTANCE_ROUNDS, 'acceptance_rounds'),
     acceptanceFixScope: required(env.INPUTS_ACCEPTANCE_FIX_SCOPE, 'acceptance_fix_scope'),
     reviewStrategy: required(env.INPUTS_REVIEW_STRATEGY, 'review_strategy'),
     stopAfter: required(env.INPUTS_STOP_AFTER, 'stop_after'),
-    reviewWait: env.INPUTS_REVIEW_WAIT ?? 'true',
+    reviewPage: env.INPUTS_REVIEW_PAGE ?? 'true',
   };
 }

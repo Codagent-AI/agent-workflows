@@ -1,5 +1,4 @@
 // Deterministic validation of an approved change definition.
-import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { nonEmptyFile } from './artifacts.ts';
@@ -10,22 +9,6 @@ import { changeNameProblems } from './params.ts';
 export interface PlanningInput {
   changeName: string;
   changeDir: string;
-}
-
-function sortedFiles(dir: string, pick: (name: string) => string | undefined): string[] {
-  if (!(existsSync(dir) && statSync(dir).isDirectory())) return [];
-  // As a shell glob, `*` skips hidden names.
-  return readdirSync(dir)
-    .filter(name => !name.startsWith('.'))
-    .map(pick)
-    .filter((path): path is string => path !== undefined)
-    .sort();
-}
-
-/** `specs/*\/spec.md` under the change directory, sorted. */
-function specPaths(changeDir: string): string[] {
-  const specs = join(changeDir, 'specs');
-  return sortedFiles(specs, name => join(specs, name, 'spec.md')).filter(nonEmptyFile);
 }
 
 /** Problems with the change name, kind and directory themselves. */
@@ -43,8 +26,6 @@ function fileProblems(input: PlanningInput): string[] {
     const path = join(input.changeDir, required);
     if (!nonEmptyFile(path)) problems.push(`missing or empty ${path}`);
   }
-  const specs = specPaths(input.changeDir);
-  if (specs.length === 0) problems.push(`no non-empty specification under ${input.changeDir}/specs/`);
   return problems;
 }
 

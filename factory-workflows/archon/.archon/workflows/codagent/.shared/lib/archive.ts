@@ -1,3 +1,4 @@
+import { rewriteLinks } from './archive-links.ts';
 import { suspendSpecs, restoreSpecs, restoredSpecPaths, localSpecProblems, pendingSpecRestore } from './archive-local.ts';
 // Archive transition, isolated commit and independent verification of the owned delta.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -5,10 +6,10 @@ import { basename, dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { type Exec, output } from './exec.ts';
 import { type CheckResult, fail, pass } from './check.ts';
-import { readJson, recordStep, writeJson } from './run-files.ts';
+import { readJson, readText, recordStep, writeJson, writeText } from './run-files.ts';
 interface ArchiveState {
   start: string; archive_dir: string; owned_delta: string[];
-  before: string; transition: CheckResult; commit_error?: string; retry_specs?: Record<string, string>;
+  before: string; transition: CheckResult; commit_error?: string; link_problem?: string; retry_specs?: Record<string, string>;
 }
 export interface ArchiveInput { exec: Exec; dir: string; name: string; round?: number; }
 const active = (name: string): string => `openspec/changes/${name}`;
@@ -35,16 +36,17 @@ function initialState(input: ArchiveInput): ArchiveState {
   const start = command(input.exec, 'git', ['rev-parse', 'HEAD']);
   return { start, archive_dir: '', owned_delta: [active(input.name)], before: '', transition: fail('archive not attempted') };
 }
-function transition(input: ArchiveInput, state: ArchiveState): void {
+function transition(input: ArchiveInput, state: ArchiveState): boolean {
   const folders = archiveFolders(input.name);
   if (!existsSync(active(input.name)) && folders.length === 1) {
-    state.archive_dir = folders[0]; return;
+    state.archive_dir = folders[0]; return false;
   }
   command(input.exec, 'openspec', ['validate', '--type', 'change', input.name]);
   command(input.exec, 'openspec', ['archive', input.name, '--yes']);
   const after = archiveFolders(input.name);
   if (after.length !== 1) throw new Error(`expected exactly one archive folder; found ${after.length}: ${after.join(', ')}`);
   state.archive_dir = after[0];
+  return true;
 }
 function specFiles(root: string): Record<string, string> {
   if (!existsSync(root)) return {};
@@ -90,6 +92,7 @@ function readAttempt(input: ArchiveInput, file: string): ArchiveState {
   const inherited = (previous?.owned_delta ?? []).filter(path =>
     !path.startsWith('openspec/specs/') || Object.hasOwn(previous?.retry_specs ?? {}, path));
   state.owned_delta = [...new Set([...state.owned_delta, ...inherited])];
+  state.link_problem ??= previous?.link_problem;
   return state;
 }
 function retryProblem(input: ArchiveInput, statePath: string): string | undefined {
@@ -115,6 +118,31 @@ function dirtySpecs(exec: Exec, state: ArchiveState | null): Record<string, stri
   }));
 }
 
+function noSpecDelta(name: string): boolean {
+  try {
+    const config = Bun.YAML.parse(readText(join(active(name), '.openspec.yaml'))) as { skip_specs?: boolean } | null;
+    return config?.skip_specs === true;
+  } catch {
+    // Let OpenSpec report invalid configuration.
+    return false;
+  }
+}
+
+// The recorder reads the current attempt, independently of its round binding.
+const noDeltaFailure = (input: ArchiveInput) => join(input.dir, 'archive/no-delta-failure.txt');
+
+/** The archive graph handles a no-delta failure in its report without asking for a delta repair. */
+export function archiveStep(input: ArchiveInput): CheckResult {
+  rmSync(noDeltaFailure(input), { force: true });
+  if (!noSpecDelta(input.name)) return archiveChange(input);
+  let result: CheckResult;
+  try { result = archiveChange(input); }
+  catch (error) { result = fail(String(error)); }
+  if (result.ok) return result;
+  writeText(noDeltaFailure(input), result.problems);
+  return fail('ARCHIVE_WITHOUT_DELTA_FAILED');
+}
+
 export function archiveChange(input: ArchiveInput): CheckResult {
   const file = join(input.dir, 'archive/state.json');
   const problem = retryProblem(input, file);
@@ -125,12 +153,12 @@ export function archiveChange(input: ArchiveInput): CheckResult {
   const beforeFile = join(input.dir, 'archive/before.json');
   const before = readJson<Record<string, string> | null>(beforeFile, null);
   const baseline = before ?? capturePaths(input.exec);
-  suspendSpecs(input, state.owned_delta);
+  if (!noSpecDelta(input.name)) suspendSpecs(input, state.owned_delta);
   const specBaseline = join(input.dir, 'archive/specs-before.json');
   writeJson(specBaseline, readJson(specBaseline, specFiles('openspec/specs')));
   if (!before) writeJson(beforeFile, baseline);
   try {
-    transition(input, state);
+    if (transition(input, state)) state.link_problem = rewriteLinks(active(input.name), state.archive_dir);
     state.owned_delta = archivePaths(input, state);
     const folders = archiveFolders(input.name);
     if (folders.length !== 1) throw new Error(`expected exactly one archive folder; found: ${folders.join(', ') || 'none'}`);
@@ -195,7 +223,11 @@ export function retainedChangeFolder(folder: string): string {
 export function recordArchive(input: ArchiveInput): { change_folder: string } {
   const state = readJson<ArchiveState | null>(join(input.dir, 'archive/state.json'), null);
   let result: CheckResult;
-  try { result = verifyArchive(input); restoreSpecs(input); } catch (error) { result = fail(String(error)); }
+  try {
+    const failure = readText(noDeltaFailure(input));
+    result = failure ? fail(failure) : verifyArchive(input);
+    restoreSpecs(input);
+  } catch (error) { result = fail(String(error)); }
   const folder = retainedChangeFolder(active(input.name));
   recordStep(input.dir, 'archive', { ...result, remaining: result.ok ? '' : `Repair archive; retained paths: ${state?.owned_delta.join(', ') ?? folder}` });
   return { change_folder: folder };

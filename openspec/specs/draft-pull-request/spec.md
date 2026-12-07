@@ -5,31 +5,8 @@ Defines how the pack reaches the forge, opens and keeps the change's pull reques
 
 ## Requirements
 
-### Requirement: Forge access is checked before any agent spends
-The first node after input validation SHALL check that a forge plugin serves the host of the branch's remote with every operation the pack uses, including `pr.merge` when the wait is on, and that its credential resolves, without calling the forge.
-
-#### Scenario: Plugin and credential are ready
-- **WHEN** `archon forge check` reports a plugin and a credential for the remote's host
-- **THEN** the node passes and prints the plugin, its version, the host and the credential source
-
-#### Scenario: Remote has no usable host
-- **WHEN** the branch's remote has no URL, or no host can be read from it
-- **THEN** the run fails before any agent node runs
-
-#### Scenario: CLI argv is missing
-- **WHEN** `ARCHON_CLI_COMMAND` is not a JSON array of strings
-- **THEN** the node fails naming the variable
-
-#### Scenario: Forge cannot merge
-- **WHEN** the wait is on and the forge plugin does not offer `pr.merge`
-- **THEN** the run fails before any agent node runs, naming the missing operation
-
-#### Scenario: Wait is off
-- **WHEN** the wait is off and the forge plugin does not offer `pr.merge`
-- **THEN** the check does not ask for it
-
 ### Requirement: Forge calls go through the Archon forge CLI
-Every pull request read and write except comment threads SHALL run as `archon forge <op> --data-file <file>`, with authored content only in the data file.
+Every pull request read and write, review threads and comments included, SHALL run as `archon forge <op> --data-file <file>`, with authored content only in the data file.
 
 #### Scenario: Failed read
 - **WHEN** the envelope has `ok: false`
@@ -183,7 +160,7 @@ The final status SHALL be `failed` when a check failed, a review requests change
 - **THEN** that reviewer does not block
 
 ### Requirement: The CI report gives the tester evidence to judge
-The wait SHALL write `ci/round-<n>.md` with the status, the pull request, the head, the failed checks' log tails, conflicting files, blocking reviews, comments and check lists.
+The wait SHALL write `ci/round-<n>.md` with the status, the pull request, the head, the failed checks' log tails, conflicting files, blocking reviews, comments and check lists. Each unresolved review thread in the report SHALL carry the thread's id.
 
 #### Scenario: Failed check
 - **WHEN** a check failed
@@ -193,15 +170,16 @@ The wait SHALL write `ci/round-<n>.md` with the status, the pull request, the he
 - **WHEN** local `HEAD` or the pull request head differs from the head the checks were read for
 - **THEN** `head_moved` is true and the report says so
 
-### Requirement: Comments are read with one GraphQL query
-The wait SHALL read review threads and conversation comments with one `gh` GraphQL query.
+#### Scenario: Unresolved thread
+- **WHEN** the report lists an unresolved review thread
+- **THEN** it gives the thread's id with its file, line, author and comments
 
-#### Scenario: More than one page
-- **WHEN** the pull request has over 100 review threads or conversation comments
-- **THEN** the status is `error` telling a human to read them on GitHub
+#### Scenario: Outdated thread
+- **WHEN** an unresolved review thread is outdated
+- **THEN** the report lists it with its file, marked outdated, and with no line
 
 ### Requirement: Unresolved threads and human comments are actionable feedback
-The wait SHALL count unresolved threads and human conversation comments as actionable feedback, including those from the pull request's author. The run's own replies, which end with the line `<!-- codagent-reply -->`, SHALL NOT count as feedback.
+The wait SHALL count unresolved threads and human conversation comments as actionable feedback, including those from the pull request's author. The run's own replies, which end with the line `<!-- codagent-reply -->`, SHALL NOT count as feedback. An author is a bot only when the forge gives the author's `type` as `bot`.
 
 #### Scenario: Thread answered by the author
 - **WHEN** the latest significant comment of an unresolved thread is from the pull request's author and does not end with the marker
@@ -220,19 +198,35 @@ The wait SHALL count unresolved threads and human conversation comments as actio
 - **THEN** it does not count as feedback
 
 #### Scenario: Bot comment
-- **WHEN** a top-level comment is from an author whose type is `Bot`
+- **WHEN** a top-level comment is from an author whose forge `type` is `bot`
 - **THEN** it is listed as informational and does not count as feedback
 
-### Requirement: Agents push and write the pull request files
-Agents SHALL push with `git` and write the pull request's title and description to files.
+#### Scenario: Author of unknown kind
+- **WHEN** a top-level comment's author has no `type`
+- **THEN** it is judged as a person's comment and counts as feedback
+
+### Requirement: Agents write the pull request files and the workflow pushes
+Agents SHALL commit and write the pull request's title and description to files, and SHALL NOT push. Before the pull request opens or updates, the workflow's push SHALL push the branch, under the same rules as every push the workflow makes: the branch of the same name with its upstream set, no push from the base branch, retries for transient errors, failures left to a person, and one repair, in the pull request step's session, for any other failure.
 
 #### Scenario: Agent opens the draft
 - **WHEN** `open-draft-pr` ends
-- **THEN** `pr-title.txt` and `pr-body.md` hold the title and the description, and no agent has created or edited a pull request
+- **THEN** `pr-title.txt` and `pr-body.md` hold the title and the description, and no agent has pushed, created or edited a pull request
 
 #### Scenario: Implementor cannot push
-- **WHEN** the implementor is blocked by a missing credential or a decision only a human can make
+- **WHEN** the implementor is blocked by a decision only a human can make
 - **THEN** it reports `blocked` with the reason, and the publish step fails with `REPAIR_BLOCKED: <reason>`
+
+#### Scenario: Branch made from the default branch
+- **WHEN** the change's branch was created from `origin/main`, so its upstream is `main`
+- **THEN** the first push goes to the branch of the same name and sets it as the upstream, and `main` is unchanged
+
+#### Scenario: First push fails on a hook
+- **WHEN** the first push fails because a pre-push hook fails
+- **THEN** the pull request step's session repairs it once, and the run fails when the push still fails
+
+#### Scenario: Expired credentials
+- **WHEN** the first push is refused because the credentials expired
+- **THEN** the run fails, saying to log in again and resume the run, and no agent runs
 
 ### Requirement: The pull request stays a draft until finalize
 The pull request SHALL stay a draft through the acceptance rounds, and finalize SHALL mark it ready for review.
@@ -250,7 +244,7 @@ The pull request SHALL stay a draft through the acceptance rounds, and finalize 
 - **THEN** finalize fails, and the run goes on to write the review package
 
 ### Requirement: Each round's publish rewrites the generated description
-Each round's publish SHALL rewrite the generated block of the pull request description with the implementor's change summary, the run's state line, and a list of every round's review page, oldest first, each new round added at the end. The change summary SHALL describe the change and its commits and SHALL NOT report test or validation results, which later steps make stale.
+Each round's publish SHALL rewrite the generated block of the pull request description with the implementor's change summary, the run's state line, and, when the review page is on, a list of every round's review page, oldest first, each new round added at the end. The change summary SHALL describe the change and its commits and SHALL NOT report test or validation results, which later steps make stale.
 
 #### Scenario: Package is written
 - **WHEN** round 2's page is written
@@ -270,7 +264,7 @@ Each round's publish SHALL rewrite the generated block of the pull request descr
 
 #### Scenario: Archon's address is unknown
 - **WHEN** the run does not know Archon's address
-- **THEN** each entry names its round and the run, and the description says to open the pages from Archon's UI or with the `implement-change` skill
+- **THEN** each entry names its round and the run, and the description says to open the pages from Archon's UI or with the `implement-on-archon` skill
 
 #### Scenario: Summary leaves out test results
 - **WHEN** the implementor writes the change summary for the draft pull request
@@ -279,3 +273,57 @@ Each round's publish SHALL rewrite the generated block of the pull request descr
 #### Scenario: Person added text
 - **WHEN** the description has text outside the generated-body markers
 - **THEN** that text stays as it was
+
+#### Scenario: Page off
+- **WHEN** `review_page` is off and the run publishes
+- **THEN** the generated block holds the change summary and the state line, and no list of pages
+
+### Requirement: Comments are read through the forge
+The wait SHALL read review threads with `pr.threads` and conversation comments with `workitem.comments`, every page of each.
+
+#### Scenario: More than one page
+- **WHEN** the pull request has over 100 review threads or conversation comments
+- **THEN** the wait reads all of them and judges them like any others
+
+### Requirement: Forge access is checked before agents run
+The first node after input validation SHALL check that a forge plugin serves the host of the branch's remote with every operation the pack uses, and that its credential resolves. The operations include `pr.threads`, `workitem.comments`, `pr.thread.reply` and `pr.thread.resolve`, and also `pr.merge` and `workitem.create` when the run publishes a review page. The node SHALL also read the account the credential acts as, and SHALL refuse a plugin that reports that account without a `type` field.
+
+#### Scenario: Plugin and credential are ready
+- **WHEN** `archon forge check` reports a plugin and a credential for the remote's host, and the acting account carries a `type`
+- **THEN** the node passes and prints the plugin, its version, the host and the credential source
+
+#### Scenario: Remote has no usable host
+- **WHEN** the branch's remote has no URL, or no host can be read from it
+- **THEN** the run fails before any agent node runs
+
+#### Scenario: CLI argv is missing
+- **WHEN** `ARCHON_CLI_COMMAND` is not a JSON array of strings
+- **THEN** the node fails naming the variable
+
+#### Scenario: Forge cannot merge
+- **WHEN** the run publishes a review page and the forge plugin does not offer `pr.merge`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: Forge cannot file issues
+- **WHEN** the run publishes a review page and the forge plugin does not offer `workitem.create`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: No review page
+- **WHEN** a launch sets `review_page: false` or `stop_after: acceptance`, and the forge plugin does not offer `pr.merge` or `workitem.create`
+- **THEN** the check does not ask for them
+
+#### Scenario: Forge cannot read or answer threads
+- **WHEN** the forge plugin does not offer `pr.threads`, `workitem.comments`, `pr.thread.reply` or `pr.thread.resolve`
+- **THEN** the run fails before any agent node runs, naming the missing operation
+
+#### Scenario: Plugin too old to report the account type
+- **WHEN** the acting account comes back without a `type` field
+- **THEN** the run fails before any agent node runs, saying the forge plugin is too old to tell bots from people and to update it with `archon plugin update`
+
+#### Scenario: Account kind unknown
+- **WHEN** the acting account comes back with `type` set to null
+- **THEN** the check passes
+
+#### Scenario: Acting account cannot be read
+- **WHEN** the forge refuses to read the acting account as `authorization`, as it does for a GitHub App token
+- **THEN** the check passes without it

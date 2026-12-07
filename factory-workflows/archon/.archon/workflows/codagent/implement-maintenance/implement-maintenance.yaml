@@ -1,0 +1,120 @@
+name: codagent-implement-maintenance
+description: >-
+  Triage an issue or a text request and deliver the resulting maintenance change
+  through the codagent review workflow.
+
+returns: { node: end-run, outcome: outcome, ends: [succeeded] }
+
+inputs:
+  target: { required: true, description: 'An issue URL, #N in the checkout repository, or plain text.' }
+
+nodes:
+  - id: setup
+    include: codagent-setup-maintenance
+    with:
+      target: $INPUTS.target
+      acceptance_rounds: $INPUTS.acceptance_rounds
+      acceptance_fix_scope: $INPUTS.acceptance_fix_scope
+      review_strategy: $INPUTS.review_strategy
+      stop_after: $INPUTS.stop_after
+      review_page: $INPUTS.review_page
+
+  - id: triage
+    depends_on: [setup]
+    include: codagent-triage
+
+  - id: checklist
+    depends_on: [triage]
+    when: "$triage.output.verdict == 'proceed'"
+    include: codagent-checklist
+    with: &change
+      change_name: $triage.output.change_name
+      change_dir: $triage.output.change_dir
+
+  - id: implementation
+    depends_on: [checklist]
+    include: codagent-implementation
+    with:
+      <<: *change
+      artifact_validation_instruction: $triage.output.artifact_validation_instruction
+      implementor: checklist
+
+  - id: audit
+    depends_on: [implementation]
+    include: codagent-audit
+    with:
+      <<: *change
+      artifact_validation_instruction: $triage.output.artifact_validation_instruction
+      start: $implementation.execution.checkoutStart
+      implementor: implementation
+
+  - id: before-pr-review
+    depends_on: [audit]
+    when: "$setup.output.review == 'true'"
+    include: codagent-review-cycle
+    with:
+      change_dir: $triage.output.change_dir
+      start: $checklist.execution.checkoutStart
+      implementor: audit
+      place: before-pr
+      mode: initial
+      round: 0
+      fix_rounds: 3
+      answers_file: ""
+      handoff_dir: ""
+
+  - id: draft-pr
+    depends_on: [before-pr-review, audit]
+    trigger_rule: none_failed_min_one_success
+    include: codagent-draft-pr
+    with:
+      <<: *change
+      start: $checklist.execution.checkoutStart
+      review: $setup.output.review
+      implementor: audit
+
+  - id: acceptance
+    depends_on: [draft-pr]
+    include: codagent-acceptance
+    with:
+      <<: *change
+      artifact_validation_instruction: $triage.output.artifact_validation_instruction
+      rounds: $setup.output.rounds
+      review: $setup.output.review
+      acceptance_fix_scope: $INPUTS.acceptance_fix_scope
+      implementor: audit
+
+  - id: review-rounds
+    depends_on: [acceptance]
+    when: "$setup.output.finish == 'true'"
+    include: codagent-review-rounds
+    with:
+      change_name: $triage.output.change_name
+      change_dir: $triage.output.change_dir
+      review: $setup.output.review
+      review_page: $INPUTS.review_page
+      archon_url: $INPUTS.archon_url
+      implementor: audit
+
+  - id: end-after-acceptance
+    depends_on: [acceptance]
+    when: "$setup.output.finish == 'false'"
+    script: finish
+    runtime: bun
+    with:
+      op: end-after-acceptance
+      step: end-after-acceptance
+      change_name: $triage.output.change_name
+      change_folder: $triage.output.change_dir
+      stop_after: $INPUTS.stop_after
+    output_format: check
+
+  - id: end-run
+    depends_on: [triage, review-rounds, end-after-acceptance]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    with:
+      stop_after: $INPUTS.stop_after
+      op: end-maintenance-run
+    output_format: run-result

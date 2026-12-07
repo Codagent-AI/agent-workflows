@@ -1,0 +1,404 @@
+name: codagent-finalize
+description: >-
+  Building block of codagent-implement-change. Push the logs and the archive,
+  mark the pull request ready, and run up to three CI cycles, each fix reviewed
+  before it is pushed.
+
+# Flow: push the logs and the archive, mark the pull request ready, run up to three CI cycles, then
+# wait for CI one last time and record the result. Each cycle waits for CI, and if checks failed the
+# implementor fixes them, a reviewer reviews the fix, and the fix is pushed. The loop ends when CI
+# is done or the three cycles are used. Pushes and CI waits that fail get one repair each.
+inputs:
+  implementor: { session: true, description: The implementor session the repairs and CI fixes continue }
+  change_name: { required: true }
+  change_folder: { required: true, description: The change folder record-archive returns. }
+  round: { required: true }
+  review: { required: true }
+
+nodes:
+  # Pushes the logs and the archive to the pull request.
+  - id: finalize-push
+    script: finish
+    runtime: bun
+    timeout: 2700000
+    with:
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      result: the logs and the archive
+      step: finalize-push
+      op: finalize-push
+    output_format: check
+
+  # Runs only when the push failed. The implementor repairs the cause.
+  - id: repair-finalize-push
+    depends_on: [finalize-push]
+    trigger_rule: none_failed_min_one_success
+    when: "$finalize-push.output.ok == 'false'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: repair-push
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_folder
+      pushed: the logs and the archive
+      problems: $finalize-push.output.problems
+    output_format: implementor-result
+
+  # Pushes again after the repair, strictly: a blocked or failed repair fails the run.
+  - id: recheck-finalize-push
+    depends_on: [repair-finalize-push]
+    trigger_rule: none_failed_min_one_success
+    when: "$finalize-push.output.ok == 'false'"
+    script: finish
+    runtime: bun
+    timeout: 2700000
+    with:
+      strict: true
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      blocked: $repair-finalize-push.output.blocked
+      reason: $repair-finalize-push.output.reason
+      result: the logs and the archive
+      step: finalize-push
+      op: finalize-push
+    output_format: check
+
+  # Takes the pull request out of draft. Runs only if the push worked.
+  - id: mark-ready
+    depends_on: [finalize-push, recheck-finalize-push]
+    trigger_rule: none_failed_min_one_success
+    when: "$finalize-push.output.ok == 'true' || $recheck-finalize-push.output.ok == 'true'"
+    script: finish
+    runtime: bun
+    timeout: 1200000
+    with:
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      step: mark-ready
+      op: mark-ready
+    output_format: check
+
+  # Up to three CI cycles. Each waits for CI, repairs a CI wait that errored, has a fix made for
+  # failing checks, reviews it and pushes it. Ends early once CI is done.
+  - id: ci-cycles
+    depends_on: [mark-ready]
+    when: "$mark-ready.output.ok == 'true'"
+    loop_group:
+      max_iterations: 3
+      on_exhausted: complete
+      until_bash: 'done=$end-ci-cycle.output.done; [ "$done" = true ]'
+      nodes:
+        # Waits for CI on the pull request's current head and saves its report. If an earlier repair
+        # was blocked, it records that and returns an error without waiting.
+        - id: wait-finalize-ci
+          depends_on: []
+          trigger_rule: none_failed_min_one_success
+          script: finish
+          runtime: bun
+          timeout: 1200000
+          with:
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            step: wait-finalize-ci
+            previous_blocked: $LOOP_PREV.fix-pr.output.blocked
+            op: wait-finalize-ci
+          output_format: &ci-result
+            type: object
+            properties:
+              status: { type: string }
+              had_checks: { type: boolean }
+              head_moved: { type: boolean }
+              report: { type: string }
+              ci_report: { type: string }
+              cycle: { type: integer }
+            required: [status, had_checks, head_moved, report, ci_report, cycle]
+            additionalProperties: false
+
+        # Runs only when the CI wait errored. The implementor repairs what broke it.
+        - id: repair-ci-wait
+          depends_on: [wait-finalize-ci]
+          trigger_rule: all_success
+          when: "$wait-finalize-ci.output.status == 'error'"
+          model: ['@implementor', large]
+          context: { resume: $INPUTS.implementor }
+          command: repair-ci-wait
+          with:
+            change_name: $INPUTS.change_name
+            change_dir: $INPUTS.change_folder
+            problems: $wait-finalize-ci.output.ci_report
+          output_format: implementor-result
+
+        # Pushes the repair and marks the pull request ready again, since the repair may have
+        # changed its state.
+        - id: mark-ready-after-repair
+          depends_on: [repair-ci-wait]
+          trigger_rule: all_success
+          when: "$wait-finalize-ci.output.status == 'error'"
+          script: finish
+          runtime: bun
+          timeout: 2700000
+          with:
+            push: true
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            blocked: $repair-ci-wait.output.blocked
+            reason: $repair-ci-wait.output.reason
+            step: mark-ready-after-repair
+            op: mark-ready
+          output_format: check
+
+        # Waits for CI again after the repair.
+        - id: rewait-finalize-ci
+          depends_on: [mark-ready-after-repair]
+          trigger_rule: all_success
+          when: "$wait-finalize-ci.output.status == 'error'"
+          script: finish
+          runtime: bun
+          timeout: 1200000
+          with:
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            blocked: $repair-ci-wait.output.blocked
+            reason: $repair-ci-wait.output.reason
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            step: wait-finalize-ci
+            op: wait-finalize-ci
+          output_format: *ci-result
+
+        # Reads the CI result the cycle saved and decides whether CI is done, or checks failed and
+        # need a fix. Also notes the head the fix review starts from.
+        - id: ci-cycle-status
+          depends_on: [wait-finalize-ci, rewait-finalize-ci]
+          trigger_rule: none_failed_min_one_success
+          script: finish
+          runtime: bun
+          timeout: 1200000
+          with:
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            blocked: { from: $repair-ci-wait.output.blocked, if_skipped: false }
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            step: ci-cycle-status
+            op: ci-cycle-status
+          output_format:
+            type: object
+            properties:
+              done: { type: boolean }
+              fix: { type: boolean }
+              cycle: { type: integer }
+              ci_report: { type: string }
+              head: { type: string }
+            required: [done, fix, cycle, ci_report, head]
+            additionalProperties: false
+
+        # Runs only when CI failed. The implementor fixes the failing checks and review comments.
+        - id: fix-pr
+          depends_on: [ci-cycle-status]
+          trigger_rule: none_failed_min_one_success
+          when: "$ci-cycle-status.output.fix == 'true'"
+          model: ['@implementor', large]
+          context: { resume: $INPUTS.implementor }
+          command: fix-pr
+          with:
+            change_name: $INPUTS.change_name
+            change_dir: $INPUTS.change_folder
+            ci_report: $ci-cycle-status.output.ci_report
+            change_folder: $INPUTS.change_folder
+          output_format: implementor-result
+
+        # A fresh reviewer reviews the cycle's fix, with one fix round, before it is pushed, so a CI
+        # fix is not left to the person as a late commit. Runs only when review is on and the fix
+        # was not blocked.
+        - id: ci-fix-review
+          depends_on: [fix-pr]
+          when: "$INPUTS.review == 'true' && $ci-cycle-status.output.fix == 'true' && $fix-pr.output.blocked == 'false'"
+          include: codagent-review-cycle
+          with:
+            implementor: $INPUTS.implementor
+            place: finalize
+            mode: finalize
+            start: $ci-cycle-status.output.head
+            round: $INPUTS.round
+            answers_file: ""
+            change_dir: $INPUTS.change_folder
+            handoff_dir: $INPUTS.change_folder
+            fix_rounds: 1
+
+        # Pushes the CI fix. Runs only in a cycle that made a fix.
+        - id: push-ci-fix
+          depends_on: [fix-pr, ci-fix-review]
+          trigger_rule: none_failed_min_one_success
+          when: "$ci-cycle-status.output.fix == 'true'"
+          script: finish
+          runtime: bun
+          timeout: 2700000
+          with:
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            blocked: $fix-pr.output.blocked
+            reason: $fix-pr.output.reason
+            result: the CI fixes
+            step: push-ci-fix
+            op: finalize-push
+          output_format: check
+
+        # Runs only when the push failed. The implementor repairs the cause.
+        - id: repair-push-ci-fix
+          depends_on: [push-ci-fix]
+          trigger_rule: all_success
+          when: "$push-ci-fix.output.ok == 'false'"
+          model: ['@implementor', large]
+          context: { resume: $INPUTS.implementor }
+          command: repair-push
+          with:
+            change_name: $INPUTS.change_name
+            change_dir: $INPUTS.change_folder
+            pushed: the CI fixes
+            problems: $push-ci-fix.output.problems
+          output_format: implementor-result
+
+        # Pushes again after the repair, strictly: a blocked or failed repair fails the run.
+        - id: recheck-push-ci-fix
+          depends_on: [repair-push-ci-fix]
+          trigger_rule: all_success
+          when: "$push-ci-fix.output.ok == 'false'"
+          script: finish
+          runtime: bun
+          timeout: 2700000
+          with:
+            strict: true
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            blocked: $repair-push-ci-fix.output.blocked
+            reason: $repair-push-ci-fix.output.reason
+            result: the CI fixes
+            step: push-ci-fix
+            op: finalize-push
+          output_format: check
+
+        # Posts the fixer's decisions only after a successful push.
+        - id: post-thread-decisions
+          depends_on: [fix-pr, push-ci-fix, recheck-push-ci-fix]
+          trigger_rule: none_failed_min_one_success
+          when: >-
+            $fix-pr.output.blocked == 'false' && $push-ci-fix.output.ok == 'true' ||
+            $fix-pr.output.blocked == 'false' && $recheck-push-ci-fix.output.ok == 'true'
+          script: finish
+          runtime: bun
+          timeout: 1200000
+          with:
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            result: $fix-pr.output
+            op: post-thread-decisions
+          output_format:
+            type: object
+            properties:
+              ok: { type: boolean }
+              problems: { type: string }
+              skipped: { type: string }
+            required: [ok, problems, skipped]
+            additionalProperties: false
+
+        # Ends the cycle and tells the loop whether to stop: it stops when CI is done or a repair
+        # was blocked.
+        - id: end-ci-cycle
+          depends_on: [ci-cycle-status, fix-pr, push-ci-fix, recheck-push-ci-fix, post-thread-decisions]
+          trigger_rule: none_failed_min_one_success
+          script: finish
+          runtime: bun
+          with:
+            change_name: $INPUTS.change_name
+            change_folder: $INPUTS.change_folder
+            previous: $LOOP_PREV.end-ci-cycle.output.cycle
+            step: end-ci-cycle
+            op: end-ci-cycle
+          output_format:
+            type: object
+            properties:
+              done: { type: boolean }
+              fix: { type: boolean }
+              cycle: { type: integer }
+            required: [done, fix, cycle]
+            additionalProperties: false
+
+  # The final CI wait, after the cycles, with one repair of a wait that errored. Runs only if the
+  # pull request was marked ready.
+  - id: final-ci
+    depends_on: [mark-ready, ci-cycles]
+    trigger_rule: none_failed_min_one_success
+    when: "$mark-ready.output.ok == 'true'"
+    script: finish
+    runtime: bun
+    timeout: 1200000
+    with:
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      step: final-ci
+      op: final-ci
+    output_format: *ci-result
+
+  # Runs only when the final wait errored. The implementor repairs what broke it.
+  - id: repair-final-wait
+    depends_on: [final-ci]
+    trigger_rule: none_failed_min_one_success
+    when: "$final-ci.output.status == 'error'"
+    model: ['@implementor', large]
+    context: { resume: $INPUTS.implementor }
+    command: repair-ci-wait
+    with:
+      change_name: $INPUTS.change_name
+      change_dir: $INPUTS.change_folder
+      problems: $final-ci.output.ci_report
+    output_format: implementor-result
+
+  # Pushes the repair and marks the pull request ready again.
+  - id: mark-ready-after-final-repair
+    depends_on: [repair-final-wait]
+    trigger_rule: none_failed_min_one_success
+    when: "$final-ci.output.status == 'error'"
+    script: finish
+    runtime: bun
+    timeout: 2700000
+    with:
+      push: true
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      blocked: $repair-final-wait.output.blocked
+      reason: $repair-final-wait.output.reason
+      step: mark-ready-after-final-repair
+      op: mark-ready
+    output_format: check
+
+  # Waits for CI again after the repair.
+  - id: recheck-final-ci
+    depends_on: [mark-ready-after-final-repair]
+    trigger_rule: none_failed_min_one_success
+    when: "$final-ci.output.status == 'error'"
+    script: finish
+    runtime: bun
+    timeout: 1200000
+    with:
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      blocked: $repair-final-wait.output.blocked
+      reason: $repair-final-wait.output.reason
+      step: final-ci
+      op: final-ci
+    output_format: *ci-result
+
+  # Records whether finalizing succeeded, listing any failed check, blocking review or unresolved
+  # comment. The `finalize-push` step always runs first, so the result is recorded whatever the CI
+  # cycles did.
+  - id: record-finalize
+    depends_on: [finalize-push, final-ci, recheck-final-ci, mark-ready]
+    trigger_rule: none_failed_min_one_success
+    script: finish
+    runtime: bun
+    timeout: 1200000
+    with:
+      change_name: $INPUTS.change_name
+      change_folder: $INPUTS.change_folder
+      step: record-finalize
+      op: record-finalize
+    output_format: check

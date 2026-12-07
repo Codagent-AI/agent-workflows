@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "workflow": "define-openspec-change",
+  "change_name": "use-openspec-instructions",
+  "change_dir": "openspec/changes/use-openspec-instructions",
+  "status": "complete",
+  "current_step": null,
+  "steps": {
+    "proposal": {
+      "started_at": "2026-11-28T19:53:36.334Z",
+      "completed_at": "2026-11-28T20:39:12.421Z"
+    },
+    "specs": {
+      "started_at": "2026-11-28T20:39:12.421Z",
+      "completed_at": "2026-11-28T21:02:07.587Z"
+    },
+    "design": {
+      "started_at": "2026-11-28T21:02:07.587Z",
+      "completed_at": "2026-11-28T21:12:05.578Z"
+    },
+    "test-plan": {
+      "started_at": "2026-11-28T21:12:05.578Z",
+      "completed_at": "2026-11-28T21:18:29.313Z"
+    },
+    "approach-review": {
+      "started_at": "2026-11-28T21:18:29.313Z",
+      "completed_at": "2026-11-28T21:31:24.548Z"
+    }
+  },
+  "starts": [
+    {
+      "at": "2026-11-28T19:53:36.334Z",
+      "lead": "claude",
+      "mode": "new",
+      "step": "proposal"
+    }
+  ],
+  "crosschecks": [
+    {
+      "crosscheck_id": "cc-05752803",
+      "step": "proposal",
+      "status": "succeeded",
+      "working_tree": "unchanged",
+      "started_at": "2026-11-28T20:12:52.552Z",
+      "ended_at": "2026-11-28T20:18:15.343Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    },
+    {
+      "crosscheck_id": "cc-08a79009",
+      "step": "approach-review",
+      "status": "succeeded",
+      "working_tree": "unchanged",
+      "started_at": "2026-11-28T21:18:49.917Z",
+      "ended_at": "2026-11-28T21:25:06.711Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    }
+  ],
+  "created_at": "2026-11-28T19:53:36.334Z",
+  "updated_at": "2026-11-28T21:31:24.548Z",
+  "completed_at": "2026-11-28T21:31:24.548Z"
+}

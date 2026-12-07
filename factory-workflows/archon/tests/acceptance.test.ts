@@ -4,7 +4,6 @@ import { pageHtml } from '../.archon/workflows/codagent/.shared/lib/publish-revi
 import { commitLogs, syncLogs } from '../.archon/workflows/codagent/.shared/lib/logs.ts';
 import { gitNetwork } from '../.archon/workflows/codagent/.shared/lib/git-network.ts';
 import { refreshBase } from '../.archon/workflows/codagent/.shared/lib/review-revisions.ts';
-import { join } from 'node:path';
 import { emptyRanking, inventory, stepFailures } from '../.archon/workflows/codagent/.shared/lib/review-inventory.ts';
 import { recordRetest } from '../.archon/workflows/codagent/.shared/lib/review-work.ts';
 import { endAcceptance, pushRecheck, unverifiedRows } from '../.archon/workflows/codagent/.shared/lib/finish-run.ts';
@@ -21,7 +20,7 @@ import {
   startRound,
 } from '../.archon/workflows/codagent/.shared/lib/acceptance.ts';
 import { ARTIFACTS } from '../.archon/workflows/codagent/.shared/lib/artifacts.ts';
-import { type Sandbox, createSandbox } from './helpers.ts';
+import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
 
 let box: Sandbox;
 let evidence: string;
@@ -93,6 +92,17 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
     expect(checkGate(box.exec, evidence, false)).toMatchObject({ ready: false, fix: true });
     expect(checkGate(box.exec, evidence, true)).toMatchObject({ ready: false, fix: false });
   });
+
+  test('a not-ready acceptance gate reports the rejected tester status', () => {
+    converged();
+    put(ARTIFACTS.roundStatus, 'NOT_READY\n');
+    const result = Bun.spawnSync([process.execPath, scriptPath('acceptance-gate')], {
+      cwd: box.dir, env: { ...process.env, ARTIFACTS_DIR: evidence, INPUTS_LAST: 'false' },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ ready: false, fix: true });
+    expect(result.stderr.toString()).toMatch(/Acceptance is not ready:[\s\S]*NOT_READY/);
+  });
 });
 
 describe('finalize (acceptance-gate.sh action finalize)', () => {
@@ -113,7 +123,7 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
     expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     const handoff = read(ARTIFACTS.handoff);
     for (const want of [
-      'did not converge within 3 rounds',
+      "didn't end ready after 3 rounds",
       head,
       "round status is 'NOT_READY'",
       box.path('evidence/acceptance-findings.md'),
@@ -132,7 +142,7 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
       expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
       expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     }
-    expect(read(ARTIFACTS.handoff)).toContain('did not converge within 3 rounds');
+    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
   });
 
   test('reports whether acceptance converged', () => {
@@ -163,7 +173,7 @@ describe('startRound (reset-round-evidence)', () => {
     converged();
     put(ARTIFACTS.findings, 'defect\n');
     put(ARTIFACTS.retestReason, 'repaired the test server\n');
-    startRound(evidence, '0', 3);
+    startRound(evidence, '1', 3);
     expect(box.exists(`evidence/${ARTIFACTS.roundStatus}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.handoff}`)).toBe(false);
     for (const kept of [ARTIFACTS.explorationLog, ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
@@ -172,17 +182,17 @@ describe('startRound (reset-round-evidence)', () => {
   });
 
   test('is safe when there is nothing to clear', () => {
-    expect(startRound(evidence, '', 3)).toEqual({ round: 0, last: false });
+    expect(startRound(evidence, '', 3)).toEqual({ round: 1, last: false });
   });
 
   test.each([
-    ['', 3, 0, false],
-    ['0', 3, 1, false],
-    ['1', 3, 2, true],
-    ['', 1, 0, true],
-    ['0', 2, 1, true],
-    ['$LOOP_PREV.reset-round-evidence.output.round', 3, 0, false],
-    ['null', 1, 0, true],
+    ['', 3, 1, false],
+    ['1', 3, 2, false],
+    ['2', 3, 3, true],
+    ['', 1, 1, true],
+    ['1', 2, 2, true],
+    ['$LOOP_PREV.reset-round-evidence.output.round', 3, 1, false],
+    ['null', 1, 1, true],
   ])('previous round %p of %d rounds -> round %d, last %p', (previous, rounds, round, last) => {
     expect(startRound(evidence, previous, rounds)).toEqual({ round, last });
   });
@@ -271,7 +281,9 @@ test('the recheck lists only the rows still not verified',()=>{
   expect(unverifiedRows(box.path('missing'))).toEqual({rows:''});
 });
 test('a repairable recheck push reports its failure and a strict one stops without recording an acceptance failure',()=>{
-  box.commitFix();const dir=box.path('evidence');
+  box.addBareOrigin();
+  box.write('file.txt', 'uncommitted');
+  const dir=box.path('evidence');
   expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('checklist recheck push:') });
   expect(() => pushRecheck(dir, true)).toThrow('checklist recheck push:');
   expect(box.exists('evidence/step-results.json')).toBe(false);
@@ -283,10 +295,10 @@ test('a recheck push reaches the remote branch',()=>{
 });
 
 test.each([true, false])('acceptance preserves its final round count after a failed retest (push stopped: %s)', push => {
-  put('acceptance-round-number.txt', '2');
+  put('acceptance-round-number.txt', '3');
   if (push) endAcceptance(evidence, 'push refused', true);
   finalize(box.exec, evidence, '3');
-  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : 'Acceptance did not converge after 3 rounds.';
+  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";
   expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(3);
   expect(stepFailures(evidence)[0].failLine).toBe(line);
   put('acceptance-round-number.txt', '3');
@@ -297,7 +309,7 @@ test.each([true, false])('acceptance preserves its final round count after a fai
 test('blocked CI wait repair pushes its commit before reporting the finalize blocker', () => {
   const bare = box.addBareOrigin();
   const head = box.commitFix('partially repaired');
-  const script = join(import.meta.dir, '../.archon/workflows/codagent/implement-change/scripts/finish.ts');
+  const script = scriptPath('finish');
   const run = () => Bun.spawnSync([process.execPath, script], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: evidence, INPUTS_OP: 'mark-ready', INPUTS_PUSH: 'true', INPUTS_BLOCKED: 'true',
     INPUTS_REASON: 'CI still needs access', INPUTS_STEP: 'mark-ready-after-final-repair',
@@ -378,7 +390,7 @@ test.each([false, true])('log sync restores a committed duplicate without a comm
 
 test('a decision grouped with a spec-change dispute needs a shared question', () => {
   const own = disputeQuestion('');
-  const dispute = { type: 'Dispute', title: 'Default export', detail: 'Change the spec.', specChange: true,
+  const dispute = { type: 'Dispute', title: 'Default export', summary: 'Change the spec.', specChange: true,
     links: [{ label: 'Source', target: 'file.txt' }], source: ['DISPUTE-1'], questions: [own] };
   const required = [{ tier: 'red' as const, item: dispute }];
   const item = { ...dispute, source: ['DISPUTE-1', 'DECIDE-1'] };

@@ -3,9 +3,15 @@ import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
 const checkLine = (check: Check): string => `- **${check.name}** (${check.detail})`;
-const threadLine = (thread: Thread): string =>
-  `- **${thread.author}** on \`${thread.file}\` line ${String(thread.line ?? '?')}: ${thread.body}`;
-const commentLine = (comment: Comment, kind = ''): string => `- **${comment.author}**${kind}: ${comment.body}`;
+const nest = (text: string): string => text.replace(/\r\n?|\n/g, '\n    ');
+const commentLine = (comment: Comment, kind = ''): string => nest(`- **${comment.author}**${kind}: ${comment.body}`);
+
+function threadLines(thread: Thread): string[] {
+  const location = thread.outdated ? '(outdated)' : `line ${String(thread.line ?? '?')}`;
+  const opening = nest(`- **${thread.author}** on \`${thread.file}\` ${location} (thread \`${thread.id}\`): ${thread.body}`);
+  const replies = (thread.replies ?? []).map(reply => `  ${commentLine(reply)}`);
+  return [opening, ...replies];
+}
 
 /** The report as Markdown, for the tester to read. */
 export function renderReport(result: CiResult): string {
@@ -29,10 +35,10 @@ export function renderReport(result: CiResult): string {
   const comments = result.comments;
   if (comments) {
     section('PR Comments', [
-      ...comments.unresolvedThreads.map(threadLine),
+      ...comments.unresolvedThreads.flatMap(threadLines),
       ...comments.issueComments.map(comment => commentLine(comment, ' (issue comment)')),
     ]);
-    section('Deferred Threads', comments.deferredThreads.map(threadLine));
+    section('Deferred Threads', comments.deferredThreads.flatMap(threadLines));
     section('Informational Bot Comments', comments.informationalBotComments.map(comment => commentLine(comment)));
   }
   section('Passing Checks', result.passedChecks.map(check => `- ${check.name} (${check.detail})`));

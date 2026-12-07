@@ -1,9 +1,10 @@
 // Writes the root VERSION file's version into every file that carries one.
 // With --check, writes nothing and exits 1 when any of them differs.
 //
-// Files: both plugin manifests of each plugin, the define plugin's
-// server/package.json and package-lock.json, and the entries in the Claude
-// Code marketplace. The Codex marketplace has no version field, so it is left alone.
+// Files: both plugin manifests of each plugin, and the define plugin's
+// server/package.json and package-lock.json. Neither marketplace file carries a
+// version: Claude Code reads plugin.json when both are set, and a marketplace entry
+// with a version makes `claude plugin validate` warn.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,6 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 }
 
 const plugins = ["human-workflows/openspec", "human-workflows/archon"];
-const marketplace = JSON.parse(readFileSync(join(root, ".claude-plugin/marketplace.json"), "utf8"));
 
 // Each target is a file and the key paths inside it that hold the version.
 const targets = [
@@ -30,10 +30,6 @@ const targets = [
   {
     file: "human-workflows/openspec/server/package-lock.json",
     paths: [["version"], ["packages", "", "version"]],
-  },
-  {
-    file: ".claude-plugin/marketplace.json",
-    paths: marketplace.plugins.map((_, i) => ["plugins", i, "version"]),
   },
 ];
 

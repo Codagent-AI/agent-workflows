@@ -62,6 +62,7 @@ async function openspecStatuses(
 interface StepArtifact {
   /** The OpenSpec artifact that must also report done. Absent when only the files are checked. */
   openspecArtifact?: string;
+  strictValidation?: boolean;
   /** The step's non-empty files, as repository-relative paths. */
   found: (root: string, changeDir: string) => string[];
   /** What is missing when `found` is empty. */
@@ -85,6 +86,7 @@ const STEP_ARTIFACTS: Readonly<Record<string, StepArtifact>> = {
   proposal: fileArtifact("proposal.md", "proposal"),
   specs: {
     openspecArtifact: "specs",
+    strictValidation: true,
     found: nonEmptySpecs,
     need: (changeDir) => `at least one non-empty ${changeDir}/specs/<capability>/spec.md`,
   },
@@ -92,6 +94,20 @@ const STEP_ARTIFACTS: Readonly<Record<string, StepArtifact>> = {
   // Not an OpenSpec artifact, so only the file check applies.
   "test-plan": fileArtifact("test-plan.md"),
 };
+
+export function openspecArtifactFor(step: StepId): string | undefined {
+  return STEP_ARTIFACTS[step]?.openspecArtifact;
+}
+
+export function needsStrictValidation(step: StepId): boolean {
+  return STEP_ARTIFACTS[step]?.strictValidation === true;
+}
+
+export async function validateStrict(root: string, name: string, env: NodeJS.ProcessEnv) {
+  const args = ["validate", "--type", "change", name, "--strict"];
+  const result = await run("openspec", [...args, "--no-interactive"], { cwd: root, env });
+  return { result, command: `openspec ${args.join(" ")}` };
+}
 
 /** Every file the steps wrote, in step order. The pull request lists them. */
 export function artifactFiles(root: string, changeName: string): string[] {

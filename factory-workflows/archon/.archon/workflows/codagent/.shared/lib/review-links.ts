@@ -58,6 +58,24 @@ function fileTarget(context: LinkContext, target: string) {
   return committedFile(context, path) ? blobUrl(context, path) + anchor : undefined;
 }
 
+// A path in the change folder as it was before the archive, moved into the archived folder.
+function archivedPath(folder: string, path: string) {
+  const archived = /^(.+)\/archive\/\d{4}-\d{2}-\d{2}-([^/]+)$/.exec(folder);
+  const active = archived ? `${archived[1]}/${archived[2]}/` : '';
+  return active && path.startsWith(active) ? `${folder}/${path.slice(active.length)}` : undefined;
+}
+
+/** Points the description's links to repository paths at those files in the head commit. A link to a file the head lacks keeps only its label. */
+export function descriptionLinks(text: string, context: LinkContext): string {
+  return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (link, label: string, href: string) => {
+    if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(href)) return link;
+    const path = href.replace(/^\.?\//, '');
+    const moved = archivedPath(context.folder, path);
+    const target = fileTarget(context, path) ?? (moved && fileTarget(context, moved));
+    return target ? `[${label}](${target})` : label;
+  });
+}
+
 export function resolveTarget(target: string, context: LinkContext): { href: string } | { problem: string } {
   let href: string | undefined;
   if (/^log:(?:DECIDE|DISPUTE|D|DP)-\d+$/.test(target)) href = logTarget(context, target.slice(4));

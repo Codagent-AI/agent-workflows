@@ -1,0 +1,51 @@
+Evaluate an idea honestly, then write `proposal.md` when it is worth pursuing. The proposal explains
+the motivation deeply, bounds the change at a high level, and sketches only enough technical approach
+to establish feasibility and expose structural risk. Detailed behavior belongs in specifications;
+detailed architecture belongs in `design.md`.
+
+## Process
+
+### 1. Understand and research
+
+Use `define-openspec-change:ask-questions` when the problem, audience, desired outcome, success criteria, constraints,
+or scope boundaries are unclear. Do not draft from a rough idea when an answer would materially change
+the proposal.
+
+Ground the evaluation in available evidence:
+
+- read related specifications and relevant code to understand current behavior, architecture, and
+  existing patterns;
+- investigate prior attempts, available tools, and credible alternatives;
+- use web research when current external practices, products, or known pitfalls matter.
+
+### 2. Evaluate
+
+If the change has no behavior to specify, tell the user that define cannot carry it. Do not set
+`skip_specs` or invent a requirement. Stop this define.
+
+Assess the problem's significance, alternatives to building, opportunity cost, maintenance burden, and
+fit with the existing system. Give a direct verdict: **go**, **go with caveats**, or **no-go**, with the
+reasons and any condition that would change it. A no-go produces no proposal unless the user decides to
+proceed after discussing the trade-offs.
+
+### 3. Establish the high-level approach
+
+For a viable idea, identify the minimum useful scope, affected capabilities, architecture fit, major
+technical decisions, and material risks. When real alternatives exist, recommend one and explain the
+important trade-off; ask the user only when the choice changes product scope or direction. Decide
+low-risk implementation defaults from repository context.
+
+Keep this intentionally lighter than design. Use a diagram or comparison only when it clarifies an
+important relationship or decision.
+
+### 4. Approve and write
+
+Present the recommendation, scope, and approach for user approval before writing. Include any
+consequential assumptions or defaults you selected so the user can correct them.
+
+Write the approved proposal to `proposal.md` in the change folder using OpenSpec's template. After
+Capabilities and before Impact, add these sections:
+
+- `## High-Level Approach` describes which parts of the system change, how they fit together, and
+  the key decisions. Leave implementation details for design.
+- `## Out of Scope` lists explicit exclusions.

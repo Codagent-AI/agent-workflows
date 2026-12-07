@@ -1,14 +1,19 @@
 // Final-head CI reports are reusable only when they are settled and cover the current head.
 import { join } from 'node:path';
+import { isRunReply, REPLY_MARKER } from './ci-comments.ts';
 import { type CiResult, type WaitOptions, blank, waitForCi } from './ci.ts';
 import { renderReport } from './ci-report.ts';
 import type { Tools } from './pull-request.ts';
+import { type CheckResult, fail, pass } from './check.ts';
+import { type Forge, OPS, type PrRef } from './forge.ts';
 import { lookupPr } from './pull-request.ts';
 import { type Sleep, output } from './exec.ts';
 import { readJson, writeJson, writeText, recordStep } from './run-files.ts';
 export function ciGate(status: string, blocked: boolean, cycle: number): { done: boolean; fix: boolean; cycle: number } {
   return { done: blocked || ['passed', 'error'].includes(status) || cycle >= 3, fix: !blocked && ['failed', 'comments'].includes(status), cycle };
 }
+// CodeRabbit skips draft pull requests and registers its check about a minute after one is marked ready.
+const FINALIZE_SETTLE_SECONDS = 180;
 export interface FinalizeWait { tools: Tools; sleep: Sleep; dir: string; report: string; options?: WaitOptions; }
 export function waitFinalize(input: FinalizeWait): CiResult {
   const found = lookupPr(input.tools);
@@ -17,7 +22,7 @@ export function waitFinalize(input: FinalizeWait): CiResult {
   const invalid = !found.ok || found.value.view?.pr.is_draft || !upstream || ahead !== '0';
   const invalidReason = found.ok ? 'CI wait requires a ready pull request and an upstream not ahead of this branch' : found.problem;
   const result = invalid ? blank(invalidReason) :
-    waitForCi(input.tools, input.sleep, input.options ?? { maxMinutes: 15, intervalSeconds: 30 });
+    waitForCi(input.tools, input.sleep, input.options ?? { maxMinutes: 15, intervalSeconds: 30, settleSeconds: FINALIZE_SETTLE_SECONDS });
   writeText(join(input.dir, input.report), renderReport(result));
   writeJson(join(input.dir, `${input.report}.json`), result);
   writeJson(join(input.dir, 'ci/latest.json'), result);
@@ -29,7 +34,7 @@ export function finalCi(input: FinalizeWait): CiResult {
   const head = output(input.tools.exec, 'git', ['rev-parse', 'HEAD']);
   const found = lookupPr(input.tools);
   const sameHead = found.ok && found.value.view?.pr.head_revision === head;
-  if (last && sameHead && last.headSha === head && !last.headMoved && !['pending', 'error'].includes(last.status)) return last;
+  if (last && sameHead && last.headSha === head && !last.headMoved && !last.stale && !['pending', 'error'].includes(last.status)) return last;
   return waitFinalize({ ...input, report: 'ci/final.md' });
 }
 export function finalizeProblems(result: CiResult | null, head: string): string[] {
@@ -69,3 +74,83 @@ export function recordFinalizeCheck(dir: string, step: string, result: FinalizeC
   if (prior[step]?.terminal) return;
   writeJson(file, { ...prior, [step]: result });
 }
+
+
+interface ThreadAction {
+  id: string;
+  action: 'fixed' | 'declined' | 'replied';
+  note: string;
+}
+
+interface PostingResult extends CheckResult { skipped: string; }
+interface HeadCheck extends CheckResult { ref?: PrRef; skipped: string; }
+
+function landedHead(tools: Tools, sleep: Sleep, actions: ThreadAction[]): HeadCheck {
+  const head = output(tools.exec, 'git', ['rev-parse', 'HEAD']);
+  if (!head) return { ...fail('cannot read local HEAD'), skipped: '' };
+  for (let attempt = 0; attempt <= 10; attempt++) {
+    if (attempt > 0) sleep(3000);
+    const found = lookupPr(tools);
+    if (!found.ok) return { ...fail(found.problem), skipped: '' };
+    const { view, branch, repo } = found.value;
+    if (view?.pr.state !== 'open') return { ...fail(`no open pull request for branch '${branch}'`), skipped: '' };
+    if (view.pr.head_revision === head) return { ...pass(), ref: { repo, number: view.pr.number }, skipped: '' };
+  }
+  const reason = `pull request head did not reach local HEAD ${head}`;
+  const skipped = [reason, ...actions.map(action => `${action.id}: not posted`)].join('\n');
+  return { ...pass(), skipped };
+}
+
+function replyText(note: string): string {
+  const reply = note.trimEnd();
+  return isRunReply(reply) ? reply.slice(0, -REPLY_MARKER.length).trimEnd() : reply;
+}
+
+function postThread(forge: Forge, ref: PrRef, { id: thread, action, note }: ThreadAction) {
+  if (action === 'fixed') return forge.call(OPS.resolveThread, { ref, thread });
+  const reply = note.trimEnd();
+  const body = reply.endsWith(`\n${REPLY_MARKER}`) ? reply : `${replyText(reply)}\n${REPLY_MARKER}`;
+  return forge.call(OPS.reply, { ref, thread, body });
+}
+
+function postingSkip({ id, action, note }: ThreadAction, known: Set<string>): string {
+  if (!known.has(id)) return `${id}: not a review thread in the cycle report`;
+  if (action !== 'fixed' && !replyText(note)) return `${id}: declined with no reply`;
+  return '';
+}
+
+function postingFailure(id: string, problem: string, remaining: ThreadAction[]): CheckResult {
+  const ids = remaining.map(action => action.id).join(', ');
+  return fail(`thread ${id}: ${problem}${ids ? `\nDecisions not attempted: ${ids}` : ''}`);
+}
+
+export function postThreadDecisions(input: { tools: Tools; sleep: Sleep; dir: string; actions: ThreadAction[] }): PostingResult {
+  const { tools, sleep, dir, actions } = input;
+  const { ref, ...checked } = landedHead(tools, sleep, actions);
+  if (!ref) return checked;
+  const file = join(dir, 'ci/latest.json');
+  const latest = readJson<CiResult | null>(file, null);
+  if (!latest) return { ...fail('the cycle CI report is missing'), skipped: '' };
+  const { unresolvedThreads = [], deferredThreads = [] } = latest.comments ?? {};
+  const known = new Set([...unresolvedThreads, ...deferredThreads].map(thread => thread.id));
+  const skipped: string[] = [];
+  for (const [index, decision] of actions.entries()) {
+    const skip = postingSkip(decision, known);
+    if (skip) {
+      skipped.push(skip);
+      continue;
+    }
+    // A failed write can leave a change on the forge, so invalidate before attempting it.
+    if (!latest.stale) {
+      latest.stale = true;
+      writeJson(file, latest);
+    }
+    const result = postThread(tools.forge, ref, decision);
+    if (!result.ok) {
+      return { ...postingFailure(decision.id, result.problem, actions.slice(index + 1)), skipped: skipped.join('\n') };
+    }
+  }
+  return { ...pass(), skipped: skipped.join('\n') };
+}
+
+export const postingCheck = (cycle: number): string => `post-thread-decisions-${cycle}`;

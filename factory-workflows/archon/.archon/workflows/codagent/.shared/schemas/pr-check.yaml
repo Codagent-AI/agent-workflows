@@ -1,0 +1,8 @@
+# What check-draft-pr returns.
+type: object
+properties:
+  ok: { type: boolean }
+  problems: { type: string }
+  pr_url: { type: string }
+required: [ok, problems, pr_url]
+additionalProperties: false

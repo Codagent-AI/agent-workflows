@@ -1,0 +1,94 @@
+setup__validate-target: {"issue_host": "", "extra_operations": "", "rounds": 3, "review": true, "finish": true}
+setup__check-forge: "forge ready"
+setup__read-work-item: {"work_item_file": "work-item.md", "source_url": ""}
+triage__snapshot-triage: {"change_folders":"[]"}
+triage__triage-agent: {"verdict": "proceed", "reason": "Locally verifiable maintenance work.", "change_name": "upgrade-vite"}
+triage__check-triage: {"verdict": "proceed", "change_name": "upgrade-vite", "change_dir": "openspec/changes/upgrade-vite", "artifact_validation_instruction": "fixture-validation-upgrade-vite"}
+triage__done: ""
+triage__check-definition__validate-definition: {"ok":true,"problems":""}
+triage__check-definition__verify-definition: {"ok":true,"problems":""}
+triage__commit-definition__commit-definition: {"ok":true,"problems":"","message":"definition committed"}
+triage__commit-definition__check-clean-before-implementation: "no tracked changes"
+checklist__implementor-checklist: {"blocked":false,"reason":"","actions":[]}
+checklist__check-implementor-checklist-not-blocked: "not blocked"
+checklist__check-implementor-checklist: "checklist committed"
+checklist__verify-checklist: {"ok":true,"problems":""}
+implementation__implement: {"blocked":false,"reason":"","actions":[]}
+audit__audit: "I-2: the fallback greeting has no test that asserts it (specs/greeting/spec.md)."
+audit__resolve-findings: {"blocked":false,"reason":"","actions":[]}
+audit__check-findings-not-blocked: "not blocked"
+audit__recheck-evidence: {"ok":true,"problems":""}
+audit__check-clean: {"ok":true,"problems":""}
+audit__verify-implementation-commits: {"ok":true,"problems":""}
+audit__session-report: {"blocked":false,"reason":"","actions":[]}
+reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":""}
+acceptance-test: {"ready":true,"reason":""}
+wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
+check-round-evidence: {"problems":"none"}
+acceptance-handoff: {"ready":true,"reason":""}
+acceptance-gate: {"ready":true,"fix":false,"reasons":""}
+check-acceptance-progress: {"progressed":true,"push":false}
+before-pr-review__prepare-review: {"needed":true,"start":"1111111111111111111111111111111111111111","end":"2222222222222222222222222222222222222222","files":"src/config.ts","findings":"","handed_off":""}
+before-pr-review__review-change: {"verdicts":[],"findings":[]}
+before-pr-review__record-review: {"settled":true,"findings":""}
+before-pr-review__hand-off-review: {"ok":true}
+draft-pr__prepare-tail-review: {"needed":false,"start":"1111111111111111111111111111111111111111","end":"2222222222222222222222222222222222222222","files":"src/config.ts","findings":"","handed_off":""}
+draft-pr__verify-clean-for-pr: {"ok":true,"problems":""}
+draft-pr__open-draft-pr: {"blocked":false,"reason":""}
+draft-pr__push-draft-branch: {"ok":true,"problems":""}
+draft-pr__publish-draft-pr: {"ok":true,"problems":""}
+draft-pr__verify-draft-pr: {"ok":true,"problems":"","pr_url":"https://github.com/example/greeter/pull/7"}
+acceptance__write-acceptance-status: {"ready":true,"status":"ACCEPTANCE_COMPLETE","message":"acceptance preparation complete"}
+acceptance__list-unverified: {"rows":""}
+implementation__save-implementor-response: "saved"
+check-completion: {"complete":true,"judge":false,"iteration":1,"start":"1111111111111111111111111111111111111111"}
+check-completion-verdict: {"done":true,"verdict":"","remaining":"","iteration":1}
+commit-logs: {"ok":true,"problems":""}
+archive__archive-change: {"ok":true,"problems":""}
+archive__verify-archive-commit: {"ok":true,"problems":"","archive_state":"{\"owned_delta\":[],\"archive_dir\":\"archive\"}"}
+archive__record-archive: {"change_folder":"openspec/changes/archive/2026-11-16-upgrade-vite"}
+finalize__finalize-push: {"ok":true,"problems":""}
+finalize__mark-ready: {"ok":true,"problems":""}
+wait-finalize-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
+ci-cycle-status: {"done":true,"fix":false,"cycle":1,"ci_report":"","head":"2222222222222222222222222222222222222222"}
+finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
+finalize__record-finalize: {"ok":true,"problems":""}
+review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
+review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
+review-package__check-ranking: {"ok":true,"problems":""}
+start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/upgrade-vite","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
+review-package__prepare-page-review: {"ok":true,"problems":""}
+review-package__review-page: {"edits":[]}
+review-package__apply-page-edits: {"ok":true,"problems":""}
+publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
+end-ci-cycle: {"done":true,"fix":false,"cycle":1}
+acceptance__push-recheck: {"ok":true,"problems":""}
+checklist__done: ""
+draft-pr__done: ""
+acceptance__done: ""
+archive__begin: ""
+fixture:
+  expect: paused
+  reached:
+    - setup__read-work-item
+    - triage__check-triage
+    - triage__check-definition__verify-definition
+    - triage__commit-definition__commit-definition
+    - checklist__implementor-checklist
+    - implementation__implement
+    - audit__audit
+    - before-pr-review__review-change
+    - draft-pr__publish-draft-pr
+    - acceptance-test
+    - archive__archive-change
+    - finalize__mark-ready
+    - publish-review-package
+  resolved-text-contains:
+    checklist__implementor-checklist: openspec/changes/upgrade-vite
+    implementation__implement: fixture-validation-upgrade-vite
+    audit__resolve-findings: fixture-validation-upgrade-vite
+    acceptance-test: openspec/changes/upgrade-vite
+  inputs:
+    review_strategy: builtin
+    stop_after: finish
+    target: Upgrade Vite to 7

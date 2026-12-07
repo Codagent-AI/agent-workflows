@@ -47,7 +47,7 @@ export function convergenceReasons(exec: Exec, evidenceDir: string): string[] {
 }
 
 export interface Round {
-  /** Zero-based round index. */
+  /** Acceptance round number. */
   round: number;
   /** Whether this is the last round allowed. */
   last: boolean;
@@ -64,8 +64,8 @@ export function startRound(evidenceDir: string, previousRound: string, rounds: n
   rmSync(join(evidenceDir, ARTIFACTS.handoff), { force: true });
   // The first iteration has no previous output; anything that is not a round number means none.
   const previous = previousRound.trim();
-  const round = /^[0-9]+$/.test(previous) ? Number(previous) + 1 : 0;
-  return { round, last: round + 1 >= rounds };
+  const round = /^[0-9]+$/.test(previous) ? Number(previous) + 1 : 1;
+  return { round, last: round >= rounds };
 }
 
 export interface Gate {
@@ -111,7 +111,7 @@ export function checkProgress(exec: Exec, evidenceDir: string, fix: boolean): Pr
   return { progressed, push: progressed };
 }
 
-export const GENERATED_HEADING = '# Acceptance did not converge within';
+const GENERATED_HEADING = "# Acceptance didn't end ready after";
 
 export interface Finalized {
   /** Whether acceptance converged: the run's verdict. */
@@ -131,7 +131,7 @@ function readBack(evidenceDir: string, expected: Finalized['status']): void {
 
 export function recordAcceptanceFailure(dir: string, problems: string, push = false): void {
   const index = readText(join(dir, 'acceptance-round-number.txt')).trim();
-  const round = /^\d+$/.test(index) ? Number(index) + 1 : undefined;
+  const round = /^\d+$/.test(index) ? Number(index) : undefined;
   recordStep(dir, 'acceptance', { ok: false, round, push, problems, remaining: 'Review the acceptance failure before merging.' });
 }
 
@@ -160,7 +160,7 @@ export function finalize(exec: Exec, evidenceDir: string, rounds: string): Final
   const testerHandoff = join(evidenceDir, ARTIFACTS.testerHandoff);
   // A rerun must not move its own earlier handoff over the tester's, so only a handoff
   // without the generated heading is kept as the tester's.
-  if (nonEmptyFile(handoff) && !(readFileSync(handoff, 'utf8').split('\n')[0] ?? '').startsWith(GENERATED_HEADING)) {
+  if (nonEmptyFile(handoff) && !readFileSync(handoff, 'utf8').startsWith(GENERATED_HEADING)) {
     renameSync(handoff, testerHandoff);
   }
   if (!acceptance) recordAcceptanceFailure(evidenceDir, reasons.join('\n'));

@@ -1,0 +1,14 @@
+# The range prepare-review picks. requested and revisions are set only for a
+# feedback review.
+type: object
+properties:
+  needed: { type: boolean }
+  start: { type: string }
+  end: { type: string }
+  files: { type: string }
+  revisions: { type: string }
+  requested: { type: string }
+  findings: { type: string }
+  handed_off: { type: string }
+required: [needed, start, end, files, findings, handed_off]
+additionalProperties: false
