@@ -85,7 +85,7 @@ See proposal.md for why. The relevant current state:
 - **Package managers vary, and some installs need `sudo`.** The plan shows the exact command and the report stays incomplete until the person runs it.
 - **A detached server may not survive a Codex sandbox.** `serve` is tested on both CLIs by ending the session that started it. If it dies on Codex, the `serve` skill says the server needs starting by hand, and the limit is recorded.
 - **Codex needs a restart after plugins install.** The report says so.
-- **This change merges after its dependencies.** The docs it edits give an install that ends incomplete until the fork release, the pack install change and the release process land, and `docs/` reaches codagent.dev once the docs workflow is live.
+- **This change merges after its dependencies.** The docs it edits give an install that ends incomplete until the fork release, the pack install change and the release process land, and the docs sync workflow (`sync-docs.yml`, live since December 6) carries `docs/` to codagent.dev as soon as it merges.
 - **Setup cannot finish before the dependencies land.** The fork release, the fork marker, the pack install change and the release process are in the handoff doc.
 
 ## Open Questions
