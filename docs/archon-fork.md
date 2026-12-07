@@ -38,4 +38,6 @@ The pack doesn't need these, but they are in the fork.
 
 ## In progress
 
-- **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Running the fork from source, as Setup describes, needs bun anyway. [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12), a draft.
+- **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Upstream Archon starts the `bun` it finds on `PATH`, and a pack can't change that: a script step names only its runtime. The pack needs this change for anyone who installs a release binary, because setup doesn't install bun. Running the fork from source, as Setup describes, needs bun anyway.
+  - Fork pull request: [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12).
+  - Upstream: not proposed yet. Once it merges in the fork, the plan is to open a pull request upstream, since it helps any pack with bun script steps.
