@@ -400,23 +400,58 @@ codex_plugin_ids() {
     fi
 }
 
+# Print a command's output, stopping it after $1 seconds. macOS has no timeout(1).
+bounded() {
+    limit=$1
+    shift
+    output=$(mktemp) || return 1
+    "$@" </dev/null >"$output" 2>/dev/null &
+    pid=$!
+    (
+        i=0
+        while [ "$i" -lt "$limit" ] && kill -0 "$pid" 2>/dev/null; do
+            sleep 1
+            i=$((i + 1))
+        done
+        kill "$pid" 2>/dev/null
+    ) >/dev/null 2>&1 &
+    watcher=$!
+    wait "$pid" 2>/dev/null
+    status=$?
+    kill "$watcher" 2>/dev/null
+    cat "$output"
+    rm -f "$output"
+    return "$status"
+}
+
+# `codex plugin add` installs each plugin under <cache>/<marketplace>/<plugin>.
+codex_cached_ids() {
+    for dir in "${CODEX_HOME:-"$HOME/.codex"}"/plugins/cache/*/*/; do
+        [ -d "$dir" ] || continue
+        dir=${dir%/}
+        marketplace=${dir%/*}
+        printf '%s@%s\n' "${dir##*/}" "${marketplace##*/}"
+    done
+}
+
 if has codex; then
-    if codex_plugins=$(codex plugin list --json </dev/null 2>/dev/null) &&
-        codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null); then
-        if [ "$session" = codex ]; then
-            for plugin in define-openspec-change codagent-archon; do
-                if printf '%s\n' "$codex_ids" | grep -Fxq "$plugin@agent-workflows"; then
-                    report "$plugin" ok 'installed on Codex'
-                else
-                    report "$plugin" missing "codex plugin add $plugin@agent-workflows"
-                fi
-            done
-        fi
-        if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
-            report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
-        fi
-    else
-        report codex-plugins incompatible 'cannot check registrations; resolve the codex plugin list --json error'
+    # The list can hang inside a new Codex session, so it gets a time limit and
+    # the plugin cache stands in for it.
+    if ! codex_plugins=$(bounded 20 codex plugin list --json) ||
+        ! codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null); then
+        codex_ids=$(codex_cached_ids)
+    fi
+    if [ "$session" = codex ]; then
+        for plugin in define-openspec-change codagent-archon; do
+            if printf '%s\n' "$codex_ids" | grep -Fxq "$plugin@agent-workflows"; then
+                report "$plugin" ok 'installed on Codex'
+            else
+                report "$plugin" missing "codex plugin add $plugin@agent-workflows"
+            fi
+        done
+    fi
+    if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
+        report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
     fi
 fi
 
