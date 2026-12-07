@@ -4,6 +4,8 @@ Agent Workflows is an opinionated toolkit for spec-driven development that just 
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
 
+To try it, follow the [Quickstart](docs/quickstart.md): install it, then take one small change from define to merge.
+
 ## Deterministic workflows
 
 A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
