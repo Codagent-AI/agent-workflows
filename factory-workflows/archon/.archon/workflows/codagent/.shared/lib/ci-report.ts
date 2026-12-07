@@ -3,6 +3,7 @@ import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
 const checkLine = (check: Check): string => `- **${check.name}** (${check.detail})`;
+const plainCheckLine = (check: Check): string => `- ${check.name} (${check.detail})`;
 const nest = (text: string): string => text.replace(/\r\n?|\n/g, '\n    ');
 const commentLine = (comment: Comment, kind = ''): string => nest(`- **${comment.author}**${kind}: ${comment.body}`);
 
@@ -15,7 +16,10 @@ function threadLines(thread: Thread): string[] {
 
 /** The report as Markdown, for the tester to read. */
 export function renderReport(result: CiResult): string {
-  const lines = [`## CI Status: ${result.status}`, '', `**PR:** ${result.prUrl || 'unknown'}`];
+  const passing = result.passedChecks.filter(check => check.detail !== 'skipped');
+  const skipped = result.passedChecks.filter(check => check.detail === 'skipped');
+  const skipCount = skipped.length > 0 ? `, ${String(skipped.length)} skipped` : '';
+  const lines = [`## CI Status: ${result.status}${skipCount}`, '', `**PR:** ${result.prUrl || 'unknown'}`];
   lines.push(`**Head:** ${result.headSha || 'unknown'}${result.headMoved ? ' (local HEAD or the PR head has since moved)' : ''}`);
   lines.push(`**Elapsed:** ~${String(result.elapsedMinutes)} minutes`);
   if (result.error) lines.push('', `**Error:** ${result.error}`);
@@ -41,7 +45,8 @@ export function renderReport(result: CiResult): string {
     section('Deferred Threads', comments.deferredThreads.flatMap(threadLines));
     section('Informational Bot Comments', comments.informationalBotComments.map(comment => commentLine(comment)));
   }
-  section('Passing Checks', result.passedChecks.map(check => `- ${check.name} (${check.detail})`));
-  section('Still Running', result.pendingChecks.map(check => `- ${check.name} (${check.detail})`));
+  section('Passing Checks', passing.map(plainCheckLine));
+  section('Skipped Checks', skipped.map(plainCheckLine));
+  section('Still Running', result.pendingChecks.map(plainCheckLine));
   return `${lines.join('\n')}\n`;
 }
