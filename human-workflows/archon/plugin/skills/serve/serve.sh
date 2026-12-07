@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: serve.sh {status|start} [--port PORT] | stop
+# Usage: serve.sh {status|start|stop} [--port PORT]
 set -u
 
 home=${ARCHON_HOME:-"$HOME/.archon"}
@@ -186,8 +186,8 @@ is_serve_process() {
 }
 
 stop() {
+    target_port "$@"
     if [ ! -e "$record" ]; then
-        target_port
         status >/dev/null
         if [ "$?" -ne 1 ]; then
             printf 'A listener answered for the requested port. Cannot verify the Archon process for %s without its discovery record.\n' "$home" >&2
@@ -210,13 +210,13 @@ stop() {
 }
 
 usage() {
-    printf 'Usage: %s {status|start} [--port PORT] | stop\n' "$0" >&2
+    printf 'Usage: %s {status|start|stop} [--port PORT]\n' "$0" >&2
     exit 64
 }
 
 case ${1:-} in
     status) shift; target_port "$@"; status ;;
     start) shift; target_port "$@"; start "$@" ;;
-    stop) [ "$#" = 1 ] || usage; stop ;;
+    stop) shift; stop "$@" ;;
     *) usage ;;
 esac

@@ -380,9 +380,12 @@ fi
 codex_plugin_ids() {
     # Without --available the list contains installed registrations only.
     if has jq; then
-        jq -er '.installed | arrays | map(.pluginId) | join("\n")'
+        jq -er '.installed | arrays | select(all(.[]; (.pluginId | type) == "string")) | map(.pluginId) | join("\n")'
     else
-        tr ',{}' '\n' | sed -n 's/^[[:space:]]*"pluginId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+        registrations=$(tr '\n' ' ')
+        printf '%s\n' "$registrations" | grep -Eq '"installed"[[:space:]]*:[[:space:]]*\[' || return 1
+        printf '%s\n' "$registrations" | tr ',{}' '\n' |
+            sed -n 's/^[[:space:]]*"pluginId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
     fi
 }
 
@@ -401,7 +404,7 @@ if has codex; then
         if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
             report retired-codagent-codex incompatible 'codex plugin remove codagent@agent-skills'
         fi
-    elif [ "$session" = codex ]; then
+    else
         report codex-plugins incompatible 'cannot check registrations; resolve the codex plugin list --json error'
     fi
 fi
