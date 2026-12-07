@@ -72,7 +72,7 @@ When the run finishes its work, it publishes a review page and waits. The skill 
 - **Send feedback** runs another round. The agents address your answers and publish a new page.
 - **Merge** merges the pull request at the head the page showed.
 
-[Reviewing a run](reviewing-a-run.md) explains the page, its tiers and its buttons.
+[Reviewing a run](reviewing-a-run.md) explains the page, its tiers and its buttons. The page is experimental. If it doesn't work for you, answer from Archon's CLI instead, as that page describes.
 
 ## If something stops
 

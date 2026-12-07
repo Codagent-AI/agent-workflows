@@ -9,6 +9,8 @@ description: The review page and its rounds, how concerns are ranked, the decisi
 
 Your review comes at the end of a run. The run publishes a review page that lists what needs your call, and waits. You answer its questions. You then send feedback, which runs another round, or you merge.
 
+> **The review page is experimental.** It may change in any release, including how you answer from it. If it doesn't work for you, Archon's CLI and web UI answer the same wait. See [Answer from Archon's CLI or UI](#answer-from-archons-cli-or-ui).
+
 The wait has no time limit, and the run keeps its worktree while it waits. With `review_page: false` or `stop_after: acceptance`, the run publishes no page and does not wait. See [Roles and settings](roles-and-settings.md#pack-settings).
 
 ## Find the page
