@@ -5,6 +5,41 @@ description: Check this machine and install or configure the prerequisites for d
 
 # Set up Codagent
 
+## How to show the plan
+
+Show the user one plan and nothing before it: no summary of the checks, no list of what is missing, and no separate explanation of the crosscheck. Open with one line saying the steps run one at a time and stop at the first failure. The user knows common tools such as git and npm, but probably not Archon, acpx or Codagent. Leave out anything already fine and anything that does not need to happen, such as a plugin with nothing to remove, a server with nothing to restart, plugins only another CLI needs, or providers an earlier Archon install may have kept. Do not describe the checks, their timeouts or retries.
+
+Show the plan as a table with one row per step and the columns Step, What, Why and How:
+
+- **Step:** a number and what is being done, starting with a verb such as Install, Upgrade, Add, Connect, Remove or Sign in. The verb carries the item's state, so add no state such as "not installed".
+- **What:** what the item is. For a well-known tool, only its name. For anything else, say what it actually is.
+- **Why:** what Codagent uses it for, in one short sentence.
+- **How:** the command setup will run, or the one the user must run, and where it installs. Leave out bookkeeping such as the refresh marker and version checks.
+
+Give Archon's providers, GitHub connection, pack and skill their own rows after Archon. Put anything that cannot fit in a cell, such as the reviewer list's YAML, below the table, and point to it from the row. End with one question asking to approve the plan, which also invites changes to the reviewer entries. Use these for What and Why:
+
+| Item | What | Why |
+| --- | --- | --- |
+| git | git | Codagent works on branches of your repository. |
+| jq | jq, a command-line JSON tool. | The workflows use it to read Archon's output. |
+| cloc | cloc, a line counter. | Counts the changed lines for a pull request's size. |
+| curl | curl | The Archon installer and review pages need it. |
+| Node and npm | Node 22 or later, with npm. | Runs the define plugin and installs openspec and acpx. |
+| openspec | The OpenSpec command-line tool, which keeps each change's proposal, specs, design and tasks as files in the repository. | Defining a change writes and checks those files. |
+| acpx | A command-line tool that starts a coding agent, such as Claude Code or Codex, and talks to it over the Agent Client Protocol. | The crosscheck runs through it: a second coding agent reviews your work, without editing it, using your own login. |
+| Archon | An open-source engine that runs coding agents through multi-step workflows, each run on its own branch in a separate worktree. This is Codagent's build of it. | It runs the Codagent workflow that builds a change, tests it and opens its pull request. |
+| Archon providers | Archon plugins that let it use Claude Code or Codex as the agent in each workflow step. | The workflow's steps are done by these agents, signed in as you. |
+| GitHub connection | Archon's GitHub plugin. | Lets Archon push branches and open and update pull requests. |
+| Codagent workflow pack | The Codagent workflows, packaged for Archon. | They are what Archon runs when you implement a change. |
+| archon-cli skill | A skill that teaches Claude Code and Codex the Archon commands. | Lets your coding agent start, watch and answer Archon runs for you. |
+| Crosscheck reviewers | The list of coding agents the crosscheck uses, kept in `~/.agent-workflows/config.yaml`. A crosscheck reads the work and never edits it. | Each agent on the list reviews your work using your own login. With another vendor's agent on the list, work done in one CLI is reviewed by the other. |
+| Claude Code or Codex sign-in | Your login for that CLI. | Archon's agents and the crosscheck run with it. |
+| GitHub credential | A GitHub token or `gh` login. | Lets Archon open pull requests. |
+| Push access | Write access to this repository's `origin`. | Runs push their branches there. |
+| Codex plugins | The define and implement plugins for Codex. | Give Codex the skills to define and implement changes. |
+| `codagent@agent-skills` | An old, retired plugin with the same name. | It conflicts with this one, and you remove it yourself. |
+| Server restart | The Archon server, still running the old release. | It runs the old code until you restart it. |
+
 ## Check and plan
 
 1. Run `sh <this skill's folder>/check.sh <claude|codex|other>` in the directory where the user invoked setup. Use `claude` in Claude Code and `codex` in Codex. The script and minimum version file are bundled next to this skill. Detection needs neither Node nor jq. Treat a failed inventory check as an item to resolve and never make changes while checking. For a Codex list timeout, use the explicitly marked cache results to plan missing companion installs. A cached copy is only a hint. On other inventory failures, include the conditional companion installs in the plan and defer them until the inventory can be read. Do not read credential files, print tokens, or launch a sign-in. Only the origin push-access check may inspect the current repository.
@@ -17,9 +52,8 @@ description: Check this machine and install or configure the prerequisites for d
          effort: high
    ```
 
-3. Show one plan with each missing, outdated, incompatible, or waiting-for-sign-in item. Leave compatible items out of the action list. List both companion plugins when either is missing on Codex and mark the already-installed one as satisfied, with no reinstall. Include the exact commands, including handoffs, in dependency order. Include every installed maintained provider in the reinstall plan when installing or upgrading Archon, including Pi and providers whose CLI is off PATH. If Archon is missing, state that retained receipts will be checked and their providers re-added once Archon can list them. Include any newly detected onboarding providers. When planning an Archon install or upgrade, also plan to refresh the user-scope skill with `archon skill add "$HOME"` even if both copies already exist. If a server is running on the old release, include the manual restart in the handoff. Never uninstall a retired plugin, overwrite stock Archon, install beside a source build, or attempt a binary install on an unsupported target. For an old source build, tell the user to update the checkout.
-4. In that same message, explain that the crosscheck gives an independent review of a change or approach. It reads the work without editing it. When another coding CLI is configured and available it runs there, using the user's own login.
-5. Ask once to approve the whole plan. Allow the user to correct an existing reviewer entry as part of that approval. A decline or absent approval ends setup without installs or writes. There are no per-item opt-outs or confirmations. If checks already show everything ready, report that with no changes.
+3. Show one plan with each missing, outdated, incompatible, or waiting-for-sign-in item. Leave compatible items out of the action list. On Codex, list only the missing companion plugins and never reinstall one that is there. Give the exact commands, including handoffs, in each step's How, in dependency order. Include every installed maintained provider in the reinstall plan when installing or upgrading Archon, including Pi and providers whose CLI is off PATH. Include any newly detected onboarding providers. When planning an Archon install or upgrade, also plan to refresh the user-scope skill with `archon skill add "$HOME"` even if both copies already exist. If a server is running on the old release, include the manual restart in the handoff. Never uninstall a retired plugin, overwrite stock Archon, install beside a source build, or attempt a binary install on an unsupported target. For an old source build, tell the user to update the checkout.
+4. Ask once to approve the whole plan. Allow the user to correct an existing reviewer entry as part of that approval. A decline or absent approval ends setup without installs or writes. There are no per-item opt-outs or confirmations. If checks already show everything ready, report that with no changes.
 
 ### Manual items in the plan
 
@@ -48,6 +82,6 @@ Run only the applicable planned installs, in this order. Leave the `curl` handof
 
 ## Report
 
-Recheck using the detector and the reviewer list. Any unresolved `missing`, `outdated`, `incompatible`, or `needs-signin` item makes the result **incomplete**, including a retired `codagent@agent-skills` installation. Say **ready** only if every required tool is usable at its minimum version, the correct Archon runs, its applicable providers and forge are available, the matching pack and required skills and plugins are installed, the reviewer list is configured, all required sign-ins are satisfied, and no server restart remains. Otherwise say **incomplete** and list each remaining item with the command or action to resolve it. Identify an accepted source build in either report.
+Recheck using the detector and the reviewer list. Any unresolved `missing`, `outdated`, `incompatible`, or `needs-signin` item makes the result **incomplete**, including a retired `codagent@agent-skills` installation. Say **ready** only if every required tool is usable at its minimum version, the correct Archon runs, its applicable providers and forge are available, the matching pack and required skills and plugins are installed, the reviewer list is configured, all required sign-ins are satisfied, and no server restart remains. Otherwise say **incomplete** and list each remaining item with the command or action to resolve it. Identify an accepted source build in either report. Name any providers re-added from an earlier Archon install.
 
-If Codex companions were installed or the plugin list timed out, tell the user to start a new Codex session. Stay incomplete while Codex registrations are unverified and ask the user to rerun setup in the new session. Confirm a cache-only retired plugin is still registered before recommending removal. If a running server needs a restart after an upgrade, leave it running and tell the user to restart it through the `codagent-archon:serve` skill. Setup never starts or stops a server, installs Bun or `gh`, runs the Archon setup wizard, or asks about telemetry.
+In Codex, if companions were installed or the plugin list timed out, tell the user to start a new Codex session. Stay incomplete while Codex registrations are unverified and ask the user to rerun setup in the new session. Confirm a cache-only retired plugin is still registered before recommending removal. If a running server needs a restart after an upgrade, leave it running and tell the user to restart it through the `codagent-archon:serve` skill. Setup never starts or stops a server, installs Bun or `gh`, runs the Archon setup wizard, or asks about telemetry.

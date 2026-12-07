@@ -147,7 +147,9 @@ bin_on_path() (
 
 npm_install_command() (
     npm_package=$1
-    command="npm install -g $npm_package@latest"
+    # Name the public registry, since a default registry set to a company
+    # mirror can hang off its VPN.
+    command="npm install -g --registry=https://registry.npmjs.org/ $npm_package@latest"
     if ! has npm || ! prefix=$(npm prefix -g 2>/dev/null) || [ -z "$prefix" ]; then
         printf '%s (select and check the npm prefix when npm is available)' "$command"
         return
@@ -489,7 +491,9 @@ codex_cached_ids() {
 
 if has codex; then
     codex_inventory=registered
-    if codex_plugins=$(bounded 20 codex plugin list --json); then
+    # The list also reads remote marketplaces, which can take well over 20
+    # seconds on a first run or a slow network.
+    if codex_plugins=$(bounded 60 codex plugin list --json); then
         codex_ids=$(printf '%s\n' "$codex_plugins" | codex_plugin_ids 2>/dev/null) || codex_inventory=failed
     elif [ "$?" -eq 124 ]; then
         codex_inventory=cache
@@ -507,7 +511,11 @@ if has codex; then
             installed_detail='copy found in plugin cache; registration unverified'
             cached_absence='not found in plugin cache; registration unverified; '
             cached_retirement='cached retired plugin; confirm registration before running '
-            report codex-plugins incompatible 'plugin list timed out; recheck codex plugin list --json in a new Codex session'
+            # Outside Codex the list only looks for the retired plugin, and
+            # the cache is enough to find it.
+            if [ "$session" = codex ]; then
+                report codex-plugins incompatible 'plugin list timed out; recheck codex plugin list --json in a new Codex session'
+            fi
         fi
         if [ "$session" = codex ]; then
             for plugin in define-openspec-change codagent-archon; do
