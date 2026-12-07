@@ -59,15 +59,26 @@ The skill SHALL treat Node below 22, `openspec` below 1.17, `acpx` below 0.23, a
 - **THEN** the plan upgrades it
 
 ### Requirement: Archon must be the fork
-The skill SHALL treat an Archon that is not the Codagent fork, and an Archon built from source, as a blocker, report it, and SHALL NOT replace it or install a binary beside it.
+The skill SHALL treat an Archon that is not the Codagent fork as a blocker, report it, and SHALL NOT replace it or install a binary beside it. It SHALL accept a fork built from source at or above the minimum version and report it as a source build. It SHALL treat a source build below the minimum as a blocker and tell the user to update their checkout. It SHALL NOT install a binary beside a source build.
 
 #### Scenario: Stock Archon
 - **WHEN** the installed `archon` is the upstream build
 - **THEN** the report names it as a blocker and `setup` is incomplete
 
-#### Scenario: Source build
-- **WHEN** the installed `archon` is a build from source and is below the minimum version
+#### Scenario: Source build at the minimum
+- **WHEN** the installed `archon` is the fork built from source, at or above the minimum version
+- **THEN** Archon is not in the plan, the report says it is a source build, and no binary is installed
+
+#### Scenario: Old source build
+- **WHEN** the installed `archon` is the fork built from source and is below the minimum version
 - **THEN** the report names it as a blocker, tells the user to update their checkout, and no binary is installed
+
+### Requirement: Archon needs a release binary for the platform
+When Archon is missing, or is a release binary below the minimum version, and the fork's release has no binary for the machine's platform and architecture, the skill SHALL report Archon as a blocker that names the platform, and SHALL NOT try to install it.
+
+#### Scenario: No binary for the platform
+- **WHEN** Archon is missing on a platform the fork's release has no binary for
+- **THEN** the report names the platform, Archon is not installed, and `setup` is incomplete
 
 ### Requirement: The retired plugin of the same name is flagged
 The skill SHALL report an installed `codagent@agent-skills` plugin as incompatible, SHALL put the command to remove it in the plan, and SHALL NOT remove it. `setup` SHALL stay incomplete until it is gone.

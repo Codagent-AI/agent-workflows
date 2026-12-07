@@ -16,7 +16,7 @@ The change is for the human-workflows plugins: the new `codagent` plugin in `hum
 
 ## End-to-End Tests
 
-No new automated end-to-end test is warranted. A real setup needs the fork's pre-built Archon, the pack install change, package installs on a machine and a live agent. That is too costly and slow for a test that runs on every change, and the dependencies do not exist yet. The acceptance pass covers it with a paid run in a fresh container.
+No new automated end-to-end test is warranted. A real setup needs the fork's pre-built Archon, the pack install change, package installs on a machine and a live agent. That is too costly and slow for a test that runs on every change, and not all the dependencies exist yet. The acceptance pass covers it with a paid run in a fresh container.
 
 ## Acceptance Testing Envelope
 
@@ -24,8 +24,8 @@ No new automated end-to-end test is warranted. A real setup needs the fork's pre
 - Credentials and secrets: none are copied into the container. The user signs in to Claude Code inside the container once (HUMAN-1), and that login stays in the container. The pass never reads or prints a credential file or token.
 - Authorized effects: live agent usage in the container, which is paid; real package installs inside the container; starting and stopping `archon serve` on the test port. Cleanup is required: remove the container, its image and its volumes, and stop the test server.
 - Off limits: the user's own `~/.archon`, `~/.claude`, `~/.codex` and `~/.agent-workflows`; the server on port 3090 and any other session's processes; Chrome and candidate-server processes another session started; any other container, image or volume; installing anything on the user's machine outside the container.
-- Permitted substitutes: a stub `archon` in the container, answering only `version` (with the marker), `provider add`, `plugin add` and `skill add`, for the steps that depend on the fork's pre-built release, its version marker and the pack install change, none of which exist yet; everything else installs for real. A run with the stub is provisional and is expected to report incomplete, with the sign-ins listed. A second run on the same container must change nothing, and a run with one install made to fail must stop there and continue on the next run. A stock package manager mirror may stand in when the network blocks a package. When the dependencies land, the same test runs again with no stub.
-- Known risk areas: package manager coverage and installs that need `sudo`; a detached server not surviving a Codex sandbox, which the pass checks on both CLIs by ending the session that started it; Node 22 on a package manager that offers an older Node, such as `ubuntu:22.04`; how Codex invokes the `codagent` plugin's `setup` skill; the check that tells the fork from a stock Archon, which depends on a marker that does not exist yet; and the first start of `archon serve`, which downloads the server first.
+- Permitted substitutes: a stub `archon` in the container, answering only `version` (with the marker, as the fork's release binary gives it), `provider add`, `plugin add` and `skill add`, for the steps that depend on the fork's first release and the pack install change, until they land; everything else installs for real. A run with the stub is provisional and is expected to report incomplete, with the sign-ins listed. A second run on the same container must change nothing, and a run with one install made to fail must stop there and continue on the next run. A stock package manager mirror may stand in when the network blocks a package. When the dependencies land, the same test runs again with no stub.
+- Known risk areas: package manager coverage and installs that need `sudo`; a detached server not surviving a Codex sandbox, which the pass checks on both CLIs by ending the session that started it; Node 22 on a package manager that offers an older Node, such as `ubuntu:22.04`; how Codex invokes the `codagent` plugin's `setup` skill; the check that tells the fork from a stock Archon, which the stub stands in for until the fork's first release exists; and the first start of `archon serve`, which downloads the server first.
 
 ## Human-Only Testing
 
@@ -38,7 +38,7 @@ No new automated end-to-end test is warranted. A real setup needs the fork's pre
 ### HUMAN-2: first run on a clean macOS account, with Claude Code and with Codex
 - A subset of the release tracker's clean-machine run-through (Claude Code on macOS, Codex on macOS, and Linux, each from define to an accepted pull request). The full run belongs to release testing. This change's own acceptance is the provisional pass with the stub `archon`, and HUMAN-2 stays open until the dependencies land.
 - Reason: an agent cannot create a fresh macOS account, and the test needs the user's own logins.
-- Prerequisites: the acceptance pass has passed in the container, and the fork's pre-built release, its version marker, the pack install change and the release process have landed.
+- Prerequisites: the acceptance pass has passed in the container, and the fork's first release, with the embedded Bun change, and the pack install change have landed.
 - Instructions: on a fresh account, follow the README's install commands, run `setup`, approve the plan, finish the sign-ins it lists, then define a small change and run it to the review page. Do it once with Claude Code and once with Codex.
 - Required decision or observation: whether `setup` reported ready, whether the review page's Send button continued the run, and anything that confused you. It does not replace the tracker's full run-through.
 
