@@ -264,7 +264,9 @@ for provider in claude codex pi; do
         claude) set -- claude auth status; login='claude auth login' ;;
         codex) set -- codex login status; login='codex login' ;;
     esac
-    if "$@" </dev/null >/dev/null 2>&1; then
+    if ! has "$provider"; then
+        report "$provider-login" missing "$provider CLI is not on PATH; install it or put it on PATH, then run $login"
+    elif "$@" </dev/null >/dev/null 2>&1; then
         report "$provider-login" ok 'signed in'
     else
         report "$provider-login" needs-signin "$login"
@@ -320,15 +322,23 @@ else
     report github-credential needs-signin 'set GH_TOKEN or GITHUB_TOKEN, or use gh auth login --hostname github.com if installed'
 fi
 
+probe_origin_push() (
+    # Preserve Git's SSH command and wrapper precedence. BatchMode is only
+    # for the default SSH executable, since a wrapper may use other options.
+    if [ -z "${GIT_SSH_COMMAND+x}${GIT_SSH+x}" ] && ! git config --get core.sshCommand >/dev/null; then
+        export GIT_SSH_COMMAND='ssh -o BatchMode=yes'
+    fi
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=never \
+        git push --dry-run --no-verify origin "$1"
+)
+
 if has git && git rev-parse --is-inside-work-tree 2>/dev/null | grep -qx true; then
     # Contact receive-pack without depending on a local commit, branch, or
     # fast-forward. The deletion refspec is only ever used in a dry run.
     push_probe=:refs/heads/codagent-setup-access-check
     if ! git remote get-url origin >/dev/null 2>&1; then
         report git-push needs-signin 'configure origin with git remote add origin <repository-url>, then check push access'
-    elif GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=never \
-        GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
-        git push --dry-run --no-verify origin "$push_probe" </dev/null >/dev/null 2>&1; then
+    elif probe_origin_push "$push_probe" </dev/null >/dev/null 2>&1; then
         report git-push ok 'origin accepted a dry-run push'
     else
         report git-push needs-signin "configure write access to origin and check with git push --dry-run --no-verify origin $push_probe"

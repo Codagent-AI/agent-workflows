@@ -83,7 +83,7 @@ Update the fork by pulling `dev`. Setup accepts a source checkout at or above th
 
 ## Set up Archon
 
-Setup adds the providers for your installed coding CLIs, the GitHub forge for a release binary, and the pack at the tag matching the plugin version. It installs Archon's `archon-cli` skill at user scope with `archon skill add "$HOME"`. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
+Setup adds the providers for your installed coding CLIs, the GitHub forge for a release binary, and the pack at the tag matching the plugin version. It installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
 
 The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
 
