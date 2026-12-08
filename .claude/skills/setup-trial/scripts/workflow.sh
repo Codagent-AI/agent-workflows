@@ -76,22 +76,36 @@ workflow_finish() {
         workflow_pr_state "$pr"
     fi
 
-    workflow_stop "$c" "$run" "$answered"
-    workflow_cleanup "$pr"
+    if workflow_stop "$c" "$run" "$answered"; then
+        workflow_cleanup "$pr"
+    else
+        echo "cleanup: SKIPPED, run $run could still act on the pull request, which stays open"
+    fi
+}
+
+# workflow_run_status <container> <run>: the run's status as Archon reads it now, or nothing.
+workflow_run_status() {
+    term "$1" bash -lc "archon workflow get $2 --cwd $CLONE --json" | jq -r '.status // empty' 2>/dev/null
 }
 
 # workflow_stop <container> <run> <answered, or empty>: cancel the run unless it has ended, so nothing
-# acts on the pull request the cleanup closes. A run paused with no answer sent stays paused.
+# acts on the pull request the cleanup closes. A run paused with no answer sent stays paused. Fails
+# when the run has not stopped after the cancel.
 workflow_stop() {
     local c=$1 run=$2 answered=$3 status
     # Read the run now: a saved record can be stale, or missing when a wait never read the run.
-    status=$(term "$c" bash -lc "archon workflow get $run --cwd $CLONE --json" | jq -r '.status // empty' 2>/dev/null)
+    status=$(workflow_run_status "$c" "$run")
     case $status in
         completed | failed | cancelled) return ;;
         paused) [ -n "$answered" ] || return ;;
     esac
     echo "cancelling run $run (${status:-status unknown})"
     term "$c" bash -lc "archon workflow cancel $run --cwd $CLONE"
+    # cancel stops the run's owning process before it returns, so the run has ended by now.
+    status=$(workflow_run_status "$c" "$run")
+    case $status in completed | failed | cancelled) return ;; esac
+    echo "cancel: FAILED, run $run is ${status:-unreadable}"
+    return 1
 }
 
 # workflow_merge <container> <run> <pull request url>: if nothing else is using the fixture, answer
