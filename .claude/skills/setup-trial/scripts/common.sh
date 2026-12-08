@@ -46,6 +46,11 @@ start_trial() {
     docker rm -f "$c" >/dev/null 2>&1
     docker run -d --name "$c" --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
     echo "trial of $ref in container $c, output in $out"
+    # Ask for git's push endpoint, as a push does first, so a token that cannot push fails now.
+    if [ -n "$WORKFLOW" ] && [ "$(term "$c" sh -c 'curl -s -o /dev/null -w "%{http_code}" -u "x-access-token:${GH_TOKEN:-$GITHUB_TOKEN}" "https://github.com/$0.git/info/refs?service=git-receive-pack"' "$TRIAL_REPO")" != 200 ]; then
+        echo "the env file's token cannot push to $TRIAL_REPO; give one that can, or set SETUP_TRIAL_REPO"
+        exit 2
+    fi
 }
 
 log() { printf '\n=== %s\n' "$*"; }

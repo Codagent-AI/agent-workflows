@@ -21,7 +21,7 @@ Each trial starts a fresh Ubuntu 24.04 container that has only curl and sudo. It
 - An env file holds `CLAUDE_CODE_OAUTH_TOKEN` and `GITHUB_TOKEN`. The default is `~/.agent-evals/credentials/suite.env`; set `SETUP_TRIAL_ENV_FILE` for another. It reaches the container only through `docker run --env-file`. Never print it or its values.
 - For the Codex trial: Codex is signed in on this machine, and an agent-evals checkout is at `~/codagent/agent-evals` (or set `AGENT_EVALS_DIR`). `scripts/codex-login.py` hands the login to the container with the Fly launcher's code. It pipes the login in and never shows it.
 - No other trial is running. Run one at a time: each container runs a full CLI and Archon.
-- For `--workflow`: the user asked for it, since it spends usage on every role, adds 30 to 60 minutes and opens a public pull request. `gh` is signed in on this machine: the script closes that pull request and deletes its branch with it. The env file's `GITHUB_TOKEN` can push to the fixture, `pacaplan/archon-live-trial` (or set `SETUP_TRIAL_REPO`). The case checks this before it launches anything.
+- For `--workflow`: the user asked for it, since it spends usage on every role, adds 30 to 60 minutes and opens a public pull request. `gh` is signed in on this machine: the script closes that pull request and deletes its branch with it. The env file's `GITHUB_TOKEN` can push to the fixture, `pacaplan/archon-live-trial` (or set `SETUP_TRIAL_REPO`). The script checks this when the container starts, and stops if the token cannot push.
 
 The scripts build the base image, `codagent-setup-trial:base`, from `scripts/Dockerfile` when it is missing. Its `dev` user has sudo only with a password, so `setup` must hand sudo steps to the person, as on a real machine.
 
