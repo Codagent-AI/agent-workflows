@@ -19,6 +19,17 @@ for spec in "$@"; do
     fi
 done
 
+# restart_serve: restart Archon's server with the skill's serve.sh, so it reads ~/.archon/.env again.
+restart_serve() {
+    local serve pid
+    serve=$(find ~/.claude/plugins/cache ~/.codex/plugins -path '*/codagent-archon/*/skills/serve/serve.sh' 2>/dev/null | head -1)
+    pid=$(jq -r '.pid // empty' ~/.archon/server.json 2>/dev/null)
+    sh "$serve" stop >/dev/null
+    # stop returns before the server exits, and a start before then finds the port taken.
+    for _ in $(seq 30); do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    sh "$serve" start >/dev/null
+}
+
 if [ "$provider" = claude ]; then
     # The container's Claude login is CLAUDE_CODE_OAUTH_TOKEN, which Claude Code keeps from the
     # commands it runs, so Archon started from Claude sees no login. A user signed in this way
@@ -27,14 +38,23 @@ if [ "$provider" = claude ]; then
     (umask 077 && touch ~/.archon/.env) || exit 1
     grep -q '^CLAUDE_CODE_OAUTH_TOKEN=' ~/.archon/.env ||
         printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' "$CLAUDE_CODE_OAUTH_TOKEN" >> ~/.archon/.env
-    serve=$(find ~/.claude/plugins/cache -path '*/codagent-archon/*/skills/serve/serve.sh' | head -1)
-    pid=$(jq -r '.pid // empty' ~/.archon/server.json 2>/dev/null)
-    sh "$serve" stop >/dev/null
-    # stop returns before the server exits, and a start before then finds the port taken.
-    for _ in $(seq 30); do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-    sh "$serve" start >/dev/null || exit 1
+    restart_serve || exit 1
     env -u CLAUDE_CODE_OAUTH_TOKEN archon doctor 2>&1 | grep -F 'Assistant login: claude: usable' || exit 1
 fi
+
+# Archon's release binaries look for Codex only at npm's default prefixes, not in ~/.local/bin,
+# where Codex's installer puts it, nor on PATH. Until a fork release has "fix: find the Codex binary
+# in ~/.local/bin and on PATH", a user whose Codex is elsewhere pins its path for Archon.
+case $(command -v codex) in
+    '' | ~/.npm-global/bin/codex | /usr/local/bin/codex) ;;
+    *)
+        echo "ARCHON GAP: pin Codex at $(command -v codex) for Archon, which does not look there"
+        (umask 077 && touch ~/.archon/.env) || exit 1
+        grep -q '^CODEX_BIN_PATH=' ~/.archon/.env ||
+            printf 'CODEX_BIN_PATH=%s\n' "$(command -v codex)" >> ~/.archon/.env
+        restart_serve || exit 1
+        ;;
+esac
 
 echo "give git an identity, and a push credential that reads the token from the environment"
 git config --global user.name 'Setup Trial'
