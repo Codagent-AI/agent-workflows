@@ -39,3 +39,11 @@ The roles-only recheck needed a way to expose the failed inventory while keeping
 ## DECIDE-9: Before-PR review fixes for alias failure detail
 
 I kept the first Archon alias-list error summary on nonzero exit and stripped control characters so the diagnostic stays one TSV record. Unrecognized stderr falls back to the command name. Forwarding all stderr could expose unrelated output or split records. If future Archon releases change the diagnostic prefix, setup will still block writes and report the failed alias command, with less detail. See `evidence/review-fix-check-13.txt`.
+
+## DECIDE-10: PR review of installed-pack config conflict detection
+
+During PR review the question was what counts as a conflict in launch preflight. The approved launch check must use the project config Archon will use. Keep the audited config sources and clarify the installed-pack gate to match Archon v0.18.0+codagent.1. The launch file must be uncommitted relative to its HEAD, the base must differ from the merge base, and the launch and base versions must differ. The alternative was to check whether individual edits overlap. That would let preflight pass a config with edits on different lines that Archon then refuses. Identical versions can proceed. See `evidence/fix-pr-archon-conflict-source.txt` and `evidence/fix-pr-check-24.txt`.
+
+## DECIDE-11: PR review of the explanation for binding roles
+
+During PR review the question was how to explain role bindings in the setup plan. Retain the approved fallback rationale and distinguish the entry points. The skill checks that all four roles resolve before launching, while a direct Archon launch can use the pack's fallback. Removing one explanation would obscure either the launch check or the rationale in the approved plan copy. See `evidence/fix-pr-check-6.txt`.
