@@ -34,7 +34,7 @@ Give Archon's providers, GitHub connection, pack and skill their own rows after 
 | curl | curl | The Archon installer and review pages need it. |
 | Node and npm | Node 22 or later, with npm. | Runs the define plugin and installs openspec and acpx. |
 | openspec | The OpenSpec command-line tool, which keeps each change's proposal, specs, design and tasks as files in the repository. | Defining a change writes and checks those files. |
-| acpx | A command-line tool that starts a coding agent, such as Claude Code or Codex, and talks to it over the Agent Client Protocol. | The crosscheck runs through it: a second coding agent reviews the spec before you build, without editing it, using your own login. |
+| acpx | A command-line tool that starts a coding agent, such as Claude Code or Codex, and talks to it over the Agent Client Protocol. | The crosscheck runs through it: a second coding agent reviews the spec before you build, without editing it, using your own login. When another coding CLI is installed, the crosscheck runs the review on it. |
 | Archon | An open-source engine that runs coding agents through multi-step workflows, each run on its own branch in a separate worktree. This is Codagent's build of it. | It runs the Codagent workflow that builds a change, tests it and opens its pull request. |
 | Archon providers | Archon plugins that let it use Claude Code or Codex as the agent in each workflow step. | The workflow's steps are done by these agents, signed in as you. |
 | GitHub connection | Archon's GitHub plugin. | Lets Archon push branches and open and update pull requests. |

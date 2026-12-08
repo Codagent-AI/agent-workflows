@@ -67,3 +67,9 @@ The reviewer chose the launch checkout's on-disk `.archon/config.yaml`, passed w
 Settled in review round 1
 
 The reviewer chose the approved design's role-binding rationale without the added sentence about launch preflight, and restored the original opening guidance from main. The existing approval behavior uses the approved two-part wording when both parts propose changes and a standalone question when a single part has changes. Manual binding notices remain informational.
+
+## DECIDE-14: Restore the other-CLI explanation for acpx
+
+Settled in review round 2
+
+The reviewer chose to retain the existing spec requirement and add the other-CLI point to the acpx installation row. The approved sentence about the read-only review and the user's login stays in place. This supersedes the earlier copy choice for that point only. See `evidence/round-3-check-4.txt`.

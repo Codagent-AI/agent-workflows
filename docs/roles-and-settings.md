@@ -56,7 +56,7 @@ archon ai alias set <role> <provider> <model> --effort <effort> --scope install
 
 Install scope writes the Archon home's `config.yaml`. If your own Archon preferences decide the role, use `--scope user` because a user binding overrides the Archon home binding. For Pi, use `pi` as the provider and write the model as `<vendor>/<model>`. On a release binary, run `archon provider add pi` first if the provider is missing. A source build supplies Pi.
 
-You can also configure aliases in the target repository's `.archon/config.yaml`. For both a workflow source and an installed pack, `implement-on-archon` checks the file on disk in the launch checkout passed with `--cwd`. An installed-pack run uses the resolved base branch's file with any uncommitted change from the launch checkout applied on top, so preflight and the run can see different bindings. Put project aliases on the base branch you launch from to make them available to installed-pack runs.
+You can also configure aliases in the target repository's `.archon/config.yaml`. For both a workflow source and an installed pack, `implement-on-archon` checks the file on disk in the launch checkout passed with `--cwd`. An installed-pack run uses the resolved base branch's file with any uncommitted change from the launch checkout applied on top, so preflight and the run can see different bindings. To make committed project aliases available to installed-pack runs, commit them to the run's base branch, usually the repository's default branch. If your repository has a remote, push that base branch so Archon can fetch the commit.
 
 You can also set aliases in a file passed with `--config`. For a single run you can pass an alias through `--model '@tester=<provider>/<model>'`.
 
