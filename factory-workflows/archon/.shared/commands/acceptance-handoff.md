@@ -13,6 +13,8 @@ The workflow read this round's screenshot, command and journey records as the re
 
 The review page leaves out each record with a problem. Unless the list is `none`, correct each one now. For an invalid command excerpt, copy a verbatim run of at most 20 whole lines from its saved output. For unrecorded or changed output, rerun the command using the recorder above with a fresh name and a quoted heredoc, as in the tester pass. The recorder waits for inherited output streams to close. Start long-running services separately and record the check, or redirect any background process's stdout and stderr to a separate scratch log and stop it before the recorded command ends. Point the manifest entry at the new output and excerpt, or remove the entry. If the command cannot be rerun, remove the entry and say in the handoff what it would have shown. Never write or edit a saved command output or record yourself.
 
+For a rerun, choose synthetic or public inputs and a command whose text, stdout and stderr are safe to retain in full. Keep shell tracing off and avoid commands that print environment variables, credentials or private data. Check the full output and command before retaining any entry, even if the excerpt is safe. If a capture exposes private data, remove the manifest entry and discard the whole output and record from the run artifacts. Never redact either file or repeat the sensitive values in the handoff. Record a fresh, safe reproduction if one is available.
+
 ## Wait for CI and hand off
 
 If the workflow did not wait for CI, record why in the handoff; the round is not ready. After CI

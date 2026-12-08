@@ -1,5 +1,7 @@
 ## DECIDE-1: Record format and truncation
 
+Settled in review round 1
+
 - Step: implementation.
 - Question: How should the shell write the exact command so the reader can distinguish a truncated command from a complete one?
 - Requirement: Store line-based metadata and preserve the command exactly, including trailing newlines. An invalid record must be reported as unrecorded.
