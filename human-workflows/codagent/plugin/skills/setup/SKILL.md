@@ -67,9 +67,16 @@ Show the proposed entries as YAML. Include the other-vendor sentence when the li
   - the tester tests the change as a user would;
   - the lead reviews the review page before it is shown to you.
 - **Why:** a role with no binding falls back to a default model without telling you.
-- **How:** for each role I'll run `archon ai alias set <role> <provider> <model> --effort <effort> --scope install`, which saves the binding in `~/.archon/config.yaml`.
 
-Use this list format for the proposed bindings. Fill in the actual provider, model and effort for each proposal.
+When there are no proposed bindings and the section only gives manual commands, use this How and show each affected role's command:
+
+> **How:** Run the command shown for each role to bind it yourself.
+
+When there are proposed bindings, use this How for the roles in the recommendation list. Show manual commands separately for any roles left unbound.
+
+> **How:** for each role I'll run `archon ai alias set <role> <provider> <model> --effort <effort> --scope install`, which saves the binding in `~/.archon/config.yaml`.
+
+Show the recommendation list and its notes only when there are proposed bindings. Use this format and fill in the actual provider, model and effort for each proposal.
 
 > Here's what I recommend:
 >
