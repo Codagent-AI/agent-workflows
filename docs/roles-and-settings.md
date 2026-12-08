@@ -56,7 +56,9 @@ archon ai alias set <role> <provider> <model> --effort <effort> --scope install
 
 Install scope writes the Archon home's `config.yaml`. If your own Archon preferences decide the role, use `--scope user` because a user binding overrides the Archon home binding. For Pi, use `pi` as the provider and write the model as `<vendor>/<model>`. On a release binary, run `archon provider add pi` first if the provider is missing. A source build supplies Pi.
 
-You can also configure aliases in the target repository's `.archon/config.yaml` or in the file passed to Archon with `--config`. For a single run you can pass an alias through `--model '@tester=<provider>/<model>'`.
+You can also configure aliases in the target repository's `.archon/config.yaml`. For a fresh launch with `--workflow-source`, Archon reads the file in the launch checkout passed with `--cwd`. For an installed pack, Archon uses the base branch's file with any uncommitted change to it from the launch checkout applied on top.
+
+You can also set aliases in a file passed with `--config`. For a single run you can pass an alias through `--model '@tester=<provider>/<model>'`.
 
 ### The effort caveat
 

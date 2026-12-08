@@ -223,7 +223,7 @@ report_roles() (
         return
     fi
 
-    stderr=$(mktemp) || { report role-bindings incompatible 'cannot capture alias listing errors'; return; }
+    stderr=$(mktemp "${TMPDIR:-/tmp}/codagent-alias-stderr.XXXXXX") || { report role-bindings incompatible 'cannot capture alias listing errors'; return; }
     trap 'rm -f "$stderr"' 0
     if ! listing=$(ARCHON_TELEMETRY_DISABLED=1 archon ai alias list --json </dev/null 2>"$stderr"); then
         report role-bindings incompatible 'archon ai alias list --json failed'
