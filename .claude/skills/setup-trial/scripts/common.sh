@@ -60,9 +60,13 @@ log() { printf '\n=== %s\n' "$*"; }
 term() { docker exec "$@" 2>/dev/null; }
 
 # bindings: each role of the trial's container $C, the scope that decides it and its binding, as
-# Archon lists them. Run it only once Archon and its config.yaml exist: the listing creates
-# config.yaml when it is missing.
+# Archon lists them. Without Archon's config.yaml it lists nothing, since the listing would create
+# the file, and each role shows as no-config.
 bindings() {
+    if ! term $C test -e /home/dev/.archon/config.yaml; then
+        printf '%s no-config - - -\n' @implementor @reviewer @tester @lead
+        return
+    fi
     term $C bash -lc 'archon ai alias list --json' | jq -r '.aliases as $a
         | ("@implementor", "@reviewer", "@tester", "@lead") as $n
         | ($a | map(select(.name == $n)) | first) as $x
@@ -93,7 +97,7 @@ unbind_all() {
 }
 
 # asks_approval <reply file>: the reply asks the user to approve something.
-asks_approval() { grep -q -i -E 'approv[^.!]*\?' "$1"; }
+asks_approval() { grep -q -i -E 'approv[^.!]*\?|reply[^.]*approv|approve part [12]' "$1"; }
 
 # approve_kind <reply file>: which approval the reply asks for: part2, part1 or plan.
 approve_kind() {

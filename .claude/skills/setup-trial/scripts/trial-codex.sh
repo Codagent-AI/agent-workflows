@@ -56,12 +56,13 @@ log "2. user runs the sudo handoff"
 grep -h -o -E 'sudo apt-get install -y [a-z ]+' "$OUT"/plan-*.txt | sort -u
 docker exec -u root $C bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq jq cloc >/dev/null 2>&1; echo apt_exit=$?'
 if ! term $C bash -lic 'command -v node' >/dev/null; then
-    echo "user runs the Node handoff (official build, as the plan gives it)"
+    echo "user runs the Node handoff (official build, its bin folder on PATH in ~/.profile, as the plan gives it)"
     term $C bash -lc 'set -e; case $(uname -m) in aarch64|arm64) A=arm64 ;; *) A=x64 ;; esac
         cd "$(mktemp -d)"; curl -fsSLO https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt
         F=$(grep -o "node-v22[^ ]*-linux-$A.tar.gz" SHASUMS256.txt | head -1); curl -fsSLO "https://nodejs.org/dist/latest-v22.x/$F"
-        grep " $F\$" SHASUMS256.txt | sha256sum -c - >/dev/null; mkdir -p ~/.local/opt ~/.local/bin; tar -xzf "$F" -C ~/.local/opt
-        for t in node npm npx; do ln -sf ~/.local/opt/${F%.tar.gz}/bin/$t ~/.local/bin/$t; done; node --version'
+        grep " $F\$" SHASUMS256.txt | sha256sum -c - >/dev/null; mkdir -p ~/.local/opt; tar -xzf "$F" -C ~/.local/opt
+        printf "export PATH=\"\$HOME/.local/opt/%s/bin:\$PATH\"\n" "${F%.tar.gz}" >> ~/.profile'
+    term $C bash -lc 'node --version'
 fi
 
 log "3. new sessions until setup reports ready"
