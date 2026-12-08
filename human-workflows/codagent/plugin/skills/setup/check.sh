@@ -7,6 +7,7 @@ minimum_archon=$(cat "$skill/minimum-archon-version") || exit 1
 forge_id=Codagent-AI/Archon/plugins/forge-github
 pack_id=Codagent-AI/agent-workflows/factory-workflows/archon
 session=${1:-other}
+mode=${2:-full}
 os=$(uname -s)
 architecture=$(uname -m)
 archon_home=${ARCHON_HOME:-"$HOME/.archon"}
@@ -44,6 +45,292 @@ version_at_least() {
         exit (kind == "standard" && actual ~ /^[^+]*-/)
     }'
 }
+
+archon_probe() { ARCHON_TELEMETRY_DISABLED=1 archon "$@" </dev/null 2>/dev/null; }
+
+detect_archon() {
+    release_target=false
+    case "$os/$architecture" in
+        Darwin/x86_64 | Darwin/arm64 | Linux/x86_64 | Linux/aarch64 | Linux/arm64) release_target=true ;;
+    esac
+
+    archon_state=missing
+    archon_build=''
+    archon_version=''
+    if has archon; then
+        archon_info=$(archon_probe version --json) || archon_info=''
+        distribution=$(printf '%s' "$archon_info" | json_string distribution .distribution) || distribution=''
+        archon_build=$(printf '%s' "$archon_info" | json_string build .build) || archon_build=''
+        archon_version=$(printf '%s' "$archon_info" | json_string version .version) || archon_version=''
+        if [ "$distribution" != codagent ]; then
+            archon_state=incompatible
+            archon_detail='stock or unrecognized Archon; leave it in place and resolve the PATH conflict'
+        elif [ "$archon_build" = source ]; then
+            if version_at_least "$archon_version" "$minimum_archon" source; then
+                archon_state=ok
+                archon_detail="Codagent source build $archon_version"
+            else
+                archon_state=incompatible
+                archon_detail="source build below $minimum_archon; update your Archon checkout"
+            fi
+        elif [ "$archon_build" != binary ]; then
+            archon_state=incompatible
+            archon_detail='unrecognized Codagent build; leave it in place'
+        elif version_at_least "$archon_version" "$minimum_archon" binary; then
+            archon_state=ok
+            archon_detail="Codagent release binary $archon_version"
+        else
+            archon_state=outdated
+        fi
+    fi
+    case $archon_state in
+        missing | outdated)
+            if "$release_target"; then
+                archon_detail="install the latest Codagent release (minimum $minimum_archon)"
+            else
+                archon_state=incompatible
+                archon_detail="no Codagent release binary for $os/$architecture"
+            fi ;;
+    esac
+    report archon "$archon_state" "$archon_detail"
+}
+
+read_plugin_inventory() {
+    inventory=''
+    inventory_ok=true
+    case $archon_state in
+        ok | outdated)
+            if ! inventory=$(archon_probe plugin list); then
+                inventory=''
+                inventory_ok=false
+                report_inventory_error
+            fi ;;
+    esac
+}
+
+report_inventory_error() (
+    # Keep the roles-only fact stream limited to the approved records.
+    if [ "$mode" = roles ]; then exec >&2; fi
+    report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
+)
+
+# Keep the receipt row even when Archon reports it as unavailable or unreadable.
+plugin_receipt() {
+    printf '%s\n' "$inventory" | awk -v id="$1" 'tolower($1) == tolower(id) {print $2, $3; exit}'
+}
+
+provider_added() {
+    [ "$archon_state" = ok ] &&
+        { [ "$archon_build" = source ] || [ "$1" = "provider v$archon_version" ]; }
+}
+
+report_providers() (
+    # Preserve every existing maintained provider, including Pi and providers whose
+    # CLI is absent. A new onboarding install selects Claude and Codex from PATH.
+    for provider in claude codex pi; do
+        installed=$(plugin_receipt "Codagent-AI/Archon/plugins/provider-$provider")
+        upstream=$(plugin_receipt "coleam00/Archon/plugins/provider-$provider")
+        if [ -z "$installed$upstream" ]; then
+            [ "$provider" != pi ] && has "$provider" || continue
+        fi
+        if "$inventory_ok" || [ "$archon_build" = source ]; then
+            if provider_added "$installed"; then
+                report "provider-$provider" ok 'available'
+            else
+                provider_state=missing
+                [ -z "$installed$upstream" ] || provider_state=outdated
+                report "provider-$provider" "$provider_state" "archon provider add $provider"
+            fi
+        fi
+        [ "$mode" != roles ] && [ "$provider" != pi ] || continue
+        case $provider in
+            claude) set -- claude auth status; login='claude auth login' ;;
+            codex) set -- codex login status; login='codex login' ;;
+        esac
+        if ! has "$provider"; then
+            report "$provider-login" missing "$provider CLI is not on PATH; install it or put it on PATH, then run $login"
+        elif "$@" </dev/null >/dev/null 2>&1; then
+            report "$provider-login" ok 'signed in'
+        else
+            report "$provider-login" needs-signin "$login"
+        fi
+    done
+)
+
+# Return 124 only when the watchdog stopped the command.
+bounded() (
+    limit=$1
+    shift
+    scratch=$(mktemp -d) || return 1
+    trap 'rm -f "$scratch/output" "$scratch/timed-out"; rmdir "$scratch"' 0
+    "$@" </dev/null >"$scratch/output" 2>/dev/null &
+    pid=$!
+    (
+        i=0
+        while [ "$i" -lt "$limit" ] && kill -0 "$pid" 2>/dev/null; do
+            sleep 1
+            i=$((i + 1))
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            : >"$scratch/timed-out"
+            kill -TERM "$pid" 2>/dev/null
+            sleep 2
+            kill -KILL "$pid" 2>/dev/null
+        fi
+    ) >/dev/null 2>&1 &
+    watcher=$!
+    wait "$pid" 2>/dev/null
+    status=$?
+    kill "$watcher" 2>/dev/null
+    wait "$watcher" 2>/dev/null
+    if [ -f "$scratch/timed-out" ]; then return 124; fi
+    [ "$status" -eq 0 ] || return 1
+    cat "$scratch/output"
+)
+
+parse_aliases() {
+    if has jq; then
+        jq -sr '
+            def field: type == "string" and length > 0 and all(explode[]; . >= 32 and . != 127);
+            def binding: . == null or
+                ((.provider | field) and (.model | field) and (.effort == null or (.effort | field)));
+            if length != 1 or (.[0].aliases | type) != "array" then error("expected aliases") else
+                .[0].aliases[] |
+                if (.name | field) and has("effective") and (.effective | binding) then
+                    select(.effective != null) |
+                    [.name, (if .user != null then "user" else "install" end),
+                        .effective.provider, .effective.model, (.effective.effort // "-")] | join("\t")
+                else error("invalid alias") end
+            end'
+    else
+        node -e '
+            const { aliases } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const field = value => typeof value === "string" && value.length > 0 && !/[\x00-\x1f\x7f]/.test(value);
+            if (!Array.isArray(aliases)) process.exit(1);
+            for (const { name, user, effective } of aliases) {
+                if (!field(name)) process.exit(1);
+                if (effective === null) continue;
+                const { provider, model, effort } = effective;
+                if (!field(provider) || !field(model) || (effort != null && !field(effort))) process.exit(1);
+                console.log([name, user != null ? "user" : "install", provider, model, effort ?? "-"].join("\t"));
+            }'
+    fi
+}
+
+report_roles() (
+    roles='@implementor @reviewer @tester @lead'
+    if [ "$archon_state" = incompatible ]; then
+        report role-bindings incompatible "$archon_detail"
+        return
+    fi
+    if [ "$mode" != roles ] && [ ! -e "$archon_home/config.yaml" ] && [ ! -L "$archon_home/config.yaml" ]; then
+        for role in $roles; do report "role-$role" missing unbound; done
+        return
+    fi
+    if [ "$archon_state" != ok ] || { ! has jq && ! has node; }; then
+        for role in $roles; do report "role-$role" missing unchecked; done
+        return
+    fi
+
+    stderr=$(mktemp "${TMPDIR:-/tmp}/codagent-alias-stderr.XXXXXX") || { report role-bindings incompatible 'cannot capture alias listing errors'; return; }
+    trap 'rm -f "$stderr"' 0
+    if ! listing=$(ARCHON_TELEMETRY_DISABLED=1 archon ai alias list --json </dev/null 2>"$stderr"); then
+        cause=$(awk 'sub(/^([[:space:]]*✗)?[[:space:]]*Failed to list aliases: /, "") { print; exit }' "$stderr" |
+            LC_ALL=C tr -d '[:cntrl:]')
+        report role-bindings incompatible "archon ai alias list --json failed${cause:+: $cause}"
+        return
+    fi
+    if grep -Fq '(could not read your per-user prefs' "$stderr"; then
+        report role-bindings incompatible 'Archon could not read your per-user preferences'
+        return
+    fi
+    if ! bindings=$(printf '%s\n' "$listing" | parse_aliases 2>/dev/null); then
+        report role-bindings incompatible 'cannot parse archon ai alias list --json output'
+        return
+    fi
+    for role in $roles; do
+        binding=$(printf '%s\n' "$bindings" | awk -F '\t' -v role="$role" '$1 == role { print $2, $3, $4, $5; exit }')
+        if [ -z "$binding" ]; then
+            report "role-$role" missing unbound
+            continue
+        fi
+        provider=$(printf '%s\n' "$binding" | awk '{print $2}')
+        case $provider in
+            claude | codex | pi)
+                if "$inventory_ok" && ! provider_added "$(plugin_receipt "Codagent-AI/Archon/plugins/provider-$provider")"; then
+                    report "role-$role" incompatible "bound $binding; provider not added: archon provider add $provider"
+                    continue
+                fi ;;
+        esac
+        report "role-$role" ok "bound $binding"
+    done
+)
+
+parse_codex_models() {
+    if has jq; then
+        jq -sr '
+            if length != 1 or (.[0].models | type) != "array" then error("expected models") else
+                [.[0].models[] | select(.visibility == "list" and (.slug | type) == "string") |
+                    .slug as $slug |
+                    $slug | capture("^gpt-(?<version>[0-9]+(?:\\.[0-9]+)*)-(?<line>[a-zA-Z0-9][a-zA-Z0-9-]*)\\z") |
+                    {line, slug: $slug, version: (.version | split(".") | map(tonumber))}] |
+                group_by(.line)[] | max_by(.version) | [.line, .slug] | join("\t")
+            end'
+    else
+        node -e '
+            const { models } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            if (!Array.isArray(models)) process.exit(1);
+            const newest = new Map();
+            function compare(a, b) {
+                for (let i = 0; i < Math.min(a.length, b.length); i++) {
+                    if (a[i] !== b[i]) return a[i] - b[i];
+                }
+                return a.length - b.length;
+            }
+            for (const { slug, visibility } of models) {
+                if (visibility !== "list" || typeof slug !== "string") continue;
+                const match = /^gpt-([0-9]+(?:\.[0-9]+)*)-([a-zA-Z0-9][a-zA-Z0-9-]*)$/.exec(slug);
+                if (!match || match[0] !== slug) continue;
+                const [, version, line] = match;
+                const parts = version.split(".").map(Number);
+                if (!newest.has(line) || compare(parts, newest.get(line).parts) >= 0) {
+                    newest.set(line, { slug, parts });
+                }
+            }
+            for (const line of [...newest.keys()].sort()) console.log(line + "\t" + newest.get(line).slug);'
+    fi
+}
+
+report_codex_models() (
+    has codex || return 0
+    if ! has jq && ! has node; then
+        report codex-models missing unchecked
+    elif catalog=$(bounded 30 codex debug models --bundled); then
+        if models=$(printf '%s\n' "$catalog" | parse_codex_models 2>/dev/null); then
+            printf '%s\n' "$models" | awk -F '\t' 'NF == 2 { printf "codex-model-%s\tok\t%s\n", $1, $2 }'
+        else
+            report codex-models incompatible 'cannot parse codex debug models --bundled output'
+        fi
+    elif [ "$?" -eq 124 ]; then
+        report codex-models incompatible 'codex debug models --bundled timed out'
+    else
+        report codex-models incompatible 'codex debug models --bundled failed'
+    fi
+)
+
+report_binding_facts() {
+    report_roles
+    report_codex_models
+    if has pi; then report pi-cli ok 'on PATH'; fi
+}
+
+if [ "$mode" = roles ]; then
+    detect_archon
+    read_plugin_inventory
+    report_providers
+    report_binding_facts
+    exit
+fi
 
 # A Linux system package operation requires root. Homebrew runs as the user.
 privilege=''
@@ -229,64 +516,9 @@ fi
 npm_tool openspec @fission-ai/openspec 1.17.0
 npm_tool acpx acpx 0.23.0
 
-release_target=false
-case "$os/$architecture" in
-    Darwin/x86_64 | Darwin/arm64 | Linux/x86_64 | Linux/aarch64 | Linux/arm64) release_target=true ;;
-esac
-
-archon_probe() { ARCHON_TELEMETRY_DISABLED=1 archon "$@" </dev/null 2>/dev/null; }
-
-archon_state=missing
-archon_build=''
-archon_version=''
-if has archon; then
-    archon_info=$(archon_probe version --json) || archon_info=''
-    distribution=$(printf '%s' "$archon_info" | json_string distribution .distribution) || distribution=''
-    archon_build=$(printf '%s' "$archon_info" | json_string build .build) || archon_build=''
-    archon_version=$(printf '%s' "$archon_info" | json_string version .version) || archon_version=''
-    if [ "$distribution" != codagent ]; then
-        archon_state=incompatible
-        report archon incompatible 'stock or unrecognized Archon; leave it in place and resolve the PATH conflict'
-    elif [ "$archon_build" = source ]; then
-        if version_at_least "$archon_version" "$minimum_archon" source; then
-            archon_state=ok
-            report archon ok "Codagent source build $archon_version"
-        else
-            archon_state=incompatible
-            report archon incompatible "source build below $minimum_archon; update your Archon checkout"
-        fi
-    elif [ "$archon_build" != binary ]; then
-        archon_state=incompatible
-        report archon incompatible 'unrecognized Codagent build; leave it in place'
-    elif version_at_least "$archon_version" "$minimum_archon" binary; then
-        archon_state=ok
-        report archon ok "Codagent release binary $archon_version"
-    else
-        archon_state=outdated
-    fi
-fi
-case $archon_state in
-    missing | outdated)
-        if "$release_target"; then
-            report archon "$archon_state" "install the latest Codagent release (minimum $minimum_archon)"
-        else
-            archon_state=incompatible
-            report archon incompatible "no Codagent release binary for $os/$architecture"
-        fi ;;
-esac
-
+detect_archon
 tag=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([0-9.]*\)".*/v\1/p' "$skill/../../.claude-plugin/plugin.json")
-inventory=''
-case $archon_state in
-    ok | outdated)
-        if ! inventory=$(archon_probe plugin list); then
-            report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
-        fi ;;
-esac
-# Keep the receipt row even when Archon reports it as unavailable or unreadable.
-plugin_receipt() {
-    printf '%s\n' "$inventory" | awk -v id="$1" 'tolower($1) == tolower(id) {print $2, $3; exit}'
-}
+read_plugin_inventory
 
 plugin_action() {
     if [ -n "$1" ]; then printf update; else printf add; fi
@@ -296,34 +528,8 @@ for cli in claude codex agy; do
     has "$cli" && report "reviewer-$cli" ok 'CLI on PATH'
 done
 
-# Preserve every existing maintained provider, including Pi and providers whose
-# CLI is absent. A new onboarding install selects Claude and Codex from PATH.
-for provider in claude codex pi; do
-    installed=$(plugin_receipt "Codagent-AI/Archon/plugins/provider-$provider")
-    upstream=$(plugin_receipt "coleam00/Archon/plugins/provider-$provider")
-    if [ -z "$installed$upstream" ]; then
-        [ "$provider" != pi ] && has "$provider" || continue
-    fi
-    if [ "$archon_state" = ok ] && { [ "$archon_build" = source ] || [ "$installed" = "provider v$archon_version" ]; }; then
-        report "provider-$provider" ok 'available'
-    else
-        provider_state=missing
-        [ -z "$installed$upstream" ] || provider_state=outdated
-        report "provider-$provider" "$provider_state" "archon provider add $provider"
-    fi
-    [ "$provider" != pi ] || continue
-    case $provider in
-        claude) set -- claude auth status; login='claude auth login' ;;
-        codex) set -- codex login status; login='codex login' ;;
-    esac
-    if ! has "$provider"; then
-        report "$provider-login" missing "$provider CLI is not on PATH; install it or put it on PATH, then run $login"
-    elif "$@" </dev/null >/dev/null 2>&1; then
-        report "$provider-login" ok 'signed in'
-    else
-        report "$provider-login" needs-signin "$login"
-    fi
-done
+report_providers
+report_binding_facts
 
 forge_receipt=$(plugin_receipt "$forge_id")
 forge_action=$(plugin_action "$forge_receipt")
@@ -446,37 +652,6 @@ codex_plugin_ids() {
         return 1
     fi
 }
-
-# Return 124 only when the watchdog stopped the command.
-bounded() (
-    limit=$1
-    shift
-    scratch=$(mktemp -d) || return 1
-    trap 'rm -f "$scratch/output" "$scratch/timed-out"; rmdir "$scratch"' 0
-    "$@" </dev/null >"$scratch/output" 2>/dev/null &
-    pid=$!
-    (
-        i=0
-        while [ "$i" -lt "$limit" ] && kill -0 "$pid" 2>/dev/null; do
-            sleep 1
-            i=$((i + 1))
-        done
-        if kill -0 "$pid" 2>/dev/null; then
-            : >"$scratch/timed-out"
-            kill -TERM "$pid" 2>/dev/null
-            sleep 2
-            kill -KILL "$pid" 2>/dev/null
-        fi
-    ) >/dev/null 2>&1 &
-    watcher=$!
-    wait "$pid" 2>/dev/null
-    status=$?
-    kill "$watcher" 2>/dev/null
-    wait "$watcher" 2>/dev/null
-    if [ -f "$scratch/timed-out" ]; then return 124; fi
-    [ "$status" -eq 0 ] || return 1
-    cat "$scratch/output"
-)
 
 # `codex plugin add` installs each plugin under <cache>/<marketplace>/<plugin>.
 codex_cached_ids() {
