@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import { commandChecksum, readCommandRecord } from './command-record.ts';
 import { type Exec, output } from './exec.ts';
 
 export interface Screenshot {
@@ -38,7 +39,7 @@ function evidenceRounds(dir: string, kind: string): string[] {
 export interface CommandEvidence {
   file: string; title: string; shows: string; revision: string; command: string; excerpt: string; round: number;
 }
-type CommandManifest = Omit<CommandEvidence, 'file' | 'round'> & { output: string };
+type CommandManifest = Pick<CommandEvidence, 'title' | 'shows' | 'excerpt'> & { output: string };
 
 function plain(text: string): string {
   return stripVTControlCharacters(text).replace(/\r\n?/g, '\n');
@@ -49,15 +50,19 @@ function matchingExcerpt(excerpt: string, fullOutput: string): boolean {
 }
 
 function readCommand(folder: string, entry: CommandManifest, problems: ManifestProblem[]): CommandEvidence[] {
-  const { output: filename, revision, title, shows, command } = entry;
+  const { output: filename, title, shows } = entry;
   const file = `${folder}/${filename}`;
   const excerpt = plain(entry.excerpt).replace(/\n$/, '');
   try {
     if (!filename || basename(filename) !== filename || /[\\]/.test(filename)) throw new Error('output must be a file in the round folder');
-    if (!lstatSync(file).isFile()) throw new Error('output must be a regular file');
-    if (!matchingExcerpt(excerpt, readFileSync(file, 'utf8'))) throw new Error('excerpt must match up to 20 whole lines of the saved output');
+    if (!(filename.endsWith('.txt') && lstatSync(file).isFile())) throw new Error('output must be a regular .txt file');
+    const record = readCommandRecord(`${file.slice(0, -4)}.record`);
+    if (!record) throw new Error('output was not recorded');
+    const outputBytes = readFileSync(file);
+    if (commandChecksum(outputBytes) !== record.checksum) throw new Error('output changed after it was recorded');
+    if (!matchingExcerpt(excerpt, outputBytes.toString('utf8'))) throw new Error('excerpt must match up to 20 whole lines of the saved output');
     const name = basename(folder);
-    return [{ file: `acceptance-commands/${name}/${filename}`, round: Number(name.slice(6)), revision, title, shows, command, excerpt }];
+    return [{ file: `acceptance-commands/${name}/${filename}`, round: Number(name.slice(6)), revision: record.revision, title, shows, command: record.command, excerpt }];
   } catch (error) {
     problems.push({ path: file, detail: String(error) });
     return [];
@@ -82,7 +87,7 @@ export function commands(dir: string, problems: ManifestProblem[] = []): Command
     const folder = join(dir, 'acceptance-commands', name);
     const manifest = join(folder, 'manifest.json');
     if (!existsSync(manifest)) return [];
-    const entries = manifestEntries<CommandManifest>(manifest, ['title', 'shows', 'revision', 'command', 'excerpt', 'output'], problems)
+    const entries = manifestEntries<CommandManifest>(manifest, ['title', 'shows', 'excerpt', 'output'], problems)
       .flatMap(entry => readCommand(folder, entry, problems));
     return distinctEntries(entries, entry => `command output ${basename(entry.file)}`, manifest, problems);
   });

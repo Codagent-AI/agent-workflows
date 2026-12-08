@@ -1,6 +1,7 @@
 // Shared fixtures for the check-module tests: temp git repos, fake archon/openspec binaries
 // and a no-op Sleep. Nothing here reaches a forge or the network.
 import { spawnSync } from 'node:child_process';
+import { commandChecksum } from '../.shared/lib/command-record.ts';
 import { chmodSync, existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -71,6 +72,12 @@ process.exit(response.status ?? 0);
 const GUARDED = new Set(['gh', 'openspec', 'archon']);
 
 export const noSleep = (): void => {};
+
+export function writeRecordedOutput(box: Sandbox, file: string, output: string, command = 'test') {
+  const checksum = commandChecksum(Buffer.from(output));
+  box.write(file, output);
+  box.write(`${file.slice(0, -4)}.record`, `0\n${box.head()}\n${checksum}\n${Buffer.byteLength(command)}\n${command}`);
+}
 
 /** A sleep that records the milliseconds it was asked to wait. */
 export function recordingSleep(): { sleep: (ms: number) => void; waits: number[] } {

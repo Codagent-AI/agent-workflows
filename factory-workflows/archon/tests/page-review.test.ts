@@ -8,7 +8,7 @@ import { factoryItem } from '../.shared/lib/review-factory.ts';
 import { standardQuestion } from '../.shared/lib/review-questions.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
-import { createSandbox, reviewPublisher, scriptPath, type Sandbox } from './helpers.ts';
+import { createSandbox, reviewPublisher, scriptPath, type Sandbox, writeRecordedOutput } from './helpers.ts';
 
 let box: Sandbox;
 const folder = 'openspec/changes/demo';
@@ -35,10 +35,10 @@ beforeEach(() => {
   const head = box.commitFix();
   put('artifacts/pull-request.json', { base: 'main', head_revision: head });
   put('artifacts/step-results.json', { finalize: { ok: false, problems: 'CI missing' } });
-  box.write(`artifacts/${command}`, 'printed\nprivate extra lines\n');
-  box.write('artifacts/acceptance-commands/round-1/other.txt', 'printed\n');
+  writeRecordedOutput(box, `artifacts/${command}`, 'printed\nprivate extra lines\n', 'run');
+  writeRecordedOutput(box, 'artifacts/acceptance-commands/round-1/other.txt', 'printed\n', 'run');
   put('artifacts/acceptance-commands/round-1/manifest.json', ['proof.txt', 'other.txt'].map(name =>
-    ({ title: name, shows: 'Tester sentence', revision: box.head(), command: 'run', excerpt: 'printed', output: name })));
+    ({ title: name, shows: 'Tester sentence', excerpt: 'printed', output: name })));
   for (const name of ['sample.png', 'other.png']) box.write(`artifacts/acceptance-screenshots/round-1/${name}`, 'fake png');
   put('artifacts/acceptance-screenshots/round-1/manifest.json', ['sample.png', 'other.png'].map(name =>
     ({ file: name, title: name, shows: 'Tester screenshot', alt: name, revision: box.head() })));

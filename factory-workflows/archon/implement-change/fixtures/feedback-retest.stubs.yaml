@@ -16,7 +16,7 @@ audit__recheck-evidence: {"ok":true,"problems":""}
 audit__check-clean: {"ok":true,"problems":""}
 audit__verify-implementation-commits: {"ok":true,"problems":""}
 audit__session-report: {"blocked":false,"reason":"","actions":[]}
-reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":""}
+reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":"","record_command":"ACCEPTANCE_RECORDER_MARKER"}
 acceptance-test: {"ready":true,"reason":""}
 wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
 check-round-evidence: {"problems":"none"}
@@ -66,10 +66,10 @@ record-review-fixes: {"blocked":false,"start":"222222222222222222222222222222222
 re-review: {"verdicts":[],"findings":[]}
 end-review-round: {"stop":true,"findings":""}
 feedback__feedback-review__hand-off-review: {"ok":true}
-feedback__prepare-retest: {"round":3}
+feedback__prepare-retest: {"round":3,"record_command":"RETEST_RECORDER_MARKER"}
 feedback__retest-journeys: {"ready":true,"reason":""}
 feedback__wait-retest-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
-feedback__check-retest-evidence: {"problems":"none"}
+feedback__check-retest-evidence: {"problems":"- acceptance-commands/round-3/unrecorded.txt: Error: output was not recorded"}
 feedback__handoff-retest: {"ready":true,"reason":""}
 feedback__gate-retest: {"ready":true,"fix":false,"reasons":""}
 feedback__record-retest: {"ok":true,"problems":""}
@@ -81,6 +81,11 @@ acceptance__done: ""
 archive__begin: ""
 fixture:
   expect: paused
+  resolved-text-contains:
+    acceptance-test: ACCEPTANCE_RECORDER_MARKER
+    acceptance-handoff: ACCEPTANCE_RECORDER_MARKER
+    feedback__retest-journeys: RETEST_RECORDER_MARKER
+    feedback__handoff-retest: RETEST_RECORDER_MARKER
   reached:
     - sync-logs
     - finalize__finalize-push

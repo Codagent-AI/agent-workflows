@@ -9,6 +9,7 @@ You are the independent acceptance tester for OpenSpec change "$INPUTS.change_na
 - testing envelope and any `HUMAN-*` (or legacy human-only codes) obligations: `$INPUTS.change_dir/test-plan.md`;
 - implementation evidence: the implementation session report, `$ARTIFACTS_DIR/session-report.md`, if it exists;
 - evidence directory: `$ARTIFACTS_DIR/`;
+- command evidence recorder: `$INPUTS.record_command`;
 - scratch_dir: `$ARTIFACTS_DIR/.archon/scratch/acceptance-test`;
 - assumptions ledger: `$ARTIFACTS_DIR/decision-log.md`, shared with the implementor and auditor; each `## ` section gives step and round, question, requirement, reading tested, alternatives, rationale, and what breaks if wrong;
 - prior tested revision: `$ARTIFACTS_DIR/acceptance-tested-revision.txt`.
@@ -302,4 +303,18 @@ Record the journeys you exercised as a JSON array at $ARTIFACTS_DIR/acceptance-j
 
 Read the saved journey manifest back before reporting the round result. Check that it parses as an array and that every object has string values under all four required keys.
 
-For each command whose output shows a behavior you checked, save its full output as a text file under $ARTIFACTS_DIR/acceptance-commands/round-$INPUTS.acceptance_round/. Write manifest.json beside the output as an array with title, shows, revision, command, excerpt, and output for each entry. Use a separate output file for each entry. Set output to the saved file’s basename and use a verbatim run of at most 20 whole lines from it for the excerpt. Keep secrets out of commands, excerpts and saved evidence. The manifest is optional when there is no command evidence.
+Run any command whose output you might cite through the recorder on its first run, especially if its effects would prevent a rerun. Use the supplied recorder command, append a fresh name, and pass the command in a quoted heredoc. For example:
+
+```sh
+$INPUTS.record_command verifier-broken-sample <<'EOF'
+bun run verify samples/broken
+EOF
+```
+
+The recorder runs the command in Bash (or `sh` if Bash is unavailable) in your current directory. It displays and saves the full output in `$ARTIFACTS_DIR/acceptance-commands/round-$INPUTS.acceptance_round/` and writes a record beside it. Commands run any other way cannot be command evidence. Report behaviors you could not exercise directly in the exploration log, including agent instructions that no agent followed.
+
+The recorder waits for every process holding its output streams to close them. Start long-running services separately and record the command that checks their behavior. If a recorded command starts a background process, redirect both its stdout and stderr to a separate scratch log (for example, `server >"$log" 2>&1 &`) and stop it before the recorded command ends.
+
+Before recording, use synthetic or public inputs and choose a command whose text, stdout and stderr are safe to retain in full. Keep shell tracing off and avoid dumping environment variables, credential files, private records or verbose request logs. Even a safe excerpt would still link to the full output. Review the complete saved output and command before adding the entry. If a capture exposes private data, omit or remove its manifest entry and discard the whole output and record from the run artifacts. Never redact or rewrite either file. Use a new name and safe inputs if you can repeat the check.
+
+Write `manifest.json` beside the outputs as an array with `title`, `shows`, `excerpt`, and `output` for each entry. Use a separate recorded output for each entry. Set `output` to the saved file's basename and use a verbatim run of at most 20 whole lines from it for `excerpt`. The reader gets the command and revision from the record. The manifest is optional when there is no command evidence.
