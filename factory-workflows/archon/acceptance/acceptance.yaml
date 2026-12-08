@@ -46,6 +46,7 @@ nodes:
               last: { type: boolean }
               own_changes: { type: string }
               scope_reason: { type: string }
+              record_command: { type: string }
             required: [round, last, own_changes, scope_reason]
             additionalProperties: false
 
@@ -64,6 +65,7 @@ nodes:
             journeys: ""
             own_changes: $reset-round-evidence.output.own_changes
             scope_reason: $reset-round-evidence.output.scope_reason
+            record_command: $reset-round-evidence.output.record_command
           output_format: tester-result
 
         # Runs only when the tester says the change is ready for CI: waits for the pull request's checks
@@ -114,6 +116,7 @@ nodes:
             comments_command: { from: $wait-ci.output.comments_command, if_skipped: "" }
             ci_reason: $acceptance-test.output.reason
             evidence_problems: $check-round-evidence.output.problems
+            record_command: $reset-round-evidence.output.record_command
           output_format: tester-result
 
         # Decides whether the round converged. A round that did not converge goes to a fix, unless it is

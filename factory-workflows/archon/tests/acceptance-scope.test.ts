@@ -105,8 +105,9 @@ test('INTEG-5 unreachable base uses the cached ref', () => {
 
 test('retest numbering starts at one and remains stable on resume', () => {
   const retest = (reviewRound: string) => script('prepare-retest', { INPUTS_REVIEW_ROUND: reviewRound });
-  expect(retest('2')).toEqual({ round: 1 });
-  expect(retest('2')).toEqual({ round: 1 });
-  expect(retest('3')).toEqual({ round: 2 });
+  const first = retest('2');
+  expect(first.round).toBe(1);
+  expect(retest('2')).toEqual(first);
+  expect(retest('3').round).toBe(2);
   expect(box.read('artifacts/acceptance-round-number.txt')).toBe('2');
 });

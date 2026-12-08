@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "workflow": "define-openspec-change",
+  "change_name": "add-update-check",
+  "change_dir": "openspec/changes/add-update-check",
+  "status": "in_progress",
+  "current_step": "specs",
+  "steps": {
+    "proposal": {
+      "started_at": "2026-12-07T17:55:06.242Z",
+      "completed_at": "2026-12-08T00:57:20.544Z"
+    },
+    "specs": {
+      "started_at": "2026-12-08T00:57:20.544Z"
+    }
+  },
+  "starts": [
+    {
+      "at": "2026-12-07T17:55:06.242Z",
+      "lead": "claude",
+      "mode": "new",
+      "step": "proposal"
+    }
+  ],
+  "crosschecks": [
+    {
+      "crosscheck_id": "cc-4e7d5cb8",
+      "step": "proposal",
+      "status": "succeeded",
+      "working_tree": "unchanged",
+      "started_at": "2026-12-07T19:49:13.303Z",
+      "ended_at": "2026-12-07T19:53:50.761Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    }
+  ],
+  "created_at": "2026-12-07T17:55:06.242Z",
+  "updated_at": "2026-12-08T00:57:20.544Z",
+  "completed_at": null
+}

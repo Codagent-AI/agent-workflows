@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
+import { createSandbox, reviewPublisher, type Sandbox, writeRecordedOutput } from './helpers.ts';
 import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
 import { itemPrints, printsPath } from '../.shared/lib/review-prints.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
@@ -18,9 +18,9 @@ const one: Item = { type: 'Factory, Agent decision', source: ['factory:wasted-ro
 const two: Item = { ...one, type: 'Factory, Failure', source: ['factory:external', 'failure:acceptance'], title: 'An external cause' };
 const note: Item = { ...one, type: 'Agent decision', source: ['DECIDE-2', 'DECIDE-3'], title: 'An open decision' };
 const records = [
-  { title: 'First', shows: 'A command ran', revision: 'abc', command: 'first', excerpt: 'output', output: 'first.txt' },
-  { title: 'Duplicate', shows: 'A command ran', revision: 'abc', command: 'second', excerpt: 'output', output: 'first.txt' },
-  { title: 'Bad excerpt', shows: 'A command ran', revision: 'abc', command: 'third', excerpt: 'missing', output: 'third.txt' },
+  { title: 'First', shows: 'A command ran', excerpt: 'output', output: 'first.txt' },
+  { title: 'Duplicate', shows: 'A command ran', excerpt: 'output', output: 'first.txt' },
+  { title: 'Bad excerpt', shows: 'A command ran', excerpt: 'missing', output: 'third.txt' },
 ];
 const commandDir = 'artifacts/acceptance-commands/round-0';
 const entry = (title: string) => `## DECIDE-1: ${title}\n\n## DECIDE-2: Second\n\n## DECIDE-3: Third\n`;
@@ -33,7 +33,7 @@ beforeEach(() => {
   box.write('artifacts/pull-request.json', JSON.stringify({ head_revision: box.head() }));
   box.write('artifacts/step-results.json', JSON.stringify({ acceptance: { ...failed, round: 3 }, description: failed }));
   box.write(`${commandDir}/manifest.json`, JSON.stringify(records));
-  for (const name of ['first', 'third']) box.write(`${commandDir}/${name}.txt`, 'output\n');
+  for (const name of ['first', 'third']) writeRecordedOutput(box, `${commandDir}/${name}.txt`, 'output\n', name);
 });
 afterEach(() => box.dispose());
 
@@ -125,7 +125,7 @@ test('INTEG-2 excludes missing, overlong and duplicate acceptance evidence', () 
   const path = 'artifacts/acceptance-screenshots/round-0';
   const shot = { file: 'shot.png', title: 'Visible', shows: 'The form', alt: 'Form', revision: 'abc' };
   const journey = { code: 'JOURNEY-1', title: 'Save', scenario: 'Save the document', repeat: 'Press Save' };
-  box.write(`${commandDir}/long.txt`, lines);
+  writeRecordedOutput(box, `${commandDir}/long.txt`, lines);
   box.write(`${commandDir}/manifest.json`, JSON.stringify([
     { ...records[0], excerpt: lines, output: 'long.txt' }, { ...records[0], output: 'missing.txt' },
   ]));

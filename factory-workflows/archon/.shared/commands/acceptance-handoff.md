@@ -2,6 +2,7 @@ The workflow has finished the CI step of this acceptance round.
 
 - CI status: $INPUTS.ci_status (`not run` means the workflow did not wait for CI, because you reported it was not ready: $INPUTS.ci_reason)
 - Comment re-read command: `$INPUTS.comments_command` (empty without a pull request)
+- Command evidence recorder: `$INPUTS.record_command`
 - CI report: `$INPUTS.ci_report` (none when CI was not run)
 
 Finish the pass now by following the instructions below. The report stands in for a CI wait's result: it lists failed checks with their logs, merge conflicts, blocking reviews, actionable PR comments, deferred threads, informational bot comments, passing checks, and checks still running. The script that wrote it did not judge comment meaning. If an informational bot comment says its review of the current head is still pending or in progress, run the comment re-read command above once if present; if that review is still unfinished, treat the status as `pending`, unless failed checks, a conflict or blocking reviews make it `failed`, or actionable feedback makes it `comments`.
@@ -10,7 +11,9 @@ Finish the pass now by following the instructions below. The report stands in fo
 
 The workflow read this round's screenshot, command and journey records as the review page will. Problems it found: $INPUTS.evidence_problems
 
-The review page leaves out each record with a problem. Unless the list is `none`, correct each one now. For a command entry, copy its excerpt as a verbatim run of at most 20 whole lines from its saved output. Never change a saved output to fit its excerpt.
+The review page leaves out each record with a problem. Unless the list is `none`, correct each one now. For an invalid command excerpt, copy a verbatim run of at most 20 whole lines from its saved output. For unrecorded or changed output, rerun the command using the recorder above with a fresh name and a quoted heredoc, as in the tester pass. The recorder waits for inherited output streams to close. Start long-running services separately and record the check, or redirect any background process's stdout and stderr to a separate scratch log and stop it before the recorded command ends. Point the manifest entry at the new output and excerpt, or remove the entry. If the command cannot be rerun, remove the entry and say in the handoff what it would have shown. Never write or edit a saved command output or record yourself.
+
+For a rerun, choose synthetic or public inputs and a command whose text, stdout and stderr are safe to retain in full. Keep shell tracing off and avoid commands that print environment variables, credentials or private data. Check the full output and command before retaining any entry, even if the excerpt is safe. If a capture exposes private data, remove the manifest entry and discard the whole output and record from the run artifacts. Never redact either file or repeat the sensitive values in the handoff. Record a fresh, safe reproduction if one is available.
 
 ## Wait for CI and hand off
 
