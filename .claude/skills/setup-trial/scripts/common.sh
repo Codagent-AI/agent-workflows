@@ -25,6 +25,10 @@ start_trial() {
         echo "usage: $(basename "$0") [--workflow] <pushed ref of Codagent-AI/agent-workflows> <new output folder>" >&2
         exit 2
     fi
+    if ! command -v jq >/dev/null; then
+        echo "the trial needs jq on this machine, to read the bindings and run records" >&2
+        exit 2
+    fi
     if [ -n "$WORKFLOW" ] && ! gh auth status --hostname github.com >/dev/null 2>&1; then
         echo "--workflow needs gh signed in on this machine, to close the trial's pull request" >&2
         exit 2
@@ -44,7 +48,8 @@ start_trial() {
         docker build -q -t "$IMAGE" "$S" >/dev/null || exit 1
     fi
     docker rm -f "$c" >/dev/null 2>&1
-    docker run -d --name "$c" --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
+    # USER as a login terminal sets it: Archon needs it for the user's own preferences.
+    docker run -d --name "$c" -e USER=dev --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
     echo "trial of $ref in container $c, output in $out"
     # Ask for git's push endpoint, as a push does first, so a token that cannot push fails now.
     if [ -n "$WORKFLOW" ] && [ "$(term "$c" sh -c 'curl -s -o /dev/null -w "%{http_code}" -u "x-access-token:${GH_TOKEN:-$GITHUB_TOKEN}" "https://github.com/$0.git/info/refs?service=git-receive-pack"' "$TRIAL_REPO")" != 200 ]; then
@@ -57,5 +62,56 @@ log() { printf '\n=== %s\n' "$*"; }
 
 # term <docker exec args...>: run a command in the container like a user's terminal would.
 term() { docker exec "$@" 2>/dev/null; }
+
+# bindings: each role of the trial's container $C, the scope that decides it and its binding, as
+# Archon lists them. Without Archon's config.yaml it lists nothing, since the listing would create
+# the file, and each role shows as no-config.
+bindings() {
+    if ! term $C test -e /home/dev/.archon/config.yaml; then
+        printf '%s no-config - - -\n' @implementor @reviewer @tester @lead
+        return
+    fi
+    term $C bash -lc 'archon ai alias list --json' | jq -r '.aliases as $a
+        | ("@implementor", "@reviewer", "@tester", "@lead") as $n
+        | ($a | map(select(.name == $n)) | first) as $x
+        | "\($n) \(if $x.user then "user" elif $x.install then "install" else "unbound" end) \($x.effective.provider // "-") \($x.effective.model // "-") \($x.effective.effort // "-")"'
+}
+
+# check_bindings <label> <pattern per role, in role order>...: print the bindings and whether each
+# line matches its extended regular expression.
+check_bindings() {
+    local label=$1 got line i=0 ok=1
+    shift
+    local want=("$@")
+    got=$(bindings)
+    printf '%s\n' "$got"
+    while IFS= read -r line; do
+        [[ $line =~ ^${want[$i]:-NONE}$ ]] || ok=''
+        i=$((i + 1))
+    done <<<"$got"
+    [ -n "$ok" ] && [ $i -eq ${#want[@]} ] && echo "$label: AS-EXPECTED" || echo "$label: UNEXPECTED"
+}
+
+UNBOUND=('@implementor unbound - - -' '@reviewer unbound - - -' '@tester unbound - - -' '@lead unbound - - -')
+
+# unbind_all: remove the four roles' bindings at both scopes.
+unbind_all() {
+    term $C bash -lc 'for r in @implementor @reviewer @tester @lead; do
+        for s in install user; do archon ai alias unset $r --scope $s >/dev/null 2>&1; done; done'
+}
+
+# asks_approval <reply file>: the reply asks the user to approve something.
+asks_approval() { grep -q -i -E 'approv[^.!]*\?|reply[^.]*approv|approve part [12]' "$1"; }
+
+# approve_kind <reply file>: which approval the reply asks for: part2, part1 or plan.
+approve_kind() {
+    if grep -q -i -E 'approve part 2|part 2 of 2' "$1"; then
+        echo part2
+    elif grep -q -i -E 'approve part 1|part 1 of 2' "$1"; then
+        echo part1
+    else
+        echo plan
+    fi
+}
 
 . "$S/workflow.sh"

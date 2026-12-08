@@ -28,9 +28,9 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
 - **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Upstream Archon starts the `bun` it finds on `PATH`, and a pack can't change that: a script step names only its runtime. The pack needs this change for anyone who installs a release binary, because setup doesn't install bun. Running the fork from source, as Setup describes, needs bun anyway.
   - Fork pull request: [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12).
   - Upstream: not proposed yet. The plan is to open a pull request upstream, since it helps any pack with bun script steps.
-- **Codex found on PATH.** A compiled Archon binary looks for Codex at npm's default install folders only. Codex's official standalone installer puts it in `~/.local/bin`, and npm puts it elsewhere when Node is installed in your home folder, so a run whose roles use Codex fails with "Codex CLI binary not found". The fork also checks `~/.local/bin/codex`, then `codex` on `PATH`, after every place Archon already checks. Without it, set `CODEX_BIN_PATH` to the path `command -v codex` prints.
+- **Codex found on PATH.** A compiled Archon binary looks for Codex only in a few fixed npm and Homebrew install folders. Codex's own installer puts it in `~/.local/bin`, and npm puts it somewhere else under nvm or with a Node installed in your home folder. Then every step of a run on Codex fails with "Codex CLI binary not found". The fork also checks `~/.local/bin/codex`, and then `codex` on `PATH` on macOS and Linux, after every place Archon already checks. On upstream Archon, or a fork release older than `0.18.0+codagent.2`, set `CODEX_BIN_PATH` to the path `command -v codex` prints.
   - Fork pull request: [fix: find the Codex binary in ~/.local/bin and on PATH](https://github.com/Codagent-AI/Archon/pull/26).
-  - Upstream: not proposed yet. Upstream `dev` has the same gap.
+  - Upstream: not proposed yet, and upstream `dev` has the same gap. The plan is to open a pull request upstream, since it helps anyone who runs Codex from a release binary.
 
 ## Other changes
 

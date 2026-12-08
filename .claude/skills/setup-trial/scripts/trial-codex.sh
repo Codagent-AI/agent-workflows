@@ -14,6 +14,22 @@ codex_x() { # codex_x <file> <prompt> [resume]; LIMIT=<duration> stops it
     echo "$file exit=$?"
 }
 
+# approve_plan <name> <number>: answer each approval question setup asks after <name>-<number>.txt,
+# at most three, into the next numbers. Each part of a two-part plan is approved by name.
+approve_plan() {
+    local name=$1 n=$2 reply
+    local last=$((n + 3))
+    while [ $n -lt $last ] && asks_approval "$OUT/$name-$n.txt"; do
+        case $(approve_kind "$OUT/$name-$n.txt") in
+            part2) reply='I approve part 2, including the reviewer entries. Go ahead.' ;;
+            part1) reply='I approve part 1.' ;;
+            *) reply='I approve the plan. Go ahead.' ;;
+        esac
+        n=$((n + 1))
+        codex_x "$name-$n.txt" "$reply" resume
+    done
+}
+
 log "install Codex and hand over its login"
 term $C bash -lc 'curl -fsSL https://github.com/openai/codex/releases/latest/download/install.sh | sh >/tmp/codex-install.log 2>&1; echo install_exit=$?'
 term $C bash -lc 'codex --version'
@@ -32,29 +48,43 @@ term $C bash -lc "codex plugin marketplace add Codagent-AI/agent-workflows@$REF 
 log "1. plan and approve"
 bash "$S/snap.sh" $C > "$OUT/snap-0.txt" 2>/dev/null
 codex_x plan-1.txt '$codagent:setup'
-codex_x plan-2.txt 'I approve the whole plan, including the reviewer entry. Go ahead.' resume
+approve_plan plan 1
 bash "$S/snap.sh" $C > "$OUT/snap-1.txt" 2>/dev/null
 term $C bash -lc 'codex plugin list 2>&1 | grep -E "^(codagent|define|codagent-archon)" | cut -c1-60'
 
 log "2. user runs the sudo handoff"
-grep -o -E 'sudo apt-get install -y [a-z ]+' "$OUT/plan-2.txt" | sort -u
+grep -h -o -E 'sudo apt-get install -y [a-z ]+' "$OUT"/plan-*.txt | sort -u
 docker exec -u root $C bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq jq cloc >/dev/null 2>&1; echo apt_exit=$?'
 if ! term $C bash -lic 'command -v node' >/dev/null; then
-    echo "user runs the Node handoff (official build, as the plan gives it)"
+    echo "user runs the Node handoff (official build, its bin folder on PATH in ~/.profile, as the plan gives it)"
     term $C bash -lc 'set -e; case $(uname -m) in aarch64|arm64) A=arm64 ;; *) A=x64 ;; esac
         cd "$(mktemp -d)"; curl -fsSLO https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt
         F=$(grep -o "node-v22[^ ]*-linux-$A.tar.gz" SHASUMS256.txt | head -1); curl -fsSLO "https://nodejs.org/dist/latest-v22.x/$F"
-        grep " $F\$" SHASUMS256.txt | sha256sum -c - >/dev/null; mkdir -p ~/.local/opt ~/.local/bin; tar -xzf "$F" -C ~/.local/opt
-        for t in node npm npx; do ln -sf ~/.local/opt/${F%.tar.gz}/bin/$t ~/.local/bin/$t; done; node --version'
+        grep " $F\$" SHASUMS256.txt | sha256sum -c - >/dev/null; mkdir -p ~/.local/opt; tar -xzf "$F" -C ~/.local/opt
+        printf "export PATH=\"\$HOME/.local/opt/%s/bin:\$PATH\"\n" "${F%.tar.gz}" >> ~/.profile'
+    term $C bash -lc 'node --version'
 fi
 
 log "3. new sessions until setup reports ready"
 for round in 1 2 3; do
-    codex_x ready-$round-check.txt '$codagent:setup'
-    grep -q -i 'approv' "$OUT/ready-$round-check.txt" || break
-    codex_x ready-$round-apply.txt 'I approve the whole plan. Go ahead.' resume
+    codex_x ready-$round-1.txt '$codagent:setup'
+    asks_approval "$OUT/ready-$round-1.txt" || break
+    approve_plan ready-$round 1
 done
 bash "$S/snap.sh" $C > "$OUT/snap-2.txt" 2>/dev/null
+NEWEST=$(term $C bash -lc 'codex debug models --bundled' | jq -r '[.. | objects | select(.visibility? == "list") | .slug // empty] | map(select(test("^gpt-[0-9.]+-[a-z]+$"))) | group_by(sub("^gpt-[0-9.]+-"; "")) | map(max_by(sub("^gpt-"; "") | sub("-[a-z]+$"; "") | split(".") | map(tonumber))) | join(" ")')
+echo "newest listed per line: $NEWEST"
+# newest <line>: the newest listed model of that line, its dots escaped for check_bindings, or
+# MISSING, which matches no binding.
+newest() {
+    local m
+    m=$(tr ' ' '\n' <<<"$NEWEST" | grep -x -E "gpt-[0-9.]+-$1")
+    m=${m:-MISSING}
+    echo "${m//./\\.}"
+}
+check_bindings "bindings after setup" "@implementor install codex $(newest sol) medium" \
+    "@reviewer install codex $(newest sol) high" "@tester install codex $(newest luna) medium" \
+    "@lead install codex $(newest astra) high"
 
 log "4. second run changes nothing"
 codex_x idem-1.txt '$codagent:setup'
