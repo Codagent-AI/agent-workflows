@@ -66,3 +66,11 @@ Project registration, all four role bindings, and validation of the explicit pac
 - **Alternatives:** Start another maintenance trial with a more exact target, or stop after the single trial allowed by the envelope.
 - **Rationale:** The envelope authorizes one live maintenance trial; that trial has been consumed. Do not silently expand the authorized live effects in this acceptance pass. No conclusion about recorder behavior or review-page projection follows from the run.
 - **What breaks if wrong:** The live recorder-to-review-page behavior remains unverified, and the run provides no evidence that a real tester uses the recorder.
+
+## DECIDE-8: Exact greeting target stopped at maintenance triage
+
+In review round 2, the reviewer authorized one additional live maintenance trial with the CLI output `Hello, Ada.`. The trial used the current pack, an isolated Archon home and the requested exact target.
+
+The maintenance workflow ended in triage because its existing greeting specification requires the exclamation point and the maintenance workflow excludes changes to intended behavior. The run produced no acceptance command evidence and no review page. The launch and verdict are in `evidence/review-round-2-live-trial/launcher.log` and `evidence/review-round-2-live-trial/outcome.json`. Cleanup found no remote PR or branch and removed the local trial worktree, branch and server. See `evidence/review-round-2-live-trial/cleanup.log`.
+
+The approved additional trial was used. Another attempt needs the reviewer's authorization and a target that fits maintenance, such as restoring existing specified behavior from a scratch baseline with a reproducible regression. Using the same target again would hit the same scope check, and bypassing that check would test a different workflow. The live recorder-to-review-page journey remains unverified.
