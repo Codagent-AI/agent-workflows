@@ -51,7 +51,7 @@ Every check is a TypeScript script node run by bun. Agents read the two `.shared
 ## Rules
 
 - Keep the workflow folders, `.pack/` and `.shared/` beside `archon-plugin.json` at the plugin root. A workflow's or block's commands, scripts and fixtures sit in its own folder. Commands, scripts and output schemas several blocks use go in `.shared/commands/`, `.shared/scripts/` and `.shared/schemas/`. Modules several scripts import go in `.shared/lib/`, and documents several agent nodes read go in `.shared/`, read through `$PACK_DIR`.
-- Write checks as TypeScript script nodes run by bun, importing from `.shared/lib/`. No shell scripts, and nothing specific to one provider.
+- Write checks as TypeScript script nodes run by bun, importing from `.shared/lib/`. Shell scripts are allowed for helpers agents invoke themselves. Keep checks and helpers provider-neutral.
 - Every agent node names a role alias with a tier fallback (`['@implementor', large]`), never a provider, model or effort, and sets `context` explicitly.
 - A `context: fresh` node's command starts with the autonomy preamble ("You are running autonomously with no human in the loop...").
 - Every step on the implementor's session returns the same output fields (`blocked`, `reason`, `actions`), the fields it does not use empty. A step with a different `output_format` than the step before it misses the provider's prompt cache, which a named resume would otherwise keep.
@@ -120,7 +120,8 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `archive/state.json`, `archive/before.json`, `archive/specs-before.json`, `archive/local-specs.json` | archive scripts | Owned archive paths and preexisting changes used to verify the isolated commit. |
 | `ci/finalize-<n>.md`, `ci/final.md`, accompanying JSON and `ci/latest.json` | finalize scripts | Per-cycle CI reports and final-head reuse state. |
 | `step-results.json`, `finalize-results.json`, `acceptance-stop.txt` | finish scripts | Outcomes, blockers and work remaining. |
-| `acceptance-commands/round-<n>/manifest.json` and output files | tester | Per-round command evidence. The round's handoff corrects an entry that fails validation. The review page shows validated excerpts of up to 20 lines and keeps full output in the run. |
+| `acceptance-commands/round-<n>/manifest.json` | tester | Per-round command evidence entries. The handoff corrects entries that fail validation. |
+| `acceptance-commands/round-<n>/<name>.txt` and `<name>.record` | command recorder | Full output and its command, exit status, revision and checksum. The review page shows validated excerpts of up to 20 lines. |
 | `review/evidence.json`, `review/media-problems.json` | package scripts | Accepted screenshots and commands available to the ranker, and any manifest errors. |
 | `review/required.json`, `review/log-state.json`, `review/prints-round-<n>.json` | package scripts | Independently inventoried minimum tiers, counts of run-log entries copied to the committed logs, and each round's item text for telling whether an answered item changed. |
 | `review-attention.json`, `review-package.md` | package scripts | Checked red, orange and yellow ranking with labeled links and generated PR description block. |

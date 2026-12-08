@@ -1,6 +1,6 @@
 import { emptyRanking } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
-import { createSandbox, reviewPublisher } from './helpers.ts';
+import { createSandbox, reviewPublisher, writeRecordedOutput } from './helpers.ts';
 import { expect, test } from 'bun:test';
 import { collectReview } from '../.shared/lib/review-send.ts';
 import { render } from './review-dom.ts';
@@ -169,9 +169,9 @@ test('INTEG-5 renders published tester evidence once from the actual page data',
   const box = createSandbox();
   try {
     const file = 'acceptance-commands/round-1/full output.txt';
-    box.write(`artifacts/${file}`, 'visible excerpt\nextra output\n');
+    writeRecordedOutput(box, `artifacts/${file}`, 'visible excerpt\nextra output\n');
     box.write('artifacts/acceptance-commands/round-1/manifest.json', JSON.stringify([{
-      title: 'Tester title', shows: 'Tester evidence', command: 'test', excerpt: 'visible excerpt', output: 'full output.txt', revision: box.head(),
+      title: 'Tester title', shows: 'Tester evidence', excerpt: 'visible excerpt', output: 'full output.txt',
     }]));
     const ranking = { ...emptyRanking(), keyEvidence: [{ file, title: 'Old ranker title', shows: 'Old ranker evidence' }] };
     const forge = reviewPublisher(box);

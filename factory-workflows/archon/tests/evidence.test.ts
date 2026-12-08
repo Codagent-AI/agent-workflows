@@ -6,7 +6,7 @@ import { checkEvidence, evidenceRows, manualTestIds } from '../.shared/lib/evide
 import { planProblems, namedByFinding } from '../.shared/lib/checklist-plan.ts';
 import { rawCells } from '../.shared/lib/checklist.ts';
 import { displayExcerpt } from '../.shared/lib/review-send.ts';
-import { type Sandbox, createSandbox, scriptPath } from './helpers.ts';
+import { type Sandbox, createSandbox, scriptPath, writeRecordedOutput } from './helpers.ts';
 
 let box: Sandbox;
 beforeEach(() => {
@@ -339,10 +339,10 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
   box.write('artifacts/pull-request.json', JSON.stringify({ head_revision: start }));
   box.write(`${input.changeFolder}/checklist.md`, '| ID | Behavior | Status |\n|---|---|---|\n| C-1 | Export | verified |\n');
   const base = 'artifacts/acceptance-commands/round-1';
-  const entry = { title: 'Check export', shows: 'Rejects input', revision: input.start, command: 'tool verify', excerpt: '  invalid\n  detail', output: 'ok.txt' };
-  box.write(`${base}/ok.txt`, '\u001b[31m  invalid\u001b[0m\r\n  detail\r\nfull only\r\n');
+  const entry = { title: 'Check export', shows: 'Rejects input', excerpt: '  invalid\n  detail', output: 'ok.txt' };
+  writeRecordedOutput(box, `${base}/ok.txt`, '\u001b[31m  invalid\u001b[0m\r\n  detail\r\nfull only\r\n', 'tool verify');
   const twenty = Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n');
-  box.write(`${base}/long.txt`, `${twenty}\nline 20\n`);
+  writeRecordedOutput(box, `${base}/long.txt`, `${twenty}\nline 20\n`);
   const bad = [{ ...entry, excerpt: 'invalid' }, { ...entry, output: 'missing.txt' },
     { ...entry, output: 'long.txt', excerpt: `${twenty}\nline 20` }, { output: 'bad.txt' }, { ...entry, excerpt: '' }];
   box.write(`${base}/manifest.json`, JSON.stringify([entry, { ...entry, output: 'long.txt', excerpt: twenty }, ...bad]));
@@ -352,7 +352,7 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
   ]));
   const media = reviewMedia(input.dir);
   expect(media.commands.map(command => command.excerpt)).toEqual([entry.excerpt, twenty]);
-  expect(media.commands[0]).toMatchObject({ file: 'acceptance-commands/round-1/ok.txt', round: 1 });
+  expect(media.commands[0]).toMatchObject({ file: 'acceptance-commands/round-1/ok.txt', round: 1, command: 'tool verify', revision: start });
   expect(media.problems).toHaveLength(6);
   expect(media.problems.map(problem => problem.path)).toEqual(expect.arrayContaining([
     box.path(`${base}/missing.txt`), box.path(`${base}/long.txt`), box.path(`${base}/manifest.json`),
@@ -370,9 +370,9 @@ test('command manifests validate whole lines, normalize excerpts, and reach rank
 
 test("a round's evidence problems name only that round's bad records, and the check reports them", () => {
   const dir = box.path('artifacts');
-  const entry = { title: 'Check', shows: 'Exit', revision: 'abc', command: 'test', excerpt: 'reworded', output: 'run.txt' };
+  const entry = { title: 'Check', shows: 'Exit', excerpt: 'reworded', output: 'run.txt' };
   for (const round of [1, 10]) {
-    box.write(`artifacts/acceptance-commands/round-${round}/run.txt`, 'printed\n');
+    writeRecordedOutput(box, `artifacts/acceptance-commands/round-${round}/run.txt`, 'printed\n');
     box.write(`artifacts/acceptance-commands/round-${round}/manifest.json`, JSON.stringify([entry]));
     box.write(`artifacts/acceptance-journeys/round-${round}.json`, '{}');
   }
@@ -408,8 +408,8 @@ test('a wide line of JSON is shown indented after its label, and every other lin
 
 test('duplicate command outputs keep the first valid entry and report the colliding ID', () => {
   const folder = 'artifacts/acceptance-commands/round-0';
-  const entry = { title: 'Original', shows: 'Export', revision: 'abc', command: 'test', excerpt: 'first', output: 'run.txt' };
-  box.write(`${folder}/run.txt`, 'first\nsecond\n');
+  const entry = { title: 'Original', shows: 'Export', excerpt: 'first', output: 'run.txt' };
+  writeRecordedOutput(box, `${folder}/run.txt`, 'first\nsecond\n');
   box.write(`${folder}/manifest.json`, JSON.stringify([entry, { ...entry, title: 'Duplicate', excerpt: 'second' }]));
   const problems: Parameters<typeof commands>[1] = [];
   expect(commands(box.path('artifacts'), problems).map(command => command.excerpt)).toEqual(['first']);

@@ -167,6 +167,7 @@ nodes:
       type: object
       properties:
         round: { type: integer }
+        record_command: { type: string }
       required: [round]
       additionalProperties: false
 
@@ -186,6 +187,7 @@ nodes:
       journeys: $INPUTS.journeys
       own_changes: ""
       scope_reason: ""
+      record_command: $prepare-retest.output.record_command
     output_format: tester-result
 
   # Runs only if the tester finished the retest. Waits up to 15 minutes for CI on the pushed head,
@@ -238,6 +240,7 @@ nodes:
       comments_command: { from: $wait-retest-ci.output.comments_command, if_skipped: "" }
       ci_reason: $retest-journeys.output.reason
       evidence_problems: $check-retest-evidence.output.problems
+      record_command: $prepare-retest.output.record_command
     output_format: tester-result
 
   # Decides whether the retest passed. It never fails: a failed retest is recorded, not fixed here.
