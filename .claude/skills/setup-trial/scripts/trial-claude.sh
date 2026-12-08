@@ -1,19 +1,19 @@
 #!/bin/bash
 # Live trial of /codagent:setup on Claude Code, in a fresh Ubuntu container.
-# Usage: trial-claude.sh <pushed ref> <new output folder>
+# Usage: trial-claude.sh [--workflow] <pushed ref> <new output folder>
 set -u
 S=$(cd "$(dirname "$0")" && pwd)
 . "$S/common.sh"
-REF=${1:-}; OUT=${2:-}; C=setup-trial-claude
+parse_args "$@"; C=setup-trial-claude
 start_trial "$C" "$REF" "$OUT"
 
-claude_p() { # claude_p <file> <extra docker exec args...> -- <prompt> [continue]
+claude_p() { # claude_p <file> <extra docker exec args...> -- <prompt> [continue]; LIMIT=<duration> stops it
     local file=$1; shift
     local dargs=()
     while [ "$1" != -- ]; do dargs+=("$1"); shift; done; shift
     local prompt=$1 cont=${2:-}
     local flag=''; [ -n "$cont" ] && flag='--continue'
-    docker exec ${dargs[@]+"${dargs[@]}"} $C bash -lic "cd ~ && claude -p $flag --dangerously-skip-permissions \"\$0\"" "$prompt" > "$OUT/$file" 2>/dev/null
+    docker exec -w "$WD" ${dargs[@]+"${dargs[@]}"} $C bash -lic "timeout ${LIMIT:-0} claude -p $flag --dangerously-skip-permissions \"\$0\"" "$prompt" > "$OUT/$file" 2>/dev/null
     echo "$file exit=$?"
 }
 
@@ -77,5 +77,15 @@ echo "credential mentions: $(grep -c -E 'GH_TOKEN|GITHUB_TOKEN' "$OUT/nogh-1.txt
 log "9. serve outlives the session"
 claude_p serve-1.txt -- "Use the codagent-archon:serve skill to make sure archon serve is running for my Archon home, then tell me its address."
 term $C bash -lc 'pgrep -af "archon serve" | cut -c1-60; p=$(jq -r .port ~/.archon/server.json); jq -c "{host,port,version}" ~/.archon/server.json; curl -s --max-time 3 http://127.0.0.1:$p/api/health | jq -c "{status}"'
+
+if [ -n "$WORKFLOW" ]; then
+    log "10. a trial workflow builds a change"
+    if workflow_prepare $C claude '@lead=opus:high' '@reviewer=sonnet:high' '@implementor=sonnet:medium' '@tester=haiku:medium'; then
+        WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH. Launch the run, tell me its run ID, and stop there: I will watch it myself."
+        workflow_finish $C
+    else
+        echo "workflow: NOT-STARTED"
+    fi
+fi
 
 log "done"

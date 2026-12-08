@@ -3,9 +3,11 @@ name: setup-trial
 description: >-
   Runs a live trial of the codagent plugin's setup skill on a fresh Ubuntu
   machine in Docker, on Claude Code or Codex, from a pushed ref of
-  agent-workflows, and reports how each case went. Use when the user asks to
-  run a setup trial, test setup in Docker or a container, try /codagent:setup
-  or $codagent:setup on a fresh machine, or check a setup change end to end.
+  agent-workflows, and reports how each case went. With --workflow it then
+  runs the pack on a small fixture repository, to prove setup works end to
+  end. Use when the user asks to run a setup trial, test setup in Docker or a
+  container, try /codagent:setup or $codagent:setup on a fresh machine, check a
+  setup change end to end, or run a trial workflow after setup.
 ---
 
 # Setup trial
@@ -19,6 +21,7 @@ Each trial starts a fresh Ubuntu 24.04 container that has only curl and sudo. It
 - An env file holds `CLAUDE_CODE_OAUTH_TOKEN` and `GITHUB_TOKEN`. The default is `~/.agent-evals/credentials/suite.env`; set `SETUP_TRIAL_ENV_FILE` for another. It reaches the container only through `docker run --env-file`. Never print it or its values.
 - For the Codex trial: Codex is signed in on this machine, and an agent-evals checkout is at `~/codagent/agent-evals` (or set `AGENT_EVALS_DIR`). `scripts/codex-login.py` hands the login to the container with the Fly launcher's code. It pipes the login in and never shows it.
 - No other trial is running. Run one at a time: each container runs a full CLI and Archon.
+- For `--workflow`: the user asked for it, since it spends usage on every role, adds 30 to 60 minutes and opens a public pull request. `gh` is signed in on this machine: the script closes that pull request and deletes its branch with it. The env file's `GITHUB_TOKEN` can push to the fixture, `pacaplan/archon-live-trial` (or set `SETUP_TRIAL_REPO`). The case checks this before it launches anything.
 
 The scripts build the base image, `codagent-setup-trial:base`, from `scripts/Dockerfile` when it is missing. Its `dev` user has sudo only with a password, so `setup` must hand sudo steps to the person, as on a real machine.
 
@@ -27,8 +30,8 @@ The scripts build the base image, `codagent-setup-trial:base`, from `scripts/Doc
 From the repository root, in the background, since each trial takes several minutes:
 
 ```sh
-bash .claude/skills/setup-trial/scripts/trial-claude.sh <ref> <new output folder>
-bash .claude/skills/setup-trial/scripts/trial-codex.sh <ref> <new output folder>
+bash .claude/skills/setup-trial/scripts/trial-claude.sh [--workflow] <ref> <new output folder>
+bash .claude/skills/setup-trial/scripts/trial-codex.sh [--workflow] <ref> <new output folder>
 ```
 
 Give a new folder, in the scratchpad or a temporary directory. The script refuses a folder that is not empty. Its progress goes to the console and to `trial.log` in that folder.
@@ -48,6 +51,7 @@ Claude Code, `trial-claude.sh`:
 7. The next run continues and installs both (`skill-installed`).
 8. No GitHub credential: the plan names the credential and how to provide it.
 9. `codagent-archon:serve` starts a server that outlives the session (health `ok`).
+10. With `--workflow`, a trial workflow (below).
 
 Codex, `trial-codex.sh`:
 
@@ -57,7 +61,14 @@ Codex, `trial-codex.sh`:
 4. New sessions until `setup` reports ready, at most three.
 5. A second run changes nothing (`idempotent: NO-CHANGES`).
 6. `codagent-archon:serve` starts a server that outlives the session.
+7. With `--workflow`, a trial workflow (below).
+
+The trial workflow, last in either trial:
+
+1. The user does what the docs leave to a person. They bind each role setup left unbound, all to the trial's CLI. They give git an identity and a credential that reads `GITHUB_TOKEN`, install Bun, and clone the fixture. If the token cannot push there, the case stops (`workflow: NOT-STARTED`).
+2. In the clone, the agent uses `codagent-archon:implement-on-archon` to launch `add-greeting-config` on a new branch, `setup-trial-<cli>-<UTC time>`, and stops.
+3. The script waits with the skill's `wait-run.sh`, for at most two hours (`SETUP_TRIAL_WORKFLOW_HOURS`). A run that works stops at its first review page (`workflow: REVIEW-PAGE`), with the server serving the page and the pull request ready for review. It then closes the pull request and deletes the branch. It leaves the run paused, and cancels one still running.
 
 ## Report
 
-Read `trial.log` first, then each case's reply files, such as `approve-1.txt`, `plan-1.txt` and `ready-1-check.txt`. Codex's stderr is in the matching `.err` files. Report per case whether it went as expected, quoting the line that shows it. Judge the wording of plans and reports from the replies themselves. A case that failed because of the trial, such as a network error or an expired login, is a trial problem: say so, and do not count it against `setup`.
+Read `trial.log` first, then each case's reply files, such as `approve-1.txt`, `plan-1.txt` and `ready-1-check.txt`. Codex's stderr is in the matching `.err` files. The trial workflow saves the launch reply in `workflow-1.txt`, and in files named `workflow-*` the run record, its artifact list, the pull request record, the review page list and the page itself. The run's worktree, logs and artifacts stay in the container's `~/.archon` until the next trial replaces it. Report per case whether it went as expected, quoting the line that shows it. Judge the wording of plans and reports from the replies themselves. A case that failed because of the trial, such as a network error or an expired login, is a trial problem: say so, and do not count it against `setup`.

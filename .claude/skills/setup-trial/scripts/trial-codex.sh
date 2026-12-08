@@ -1,16 +1,16 @@
 #!/bin/bash
 # Live trial of $codagent:setup on Codex, in a fresh Ubuntu container.
-# Usage: trial-codex.sh <pushed ref> <new output folder>
+# Usage: trial-codex.sh [--workflow] <pushed ref> <new output folder>
 set -u
 S=$(cd "$(dirname "$0")" && pwd)
 . "$S/common.sh"
-REF=${1:-}; OUT=${2:-}; C=setup-trial-codex
+parse_args "$@"; C=setup-trial-codex
 start_trial "$C" "$REF" "$OUT"
 
-codex_x() { # codex_x <file> <prompt> [resume]
+codex_x() { # codex_x <file> <prompt> [resume]; LIMIT=<duration> stops it
     local file=$1 prompt=$2 sub='exec'
     [ -n "${3:-}" ] && sub='exec resume --last'
-    docker exec $C bash -lic "cd ~ && codex $sub --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \"\$0\"" "$prompt" > "$OUT/$file" 2>"$OUT/${file%.txt}.err"
+    docker exec -w "$WD" $C bash -lic "timeout ${LIMIT:-0} codex $sub --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check \"\$0\"" "$prompt" > "$OUT/$file" 2>"$OUT/${file%.txt}.err"
     echo "$file exit=$?"
 }
 
@@ -64,5 +64,15 @@ diff "$OUT/snap-2.txt" "$OUT/snap-3.txt" >/dev/null && echo "idempotent: NO-CHAN
 log "5. serve outlives the session"
 codex_x serve-1.txt 'Use the codagent-archon:serve skill to make sure archon serve is running for my Archon home, then tell me its address.'
 term $C bash -lc 'pgrep -af "archon serve" | cut -c1-60; p=$(jq -r .port ~/.archon/server.json); jq -c "{host,port,version}" ~/.archon/server.json; curl -s --max-time 3 http://127.0.0.1:$p/api/health | jq -c "{status}"'
+
+if [ -n "$WORKFLOW" ]; then
+    log "6. a trial workflow builds a change"
+    if workflow_prepare $C codex '@lead=gpt-6.2-astra:high' '@reviewer=gpt-6.2-sol:high' '@implementor=gpt-6.2-sol:medium' '@tester=gpt-6-luna:medium'; then
+        WD=$CLONE LIMIT=20m codex_x workflow-1.txt "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH. Launch the run, tell me its run ID, and stop there: I will watch it myself."
+        workflow_finish $C
+    else
+        echo "workflow: NOT-STARTED"
+    fi
+fi
 
 log "done"
