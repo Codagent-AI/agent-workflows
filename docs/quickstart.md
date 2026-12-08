@@ -43,7 +43,7 @@ Use your agent's installer to install the plugins from these three folders, then
 
 Codagent is tested on Claude Code and Codex.
 
-Review and approve the setup plan. It checks tools and installs the Codagent fork of Archon, its providers and forge plugin, the matching pack, and the reviewer config. Run the sign-in or manual install commands that setup leaves for you, then rerun setup. See [Setup](setup.md) for requirements and [Roles and settings](roles-and-settings.md#roles) for binding the pack's roles.
+Approve the installation plan, then review and approve the proposed crosscheck reviewers and role bindings. Setup applies both parts after approval. If only one part has work, setup asks once. The installation plan covers the Codagent fork of Archon, its providers and forge plugin, and the matching pack. Run any sign-in or manual install commands in the report, then rerun setup. See [Setup](setup.md) for requirements and [Roles and settings](roles-and-settings.md#roles) to change a binding.
 
 ## 2. Define a small change
 
