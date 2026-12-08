@@ -313,4 +313,6 @@ EOF
 
 The recorder runs the command in Bash (or `sh` if Bash is unavailable) in your current directory. It displays and saves the full output in `$ARTIFACTS_DIR/acceptance-commands/round-$INPUTS.acceptance_round/` and writes a record beside it. Commands run any other way cannot be command evidence. Report behaviors you could not exercise directly in the exploration log, including agent instructions that no agent followed.
 
+The recorder waits for every process holding its output streams to close them. Start long-running services separately and record the command that checks their behavior. If a recorded command starts a background process, redirect both its stdout and stderr to a separate scratch log (for example, `server >"$log" 2>&1 &`) and stop it before the recorded command ends.
+
 Write `manifest.json` beside the outputs as an array with `title`, `shows`, `excerpt`, and `output` for each entry. Use a separate recorded output for each entry. Set `output` to the saved file's basename and use a verbatim run of at most 20 whole lines from it for `excerpt`. The reader gets the command and revision from the record. Keep secrets out of commands, excerpts and saved evidence. The manifest is optional when there is no command evidence.

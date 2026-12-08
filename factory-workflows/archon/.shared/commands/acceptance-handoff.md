@@ -11,7 +11,7 @@ Finish the pass now by following the instructions below. The report stands in fo
 
 The workflow read this round's screenshot, command and journey records as the review page will. Problems it found: $INPUTS.evidence_problems
 
-The review page leaves out each record with a problem. Unless the list is `none`, correct each one now. For an invalid command excerpt, copy a verbatim run of at most 20 whole lines from its saved output. For unrecorded or changed output, rerun the command using the recorder above with a fresh name and a quoted heredoc, as in the tester pass. Point the manifest entry at the new output and excerpt, or remove the entry. If the command cannot be rerun, remove the entry and say in the handoff what it would have shown. Never write or edit a saved command output or record yourself.
+The review page leaves out each record with a problem. Unless the list is `none`, correct each one now. For an invalid command excerpt, copy a verbatim run of at most 20 whole lines from its saved output. For unrecorded or changed output, rerun the command using the recorder above with a fresh name and a quoted heredoc, as in the tester pass. The recorder waits for inherited output streams to close. Start long-running services separately and record the check, or redirect any background process's stdout and stderr to a separate scratch log and stop it before the recorded command ends. Point the manifest entry at the new output and excerpt, or remove the entry. If the command cannot be rerun, remove the entry and say in the handoff what it would have shown. Never write or edit a saved command output or record yourself.
 
 ## Wait for CI and hand off
 
