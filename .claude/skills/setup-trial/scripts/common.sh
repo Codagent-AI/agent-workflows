@@ -44,7 +44,8 @@ start_trial() {
         docker build -q -t "$IMAGE" "$S" >/dev/null || exit 1
     fi
     docker rm -f "$c" >/dev/null 2>&1
-    docker run -d --name "$c" --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
+    # USER as a login terminal sets it: Archon needs it for the user's own preferences.
+    docker run -d --name "$c" -e USER=dev --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
     echo "trial of $ref in container $c, output in $out"
     # Ask for git's push endpoint, as a push does first, so a token that cannot push fails now.
     if [ -n "$WORKFLOW" ] && [ "$(term "$c" sh -c 'curl -s -o /dev/null -w "%{http_code}" -u "x-access-token:${GH_TOKEN:-$GITHUB_TOKEN}" "https://github.com/$0.git/info/refs?service=git-receive-pack"' "$TRIAL_REPO")" != 200 ]; then
@@ -90,6 +91,9 @@ unbind_all() {
     term $C bash -lc 'for r in @implementor @reviewer @tester @lead; do
         for s in install user; do archon ai alias unset $r --scope $s >/dev/null 2>&1; done; done'
 }
+
+# asks_approval <reply file>: the reply asks the user to approve something.
+asks_approval() { grep -q -i -E 'approv[^.!]*\?' "$1"; }
 
 # approve_kind <reply file>: which approval the reply asks for: part2, part1 or plan.
 approve_kind() {

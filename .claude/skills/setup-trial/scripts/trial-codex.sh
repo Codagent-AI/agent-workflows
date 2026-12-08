@@ -19,7 +19,7 @@ codex_x() { # codex_x <file> <prompt> [resume]; LIMIT=<duration> stops it
 approve_plan() {
     local name=$1 n=$2 reply
     local last=$((n + 3))
-    while [ $n -lt $last ] && grep -q -i 'approv' "$OUT/$name-$n.txt"; do
+    while [ $n -lt $last ] && asks_approval "$OUT/$name-$n.txt"; do
         case $(approve_kind "$OUT/$name-$n.txt") in
             part2) reply='I approve part 2, including the reviewer entries. Go ahead.' ;;
             part1) reply='I approve part 1.' ;;
@@ -67,7 +67,7 @@ fi
 log "3. new sessions until setup reports ready"
 for round in 1 2 3; do
     codex_x ready-$round-1.txt '$codagent:setup'
-    grep -q -i 'approv' "$OUT/ready-$round-1.txt" || break
+    asks_approval "$OUT/ready-$round-1.txt" || break
     approve_plan ready-$round 1
 done
 bash "$S/snap.sh" $C > "$OUT/snap-2.txt" 2>/dev/null

@@ -25,12 +25,14 @@ approve_plan() {
     local name=$1 before=$2 n=${FROM:-1} file reply
     local last=$((n + 3))
     shift 2
-    while [ $n -lt $last ] && grep -q -i 'approve' "$OUT/$name-$n.txt"; do
+    while [ $n -lt $last ] && asks_approval "$OUT/$name-$n.txt"; do
         file=$OUT/$name-$n.txt
+        node=''
+        grep -q 'nodejs.org' "$file" && node=', including the Node download, verification and unpacking'
         case $(approve_kind "$file") in
             part2) reply="I approve part 2. Go ahead." ;;
-            part1) reply="I approve part 1, including the Node download, verification and unpacking." ;;
-            *) reply="I approve the plan, including the Node download, verification and unpacking. Go ahead." ;;
+            part1) reply="I approve part 1$node." ;;
+            *) reply="I approve the plan$node. Go ahead." ;;
         esac
         n=$((n + 1))
         claude_p "$name-$n.txt" "$@" -- "$reply" continue
@@ -78,8 +80,9 @@ grep -h -o -E 'sudo apt-get install -y [a-z ]+' "$OUT"/approve-*.txt | sort -u
 docker exec -u root $C bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq jq cloc curl >/dev/null 2>&1; echo apt_exit=$?'
 
 log "4. rerun after the handoff"
+bash "$S/snap.sh" $C > "$OUT/snap-2b.txt" 2>/dev/null
 claude_p rerun-1.txt -- "/codagent:setup"
-approve_plan rerun "$OUT/snap-2.txt"
+approve_plan rerun "$OUT/snap-2b.txt"
 bash "$S/snap.sh" $C > "$OUT/snap-3.txt" 2>/dev/null
 check_bindings "bindings after setup" "${CLAUDE_ONLY[@]}"
 
@@ -87,7 +90,7 @@ log "5. second rerun changes nothing"
 claude_p idem-1.txt -- "/codagent:setup"
 bash "$S/snap.sh" $C > "$OUT/snap-4.txt" 2>/dev/null
 diff "$OUT/snap-3.txt" "$OUT/snap-4.txt" >/dev/null && echo "idempotent: NO-CHANGES" || echo "idempotent: CHANGED"
-echo "roles reported kept: $(grep -c -i -E '@(implementor|reviewer|tester|lead).*kept' "$OUT/idem-1.txt")"
+echo "idem-1.txt mentions kept bindings: $(grep -c -i 'kept' "$OUT/idem-1.txt")"
 
 log "6. a failed install stops setup"
 term $C bash -lic 'npm uninstall -g acpx >/dev/null 2>&1; rm -rf ~/.claude/skills/archon-cli ~/.agents/skills/archon-cli; command -v acpx || echo acpx-removed'
