@@ -1,5 +1,19 @@
 # agent-workflows
 
+## 0.0.5
+
+### Minor Changes
+
+- [#97](https://github.com/Codagent-AI/agent-workflows/pull/97) The acceptance tester runs each command it cites through a recorder that saves the command's full output, exit status and revision, and the review page leaves out command evidence that was not recorded or whose output changed after recording.
+- [#98](https://github.com/Codagent-AI/agent-workflows/pull/98) `codagent:setup` binds the four Archon workflow roles to a model it recommends from the installed Claude Code and Codex CLIs, as a second part of its plan with its own approval, and `implement-on-archon` stops before launch when a role is unbound.
+
+### Patch Changes
+
+- [#93](https://github.com/Codagent-AI/agent-workflows/pull/93) The README and the introduction link the Quickstart near the top.
+- [#95](https://github.com/Codagent-AI/agent-workflows/pull/95) A `setup-trial` skill, for developing this repository, runs `codagent:setup` on Claude Code or Codex in a fresh Ubuntu container and, with `--workflow`, builds a change on a fixture repository.
+- [#99](https://github.com/Codagent-AI/agent-workflows/pull/99) The fork page lists the fork's lookup of Codex in `~/.local/bin` and on `PATH`.
+- [#100](https://github.com/Codagent-AI/agent-workflows/pull/100) The setup trial covers the two-part plan and the role bindings, and its workflow cleanup no longer closes a pull request a run could still act on.
+
 ## 0.0.4
 
 ### Patch Changes
