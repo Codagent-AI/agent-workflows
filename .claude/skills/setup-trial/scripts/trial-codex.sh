@@ -72,10 +72,19 @@ for round in 1 2 3; do
     approve_plan ready-$round 1
 done
 bash "$S/snap.sh" $C > "$OUT/snap-2.txt" 2>/dev/null
-echo "newest listed per line: $(term $C bash -lc 'codex debug models --bundled' | jq -r '[.. | objects | select(.visibility? == "list") | .slug // empty] | map(select(test("^gpt-[0-9.]+-[a-z]+$"))) | group_by(sub("^gpt-[0-9.]+-"; "")) | map(max_by(sub("^gpt-"; "") | sub("-[a-z]+$"; "") | split(".") | map(tonumber))) | join(" ")')"
-check_bindings "bindings after setup" '@implementor install codex gpt-[0-9.]+-sol medium' \
-    '@reviewer install codex gpt-[0-9.]+-sol high' '@tester install codex gpt-[0-9.]+-luna medium' \
-    '@lead install codex gpt-[0-9.]+-astra high'
+NEWEST=$(term $C bash -lc 'codex debug models --bundled' | jq -r '[.. | objects | select(.visibility? == "list") | .slug // empty] | map(select(test("^gpt-[0-9.]+-[a-z]+$"))) | group_by(sub("^gpt-[0-9.]+-"; "")) | map(max_by(sub("^gpt-"; "") | sub("-[a-z]+$"; "") | split(".") | map(tonumber))) | join(" ")')
+echo "newest listed per line: $NEWEST"
+# newest <line>: the newest listed model of that line, its dots escaped for check_bindings, or
+# MISSING, which matches no binding.
+newest() {
+    local m
+    m=$(tr ' ' '\n' <<<"$NEWEST" | grep -x -E "gpt-[0-9.]+-$1")
+    m=${m:-MISSING}
+    echo "${m//./\\.}"
+}
+check_bindings "bindings after setup" "@implementor install codex $(newest sol) medium" \
+    "@reviewer install codex $(newest sol) high" "@tester install codex $(newest luna) medium" \
+    "@lead install codex $(newest astra) high"
 
 log "4. second run changes nothing"
 codex_x idem-1.txt '$codagent:setup'
