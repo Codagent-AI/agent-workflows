@@ -1,7 +1,7 @@
 # codagent-setup Specification
 
 ## Purpose
-Defines the `codagent` plugin and its `setup` skill: how one install brings a new user's machine to the point where a change can be defined, implemented and reviewed, with one approval and no step-by-step prompts.
+Defines the `codagent` plugin and its `setup` skill: how one install brings a new user's machine to the point where a change can be defined, implemented and reviewed, with separate installation and configuration plans, one approval for each part with changes, and no step-by-step prompts.
 
 ## Requirements
 

@@ -20,6 +20,8 @@ The question is which copy of the target repository config to read when the pers
 - **Rationale:** Archon source at 0.18.0-codagent.1: `packages/cli/src/commands/workflow-run-launch.ts` says repo config comes from where the operator launched, even when `--branch` reuses a worktree, and `runDefinitionsPlan` / `preparedSourceConfigRoot` substitute base plus local edits for a run with base definitions. The docs on `main` said the same about `--cwd`.
 - **What breaks if wrong:** preflight passes a role the run cannot resolve, which then silently uses a tier default, or stops a launch whose roles are bound.
 
+Settled in review round 1
+
 ## DECIDE-5: Audit fixes for setup configuration handoffs
 
 The question is which approval to request when the role section contains only manual bind commands. The setup spec requires the handoff in part 2 during planning and one approval when only one part has changes. Show the handoff in Configuration without an approval of its own, after part 1 approval if an installation plan is present and before any changes or the report. If Configuration has approved writes, apply the usual approval gate. The alternatives were to drop the notices until the report or ask the user to approve a part that performs no work. Either would miss one of the combined requirements. If the distinction is applied incorrectly, setup could omit applicable commands or add a redundant approval. See `evidence/audit-check-3.txt` and `evidence/audit-check-10.txt`.
@@ -31,6 +33,8 @@ The question is how the cleanup test can observe the file on macOS. Use an expli
 ## DECIDE-7: Audit verification of the launch config source
 
 I verified the config selection against the installed pack's resolved base and uncommitted checkout layer, and against the launch checkout for an explicit workflow source. This supersedes the implementation-branch selection. The pinned Archon source is saved in `evidence/audit-launch-config-source.txt`, with the two preflight traces in `evidence/audit-check-24.txt` and `evidence/audit-check-25.txt`.
+
+Settled in review round 1
 
 ## DECIDE-8: Before-PR review fixes for inventory diagnostics
 
@@ -44,6 +48,22 @@ I kept the first Archon alias-list error summary on nonzero exit and stripped co
 
 During PR review the question was what counts as a conflict in launch preflight. The approved launch check must use the project config Archon will use. Keep the audited config sources and clarify the installed-pack gate to match Archon v0.18.0+codagent.1. The launch file must be uncommitted relative to its HEAD, the base must differ from the merge base, and the launch and base versions must differ. The alternative was to check whether individual edits overlap. That would let preflight pass a config with edits on different lines that Archon then refuses. Identical versions can proceed. See `evidence/fix-pr-archon-conflict-source.txt` and `evidence/fix-pr-check-24.txt`.
 
+Settled in review round 1
+
 ## DECIDE-11: PR review of the explanation for binding roles
 
 During PR review the question was how to explain role bindings in the setup plan. Retain the approved fallback rationale and distinguish the entry points. The skill checks that all four roles resolve before launching, while a direct Archon launch can use the pack's fallback. Removing one explanation would obscure either the launch check or the rationale in the approved plan copy. See `evidence/fix-pr-check-6.txt`.
+
+Settled in review round 1
+
+## DECIDE-12: Read the launch checkout for both pack sources
+
+Settled in review round 1
+
+The reviewer chose the launch checkout's on-disk `.archon/config.yaml`, passed with `--cwd`, for both an installed pack and a workflow source. This fits the approved check against the target repository. For an installed pack, Archon's admission may still use the base branch file with local changes overlaid. The reviewer accepted that the preflight check can disagree with that result. The same checkout file decides the exception when the alias listing fails. See `evidence/round-2-launch-preflight.txt`.
+
+## DECIDE-13: Restore the approved plan wording
+
+Settled in review round 1
+
+The reviewer chose the approved design's role-binding rationale without the added sentence about launch preflight, and restored the original opening guidance from main. The existing approval behavior uses the approved two-part wording when both parts propose changes and a standalone question when a single part has changes. Manual binding notices remain informational.

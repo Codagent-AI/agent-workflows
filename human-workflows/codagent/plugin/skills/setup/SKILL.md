@@ -7,9 +7,11 @@ description: Check this machine and install or configure the prerequisites for d
 
 ## How to show the plan
 
-Show the plan before any findings or background. Open with one line saying the steps run one at a time and stop at the first failure. Leave out items that need no action. Keep probe details out of the plan.
+Show the user one plan and nothing before it: no summary of the checks, no list of what is missing, and no separate explanation of the crosscheck. Open with one line saying the steps run one at a time and stop at the first failure. The user knows common tools such as git and npm, but probably not Archon, acpx or Codagent. Leave out anything already fine and anything that does not need to happen, such as a plugin with nothing to remove, a server with nothing to restart, plugins only another CLI needs, or providers an earlier Archon install may have kept. Do not describe the checks, their timeouts or retries. Present installation and configuration as the two parts of that plan when both are needed.
 
-### Part 1 — what will be installed
+### Part 1 of 2: what will be installed
+
+Open with “The steps run one at a time and stop at the first failure.”
 
 Use a table with one row per installation or prerequisite step and the columns Step, What, Why and How.
 
@@ -18,7 +20,11 @@ Use a table with one row per installation or prerequisite step and the columns S
 - **Why:** what Codagent uses it for, in one short sentence.
 - **How:** the command setup will run, or the one the user must run, and where it installs. Leave out bookkeeping such as the refresh marker and version checks.
 
-Give Archon's providers, GitHub connection, pack and skill their own rows after Archon. End by asking the user to approve part 1. When part 2 follows, explain that this approval makes no changes and that setup will show the configuration next.
+Give Archon's providers, GitHub connection, pack and skill their own rows after Archon. When both parts propose changes, close part 1 with this wording:
+
+> Approving part 1 doesn't install anything yet. Next I'll show you part 2, the configuration. Once you approve both parts, I'll carry out part 1 and then part 2.
+>
+> Do you approve part 1?
 
 | Item | What | Why |
 | --- | --- | --- |
@@ -28,7 +34,7 @@ Give Archon's providers, GitHub connection, pack and skill their own rows after 
 | curl | curl | The Archon installer and review pages need it. |
 | Node and npm | Node 22 or later, with npm. | Runs the define plugin and installs openspec and acpx. |
 | openspec | The OpenSpec command-line tool, which keeps each change's proposal, specs, design and tasks as files in the repository. | Defining a change writes and checks those files. |
-| acpx | A command-line tool that starts a coding agent, such as Claude Code or Codex, and talks to it over the Agent Client Protocol. | The crosscheck uses it to have a second coding agent review the spec before you build, without editing it, using your login. It uses another CLI when one is installed. |
+| acpx | A command-line tool that starts a coding agent, such as Claude Code or Codex, and talks to it over the Agent Client Protocol. | The crosscheck runs through it: a second coding agent reviews the spec before you build, without editing it, using your own login. |
 | Archon | An open-source engine that runs coding agents through multi-step workflows, each run on its own branch in a separate worktree. This is Codagent's build of it. | It runs the Codagent workflow that builds a change, tests it and opens its pull request. |
 | Archon providers | Archon plugins that let it use Claude Code or Codex as the agent in each workflow step. | The workflow's steps are done by these agents, signed in as you. |
 | GitHub connection | Archon's GitHub plugin. | Lets Archon push branches and open and update pull requests. |
@@ -41,16 +47,60 @@ Give Archon's providers, GitHub connection, pack and skill their own rows after 
 | `codagent@agent-skills` | An old, retired plugin with the same name. | It conflicts with this one, and you remove it yourself. |
 | Server restart | The Archon server, still running the old release. | It runs the old code until you restart it. |
 
-### Part 2 — configuration
+### Part 2 of 2: configuration
 
-Show this after the user approves part 1. Give each applicable section its own short What, Why and How list, followed by the proposed entries and any notes.
+If both parts are shown, show this after the user approves part 1. Use the following wording for each applicable section and adapt the proposed entries and notes to the machine.
 
-- **Crosscheck reviewers.** What is the list of coding agents in `~/.agent-workflows/config.yaml`. Why is a second review of the spec before the build, using the user's own login. The crosscheck is read-only and uses another CLI when one is installed. For How, show the proposed YAML.
-- **Role bindings.** What is the model each role uses. The implementor builds and fixes the change, the reviewer checks the definition and code, the tester tests as a user, and the lead reviews the review page before publication. For Why, explain that `implement-on-archon` requires all four roles to resolve before it launches. If you launch the pack directly through Archon, an unbound role silently falls back to a default model. For How, show `archon ai alias set <role> <provider> <model> --effort <effort> --scope install`, which writes the Archon home's config, and list each proposed binding.
+#### Crosscheck reviewers
 
-Omit sections with neither proposed changes nor a role binding handoff. Show the Role bindings section when a role needs a manual bind command, even if setup cannot recommend any binding. If binding facts are unknown, show the reason in place of the role bindings section and say setup will leave bindings alone. Ask for approval of this part only if it proposes changes.
+- **What:** The list of coding agents the crosscheck uses, kept in `~/.agent-workflows/config.yaml`. A crosscheck reads the spec and never edits it.
+- **Why:** Each agent on the list reviews the spec before you build, using your own login. With another vendor's agent on the list, a spec written in one CLI is reviewed by the other.
+- **How:** I'll add these entries to the file:
 
-When only one part has changes and there are no role binding notices to show, present that part alone as “What will be installed” or “Configuration” and ask once. If configuration contains only role binding notices, show it after any installation approval and before applying installs or reporting. That configuration needs no approval. If installation has no work, show “Configuration” on its own. Number the parts only when showing both.
+Show the proposed entries as YAML. Include the other-vendor sentence when the list has another vendor's agent.
+
+#### Role bindings
+
+- **What:** the model that each role in the Archon factory workflows runs on. There are four roles:
+  - the implementor builds the change and fixes what the reviews and tests find;
+  - the reviewer checks the work against the change's definition and reviews the code;
+  - the tester tests the change as a user would;
+  - the lead reviews the review page before it is shown to you.
+- **Why:** a role with no binding falls back to a default model without telling you.
+- **How:** for each role I'll run `archon ai alias set <role> <provider> <model> --effort <effort> --scope install`, which saves the binding in `~/.archon/config.yaml`.
+
+Use this list format for the proposed bindings. Fill in the actual provider, model and effort for each proposal.
+
+> Here's what I recommend:
+>
+> - `@implementor`: Codex, `gpt-6.2-sol`, effort medium
+> - `@reviewer`: Claude Code, `sonnet`, effort high
+> - `@tester`: Codex, `gpt-6-luna`, effort medium
+> - `@lead`: Claude Code, `opus`, effort high
+
+With the mixed bindings above, say “With these bindings, code written by Codex is reviewed by Claude.” Include the applicable notes below the list. When the same-vendor note applies and only Claude Code is installed, use “Only Claude Code is installed, so the same vendor builds, reviews and tests the work.” When the same-vendor note applies after the user rules out Codex, use “Without Codex, the same vendor builds, reviews and tests the work.”
+
+For Pi on a release binary, use:
+
+> You also have Pi installed, so any role can run on it instead. To use Pi, add Archon's Pi provider with `archon provider add pi`, then bind the role with `archon ai alias set <role> pi <vendor>/<model> --effort <effort> --scope install`.
+
+For Pi on a source build, use:
+
+> You also have Pi installed, so any role can run on it instead. Bind the role with `archon ai alias set <role> pi <vendor>/<model> --effort <effort> --scope install`.
+
+For the recommended bindings, say:
+
+> You can change any of these before you approve, for example a different model or provider for a role; just tell me and I'll update the plan. You can also change a binding later with the same `archon ai alias set` command.
+
+Omit sections with neither proposed changes nor a role binding handoff. Show the Role bindings section when a role needs a manual bind command, even if setup cannot recommend any binding. If binding facts are unknown, show the reason in place of the role bindings section and say setup will leave bindings alone. When both parts propose changes, close part 2 with this wording:
+
+> Do you approve part 2? Once you do, I'll carry out part 1 and then part 2.
+
+#### Only one part
+
+When only one part has changes, show that part alone as “What will be installed” or “Configuration”. Ask once whether the user approves it and apply it on approval. Leave out “of 2”, any mention of another part, and the two-part closing, including the statement that approving makes no changes.
+
+If configuration has only role binding notices, show the notices under “Configuration” after any installation approval and before applying installs or reporting. The notices require no approval.
 
 ## Check and plan
 
