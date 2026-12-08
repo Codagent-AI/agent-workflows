@@ -58,4 +58,48 @@ log() { printf '\n=== %s\n' "$*"; }
 # term <docker exec args...>: run a command in the container like a user's terminal would.
 term() { docker exec "$@" 2>/dev/null; }
 
+# bindings: each role of the trial's container $C, the scope that decides it and its binding, as
+# Archon lists them. Run it only once Archon and its config.yaml exist: the listing creates
+# config.yaml when it is missing.
+bindings() {
+    term $C bash -lc 'archon ai alias list --json' | jq -r '.aliases as $a
+        | ("@implementor", "@reviewer", "@tester", "@lead") as $n
+        | ($a | map(select(.name == $n)) | first) as $x
+        | "\($n) \(if $x.user then "user" elif $x.install then "install" else "unbound" end) \($x.effective.provider // "-") \($x.effective.model // "-") \($x.effective.effort // "-")"'
+}
+
+# check_bindings <label> <pattern per role, in role order>...: print the bindings and whether each
+# line matches its extended regular expression.
+check_bindings() {
+    local label=$1 got line i=0 ok=1
+    shift
+    local want=("$@")
+    got=$(bindings)
+    printf '%s\n' "$got"
+    while IFS= read -r line; do
+        [[ $line =~ ^${want[$i]:-NONE}$ ]] || ok=''
+        i=$((i + 1))
+    done <<<"$got"
+    [ -n "$ok" ] && [ $i -eq ${#want[@]} ] && echo "$label: AS-EXPECTED" || echo "$label: UNEXPECTED"
+}
+
+UNBOUND=('@implementor unbound - - -' '@reviewer unbound - - -' '@tester unbound - - -' '@lead unbound - - -')
+
+# unbind_all: remove the four roles' bindings at both scopes.
+unbind_all() {
+    term $C bash -lc 'for r in @implementor @reviewer @tester @lead; do
+        for s in install user; do archon ai alias unset $r --scope $s >/dev/null 2>&1; done; done'
+}
+
+# approve_kind <reply file>: which approval the reply asks for: part2, part1 or plan.
+approve_kind() {
+    if grep -q -i -E 'approve part 2|part 2 of 2' "$1"; then
+        echo part2
+    elif grep -q -i -E 'approve part 1|part 1 of 2' "$1"; then
+        echo part1
+    else
+        echo plan
+    fi
+}
+
 . "$S/workflow.sh"
