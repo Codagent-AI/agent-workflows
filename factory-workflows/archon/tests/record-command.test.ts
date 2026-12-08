@@ -84,6 +84,9 @@ test('INTEG-3 both round starters issue a callable recorder from frozen workflow
   cpSync(pack, frozen, { recursive: true, filter: path => !['node_modules', '.git'].includes(basename(path)) });
   const cwd = box.path("tested 'worktree'");
   box.git('worktree', 'add', '--detach', cwd);
+  box.gitIn(cwd, 'commit', '--allow-empty', '-qm', 'tested worktree revision');
+  const testedHead = box.gitIn(cwd, 'rev-parse', 'HEAD');
+  expect(testedHead).not.toBe(box.head());
   const artifacts = box.path("run's evidence");
   for (const [script, input, number] of [
     ['acceptance/scripts/reset-round-evidence.ts', { INPUTS_PREVIOUS_ROUND: '1', INPUTS_ROUNDS: '3' }, 2],
@@ -94,13 +97,13 @@ test('INTEG-3 both round starters issue a callable recorder from frozen workflow
     const setup = JSON.parse(result.stdout.toString());
     expect(setup.round).toBe(number);
     expect(setup.record_command).toContain('record-command.sh');
-    const run = Bun.spawnSync(['/bin/sh', '-c', `set -- ${setup.record_command}; printf '%s\n' "$2"; "$@" proof`], {
+    const run = Bun.spawnSync(['/bin/sh', '-c', `set -- ${setup.record_command}; printf '%s\n' "$2" "$3"; "$@" proof`], {
       cwd: box.dir, stdin: Buffer.from("printf 'proof\\n'\n"),
     });
     expect(run.exitCode).toBe(0);
-    expect(run.stdout.toString()).toBe(`${join(frozen, '.shared/scripts/record-command.sh')}\nproof\n`);
+    expect(run.stdout.toString()).toBe(`${join(frozen, '.shared/scripts/record-command.sh')}\n${cwd}\nproof\n`);
     const evidence = join(artifacts, 'acceptance-commands', `round-${number}`);
     expect(readFileSync(join(evidence, 'proof.txt'), 'utf8')).toBe('proof\n');
-    expect(readCommandRecord(join(evidence, 'proof.record'))?.revision).toBe(box.head());
+    expect(readCommandRecord(join(evidence, 'proof.record'))?.revision).toBe(testedHead);
   }
 });
