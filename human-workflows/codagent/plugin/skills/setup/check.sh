@@ -101,11 +101,18 @@ read_plugin_inventory() {
     case $archon_state in
         ok | outdated)
             if ! inventory=$(archon_probe plugin list); then
+                inventory=''
                 inventory_ok=false
-                [ "$mode" = roles ] || report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
+                report_inventory_error
             fi ;;
     esac
 }
+
+report_inventory_error() (
+    # Keep the roles-only fact stream limited to the approved records.
+    if [ "$mode" = roles ]; then exec >&2; fi
+    report archon-plugins incompatible 'cannot inspect the installed Archon plugins; resolve the plugin list error'
+)
 
 # Keep the receipt row even when Archon reports it as unavailable or unreadable.
 plugin_receipt() {
@@ -126,12 +133,14 @@ report_providers() (
         if [ -z "$installed$upstream" ]; then
             [ "$provider" != pi ] && has "$provider" || continue
         fi
-        if provider_added "$installed"; then
-            report "provider-$provider" ok 'available'
-        else
-            provider_state=missing
-            [ -z "$installed$upstream" ] || provider_state=outdated
-            report "provider-$provider" "$provider_state" "archon provider add $provider"
+        if "$inventory_ok" || [ "$archon_build" = source ]; then
+            if provider_added "$installed"; then
+                report "provider-$provider" ok 'available'
+            else
+                provider_state=missing
+                [ -z "$installed$upstream" ] || provider_state=outdated
+                report "provider-$provider" "$provider_state" "archon provider add $provider"
+            fi
         fi
         [ "$mode" != roles ] && [ "$provider" != pi ] || continue
         case $provider in
@@ -226,7 +235,9 @@ report_roles() (
     stderr=$(mktemp "${TMPDIR:-/tmp}/codagent-alias-stderr.XXXXXX") || { report role-bindings incompatible 'cannot capture alias listing errors'; return; }
     trap 'rm -f "$stderr"' 0
     if ! listing=$(ARCHON_TELEMETRY_DISABLED=1 archon ai alias list --json </dev/null 2>"$stderr"); then
-        report role-bindings incompatible 'archon ai alias list --json failed'
+        cause=$(awk 'sub(/^([[:space:]]*✗)?[[:space:]]*Failed to list aliases: /, "") { print; exit }' "$stderr" |
+            LC_ALL=C tr -d '[:cntrl:]')
+        report role-bindings incompatible "archon ai alias list --json failed${cause:+: $cause}"
         return
     fi
     if grep -Fq '(could not read your per-user prefs' "$stderr"; then
