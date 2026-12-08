@@ -1,0 +1,37 @@
+#!/bin/bash
+# Shared by trial-claude.sh and trial-codex.sh. Source it after setting S to the scripts folder.
+
+IMAGE=codagent-setup-trial:base
+ENV_FILE=${SETUP_TRIAL_ENV_FILE:-$HOME/.agent-evals/credentials/suite.env}
+
+# start_trial <container> <ref> <out dir>: check the inputs, build the image if missing,
+# start a fresh container, and copy everything printed from here on to <out dir>/trial.log.
+start_trial() {
+    local c=$1 ref=$2 out=$3
+    if [ -z "$ref" ] || [ -z "$out" ]; then
+        echo "usage: $(basename "$0") <pushed ref of Codagent-AI/agent-workflows> <new output folder>" >&2
+        exit 2
+    fi
+    if [ -e "$out" ] && [ -n "$(ls -A "$out" 2>/dev/null)" ]; then
+        echo "output folder $out is not empty; give a new one" >&2
+        exit 2
+    fi
+    if [ ! -r "$ENV_FILE" ]; then
+        echo "env file $ENV_FILE not found; set SETUP_TRIAL_ENV_FILE" >&2
+        exit 2
+    fi
+    mkdir -p "$out"
+    exec > >(tee "$out/trial.log") 2>&1
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+        echo "building $IMAGE"
+        docker build -q -t "$IMAGE" "$S" >/dev/null || exit 1
+    fi
+    docker rm -f "$c" >/dev/null 2>&1
+    docker run -d --name "$c" --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
+    echo "trial of $ref in container $c, output in $out"
+}
+
+log() { printf '\n=== %s\n' "$*"; }
+
+# term <docker exec args...>: run a command in the container like a user's terminal would.
+term() { docker exec "$@" 2>/dev/null; }
