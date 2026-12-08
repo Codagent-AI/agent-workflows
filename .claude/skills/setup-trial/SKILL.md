@@ -66,7 +66,7 @@ Codex, `trial-codex.sh`:
 6. `codagent-archon:serve` starts a server that outlives the session.
 7. With `--workflow`, a trial workflow (below).
 
-The trial workflow, last in either trial:
+The trial workflow, case 12 in the Claude trial and case 7 in the Codex trial:
 
 1. The user does what the docs leave to a person. They bind each role setup left unbound, all to the trial's CLI; `kept @role` shows a role setup bound. In the Claude trial they give Archon the Claude token in `~/.archon/.env` and restart the server, since Claude Code keeps the token from the commands it runs. They give git an identity and a credential that reads `GITHUB_TOKEN`, install Bun, and clone the fixture. If the token cannot push there, the case stops (`workflow: NOT-STARTED`).
 2. In the clone, the agent uses `codagent-archon:implement-on-archon` to launch `add-greeting-config` on a new branch, `setup-trial-<cli>-<UTC time>`, and stops.
