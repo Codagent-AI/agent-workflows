@@ -16,7 +16,7 @@ Each trial starts a fresh Ubuntu 24.04 container that has only curl and sudo. It
 
 ## Before you start
 
-- Docker is running.
+- Docker is running, and `jq` is on this machine: the scripts read the bindings and run records with it.
 - The ref is pushed to `Codagent-AI/agent-workflows`: a tag such as `v0.0.4`, `main`, or a branch. The container installs from GitHub, so it does not see local commits.
 - An env file holds `CLAUDE_CODE_OAUTH_TOKEN` and `GITHUB_TOKEN`. The default is `~/.agent-evals/credentials/suite.env`; set `SETUP_TRIAL_ENV_FILE` for another. It reaches the container through `docker run --env-file`; with `--workflow`, the Claude trial also writes the Claude token to the container's `~/.archon/.env`. Never print it or its values.
 - For the Codex trial: Codex is signed in on this machine, and an agent-evals checkout is at `~/codagent/agent-evals` (or set `AGENT_EVALS_DIR`). `scripts/codex-login.py` hands the login to the container with the Fly launcher's code. It pipes the login in and never shows it.

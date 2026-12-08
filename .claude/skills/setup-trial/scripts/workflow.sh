@@ -96,14 +96,14 @@ workflow_stop() {
     # Read the run now: a saved record can be stale, or missing when a wait never read the run.
     status=$(workflow_run_status "$c" "$run")
     case $status in
-        completed | failed | cancelled) return ;;
-        paused) [ -n "$answered" ] || return ;;
+        completed | failed | cancelled) return 0 ;;
+        paused) [ -n "$answered" ] || return 0 ;;
     esac
     echo "cancelling run $run (${status:-status unknown})"
     term "$c" bash -lc "archon workflow cancel $run --cwd $CLONE"
     # cancel stops the run's owning process before it returns, so the run has ended by now.
     status=$(workflow_run_status "$c" "$run")
-    case $status in completed | failed | cancelled) return ;; esac
+    case $status in completed | failed | cancelled) return 0 ;; esac
     echo "cancel: FAILED, run $run is ${status:-unreadable}"
     return 1
 }

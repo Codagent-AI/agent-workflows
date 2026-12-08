@@ -25,6 +25,10 @@ start_trial() {
         echo "usage: $(basename "$0") [--workflow] <pushed ref of Codagent-AI/agent-workflows> <new output folder>" >&2
         exit 2
     fi
+    if ! command -v jq >/dev/null; then
+        echo "the trial needs jq on this machine, to read the bindings and run records" >&2
+        exit 2
+    fi
     if [ -n "$WORKFLOW" ] && ! gh auth status --hostname github.com >/dev/null 2>&1; then
         echo "--workflow needs gh signed in on this machine, to close the trial's pull request" >&2
         exit 2
