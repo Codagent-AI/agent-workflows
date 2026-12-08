@@ -41,7 +41,7 @@ Use your agent's installer to install the plugins from these three folders, then
 
 Codagent is tested on Claude Code and Codex.
 
-Setup checks your machine and shows one plan. After you approve it, it installs and configures what it can. Run any provider sign-ins, GitHub credential setup, or privileged install commands listed in the report, then rerun setup to check what remains. If you run it inside a git repository, it also checks push access to `origin`.
+Setup checks your machine, then shows what it will install. After you approve that part, it shows the proposed crosscheck reviewers and role bindings. Setup makes changes after you approve both parts, or after one approval if only one part has work. Run any provider sign-ins, GitHub credential setup, or privileged install commands listed in the report, then rerun setup to check what remains. If you run it inside a git repository, it also checks push access to `origin`.
 
 ## Requirements
 
@@ -85,7 +85,7 @@ Update the fork by pulling `dev`. Setup accepts a source checkout at or above th
 
 For a release binary, setup adds the Claude and Codex providers when their CLIs are on PATH. It adds the GitHub forge and installs the pack at the tag matching the plugin version. If you want to use Pi and its provider is missing, run `archon provider add pi` before binding a role to it. A source checkout supplies its providers from source.
 
-Setup installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. After you finish the sign-ins, bind the aliases the pack uses. See [Roles and settings](roles-and-settings.md#roles).
+Setup installs and refreshes Archon's user-scope `archon-cli` skill with `archon skill add "$HOME"`. After updating Archon outside setup, including pulling a source checkout, run the same command to refresh the skill. Setup binds the pack’s unbound roles and keeps any bindings you already have. See [Roles and settings](roles-and-settings.md#roles) for the recommendations and the command to change them.
 
 Review pages need `curl` on PATH. If it is missing, setup reports incomplete and gives you the command to install it yourself. The implementation skill starts or reuses `archon serve` when a run will wait at a review page. To manage the server, use the `serve` skill in `codagent-archon`.
 

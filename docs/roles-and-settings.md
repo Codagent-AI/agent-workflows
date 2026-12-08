@@ -17,7 +17,7 @@ Three things are configured, in three places.
 
 ## Roles
 
-Each agent step in the pack names a role alias and a size fallback. It never names a provider, model or effort. You bind the aliases, so you can change models without changing a workflow.
+Each agent step in the pack names a role alias and a size fallback. It never names a provider, model or effort. Setup binds the aliases, so you can change models without changing a workflow.
 
 | Alias | Does | Fallback |
 |---|---|---|
@@ -26,22 +26,37 @@ Each agent step in the pack names a role alias and a size fallback. It never nam
 | `@lead` | Reviews the assembled page before each publication | `large` |
 | `@reviewer` | Audits the implementation against the definition, reviews the code, and ranks what needs your call | `large` for the audit, `medium` for the rest |
 
-The pack ships no bindings. Bind the aliases in one of these, which Archon reads from the checkout you launch with (`--cwd`), not from the pack:
+### Setup recommendations
 
-- the target repository's `.archon/config.yaml`;
-- `~/.archon/config.yaml`;
-- a file passed with `--config`;
-- one alias per run, with `--model '@tester=<provider>/<model>'`.
+Setup recommends models for unbound roles and keeps existing bindings. It uses these defaults when Claude Code and Codex are both installed.
 
-```yaml
-aliases:
-  '@lead': { provider: claude, model: <model>, effort: high }
-  '@reviewer': { provider: claude, model: <model>, effort: high }
-  '@implementor': { provider: codex, model: <model>, effort: medium }
-  '@tester': { provider: codex, model: <model>, effort: medium }
+| Role | Size | Preferred CLI | Effort |
+|---|---|---|---|
+| `@implementor` | Balanced | Codex | Medium |
+| `@reviewer` | Balanced | Claude Code | High |
+| `@tester` | Small | Codex | Medium |
+| `@lead` | Flagship | Claude Code | High |
+
+| Size | Claude Code | Codex |
+|---|---|---|
+| Flagship | `opus` | Newest listed `astra` |
+| Balanced | `sonnet` | Newest listed `sol` |
+| Small | `haiku` | Newest listed `luna` |
+
+If only one CLI is installed, setup uses its models at the same sizes. If setup cannot select a model, it leaves the role unbound and gives you a command to bind it. Launch through `codagent-archon` requires all four roles to resolve.
+
+### Change a binding
+
+You can change a recommendation before approving the configuration. To change a binding later, use Archon's alias command.
+
+```bash
+archon ai alias list --json
+archon ai alias set <role> <provider> <model> --effort <effort> --scope install
 ```
 
-An alias with no binding silently falls back to its size's default model, with no warning. Check that all four resolve before a run. The `codagent-archon` skill checks this at launch.
+Install scope writes the Archon home's `config.yaml`. If your own Archon preferences decide the role, use `--scope user` because a user binding overrides the Archon home binding. For Pi, use `pi` as the provider and write the model as `<vendor>/<model>`. On a release binary, run `archon provider add pi` first if the provider is missing. A source build supplies Pi.
+
+You can also configure aliases in the target repository's `.archon/config.yaml` or in the file passed to Archon with `--config`. For a single run you can pass an alias through `--model '@tester=<provider>/<model>'`.
 
 ### The effort caveat
 

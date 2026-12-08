@@ -1,0 +1,10 @@
+# role        size      preferred-cli  effort
+role @implementor balanced  codex   medium
+role @reviewer    balanced  claude  high
+role @tester      small     codex   medium
+role @lead        flagship  claude  high
+
+# size        claude-model  codex-line
+size flagship  opus    astra
+size balanced  sonnet  sol
+size small     haiku   luna
