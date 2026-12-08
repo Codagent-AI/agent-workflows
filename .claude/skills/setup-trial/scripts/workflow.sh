@@ -26,20 +26,24 @@ workflow_prepare() {
     term -i "$c" bash -lic 'bash -s -- "$@"' _ "$TRIAL_REPO" "$@" < "$S/workflow-prepare.sh"
 }
 
-# workflow_wait <container> <run> <file>: wait with the installed skill's wait-run.sh until the run
-# ends or waits for an answer, and save its record to <out dir>/<file>.
+# workflow_wait <container> <run> <file> [wait-run.sh options]: wait with the installed skill's
+# wait-run.sh until the run ends or waits for an answer, and save its record to <out dir>/<file>.
+# Fails with the wait's exit status, and leaves no record when the wait never read the run.
 workflow_wait() {
-    local c=$1 run=$2 file=$3 wait
+    local c=$1 run=$2 file=$3 wait rc
+    shift 3
     wait=$(term "$c" bash -lc 'find ~/.claude/plugins ~/.codex/plugins -path "*/implement-on-archon/wait-run.sh" 2>/dev/null | head -1')
-    term "$c" bash -lic "bash '$wait' $run $CLONE --out /tmp/$file --max-hours $WORKFLOW_HOURS"
-    term "$c" cat "/tmp/$file" > "$OUT/$file"
+    term "$c" bash -lic "bash '$wait' $run $CLONE --out /tmp/$file --max-hours $WORKFLOW_HOURS $*"
+    rc=$?
+    term "$c" cat "/tmp/$file" > "$OUT/$file" || { rm -f "$OUT/$file"; return 1; }
+    return $rc
 }
 
 # workflow_finish <container>: wait for the run on the fixture's change to stop, save its record,
 # pull request and review page, take it through a merge unless WORKFLOW_END says otherwise, then
-# close the pull request if it is still open and delete the branch.
+# stop the run if it has not ended, close the pull request if it is still open and delete the branch.
 workflow_finish() {
-    local c=$1 run status message page code pr record=workflow-run.json
+    local c=$1 run status message page code pr answered=''
     run=$(term "$c" bash -lc "archon workflow runs --item $TRIAL_CHANGE --cwd $CLONE --json" |
         jq -r '.runs // [] | sort_by(.startedAt) | last | .id // empty')
     if [ -z "$run" ]; then
@@ -48,15 +52,15 @@ workflow_finish() {
         return
     fi
     echo "run $run on branch $BRANCH; waiting at most $WORKFLOW_HOURS hours"
-    workflow_wait "$c" "$run" $record
+    workflow_wait "$c" "$run" workflow-run.json
 
     term "$c" bash -lc "archon workflow get $run --cwd $CLONE --json --verbose" > "$OUT/workflow-run-verbose.json"
     term "$c" bash -lc "archon workflow artifacts $run --cwd $CLONE" > "$OUT/workflow-artifacts.txt"
     term "$c" bash -lc "archon workflow artifacts $run pull-request.json --cwd $CLONE" > "$OUT/workflow-pull-request.json"
     term "$c" bash -lc "archon workflow artifacts $run review/pages.json --cwd $CLONE" > "$OUT/workflow-pages.json"
 
-    status=$(jq -r '.status // "unknown"' "$OUT/$record" 2>/dev/null)
-    message=$(jq -r '.metadata.wait.message // ""' "$OUT/$record" 2>/dev/null)
+    status=$(jq -r '.status // "unknown"' "$OUT/workflow-run.json" 2>/dev/null)
+    message=$(jq -r '.metadata.wait.message // ""' "$OUT/workflow-run.json" 2>/dev/null)
     page=$(jq -r 'last | .file // empty' "$OUT/workflow-pages.json" 2>/dev/null)
     pr=$(jq -r '.url // empty' "$OUT/workflow-pull-request.json" 2>/dev/null)
     if [ "$status" = paused ] && [[ $message == "Review round "* ]] && [ -n "$page" ]; then
@@ -65,21 +69,34 @@ workflow_finish() {
         echo "workflow: REVIEW-PAGE ($page, served with HTTP $code)"
         workflow_pr_state "$pr"
         if [ "$WORKFLOW_END" = merge ] && [ -n "$pr" ]; then
-            workflow_merge "$c" "$run" "$pr" && record=workflow-run-final.json
+            workflow_merge "$c" "$run" "$pr" && answered=1
         fi
     else
         echo "workflow: STOPPED ${status:-unknown}${message:+: $message}"
         workflow_pr_state "$pr"
     fi
 
-    status=$(jq -r '.status // "unknown"' "$OUT/$record" 2>/dev/null)
-    case $status in pending | running) term "$c" bash -lc "archon workflow cancel $run --cwd $CLONE" ;; esac
+    workflow_stop "$c" "$run" "$answered"
     workflow_cleanup "$pr"
+}
+
+# workflow_stop <container> <run> <answered, or empty>: cancel the run unless it has ended, so nothing
+# acts on the pull request the cleanup closes. A run paused with no answer sent stays paused.
+workflow_stop() {
+    local c=$1 run=$2 answered=$3 status
+    # Read the run now: a saved record can be stale, or missing when a wait never read the run.
+    status=$(term "$c" bash -lc "archon workflow get $run --cwd $CLONE --json" | jq -r '.status // empty' 2>/dev/null)
+    case $status in
+        completed | failed | cancelled) return ;;
+        paused) [ -n "$answered" ] || return ;;
+    esac
+    echo "cancelling run $run (${status:-status unknown})"
+    term "$c" bash -lc "archon workflow cancel $run --cwd $CLONE"
 }
 
 # workflow_merge <container> <run> <pull request url>: if nothing else is using the fixture, answer
 # the review page with merge, wait for the run to end, and revert the merge on the fixture's main.
-# Fails when it does not answer.
+# Fails when it sends no answer.
 workflow_merge() {
     local c=$1 run=$2 pr=$3 others runs before pause status outcome state commit
     others=$(gh pr list -R "$TRIAL_REPO" --state open --json url --jq "map(select(.url != \"$pr\")) | length")
@@ -94,14 +111,25 @@ workflow_merge() {
     echo "answering merge at pause $pause; the fixture's main is at $before"
     # Detached in the container, so the run never depends on this script's process.
     term "$c" bash -lc "setsid nohup archon workflow answer $run --occurrence '$pause' --text merge --cwd $CLONE >/tmp/workflow-answer.log 2>&1 </dev/null &"
-    workflow_wait "$c" "$run" workflow-run-final.json
+    # The answer reaches the run a moment after it is sent. Wait until the run has taken it as merge,
+    # so the wait for the run's end does not stop at the pause the answer has not reached yet.
+    workflow_wait "$c" "$run" workflow-run-answered.json --answer --pause "$pause" --max-hours 1 |
+        tee "$OUT/workflow-answer-wait.txt"
+    if grep -q ' ANSWERED merge$' "$OUT/workflow-answer-wait.txt"; then
+        workflow_wait "$c" "$run" workflow-run-final.json
+    else
+        echo "merge: NOT-ANSWERED, the run did not take the merge answer"
+    fi
     term "$c" cat /tmp/workflow-answer.log > "$OUT/workflow-answer.log"
     term "$c" bash -lc "archon workflow get $run --cwd $CLONE --json --verbose" > "$OUT/workflow-run-final-verbose.json"
 
-    status=$(jq -r '.status // "unknown"' "$OUT/workflow-run-final.json" 2>/dev/null)
-    outcome=$(jq -r '.completed_outcome // .outcome // "none"' "$OUT/workflow-run-final.json" 2>/dev/null)
+    status=$(jq -r '.status // empty' "$OUT/workflow-run-final-verbose.json" 2>/dev/null)
+    outcome=$(jq -r '.completed_outcome // .outcome // "none"' "$OUT/workflow-run-final-verbose.json" 2>/dev/null)
     state=$(gh pr view "$pr" --json state --jq .state)
-    echo "workflow: ENDED $status ($outcome), pull request $state"
+    case $status in
+        completed | failed | cancelled) echo "workflow: ENDED $status ($outcome), pull request $state" ;;
+        *) echo "workflow: NOT-ENDED ${status:-unknown}, pull request $state" ;;
+    esac
     if [ "$state" = MERGED ]; then
         commit=$(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.oid)
         workflow_restore "$c" "$before" "$commit"
@@ -117,7 +145,11 @@ workflow_restore() {
         echo "fixture: NOT-RESTORED, the revert of $commit was not pushed, so main still has the trial's change"
         return
     fi
-    diff=$(term "$c" bash -lc "cd /tmp/fixture-restore && git fetch -q origin && git diff --stat $before origin/main")
+    # git diff --stat succeeds with or without differences, so a failure means no comparison was made.
+    if ! diff=$(term "$c" bash -lc "cd /tmp/fixture-restore && git fetch -q origin && git diff --stat $before origin/main"); then
+        echo "fixture: UNVERIFIED, main could not be compared with $before"
+        return
+    fi
     echo "git diff $before origin/main: ${diff:-empty}"
     if [ -z "$diff" ]; then echo "fixture: RESTORED"; else echo "fixture: DIFFERS from $before"; fi
 }
