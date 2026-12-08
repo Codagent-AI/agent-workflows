@@ -19,6 +19,23 @@ for spec in "$@"; do
     fi
 done
 
+if [ "$provider" = claude ]; then
+    # The container's Claude login is CLAUDE_CODE_OAUTH_TOKEN, which Claude Code keeps from the
+    # commands it runs, so Archon started from Claude sees no login. A user signed in this way
+    # gives Archon the token in ~/.archon/.env, where it reads install credentials.
+    echo "give Archon the Claude login, then restart the server so it reads it"
+    (umask 077 && touch ~/.archon/.env) || exit 1
+    grep -q '^CLAUDE_CODE_OAUTH_TOKEN=' ~/.archon/.env ||
+        printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' "$CLAUDE_CODE_OAUTH_TOKEN" >> ~/.archon/.env
+    serve=$(find ~/.claude/plugins/cache -path '*/codagent-archon/*/skills/serve/serve.sh' | head -1)
+    pid=$(jq -r '.pid // empty' ~/.archon/server.json 2>/dev/null)
+    sh "$serve" stop >/dev/null
+    # stop returns before the server exits, and a start before then finds the port taken.
+    for _ in $(seq 30); do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    sh "$serve" start >/dev/null || exit 1
+    env -u CLAUDE_CODE_OAUTH_TOKEN archon doctor 2>&1 | grep -F 'Assistant login: claude: usable' || exit 1
+fi
+
 echo "give git an identity, and a push credential that reads the token from the environment"
 git config --global user.name 'Setup Trial'
 git config --global user.email 'setup-trial@users.noreply.github.com'

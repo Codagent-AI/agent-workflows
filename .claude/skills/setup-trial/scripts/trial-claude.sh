@@ -59,8 +59,11 @@ diff "$OUT/snap-3.txt" "$OUT/snap-4.txt" >/dev/null && echo "idempotent: NO-CHAN
 
 log "6. a failed install stops setup"
 term $C bash -lic 'npm uninstall -g acpx >/dev/null 2>&1; rm -rf ~/.claude/skills/archon-cli ~/.agents/skills/archon-cli; command -v acpx || echo acpx-removed'
-claude_p fail-1.txt -e npm_config_registry=http://127.0.0.1:9/ -- "/codagent:setup"
-claude_p fail-2.txt -e npm_config_registry=http://127.0.0.1:9/ -- "I approve the whole plan. Go ahead." continue
+# Setup names the public registry in its installs, so take npm offline with an empty cache.
+nonpm=(-e npm_config_offline=true -e npm_config_cache=/tmp/npm-trial-empty-cache)
+claude_p fail-1.txt "${nonpm[@]}" -- "/codagent:setup"
+claude_p fail-2.txt "${nonpm[@]}" -- "I approve the whole plan. Go ahead." continue
+term $C rm -rf /tmp/npm-trial-empty-cache
 term $C bash -lic 'command -v acpx || echo acpx-missing; [ -e ~/.claude/skills/archon-cli ] && echo skill-installed || echo skill-missing'
 term $C bash -c 'f=$(ls -t ~/.claude/projects/-home-dev/*.jsonl | head -1); jq -r "select(.type==\"assistant\") | .message.id as \$m | .message.content[]? | select(.type==\"tool_use\") | \"\(\$m[-6:]) \(.input.command // .name | .[0:90])\"" "$f"' > "$OUT/fail-commands.txt"
 
