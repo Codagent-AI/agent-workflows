@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "workflow": "define-openspec-change",
+  "change_name": "add-role-bindings",
+  "change_dir": "openspec/changes/add-role-bindings",
+  "status": "complete",
+  "current_step": null,
+  "steps": {
+    "proposal": {
+      "started_at": "2026-12-08T01:32:27.163Z",
+      "completed_at": "2026-12-08T02:31:44.660Z"
+    },
+    "specs": {
+      "started_at": "2026-12-08T02:31:44.660Z",
+      "completed_at": "2026-12-08T02:38:34.674Z"
+    },
+    "design": {
+      "started_at": "2026-12-08T02:38:34.674Z",
+      "completed_at": "2026-12-08T03:07:55.017Z"
+    },
+    "test-plan": {
+      "started_at": "2026-12-08T03:07:55.017Z",
+      "completed_at": "2026-12-08T03:16:02.617Z"
+    },
+    "approach-review": {
+      "started_at": "2026-12-08T03:16:02.617Z",
+      "completed_at": "2026-12-08T03:37:41.478Z"
+    }
+  },
+  "starts": [
+    {
+      "at": "2026-12-08T01:32:27.163Z",
+      "lead": "claude",
+      "mode": "new",
+      "step": "proposal"
+    },
+    {
+      "at": "2026-12-08T02:57:17.486Z",
+      "lead": "claude",
+      "mode": "resume",
+      "step": "design"
+    }
+  ],
+  "crosschecks": [
+    {
+      "crosscheck_id": "cc-e172b756",
+      "step": "proposal",
+      "status": "succeeded",
+      "working_tree": "changed",
+      "started_at": "2026-12-08T02:19:17.627Z",
+      "ended_at": "2026-12-08T02:26:44.288Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    },
+    {
+      "crosscheck_id": "cc-e6538eee",
+      "step": "approach-review",
+      "status": "succeeded",
+      "working_tree": "unchanged",
+      "started_at": "2026-12-08T03:16:18.384Z",
+      "ended_at": "2026-12-08T03:23:21.596Z",
+      "reviewers": [
+        {
+          "cli": "codex",
+          "model": "gpt-6-astra",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        },
+        {
+          "cli": "agy",
+          "model": "gemini-4-neon",
+          "effort": "high",
+          "effort_applied": true,
+          "status": "succeeded"
+        }
+      ]
+    }
+  ],
+  "created_at": "2026-12-08T01:32:27.163Z",
+  "updated_at": "2026-12-08T03:37:41.478Z",
+  "completed_at": "2026-12-08T03:37:41.478Z"
+}
