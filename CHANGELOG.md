@@ -1,5 +1,11 @@
 # agent-workflows
 
+## 0.1.0
+
+### Patch Changes
+
+- [#103](https://github.com/Codagent-AI/agent-workflows/pull/103) `codagent:setup` writes the approved role bindings as one chained command, so the writes no longer run at once and drop each other's bindings or leave Archon's `config.yaml` broken.
+
 ## 0.0.5
 
 ### Minor Changes
