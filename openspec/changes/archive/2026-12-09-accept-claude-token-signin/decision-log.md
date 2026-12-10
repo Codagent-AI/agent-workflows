@@ -115,3 +115,13 @@
 - Alternatives. Repeat unchanged detector journeys or run the excluded live flow. The former cannot close the requested gap; the latter exceeds the approved envelope.
 - Rationale. The coverage gap identified in round 2 remains, and the final allowed round cannot turn absent authorization into evidence. See `exploration-plan.md`, `exploration-log.md`, `acceptance-retest-reason.txt`, and the approved `test-plan.md`.
 - What breaks if wrong. Treating component evidence or historical implementation output as fresh selected-journey evidence can miss regressions in rendered handoffs, readiness, Archon authentication, reviewer authentication, or settings preservation.
+
+## DECIDE-13: Preserve nested sections in the pending-handoff assertion
+
+- Step. Fix PR thread `PRRT_kwDOVpnmKM7CH9x_`.
+- Question. What ends the pending crosscheck handoff when the generated response mixes Markdown headings and bold lead-ins?
+- Requirement. E2E-1 must find the pending Claude crosscheck sign-in and the opt-in fix in its handoff. The settings path and opt-in from an unrelated section must not count.
+- Decision. Use the pending heading's Markdown level to stop at a peer or higher heading. Treat standalone bold text as a lead-in. When the pending title has no heading level, use the next Markdown heading as its boundary.
+- Rationale. The previous boundary exited at any heading or standalone bold text, which can precede the actual settings inside a valid handoff. The level comparison still isolates the handoff from surrounding Markdown sections.
+- What breaks if wrong. The trial can reject a valid nested handoff or count settings from an unrelated section.
+- Evidence. `evidence/fix-pr-pending-heading.log` covers nested and bold formatting, peer and higher boundaries, a wrong opt-in value, and replay of the prior token-only and signed-out live responses.

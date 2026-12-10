@@ -134,9 +134,18 @@ check_signed_out_handoff() {
 
 pending_crosscheck_handoff() {
     awk '
-        { line = tolower($0) }
-        line ~ /^[[:space:]#*]*pending claude crosscheck sign-in[[:space:]*:]*$/ { pending = 1; next }
-        pending && (line ~ /^#+[[:space:]]/ || line ~ /^[*][*][^*]+[*][*][[:space:]]*$/) { exit }
+        {
+            line = tolower($0)
+            heading = line
+            sub(/^[[:space:]]*/, "", heading)
+            level = match(heading, /^#+[[:space:]]/) ? RLENGTH - 1 : 0
+        }
+        !pending && line ~ /^[[:space:]#*]*pending claude crosscheck sign-in[[:space:]*:]*$/ {
+            pending = 1
+            pending_level = level
+            next
+        }
+        pending && level && (!pending_level || level <= pending_level) { exit }
         pending && line ~ /\.claude\/settings\.json/ { settings = 1 }
         pending && line ~ /acpx_claude_include_user_settings[^[:alnum:]]+1([^[:digit:]]|$)/ { opt_in = 1 }
         END { exit !(settings && opt_in) }
