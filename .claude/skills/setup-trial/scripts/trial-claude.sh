@@ -23,7 +23,7 @@ claude_p() { # claude_p <file> <extra docker exec args...> -- <prompt> [continue
 
 # Keep the token inside the container and preserve the rest of the settings file.
 token_settings() {
-    term -i $C bash -lc 'node - "$@"' _ "$1" <<'JS'
+    term -i $C bash -lic 'node - "$@"' _ "$1" >/dev/null <<'JS'
 const fs = require('node:fs');
 const settingsPath = `${process.env.HOME}/.claude/settings.json`;
 try {
@@ -52,7 +52,7 @@ other_settings_checksum() {
 }
 
 archon_claude_login() {
-    term $C bash -lc 'env -u CLAUDE_CODE_OAUTH_TOKEN archon doctor 2>&1 | grep -F "Assistant login: claude: usable"'
+    term $C bash -lic 'env -u CLAUDE_CODE_OAUTH_TOKEN archon doctor 2>&1 | grep -F "Assistant login: claude: usable"'
 }
 
 absent_pattern() {
@@ -61,7 +61,8 @@ absent_pattern() {
 }
 
 trusted_trial_folder() {
-    term -i $C bash -lc 'node -' <<'JS'
+    local output
+    output=$(term -i $C bash -lic 'node -' <<'JS'
 const fs = require('node:fs');
 const home = process.env.HOME;
 const dir = fs.realpathSync(fs.mkdtempSync(`${home}/setup-trial-crosscheck.`));
@@ -70,8 +71,21 @@ const record = JSON.parse(fs.readFileSync(trustPath, 'utf8'));
 record.projects ??= {};
 record.projects[dir] = { ...record.projects[dir], hasTrustDialogAccepted: true };
 fs.writeFileSync(trustPath, JSON.stringify(record, null, 2) + '\n');
+// The early setup sessions can start before Node is installed. Retry the
+// installed Define MCP server now instead of reusing its startup failure.
+const cachePath = `${home}/.claude/mcp-needs-auth-cache.json`;
+if (fs.existsSync(cachePath)) {
+    const cache = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    if (Object.hasOwn(cache, 'plugin:define-openspec-change:define')) {
+        delete cache['plugin:define-openspec-change:define'];
+        fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n');
+    }
+}
 console.log(dir);
 JS
+    ) || return 1
+    # Login-shell startup may print a welcome message before Node's output.
+    printf '%s\n' "$output" | grep -E '^/home/dev/setup-trial-crosscheck\.[^/]+$'
 }
 
 check_token_crosscheck() {
@@ -80,8 +94,9 @@ check_token_crosscheck() {
     WD=$folder SETTINGS_ONLY=1 STREAM_JSON=1 claude_p token-crosscheck.jsonl -- \
         "Use the define plugin's crosscheck tool for a read-only task. Pass this folder explicitly. Ask the reviewer to say whether the folder is empty without making changes. Poll get_crosscheck while it is running. Report the Claude reviewer's final status, or report the tool's error code if it refused to start." || return 1
     # Read the tool results, so an assistant's statement alone cannot pass the check.
-    result=$(jq -sc '
-        [.[].message.content[]? | select(.type == "tool_use" and (.name | test("__define__(get_)?crosscheck$"))) | .id] as $ids
+    result=$(jq -Rsc '
+        split("\n") | map(fromjson?)
+        | [.[].message.content[]? | select(.type == "tool_use" and (.name | test("^mcp__plugin_define-openspec-change_define__(get_)?crosscheck$"))) | .id] as $ids
         | [.[].message.content[]? | select(.type == "tool_result" and (.tool_use_id as $id | $ids | index($id)))
            | .content | if type == "array" then .[] | .text else . end
            | fromjson? | select(.error or .status != "running")] | last
@@ -182,13 +197,13 @@ trial_assert 'E2E-1 signed-out login command' grep -Fq 'claude auth login' "$OUT
 trial_assert 'E2E-1 signed-out token command' grep -Fq 'claude setup-token' "$OUT/idem-1.txt"
 trial_assert 'E2E-1 signed-out token placeholder' grep -Eq 'CLAUDE_CODE_OAUTH_TOKEN.*<[^<>]+>' "$OUT/idem-1.txt"
 trial_assert 'E2E-1 signed-out settings path' grep -Fq '.claude/settings.json' "$OUT/idem-1.txt"
-original_settings=$(other_settings_checksum) || exit 1
-token_settings token-only || exit 1
+original_settings=$(other_settings_checksum) || { echo 'E2E-1 could not fingerprint the original settings'; exit 1; }
+token_settings token-only || { echo 'E2E-1 could not place the settings-file token'; exit 1; }
 SETTINGS_ONLY=1 trial_assert 'E2E-1 first token session' claude_p token-only.txt -- "/codagent:setup"
 trial_assert 'E2E-1 first token session reports incomplete' grep -iq 'incomplete' "$OUT/token-only.txt"
 trial_assert 'E2E-1 pending crosscheck' grep -iq 'crosscheck' "$OUT/token-only.txt"
 trial_assert 'E2E-1 missing settings entry' grep -Eq 'ACPX_CLAUDE_INCLUDE_USER_SETTINGS.*1' "$OUT/token-only.txt"
-token_settings with-opt-in || exit 1
+token_settings with-opt-in || { echo 'E2E-1 could not add the acpx opt-in'; exit 1; }
 SETTINGS_ONLY=1 trial_assert 'E2E-1 second token session' claude_p token-ready.txt -- "/codagent:setup"
 trial_assert 'E2E-1 second token session reports ready' grep -Eiq '(^|[^[:alpha:]])ready([^[:alpha:]]|$)' "$OUT/token-ready.txt"
 trial_assert 'E2E-1 no incomplete status after opt-in' absent_pattern 'incomplete|not[[:space:]]+ready' "$OUT/token-ready.txt"
