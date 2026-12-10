@@ -44518,11 +44518,9 @@ function renderStep(input2) {
   if (input2.guidance) {
     parts.push(input2.guidance);
   }
-  let completion = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}". Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete.`;
-  if (!nextStepId(workflow2, step)) {
-    completion += " This is the last step: that call validates the change and commits its documents.";
-  }
-  parts.push(completion);
+  const call = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
+  const completion = nextStepId(workflow2, step) ? "Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete." : "This is the last step. The call validates the change and commits its documents. Pass publish: false if the step calls for skipping publication. Then carry out the rest of the step in this conversation.";
+  parts.push(`${call} ${completion}`);
   return parts.join("\n\n");
 }
 
@@ -46697,7 +46695,7 @@ async function publishBranch(root, env, state, branch) {
   }
   return { base, ...await pushAndOpenPr(root, env, state, { branch, base }) };
 }
-async function finishDefine(context, root, state) {
+async function finishDefine(context, root, state, publish = true) {
   const refusal = await validationRefusal(context, root, state);
   if (refusal) {
     return refusal;
@@ -46717,6 +46715,12 @@ async function finishDefine(context, root, state) {
   ];
   const branchResult = await git("symbolic-ref", "--quiet", "--short", "HEAD");
   const branch = branchResult.code === 0 ? branchResult.stdout.trim() : void 0;
+  if (!publish) {
+    const location = branch === void 0 ? `at commit ${sha}` : `on ${branch}`;
+    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of the user's choice from this step.");
+    logEvent(context, root, "finished", { change: name, sha, branch, outcome: "unpublished" });
+    return { text: lines.join("\n") };
+  }
   const { base, outcome, lines: publishLines } = await publishBranch(root, context.env, state, branch);
   lines.push(...publishLines, "", "Tell the user the define workflow is finished and pass on the result above. Do not call next_step again.");
   logEvent(context, root, "finished", { change: name, sha, branch, base, outcome });
@@ -46863,7 +46867,7 @@ async function stepIn(context, calls2, root, args) {
     return loaded.refusal;
   }
   if (!args.start) {
-    return completeStep(context, root, name, loaded.state);
+    return completeStep(context, root, loaded.state, { name, publish: args.publish });
   }
   const unavailable = await calls2.openspec.refusal(root, context.env) ?? await calls2.acpx.refusal(root, context.env);
   return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
@@ -46924,7 +46928,7 @@ function refuseNoState(root, name) {
   }
   return refuse(`no define is in progress for "${name}". Start it with change_name "${name}" and start: true.`);
 }
-async function completeStep(context, root, name, state) {
+async function completeStep(context, root, state, { name, publish }) {
   if (!state) {
     return refuseNoState(root, name);
   }
@@ -46950,7 +46954,7 @@ Fix these with the user, then call next_step again.`);
     }
   }
   const following = nextStepId(context.workflow, step);
-  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state);
+  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function advance(context, root, state, move) {
   const result = await stepWithGuidance(context, root, {
@@ -47023,12 +47027,13 @@ function registerNextStep({ server: server2, context, calls: calls2, cwdFor }) {
     "next_step",
     {
       title: "Next define step",
-      description: "Runs the define-openspec-change workflow for an OpenSpec change. Call it with change_name and start: true to begin a define or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says what is missing. After the last step it validates the change and commits its documents. Carry out every result it returns.",
+      description: "Runs the define-openspec-change workflow for an OpenSpec change. Call it with change_name and start: true to begin a define or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says what is missing. After the last step it validates the change and commits its documents. Pass publish: false on that call to skip pushing and opening a pull request. Carry out every result it returns.",
       inputSchema: {
         change_name: external_exports.string().optional().describe("The OpenSpec change name (lowercase letters, digits, hyphens). May be left out when exactly one define is in progress."),
-        start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step.")
+        start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
+        publish: external_exports.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step.")
       },
-      // The last call commits, pushes the branch and opens a pull request.
+      // The last call commits and can push the branch and open a pull request.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
     },
     async (args, extra) => guarded(() => nextStep({ ...context, cwd: cwdFor(extra) }, calls2, args))

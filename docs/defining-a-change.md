@@ -64,14 +64,18 @@ A finished define can't be restarted. The call is refused and gives the completi
 
 ## How a define finishes
 
-When the agent completes `approach-review`, the plugin finishes the define:
+At the end of `approach-review`, the agent asks how to proceed when it asks you to approve any review updates. If there are no updates, it asks only how to proceed. An applicable preference in your saved instructions or memory answers the proceed question. You still approve any updates. With no commit, no `origin`, or no codagent-archon implementation skill loaded, the agent uses **Write and stop**.
 
-1. It runs `openspec validate --type change <name> --strict --no-interactive` and checks every step's file again. If either fails, nothing is committed and you get the output.
-2. It marks the state file complete and commits only `openspec/changes/<name>/`, with the message `chore: add change documents for <name>`. The state file goes in the same commit. Your other staged and unstaged work is left as it was. The result lists up to ten of the paths it left out, and a count of the rest.
-3. On the default branch it stops. You push when ready.
-4. On any other branch with an `origin`, it pushes the branch, then uses a signed-in `gh` to open a pull request against the default branch, titled `Define OpenSpec change <name>`. If `gh` is unavailable or fails, the branch stays pushed and the result tells you to open the pull request. A repository without `origin` only gets the local commit.
+| Checkout | Choice | What happens |
+|---|---|---|
+| Default branch, detached HEAD, or unknown default branch | **Implement on a new branch** (recommended) | The plugin commits the documents on a new branch from your current commit. Your checkout returns to its original branch or commit, and Git restores the change folder to its original contents or removes it if it was absent. |
+| Feature branch | **Implement on a new branch off this one** (recommended) | The plugin commits on your current branch and leaves it checked out. The run starts a new branch from it, carrying any commits that have yet to reach the default branch. |
+| Feature branch | **Implement on this branch** | The plugin commits on your branch and detaches your checkout at that commit, keeping your files, index and other work. Switch back to the branch after the run. If launch stops before the run starts, the agent switches back for you. |
+| Any checkout | **Write and stop** | The plugin commits in your current checkout. On a feature branch with a known default branch and an `origin`, it pushes and uses a signed-in `gh` to open a PR titled `Define OpenSpec change <name>`. If `gh` is unavailable or fails, the branch stays pushed and the result tells you to open the PR. The default branch, detached HEAD, and an unknown default branch get a local commit. |
 
-It never pushes the default branch, and never pushes from a detached HEAD or when the default branch can't be found. It reports a failed push or a failed pull request once and does not retry. If the commit fails, the state file and your staged entries are put back, and you can complete the step again. A change folder with merge conflicts is refused before anything is staged.
+The new branch takes the change name or the first free numbered name, such as `add-dark-mode-2`. The offer shows the exact name. For every implement choice, the agent launches [the Archon implementation](implementing-a-change.md) in the same session. The run pushes and opens the PR. **Implement on this branch** reuses an open PR for that branch, keeps its title and marks it draft. A new implementation branch leaves the original branch's PR alone.
+
+Before committing, the plugin runs `openspec validate --type change <name> --strict --no-interactive` and checks every step's artifact. It marks the state file complete and commits only `openspec/changes/<name>/`, with the message `chore: add change documents for <name>`. The result lists up to ten paths with unrelated work and a count of the rest. A change folder with merge conflicts is refused before anything is staged. If a commit fails, the state file and staged entries are restored so the finish can be retried. A failed write-and-stop push or PR creation is reported once.
 
 ## Skills
 

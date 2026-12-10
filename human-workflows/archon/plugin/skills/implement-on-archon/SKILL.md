@@ -16,9 +16,10 @@ Never print tokens or read credential files.
 - **Target** (required). Use a committed change name, an issue URL, `#N` in the checkout repository, or a text request containing a space.
 - **Repository**: a local checkout of the target repo. Default: the repo of the current directory. Use its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`) as the launch checkout.
 - **Implementation branch**. The user can name one. Otherwise use the change name, a repeatable issue branch, or a unique branch for a text request.
+- **Base branch**. The starting branch for a new implementation branch. Ask for it when a change needs a new branch and no base was supplied.
 - **Pack checkout** (optional): a local checkout or worktree of agent-workflows that the user explicitly wants to run, edits included.
 
-Choose the entrypoint from the original argument. An argument starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses the maintenance entrypoint with that argument as `target`. Treat every other single word as a change name. Start the change entrypoint only if the change is committed. Report a missing change and stop when it is absent.
+Choose the entrypoint from the target value. Read any explicit repository, implementation branch, base branch or pack checkout as separate inputs. A target starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses the maintenance entrypoint with that value as `target`. Treat every other single word as a change name. Start the change entrypoint only if the change is committed. Report a missing change and stop when it is absent.
 
 For issue and text targets, skip the committed-change check in preflight step 2. Start new branches from the remote default branch, or use `--from <local-start-branch>` when the person names a starting branch.
 
@@ -41,16 +42,16 @@ Apply these rules in order and stop at the first match.
 
 Stop and tell the user at the first problem. Do not work around one by pushing, switching branches, or freeing a checkout yourself.
 
-1. `git -C <main> fetch origin`. Find the default branch with `git -C <main> symbolic-ref --short refs/remotes/origin/HEAD`.
-2. For an approved change, find its committed definition. The path is `openspec/changes/<name>/proposal.md`; the pack supports only OpenSpec changes there. Test each ref with `git -C <main> cat-file -e <ref>:<path>` and take the first that has it:
-   1. `origin/<default>`: start from the remote default branch (no `--from`).
-   2. Local `<default>`, not pushed: start from it with `--from <default>`.
-   3. The local branch checked out where the user is working (`git -C <cwd> branch --show-current`): branch off it with `--from <that branch>`.
-   4. None of these: report that no such committed change exists and stop.
+1. `git -C <main> fetch origin`. Find the default branch with `git -C <main> symbolic-ref --short refs/remotes/origin/HEAD`. For a change, if that record is absent, use the symbolic HEAD reported by `git -C <main> ls-remote --symref origin HEAD`, if available. An existing implementation branch or an explicit local base can be checked even when the default branch is unknown.
+2. For an approved change, resolve the implementation branch and start ref before looking for the definition:
+   1. If the supplied implementation branch exists under `refs/heads/`, use its head and omit `--from`. If a base was supplied too, first ask whether to use the existing branch at its head or choose another name. Wait for the answer before checking the definition. If they choose another name, resolve that name with the supplied base.
+   2. If no implementation branch was supplied, start with the change name. If a local branch already has that name, ask whether to use its head or choose another name, before asking for a base. Reuse follows the existing-branch rule. If only origin has that branch name, ask for a different name. Check origin's branch refs even if the fetch did not create a tracking ref for that name. Wait for the answer before continuing.
+   3. To cut a new branch, use the supplied base. If absent, ask which branch to start from, offering the default branch and the branch checked out in the user's repository (`git -C <Repository> branch --show-current`) when available. Wait for the answer. For a non-default base, use its local branch ref and pass `--from <base>`.
+   4. For the default branch as base, compare its local ref with the fetched origin ref using `git merge-base --is-ancestor`. If the local copy contains origin's copy, use the local ref and pass `--from <default>`. If origin's copy contains the local copy and is ahead, use the origin ref and omit `--from`. When they have diverged, ask which copy to use and wait for the answer. If only one ref exists, use it with the same argument rule. If neither exists, report the missing base and stop.
 
-   A worktree sees only commits, so if the change exists only as uncommitted files, ask the user to commit it. `--from` takes a local branch as is, pushed or not. The PR still targets the default branch, so it also carries any commits of that branch not yet on the default.
+   Check only the selected ref with `git -C <main> cat-file -e <ref>:openspec/changes/<name>/proposal.md`. If the file is absent, report that the change is not committed on the selected branch or base and stop. Use the same start ref for pack settings and launch. A new implementation branch carries any commits on its chosen base that have yet to reach the default branch, which is still the PR target.
 3. Determine the item and default implementation branch.
-   - For an approved change, use its name for both.
+   - For an approved change, use its name as the item and keep the implementation branch selected in step 2.
    - For an issue URL, call `archon forge resolve` with JSON `{"remote":"<issue-url>","web":true}`. Read `.result.value.repo` and `.result.value.subject` from the successful envelope. Require a resolved issue.
    - For `#N`, read the checkout branch's configured remote (fall back to `origin`), resolve its URL with `archon forge resolve` and JSON `{"remote":"<remote-url>"}`, then qualify the number with the resolved repository. Call `archon forge workitem.view` with JSON `{"ref":{"repo":<resolved repo>,"number":<N>}}` and require an issue. A pull request can share the number space. Pass JSON through `--data-file` and report any failed resolution or read before launching.
    - For either issue form, lowercase the entire `<host>/<repo.path>#<number>` item. Use the forge's canonical owner/repo and the numeric issue number, including when `#N` has leading zeroes. Use the item as-is. The default branch is lowercase `issue-<owner>-<repo>-<number>-<key-digest>`, where `<key-digest>` is the first 16 hex digits of SHA-256 of the exact canonical item as UTF-8 bytes. Including the digest keeps different hosts and ambiguous owner/repo slugs distinct.
@@ -101,15 +102,15 @@ archon workflow run <owner>/codagent:implement-change \
   --detach --json
 ```
 
-For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original argument as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
+For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original target value as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
 
-- Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from the remote default branch. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other launches that selected a start branch, ask whether to reuse the existing branch or pick another name.
+- Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from the remote default branch. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other maintenance launches that selected a start branch and find the implementation branch already exists, ask whether to reuse it or pick another name.
 - Pass the empty config next to this skill on every launch. Archon then reads the install's current role bindings instead of inheriting the item's last run config.
-- The worktree lands in `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`; the main checkout stays on its branch.
+- The worktree lands in `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`. The launch leaves the original checkout where preflight found it.
 - Read `runId`, `transcriptPath` and `logPath` from the JSON acknowledgement. If the launch is refused because the item is held, name the holding run and report the item as held. Other refusals are reported with their error.
 - A detached acknowledgement can arrive before Archon checks the item. For item-backed launches, re-read `archon workflow runs --item <item> --cwd <main> --json` and inspect the new run. If it was cancelled with `heldBehind.runId`, report that run as the holder and stop before starting the watch. If the follow-up read still showed a live run and the watch later returns cancelled, do the same check before reporting the run's outcome.
 
-For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the pack it uses, and the run ID. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
+For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the pack it uses, and the run ID. When the define handoff detached the user's checkout for this launch, tell them it is detached and to switch back to the implementation branch after the run. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
 
 ## 3. Wait
 

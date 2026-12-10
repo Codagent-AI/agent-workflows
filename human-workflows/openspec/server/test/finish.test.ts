@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -24,7 +24,7 @@ async function finish(fixture: ReturnType<typeof makeFixture>, extraEnv?: NodeJS
   return { result: await next({ change_name: CHANGE }), next };
 }
 
-test("on the default branch it validates, commits only the change folder, and pushes nothing", async () => {
+test("publishing off on the default branch still validates and commits only the change folder", async () => {
   const fixture = makeFixture({ remote: true });
   fixture.write("unrelated.txt", "staged but not part of the define\n");
   fixture.git("add", "unrelated.txt");
@@ -32,7 +32,7 @@ test("on the default branch it validates, commits only the change folder, and pu
   await driveToApproachReview(next, fixture);
   const remoteBefore = fixture.git("ls-remote", "origin", "refs/heads/main");
 
-  const result = await next({ change_name: CHANGE });
+  const result = await next({ change_name: CHANGE, publish: false });
   assert.equal(result.isError, undefined, result.text);
   const sha = fixture.git("rev-parse", "--short", "HEAD");
   assert.ok(result.text.includes(`Committed ${sha}`));
@@ -58,17 +58,44 @@ test("on the default branch it validates, commits only the change folder, and pu
   assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
 });
 
+test("publishing off on a feature branch commits the change without pushing or calling gh", async () => {
+  const branch = "feat/reading-time";
+  const fixture = makeFixture({ remote: true, branch });
+  const { next } = session(makeContext(fixture));
+  await driveToApproachReview(next, fixture);
+  const parent = fixture.git("rev-parse", "HEAD");
+  fixture.write("unrelated.txt", "keep staged\n");
+  fixture.git("add", "unrelated.txt");
+
+  const result = await next({ change_name: CHANGE, publish: false });
+  assert.equal(result.isError, undefined, result.text);
+  assert.match(result.text, /committed on feat\/reading-time and were not pushed/);
+  assert.equal(fixture.git("rev-parse", "HEAD^"), parent);
+  assert.equal(fixture.git("rev-parse", branch), fixture.git("rev-parse", "HEAD"));
+  const files = committedFiles(fixture);
+  assert.ok(files.includes(`${DIR}/proposal.md`));
+  assert.ok(files.every((file) => file.startsWith(`${DIR}/`)));
+  assert.equal(fixture.git("diff", "--cached", "--name-only"), "unrelated.txt");
+  assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`), "");
+  assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
+  assert.equal(fixture.events().find(({ event }) => event === "finished")?.outcome, "unpublished");
+  assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
+});
+
 test("on a feature branch it pushes the branch and opens a pull request against the default branch", async () => {
   const fixture = makeFixture({ remote: true, branch: "feat/reading-time" });
   const hook = join(fixture.repo, ".git", "hooks", "pre-push");
   writeFileSync(hook, `#!/bin/sh\nprintf '%s\\n' '{"bin":"push","args":[]}' >> "$FAKE_LOG"\n`, { mode: 0o755 });
-  const { result } = await finish(fixture);
+  const { next } = session(makeContext(fixture));
+  await driveToApproachReview((stepArgs) => next({ ...stepArgs, publish: false }), fixture);
+  const result = await next({ change_name: CHANGE });
   assert.equal(result.isError, undefined, result.text);
   assert.match(
     result.text,
     /Pushed feat\/reading-time to origin and opened a pull request against main: https:\/\/github\.com\/example\/fixture\/pull\/7/,
   );
   assert.equal(fixture.git("ls-remote", "origin", "refs/heads/feat/reading-time").split("\t")[0], fixture.git("rev-parse", "HEAD"));
+  assert.equal(fixture.git("rev-parse", "--abbrev-ref", "@{upstream}"), "origin/feat/reading-time");
   const publication = fakeLog(fixture).filter(({ bin }) => bin === "push" || bin === "gh");
   assert.deepEqual(publication.map(({ bin }) => bin), ["push", "gh"]);
   const args = defined(publication[1]).args;
@@ -204,8 +231,9 @@ test("a failed commit restores the state file and unstages the change", async ()
   assert.equal(fixture.git("log", "-1", "--format=%s"), "initial");
 });
 
-test("a failed commit keeps what the user had staged", async () => {
-  const fixture = makeFixture();
+test("with publishing off a rejected commit restores state and staged entries and can be retried", async () => {
+  const branch = "feat/reading-time";
+  const fixture = makeFixture({ remote: true, branch });
   const hook = join(fixture.repo, ".git", "hooks", "pre-commit");
   writeFileSync(hook, "#!/bin/sh\nexit 1\n");
   chmodSync(hook, 0o755);
@@ -214,12 +242,25 @@ test("a failed commit keeps what the user had staged", async () => {
   fixture.write(`${DIR}/design.md`, "staged version\n");
   fixture.git("add", `${DIR}/design.md`);
   fixture.write(`${DIR}/design.md`, "later edit\n");
+  const before = fixture.read(`${DIR}/${STATE_FILE}`);
+  const head = fixture.git("rev-parse", "HEAD");
 
-  const result = await next({ change_name: CHANGE });
+  const result = await next({ change_name: CHANGE, publish: false });
   assert.equal(result.isError, true);
+  assert.equal(fixture.git("rev-parse", "HEAD"), head);
+  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), before);
   assert.equal(fixture.git("show", `:${DIR}/design.md`), "staged version");
   assert.equal(fixture.read(`${DIR}/design.md`), "later edit\n");
   assert.equal(fixture.git("diff", "--cached", "--name-only").trim(), `${DIR}/design.md`);
+  assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`), "");
+  assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
+
+  unlinkSync(hook);
+  const retry = await next({ change_name: CHANGE, publish: false });
+  assert.equal(retry.isError, undefined, retry.text);
+  assert.equal(fixture.git("rev-parse", "HEAD^"), head);
+  assert.equal(fixture.git("show", `HEAD:${DIR}/design.md`), "later edit");
+  assert.equal(fixture.git("ls-remote", "origin", `refs/heads/${branch}`), "");
 });
 
 test("a merge conflict in the change folder is refused before the index changes", async () => {

@@ -23,6 +23,7 @@ import { changeDirFor, firstStepId, nextStepId, type RenderInput, renderStep, ty
 export interface NextStepArgs {
   change_name?: string | undefined;
   start?: boolean | undefined;
+  publish?: boolean | undefined;
 }
 
 function refuse(text: string): ToolText {
@@ -100,7 +101,7 @@ async function stepIn(context: Context, calls: CrosscheckManager, root: string, 
     return loaded.refusal;
   }
   if (!args.start) {
-    return completeStep(context, root, name, loaded.state);
+    return completeStep(context, root, loaded.state, { name, publish: args.publish });
   }
   const unavailable = (await calls.openspec.refusal(root, context.env)) ?? (await calls.acpx.refusal(root, context.env));
   return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
@@ -171,7 +172,12 @@ function refuseNoState(root: string, name: string): ToolText {
 }
 
 /** next_step without start: checks the current step's artifact, then returns the next step or finishes. */
-async function completeStep(context: Context, root: string, name: string, state: DefineState | undefined): Promise<ToolText> {
+async function completeStep(
+  context: Context,
+  root: string,
+  state: DefineState | undefined,
+  { name, publish }: { name: string; publish: boolean | undefined },
+): Promise<ToolText> {
   if (!state) {
     return refuseNoState(root, name);
   }
@@ -197,7 +203,7 @@ Fix these with the user, then call next_step again.`);
     }
   }
   const following = nextStepId(context.workflow, step);
-  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state);
+  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 
 async function advance(context: Context, root: string, state: DefineState, move: { from: StepId; to: StepId }): Promise<ToolText> {

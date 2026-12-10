@@ -48,4 +48,24 @@ steps:
 
       {{review:review-approach.md}}
 
-      If the result is running, poll `get_crosscheck` with its ID until it finishes. Verify each finding against the artifacts and relevant repository context. Report one combined result with failed reviewers and changed paths, discuss consequential findings with the user, and obtain explicit confirmation before applying any changes.
+      If the result is running, poll `get_crosscheck` with its ID until it finishes. Verify each finding against the artifacts and relevant repository context. Report one combined result with failed reviewers and changed paths, and discuss consequential findings with the user.
+
+      Before applying any updates, work out how to finish:
+
+      - In the define repository, read the current branch or detached HEAD, the current commit, and whether `origin` is configured. Find the default branch from `refs/remotes/origin/HEAD` or, with an origin and no usable local record, from `git ls-remote --symref origin HEAD`. Without an origin, use the first existing local branch among `init.defaultBranch`, `main`, and `master`.
+      - With no commit, no origin, or no callable `implement-on-archon` skill in this session, use **Write and stop** and skip the question of how to proceed, even if there is a saved preference. If the skill is unavailable, say in one line that the codagent-archon plugin would offer to implement the change.
+      - Otherwise, on the default branch, with a detached HEAD, or when the default branch is unknown, offer **Implement on a new branch** (recommended), then **Write and stop**. On another branch, offer **Implement on a new branch off this one** (recommended), **Implement on this branch**, then **Write and stop**. Explain that choosing the current branch detaches this checkout and that the user switches back to that branch after the run. Choosing it confirms the detach.
+      - Use "{{change_name}}" as the new branch name when free. Check both local branch refs and branch refs on origin, including branches without a remote-tracking ref. If taken, use the first free name from "{{change_name}}-2" onward. Show the exact name in the new-branch option.
+      - If saved instructions or memory give an available choice, use it without asking how to proceed and say in one line which choice you took. A saved preference for a new branch means the new-branch option for this checkout. Ask if the saved choice does not fit.
+      - When you need to ask how to proceed, ask together with approval of proposed updates, or ask only how to proceed if there is nothing to update. Whenever there are updates, obtain explicit approval even if the choice is already settled. Wait for the answers you need, then apply only the approved updates.
+
+      Finish with the chosen path:
+
+      - **Write and stop**: call `next_step` normally and report the result.
+      - **Implement on a new branch**: remember the original branch or detached commit. Use `git switch -c <new branch>` at the current commit. Once it succeeds, call `next_step` with `publish: false`. After a successful finish, use `git switch <original branch>` or `git switch --detach <original commit>` to return. Let Git restore the committed folder as it was there and preserve other work. After the switch succeeds, launch on the new branch with no base.
+      - **Implement on a new branch off this one**: stay on the current branch and call `next_step` with `publish: false`. After a successful finish, launch with the new branch name and the current branch as its base.
+      - **Implement on this branch**: call `next_step` with `publish: false` on the current branch. After it succeeds, use `git switch --detach` at that commit and keep the files, index and other work. After detaching succeeds, launch with the original branch as the implementation branch and no base.
+
+      If creating the branch fails, report Git's error before attempting the finish. If the finish refuses or the commit fails after creating the branch, switch back to the original branch or commit and delete the new branch, which has no commit of its own, before reporting the refusal. Once the problem is fixed, recreate the branch before retrying `next_step`. If switching back after a successful finish or detaching fails, keep the commit, report its ID, the branch that holds it and Git's message, and stop before launch. Use ordinary Git switches and branch deletion only for the unused branch above. Never delete change files to clear the folder or fall back to pushing.
+
+      For each launch above, invoke `implement-on-archon` for "{{change_name}}" in this session with the specified branch and base, without another confirmation of the choice. The run owns pushing and opening the pull request. If launch stops before a run starts, report that the change is defined and committed, name the branch holding it, and give the reason. If you detached this checkout, first switch it back onto that branch. If a run starts after detachment, include in the launch acknowledgement that the checkout is detached and the user should switch back to the branch after the run.

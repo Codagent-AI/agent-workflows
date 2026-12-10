@@ -26,9 +26,10 @@ steps and returns each step's instructions; do not run the steps from memory.
    refuses because the crosscheck config or acpx is unavailable, follow the refusal to install `codagent` and run
    `codagent:setup` with the user, then call it again.
 3. Carry out each result as if the user had typed it, in this conversation. When a step is complete,
-   call `next_step` again with the same `change_name` and without `start`. If it refuses, do what the
-   refusal says, then call it again.
-4. Stop when `next_step` reports that the change is defined, and tell the user what it reported.
+   call `next_step` again with the same `change_name` and without `start`. Follow the current step's
+   instructions for preparing that call and recovering from a refusal before retrying.
+4. When `next_step` reports that the change is defined, tell the user what it reported. Then carry
+   out the rest of the choice from `approach-review` in this session.
 
 If `next_step` is not available, tell the user that the define-openspec-change tools are not loaded,
 and stop.

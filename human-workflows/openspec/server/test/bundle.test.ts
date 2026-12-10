@@ -53,6 +53,10 @@ test("E2E-1: the committed server exposes the four tools and runs, polls and can
     const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".claude-plugin", "plugin.json"), "utf8")) as { version: string };
     assert.equal(client.getServerVersion()?.version, manifest.version);
     assert.equal(tools.get("next_step")?.annotations?.destructiveHint, true);
+    const nextStepSchema = tools.get("next_step")?.inputSchema;
+    assert.deepEqual(Object.keys(nextStepSchema?.properties ?? {}).sort(), ["change_name", "publish", "start"]);
+    assert.equal((nextStepSchema?.properties?.publish as { type?: string } | undefined)?.type, "boolean");
+    assert.ok(!nextStepSchema?.required?.includes("publish"));
     assert.equal(tools.get("get_crosscheck")?.annotations?.readOnlyHint, true);
     assert.equal(tools.get("crosscheck")?.annotations?.readOnlyHint, false);
     assert.deepEqual(Object.keys(tools.get("crosscheck")?.inputSchema.properties ?? {}).sort(), ["change_name", "folder", "prompt"]);
