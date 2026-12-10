@@ -92,10 +92,10 @@ When Archon is missing, or is a release binary below the minimum version, and th
 - **THEN** the report names the platform, Archon is not installed, and `setup` is incomplete
 
 ### Requirement: The retired plugin of the same name is flagged
-The skill SHALL report an installed `codagent@agent-skills` plugin as incompatible, SHALL put the command to remove it in the plan, and SHALL NOT remove it. `setup` SHALL stay incomplete until it is gone.
+The skill SHALL report an installed `codagent@codagent` or `codagent@agent-skills` plugin as incompatible, SHALL put the command to remove it in the plan, and SHALL NOT remove it. `setup` SHALL stay incomplete until it is gone.
 
 #### Scenario: Old plugin present
-- **WHEN** `codagent@agent-skills` is installed
+- **WHEN** `codagent@codagent` or `codagent@agent-skills` is installed
 - **THEN** the plan lists it as incompatible with the removal command, and the report is incomplete
 
 ### Requirement: Installs stop at the first failure

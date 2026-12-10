@@ -721,6 +721,10 @@ codex_cached_ids() {
     done
 }
 
+# The retired Agent Skills plugin. Its marketplace was named agent-skills only
+# until 2026-03-31 and codagent after, so most installs are codagent@codagent.
+retired_ids='codagent@codagent codagent@agent-skills'
+
 if has codex; then
     codex_inventory=registered
     # The list also reads remote marketplaces, which can take well over 20
@@ -758,15 +762,19 @@ if has codex; then
                 fi
             done
         fi
-        if printf '%s\n' "$codex_ids" | grep -Fxq 'codagent@agent-skills'; then
-            report retired-codagent-codex incompatible "${cached_retirement}codex plugin remove codagent@agent-skills"
-        fi
+        for retired in $retired_ids; do
+            if printf '%s\n' "$codex_ids" | grep -Fxq "$retired"; then
+                report retired-codagent-codex incompatible "${cached_retirement}codex plugin remove $retired"
+            fi
+        done
     fi
 fi
 
 if has claude; then
     claude_plugins=$(claude plugin list --json </dev/null 2>/dev/null) || claude_plugins=''
-    if printf '%s\n' "$claude_plugins" | grep -Fq '"codagent@agent-skills"'; then
-        report retired-codagent-claude incompatible 'claude plugin uninstall codagent@agent-skills'
-    fi
+    for retired in $retired_ids; do
+        if printf '%s\n' "$claude_plugins" | grep -Fq "\"$retired\""; then
+            report retired-codagent-claude incompatible "claude plugin uninstall $retired"
+        fi
+    done
 fi
