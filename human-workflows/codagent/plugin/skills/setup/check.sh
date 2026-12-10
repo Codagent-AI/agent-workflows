@@ -128,13 +128,23 @@ claude_auth_status() {
     claude auth status </dev/null 2>/dev/null
 }
 
+claude_reports_oauth() {
+    [ "$(printf '%s' "$1" | json_string authMethod .authMethod)" = oauth_token ]
+}
+
 report_claude_login() (
     settings=${CLAUDE_CONFIG_DIR:-"$HOME/.claude"}/settings.json
     if ! status=$(claude_auth_status); then
         report claude-login needs-signin "claude auth login or configure a token from claude setup-token under env in $settings"
         return
     fi
-    if [ "$(printf '%s' "$status" | json_string authMethod .authMethod)" != oauth_token ]; then
+    if ! claude_reports_oauth "$status"; then
+        report claude-login ok 'signed in'
+        return
+    fi
+    # Claude can also report oauth_token for an exported gateway credential.
+    if [ "${ANTHROPIC_AUTH_TOKEN:+x}" ] &&
+        { ! status=$(unset ANTHROPIC_AUTH_TOKEN; claude_auth_status) || ! claude_reports_oauth "$status"; }; then
         report claude-login ok 'signed in'
         return
     fi
@@ -142,9 +152,9 @@ report_claude_login() (
 
     placement=''
     if [ "${CLAUDE_CODE_OAUTH_TOKEN+x}" ]; then
-        if ! status=$(unset CLAUDE_CODE_OAUTH_TOKEN; claude_auth_status); then
+        if ! status=$(unset ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN; claude_auth_status); then
             placement="put the token under env in $settings"
-        elif [ "$(printf '%s' "$status" | json_string authMethod .authMethod)" != oauth_token ]; then
+        elif ! claude_reports_oauth "$status"; then
             report claude-crosscheck-login ok 'signed in'
             return
         fi
