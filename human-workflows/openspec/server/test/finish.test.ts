@@ -24,39 +24,43 @@ async function finish(fixture: ReturnType<typeof makeFixture>, extraEnv?: NodeJS
   return { result: await next({ change_name: CHANGE }), next };
 }
 
-test("publishing off on the default branch still validates and commits only the change folder", async () => {
-  const fixture = makeFixture({ remote: true });
-  fixture.write("unrelated.txt", "staged but not part of the define\n");
-  fixture.git("add", "unrelated.txt");
-  const { next } = session(makeContext(fixture));
-  await driveToApproachReview(next, fixture);
-  const remoteBefore = fixture.git("ls-remote", "origin", "refs/heads/main");
+for (const publish of [undefined, false]) {
+  const mode = publish === false ? "with publishing off" : "with publish omitted";
+  test(`on the default branch ${mode} it validates, commits only the change folder, and pushes nothing`, async () => {
+    const fixture = makeFixture({ remote: true });
+    fixture.write("unrelated.txt", "staged but not part of the define\n");
+    fixture.git("add", "unrelated.txt");
+    const { next } = session(makeContext(fixture));
+    await driveToApproachReview(next, fixture);
+    const remoteBefore = fixture.git("ls-remote", "origin", "refs/heads/main");
 
-  const result = await next({ change_name: CHANGE, publish: false });
-  assert.equal(result.isError, undefined, result.text);
-  const sha = fixture.git("rev-parse", "--short", "HEAD");
-  assert.ok(result.text.includes(`Committed ${sha}`));
-  assert.ok(result.text.includes("unrelated.txt"));
-  assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
-  assert.deepEqual(committedFiles(fixture), [
-    `${DIR}/.define-openspec-change.json`,
-    `${DIR}/.openspec.yaml`,
-    `${DIR}/design.md`,
-    `${DIR}/proposal.md`,
-    `${DIR}/specs/reading-time/spec.md`,
-    `${DIR}/test-plan.md`,
-  ]);
-  assert.equal(fixture.git("diff", "--cached", "--name-only"), "unrelated.txt", "other staged work stays staged");
-  assert.equal(fixture.git("ls-remote", "origin", "refs/heads/main"), remoteBefore, "main was not pushed");
-  assert.equal(fakeLog(fixture).some((entry) => entry.bin === "gh"), false);
+    const result = await next(publish === undefined ? { change_name: CHANGE } : { change_name: CHANGE, publish });
+    assert.equal(result.isError, undefined, result.text);
+    assert.equal(fixture.git("branch", "--show-current"), "main");
+    const sha = fixture.git("rev-parse", "--short", "HEAD");
+    assert.ok(result.text.includes(`Committed ${sha}`));
+    assert.ok(result.text.includes("unrelated.txt"));
+    assert.equal(fixture.git("log", "-1", "--format=%s"), `chore: add change documents for ${CHANGE}`);
+    assert.deepEqual(committedFiles(fixture), [
+      `${DIR}/.define-openspec-change.json`,
+      `${DIR}/.openspec.yaml`,
+      `${DIR}/design.md`,
+      `${DIR}/proposal.md`,
+      `${DIR}/specs/reading-time/spec.md`,
+      `${DIR}/test-plan.md`,
+    ]);
+    assert.equal(fixture.git("diff", "--cached", "--name-only"), "unrelated.txt", "other staged work stays staged");
+    assert.equal(fixture.git("ls-remote", "origin", "refs/heads/main"), remoteBefore, "main was not pushed");
+    assert.equal(fakeLog(fixture).some((entry) => entry.bin === "gh"), false);
 
-  const state = JSON.parse(fixture.git("show", `HEAD:${DIR}/${STATE_FILE}`));
-  assert.equal(state.status, "complete");
-  assert.equal(state.current_step, null);
-  assert.ok(state.completed_at);
-  assert.ok(state.steps["approach-review"].completed_at);
-  assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
-});
+    const state = JSON.parse(fixture.git("show", `HEAD:${DIR}/${STATE_FILE}`));
+    assert.equal(state.status, "complete");
+    assert.equal(state.current_step, null);
+    assert.ok(state.completed_at);
+    assert.ok(state.steps["approach-review"].completed_at);
+    assert.deepEqual(validationCalls(fixture), [STRICT_ARGS, STRICT_ARGS]);
+  });
+}
 
 test("publishing off on a feature branch commits the change without pushing or calling gh", async () => {
   const branch = "feat/reading-time";
@@ -70,6 +74,7 @@ test("publishing off on a feature branch commits the change without pushing or c
   const result = await next({ change_name: CHANGE, publish: false });
   assert.equal(result.isError, undefined, result.text);
   assert.match(result.text, /committed on feat\/reading-time and were not pushed/);
+  assert.match(result.text, /carry out the rest/i);
   assert.equal(fixture.git("rev-parse", "HEAD^"), parent);
   assert.equal(fixture.git("rev-parse", branch), fixture.git("rev-parse", "HEAD"));
   const files = committedFiles(fixture);

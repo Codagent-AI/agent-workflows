@@ -26,8 +26,8 @@ steps and returns each step's instructions; do not run the steps from memory.
    refuses because the crosscheck config or acpx is unavailable, follow the refusal to install `codagent` and run
    `codagent:setup` with the user, then call it again.
 3. Carry out each result as if the user had typed it, in this conversation. When a step is complete,
-   call `next_step` again with the same `change_name` and without `start`. Follow the current step's
-   instructions for preparing that call and recovering from a refusal before retrying.
+   call `next_step` again with the same `change_name` and without `start`. If it refuses, follow any
+   recovery instructions in the current step, then do what the refusal says and call it again.
 4. When `next_step` reports that the change is defined, tell the user what it reported. Then carry
    out the rest of the choice from `approach-review` in this session.
 
