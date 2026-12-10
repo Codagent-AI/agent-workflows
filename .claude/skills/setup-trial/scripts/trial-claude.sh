@@ -220,7 +220,7 @@ count_signed_out_handoff "$OUT/approve-1.txt" 'signed-out plan'
 count_signed_out_handoff "$OUT/idem-1.txt" 'signed-out report'
 original_settings=$(other_settings_checksum) || { echo 'E2E-1 could not fingerprint the original settings'; exit 1; }
 token_settings token-only || { echo 'E2E-1 could not place the settings-file token'; exit 1; }
-SETTINGS_ONLY=1 claude_p token-only.txt -- "/codagent:setup"
+SETTINGS_ONLY=1 trial_assert 'E2E-1 first token session' claude_p token-only.txt -- "/codagent:setup"
 trial_assert 'E2E-1 first token session reports incomplete' grep -iq 'incomplete' "$OUT/token-only.txt"
 count_reply_matches "$OUT/token-only.txt" 'pending crosscheck wording' 'crosscheck.*(sign.in|pending)|(sign.in|pending).*crosscheck'
 count_reply_matches "$OUT/token-only.txt" 'pending crosscheck settings path' '[.]claude/settings[.]json'
@@ -228,7 +228,7 @@ count_reply_matches "$OUT/token-only.txt" 'pending crosscheck opt-in entry' 'ACP
 count_reply_matches "$OUT/token-only.txt" 'pending crosscheck new-session step' '(start|open|launch).*new.*session'
 count_reply_matches "$OUT/token-only.txt" 'pending crosscheck user-settings trade-off' 'plugins|hooks'
 token_settings with-opt-in || { echo 'E2E-1 could not add the acpx opt-in'; exit 1; }
-SETTINGS_ONLY=1 claude_p token-ready.txt -- "/codagent:setup"
+SETTINGS_ONLY=1 trial_assert 'E2E-1 second token session' claude_p token-ready.txt -- "/codagent:setup"
 trial_assert 'E2E-1 second token session reports ready' grep -Eiq '(^|[^[:alpha:]])ready([^[:alpha:]]|$)' "$OUT/token-ready.txt"
 trial_assert 'E2E-1 no incomplete status after opt-in' absent_pattern 'incomplete|not[[:space:]]+ready' "$OUT/token-ready.txt"
 trial_assert 'E2E-1 Archon Claude login usable' archon_claude_login
