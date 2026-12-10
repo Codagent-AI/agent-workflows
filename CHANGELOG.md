@@ -13,6 +13,7 @@ It works on Claude Code and Codex, on macOS and Linux. The `codagent` plugin's s
 ### Patch Changes
 
 - [#103](https://github.com/Codagent-AI/agent-workflows/pull/103) `codagent:setup` writes the approved role bindings as one chained command, so the writes no longer run at once and drop each other's bindings or leave Archon's `config.yaml` broken.
+- [#105](https://github.com/Codagent-AI/agent-workflows/pull/105) `codagent:setup` accepts a Claude Code token from `claude setup-token`: it offers putting the token in Claude's user settings file as a second way to sign in, and tells token users when the crosscheck's Claude reviewer also needs `ACPX_CLAUDE_INCLUDE_USER_SETTINGS`.
 
 ## 0.0.5
 
