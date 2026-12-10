@@ -1,5 +1,22 @@
 # agent-workflows
 
+## 0.1.0
+
+The first preview release of Agent Workflows. You define a change with an agent. A software factory builds and tests it on your own machine, then hands back a pull request. You accept it from a review page: answer its questions, then send feedback for another round or merge.
+
+- **Define:** the `define-openspec-change` plugin writes the OpenSpec change one step at a time, with a review from another vendor's agent.
+- **Build:** the Codagent pack runs on the Codagent fork of Archon. It implements, reviews and tests the change, and opens a pull request with the key decisions and results highlighted.
+- **Accept:** the review page lists what needs your call, ranked. It's experimental: expect it to change more than the rest.
+
+It works on Claude Code and Codex, on macOS and Linux. The `codagent` plugin's setup skill checks what you need and installs what it can. To start, follow the [Quickstart](https://codagent.dev/docs/agent-workflows/quickstart). As a preview, expect breaking changes before 1.0, such as workflow names and settings files.
+
+### Patch Changes
+
+- [#103](https://github.com/Codagent-AI/agent-workflows/pull/103) `codagent:setup` writes the approved role bindings as one chained command, so the writes no longer run at once and drop each other's bindings or leave Archon's `config.yaml` broken.
+- [#105](https://github.com/Codagent-AI/agent-workflows/pull/105) `codagent:setup` accepts a Claude Code token from `claude setup-token`: it offers putting the token in Claude's user settings file as a second way to sign in, and tells token users when the crosscheck's Claude reviewer also needs `ACPX_CLAUDE_INCLUDE_USER_SETTINGS`.
+- [#108](https://github.com/Codagent-AI/agent-workflows/pull/108) `codagent:setup` flags the retired Agent Skills plugin under its usual id, `codagent@codagent`, as well as `codagent@agent-skills`, with the matching remove command.
+- [#109](https://github.com/Codagent-AI/agent-workflows/pull/109) The fork page links the upstream pull requests for running script steps on the binary's own Bun and for finding Codex in `~/.local/bin` and on `PATH`.
+
 ## 0.0.5
 
 ### Minor Changes
