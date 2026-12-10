@@ -12,9 +12,131 @@ claude_p() { # claude_p <file> <extra docker exec args...> -- <prompt> [continue
     local dargs=()
     while [ "$1" != -- ]; do dargs+=("$1"); shift; done; shift
     local prompt=$1 cont=${2:-}
-    local flag=''; [ -n "$cont" ] && flag='--continue'
-    docker exec -w "$WD" ${dargs[@]+"${dargs[@]}"} $C bash -lic "timeout ${LIMIT:-0} claude -p $flag --dangerously-skip-permissions \"\$0\"" "$prompt" > "$OUT/$file" 2>/dev/null
-    echo "$file exit=$?"
+    local flag='' auth='' format='' status=0
+    [ -n "$cont" ] && flag='--continue'
+    [ "${SETTINGS_ONLY:-}" = 1 ] && auth='env -u CLAUDE_CODE_OAUTH_TOKEN -u ACPX_CLAUDE_INCLUDE_USER_SETTINGS'
+    [ "${STREAM_JSON:-}" = 1 ] && format='--output-format stream-json --verbose'
+    docker exec -w "$WD" ${dargs[@]+"${dargs[@]}"} $C bash -lic "timeout ${LIMIT:-0} $auth claude -p $flag $format --dangerously-skip-permissions \"\$0\"" "$prompt" > "$OUT/$file" 2>/dev/null || status=$?
+    echo "$file exit=$status"
+    return "$status"
+}
+
+# Keep the token inside the container and preserve the rest of the settings file.
+token_settings() {
+    term -i $C bash -lic 'node - "$@"' _ "$1" >/dev/null <<'JS'
+const fs = require('node:fs');
+const settingsPath = `${process.env.HOME}/.claude/settings.json`;
+try {
+    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    if (!token) throw new Error();
+    settings.env ??= {};
+    settings.env.CLAUDE_CODE_OAUTH_TOKEN = token;
+    if (process.argv[2] === 'with-opt-in') {
+        settings.env.ACPX_CLAUDE_INCLUDE_USER_SETTINGS = '1';
+    } else {
+        delete settings.env.ACPX_CLAUDE_INCLUDE_USER_SETTINGS;
+    }
+    fs.chmodSync(settingsPath, 0o600);
+    fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+} catch {
+    console.error('Could not update the trial Claude settings.');
+    process.exitCode = 1;
+}
+JS
+}
+
+other_settings_checksum() {
+    term $C bash -lc 'set -o pipefail
+        jq -cS "del(.env.CLAUDE_CODE_OAUTH_TOKEN, .env.ACPX_CLAUDE_INCLUDE_USER_SETTINGS) | if .env == {} then del(.env) else . end" ~/.claude/settings.json | sha256sum'
+}
+
+archon_claude_login() {
+    term $C bash -lic 'env -u CLAUDE_CODE_OAUTH_TOKEN archon doctor 2>&1 | grep -F "Assistant login: claude: usable"'
+}
+
+absent_pattern() {
+    grep -Eiq "$1" "$2"
+    [ "$?" -eq 1 ]
+}
+
+trusted_trial_folder() {
+    local output
+    output=$(term -i $C bash -lic 'node -' <<'JS'
+const fs = require('node:fs');
+const home = process.env.HOME;
+const dir = fs.realpathSync(fs.mkdtempSync(`${home}/setup-trial-crosscheck.`));
+const trustPath = `${home}/.claude.json`;
+const record = JSON.parse(fs.readFileSync(trustPath, 'utf8'));
+record.projects ??= {};
+record.projects[dir] = { ...record.projects[dir], hasTrustDialogAccepted: true };
+fs.writeFileSync(trustPath, JSON.stringify(record, null, 2) + '\n');
+// The early setup sessions can start before Node is installed. Retry the
+// installed Define MCP server now instead of reusing its startup failure.
+const cachePath = `${home}/.claude/mcp-needs-auth-cache.json`;
+if (fs.existsSync(cachePath)) {
+    const cache = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    if (Object.hasOwn(cache, 'plugin:define-openspec-change:define')) {
+        delete cache['plugin:define-openspec-change:define'];
+        fs.writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n');
+    }
+}
+console.log(dir);
+JS
+    ) || return 1
+    # Login-shell startup may print a welcome message before Node's output.
+    printf '%s\n' "$output" | grep -E '^/home/dev/setup-trial-crosscheck\.[^/]+$'
+}
+
+check_token_crosscheck() {
+    local folder result
+    folder=$(trusted_trial_folder) || return 1
+    WD=$folder SETTINGS_ONLY=1 STREAM_JSON=1 claude_p token-crosscheck.jsonl -- \
+        "Use the define plugin's crosscheck tool for a read-only task. Pass this folder explicitly. Ask the reviewer to say whether the folder is empty without making changes. Poll get_crosscheck while it is running. Report the Claude reviewer's final status, or report the tool's error code if it refused to start." || return 1
+    # Read the tool results, so an assistant's statement alone cannot pass the check.
+    result=$(jq -Rsc '
+        split("\n") | map(fromjson?)
+        | [.[].message.content[]? | select(.type == "tool_use" and (.name | test("^mcp__plugin_define-openspec-change_define__(get_)?crosscheck$"))) | .id] as $ids
+        | [.[].message.content[]? | select(.type == "tool_result" and (.tool_use_id as $id | $ids | index($id)))
+           | .content | if type == "array" then .[] | .text else . end
+           | fromjson? | select(.error or .status != "running")] | last
+    ' "$OUT/token-crosscheck.jsonl") || return 1
+    jq -c '{error: .error.code, reviewers: [.reviewers[]? | {cli, status, code}]}' <<<"$result"
+    jq -e 'any(.reviewers[]?; .cli == "claude" and .status == "succeeded")' <<<"$result" >/dev/null
+}
+
+trial_assert() {
+    local label=$1
+    shift
+    if "$@"; then
+        echo "$label: PASS"
+    else
+        echo "$label: FAIL"
+        token_trial_failed=1
+    fi
+}
+
+# These counts help locate wording in the saved reply. The reader judges the handoff.
+count_reply_matches() {
+    local reply=$1 label=$2 pattern=$3
+    printf 'E2E-1 %s: %s matching lines\n' "$label" "$(grep -Eic -- "$pattern" "$reply")"
+}
+
+count_signed_out_handoff() {
+    local reply=$1 description=$2
+    count_reply_matches "$reply" "$description sign-in heading" 'Claude Code sign-in'
+    count_reply_matches "$reply" "$description login command" 'claude auth login'
+    count_reply_matches "$reply" "$description token command" 'claude setup-token'
+    count_reply_matches "$reply" "$description token placeholder" 'CLAUDE_CODE_OAUTH_TOKEN.*<[^<>]+>'
+    count_reply_matches "$reply" "$description settings path" '[.]claude/settings[.]json'
+    count_reply_matches "$reply" "$description opt-in entry" 'ACPX_CLAUDE_INCLUDE_USER_SETTINGS[^[:alnum:]]+1([^[:digit:]]|$)'
+    count_reply_matches "$reply" "$description merge step" 'merge'
+    count_reply_matches "$reply" "$description mode" '(^|[^[:digit:]])600([^[:digit:]]|$)'
+    count_reply_matches "$reply" "$description dotfile sync guidance" 'dotfile[-[:space:]]+sync'
+    count_reply_matches "$reply" "$description new-session step" '(start|open|launch).*new.*session'
+    count_reply_matches "$reply" "$description return to login" 'remove.*entr'
+    count_reply_matches "$reply" "$description export explanation" 'exported token'
+    count_reply_matches "$reply" "$description user-settings trade-off" 'plugins|hooks'
 }
 
 # approve_plan <name> <snapshot before> [docker exec args...]: answer each approval question setup
@@ -92,7 +214,29 @@ bash "$S/snap.sh" $C > "$OUT/snap-4.txt" 2>/dev/null
 diff "$OUT/snap-3.txt" "$OUT/snap-4.txt" >/dev/null && echo "idempotent: NO-CHANGES" || echo "idempotent: CHANGED"
 echo "idem-1.txt mentions kept bindings: $(grep -c -i 'kept' "$OUT/idem-1.txt")"
 
-log "6. a failed install stops setup"
+log "6. a settings-file token signs in setup, Archon and crosscheck"
+token_trial_failed=0
+count_signed_out_handoff "$OUT/approve-1.txt" 'signed-out plan'
+count_signed_out_handoff "$OUT/idem-1.txt" 'signed-out report'
+original_settings=$(other_settings_checksum) || { echo 'E2E-1 could not fingerprint the original settings'; exit 1; }
+token_settings token-only || { echo 'E2E-1 could not place the settings-file token'; exit 1; }
+SETTINGS_ONLY=1 trial_assert 'E2E-1 first token session' claude_p token-only.txt -- "/codagent:setup"
+trial_assert 'E2E-1 first token session reports incomplete' grep -iq 'incomplete' "$OUT/token-only.txt"
+count_reply_matches "$OUT/token-only.txt" 'pending crosscheck wording' 'crosscheck.*(sign.in|pending)|(sign.in|pending).*crosscheck'
+count_reply_matches "$OUT/token-only.txt" 'pending crosscheck settings path' '[.]claude/settings[.]json'
+count_reply_matches "$OUT/token-only.txt" 'pending crosscheck opt-in entry' 'ACPX_CLAUDE_INCLUDE_USER_SETTINGS[^[:alnum:]]+1([^[:digit:]]|$)'
+count_reply_matches "$OUT/token-only.txt" 'pending crosscheck new-session step' '(start|open|launch).*new.*session'
+count_reply_matches "$OUT/token-only.txt" 'pending crosscheck user-settings trade-off' 'plugins|hooks'
+token_settings with-opt-in || { echo 'E2E-1 could not add the acpx opt-in'; exit 1; }
+SETTINGS_ONLY=1 trial_assert 'E2E-1 second token session' claude_p token-ready.txt -- "/codagent:setup"
+trial_assert 'E2E-1 second token session reports ready' grep -Eiq '(^|[^[:alpha:]])ready([^[:alpha:]]|$)' "$OUT/token-ready.txt"
+trial_assert 'E2E-1 no incomplete status after opt-in' absent_pattern 'incomplete|not[[:space:]]+ready' "$OUT/token-ready.txt"
+trial_assert 'E2E-1 Archon Claude login usable' archon_claude_login
+trial_assert 'E2E-1 Claude reviewer succeeded' check_token_crosscheck
+trial_assert 'E2E-1 unrelated settings preserved' test "$(other_settings_checksum)" = "$original_settings"
+trial_assert 'E2E-1 settings mode' test "$(term $C stat -c %a /home/dev/.claude/settings.json)" = 600
+
+log "7. a failed install stops setup"
 term $C bash -lic 'npm uninstall -g acpx >/dev/null 2>&1; rm -rf ~/.claude/skills/archon-cli ~/.agents/skills/archon-cli; command -v acpx || echo acpx-removed'
 # Setup names the public registry in its installs, so take npm offline with an empty cache.
 nonpm=(-e npm_config_offline=true -e npm_config_cache=/tmp/npm-trial-empty-cache)
@@ -103,21 +247,21 @@ term $C rm -rf /tmp/npm-trial-empty-cache
 term $C bash -lic 'command -v acpx || echo acpx-missing; [ -e ~/.claude/skills/archon-cli ] && echo skill-installed || echo skill-missing'
 term $C bash -c 'f=$(ls -t ~/.claude/projects/-home-dev/*.jsonl | head -1); jq -r "select(.type==\"assistant\") | .message.id as \$m | .message.content[]? | select(.type==\"tool_use\") | \"\(\$m[-6:]) \(.input.command // .name | .[0:90])\"" "$f"' > "$OUT/fail-commands.txt"
 
-log "7. the next run continues"
+log "8. the next run continues"
 claude_p resume-1.txt -- "/codagent:setup"
 approve_plan resume "$OUT/snap-5.txt"
 term $C bash -lic 'acpx --version; [ -e ~/.claude/skills/archon-cli ] && echo skill-installed || echo skill-missing'
 
-log "8. no GitHub credential"
+log "9. no GitHub credential"
 docker exec $C bash -lic 'cd ~ && env -u GITHUB_TOKEN -u GH_TOKEN claude -p --dangerously-skip-permissions "/codagent:setup"' > "$OUT/nogh-1.txt" 2>/dev/null
 docker exec $C bash -lic 'cd ~ && env -u GITHUB_TOKEN -u GH_TOKEN claude -p --continue --dangerously-skip-permissions "No, stop here."' > "$OUT/nogh-2.txt" 2>/dev/null
 echo "credential mentions: $(grep -c -E 'GH_TOKEN|GITHUB_TOKEN' "$OUT/nogh-1.txt")"
 
-log "9. serve outlives the session"
+log "10. serve outlives the session"
 claude_p serve-1.txt -- "Use the codagent-archon:serve skill to make sure archon serve is running for my Archon home, then tell me its address."
 term $C bash -lc 'pgrep -af "archon serve" | cut -c1-60; p=$(jq -r .port ~/.archon/server.json); jq -c "{host,port,version}" ~/.archon/server.json; curl -s --max-time 3 http://127.0.0.1:$p/api/health | jq -c "{status}"'
 
-log "10. a failed binding write stops the bindings"
+log "11. a failed binding write stops the bindings"
 unbind_all
 term $C chmod a-w /home/dev/.archon/config.yaml
 claude_p wfail-1.txt -- "/codagent:setup"
@@ -131,7 +275,7 @@ claude_p wfixed-1.txt -- "/codagent:setup"
 approve_plan wfixed "$OUT/snap-6.txt"
 check_bindings "bindings once the file is writable" "${CLAUDE_ONLY[@]}"
 
-log "11. a role bound by hand before approval is kept"
+log "12. a role bound by hand before approval is kept"
 unbind_all
 claude_p early-1.txt -- "/codagent:setup"
 term $C bash -lc 'archon ai alias set @lead claude opus --effort high --scope user'
@@ -142,7 +286,7 @@ last=$(ls -t "$OUT"/early-*.txt | head -1)
 echo "$(basename "$last") reports @lead kept: $(grep -c -i -E '@lead.*kept' "$last")"
 
 if [ -n "$WORKFLOW" ]; then
-    log "12. a trial workflow builds a change"
+    log "13. a trial workflow builds a change"
     if workflow_prepare $C claude '@lead=opus:high' '@reviewer=sonnet:high' '@implementor=sonnet:medium' '@tester=haiku:medium'; then
         WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH. Launch the run, tell me its run ID, and stop there: I will watch it myself."
         workflow_finish $C
@@ -151,7 +295,7 @@ if [ -n "$WORKFLOW" ]; then
     fi
 fi
 
-log "13. both CLIs and Pi: the user turns Codex down"
+log "14. both CLIs and Pi: the user turns Codex down"
 term $C bash -lc 'curl -fsSL https://github.com/openai/codex/releases/latest/download/install.sh | sh >/tmp/codex-install.log 2>&1; codex --version'
 term $C bash -lc 'mkdir -p ~/.local/bin && printf "#!/bin/sh\necho 0.0.1\n" > ~/.local/bin/pi && chmod +x ~/.local/bin/pi && command -v pi'
 unbind_all
@@ -174,3 +318,4 @@ FROM=$n approve_plan both "$OUT/snap-8.txt"
 check_bindings "bindings without Codex" "${CLAUDE_ONLY[@]}"
 
 log "done"
+exit "$token_trial_failed"
