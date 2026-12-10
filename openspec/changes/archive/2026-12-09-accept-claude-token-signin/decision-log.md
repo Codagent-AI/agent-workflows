@@ -125,3 +125,13 @@
 - Rationale. The previous boundary exited at any heading or standalone bold text, which can precede the actual settings inside a valid handoff. The level comparison still isolates the handoff from surrounding Markdown sections.
 - What breaks if wrong. The trial can reject a valid nested handoff or count settings from an unrelated section.
 - Evidence. `evidence/fix-pr-pending-heading.log` covers nested and bold formatting, peer and higher boundaries, a wrong opt-in value, and replay of the prior token-only and signed-out live responses.
+
+## DECIDE-14: Keep pending-handoff boundaries outside code fences
+
+- Step. Resolve finalize findings REVIEW-2 and REVIEW-3.
+- Question. Which response lines establish a section boundary when the pending handoff uses bold formatting or includes fenced examples?
+- Requirement. The E2E-1 assertion must find the settings fix within the pending crosscheck handoff, including valid nested formatting.
+- Decision. For a bold or plain pending title, treat the next standalone bold title as a sibling. Under a Markdown heading, retain bold lead-ins and nested headings. Track backtick and tilde fences so content inside them can supply settings but cannot open or end a handoff.
+- Rationale. Bold titles have no heading level. Treating the next standalone bold title as a boundary prevents a separate sign-in handoff from supplying missing evidence. Fence examples can contain shell comments or headings that are data.
+- What breaks if wrong. The assertion can pass a report with a missing crosscheck fix or reject a valid report with an example.
+- Evidence. `evidence/finalize-pending-section-unit.log` covers both reported failures, nested sections, real boundaries after fences, and replay of the saved token-only and signed-out replies. The live E2E case was outside the unit-only review round.

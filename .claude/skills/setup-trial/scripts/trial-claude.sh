@@ -138,14 +138,27 @@ pending_crosscheck_handoff() {
             line = tolower($0)
             heading = line
             sub(/^[[:space:]]*/, "", heading)
-            level = match(heading, /^#+[[:space:]]/) ? RLENGTH - 1 : 0
+            if (match(heading, /^(```+|~~~+)/)) {
+                marker = substr(heading, 1, 1)
+                if (!fence_width) {
+                    fence_marker = marker
+                    fence_width = RLENGTH
+                    next
+                }
+                if (marker == fence_marker && RLENGTH >= fence_width && substr(heading, RLENGTH + 1) ~ /^[[:space:]]*$/) {
+                    fence_width = 0
+                    next
+                }
+            }
+            level = !fence_width && match(heading, /^#+[[:space:]]/) ? RLENGTH - 1 : 0
         }
-        !pending && line ~ /^[[:space:]#*]*pending claude crosscheck sign-in[[:space:]*:]*$/ {
+        !pending && !fence_width && line ~ /^[[:space:]#*]*pending claude crosscheck sign-in[[:space:]*:]*$/ {
             pending = 1
             pending_level = level
             next
         }
         pending && level && (!pending_level || level <= pending_level) { exit }
+        pending && !fence_width && !pending_level && heading ~ /^[*][*][^*]+[*][*][[:space:]:]*$/ { exit }
         pending && line ~ /\.claude\/settings\.json/ { settings = 1 }
         pending && line ~ /acpx_claude_include_user_settings[^[:alnum:]]+1([^[:digit:]]|$)/ { opt_in = 1 }
         END { exit !(settings && opt_in) }
