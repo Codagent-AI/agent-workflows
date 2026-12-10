@@ -43,6 +43,25 @@ Codagent is tested on Claude Code and Codex.
 
 Setup checks your machine, then shows what it will install. After you approve that part, it shows the proposed crosscheck reviewers and role bindings. Setup makes changes after you approve both parts, or after one approval if only one part has work. Run any provider sign-ins, GitHub credential setup, or privileged install commands listed in the report, then rerun setup to check what remains. If you run it inside a git repository, it also checks push access to `origin`.
 
+## Sign in to Claude Code with a token
+
+Run `claude setup-token` and merge these entries into `~/.claude/settings.json`. If `CLAUDE_CONFIG_DIR` is set, use `$CLAUDE_CONFIG_DIR/settings.json`.
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_OAUTH_TOKEN": "<your Claude Code token>",
+    "ACPX_CLAUDE_INCLUDE_USER_SETTINGS": "1"
+  }
+}
+```
+
+Keep the other settings, set the file's mode to `600`, and start a new session before rerunning setup. Keep only one copy of the token, exclude the file from dotfile sync, and avoid pasting it into support requests.
+
+Claude Code withholds an exported token from child processes, and the crosscheck's Codex MCP registration does not forward it. The settings entry lets each Claude process sign in. The acpx opt-in lets the crosscheck's Claude reviewer load your Claude settings, including plugins and hooks that acpx normally leaves out. On Codex, export `ACPX_CLAUDE_INCLUDE_USER_SETTINGS=1` in the shell that starts Codex if your crosscheck has a Claude reviewer. Codex does not read Claude's settings.
+
+To return to `claude auth login`, remove the two entries and clear any exports you set for them before starting a new session.
+
 ## Requirements
 
 | Part | Needs |

@@ -40,7 +40,7 @@ Give Archon's providers, GitHub connection, pack and skill their own rows after 
 | GitHub connection | Archon's GitHub plugin. | Lets Archon push branches and open and update pull requests. |
 | Codagent workflow pack | The Codagent workflows, packaged for Archon. | They are what Archon runs when you implement a change. |
 | archon-cli skill | A skill that teaches Claude Code and Codex the Archon commands. | Lets your coding agent start, watch and answer Archon runs for you. |
-| Claude Code or Codex sign-in | Your login for that CLI. | Archon's agents and the crosscheck run with it. |
+| Claude Code or Codex sign-in | Your login for that CLI. Claude Code also accepts a token in its user settings. | Archon's agents and the crosscheck run with it. |
 | GitHub credential | A GitHub token or `gh` login. | Lets Archon open pull requests. |
 | Push access | Write access to this repository's `origin`. | Runs push their branches there. |
 | Codex plugins | The define and implement plugins for Codex. | Give Codex the skills to define and implement changes. |
@@ -140,8 +140,25 @@ If configuration has only role binding notices, show the notices under “Config
 - Use the detected package manager's exact commands. If it cannot supply Node 22 or later, give an exact manual command for a user-managed Node 22 or later. For an available nvm, use `nvm install 22 && nvm use 22`. Otherwise give the commands to install the matching official Node 22 LTS binary and put its `bin` directory on PATH. The official directory is `https://nodejs.org/dist/latest-v22.x/`. Select a matching `node-v22.*-<platform>-<arch>.tar.gz` from `SHASUMS256.txt`, download it, verify its SHA-256, and unpack it to a user-writable directory. Fill in the archive name, destination, and PATH command in the plan.
 - When there is no usable package manager, give the installation commands appropriate for the named OS and tools as manual handoffs. Do not install a package manager. Any install that needs `sudo`, including an elevated global npm install, is a manual item. Show the exact command. Use the detector’s npm item. If the selected Node package supplies npm, use that copy. If the manager packages npm separately, show its install command and combine the Node and npm packages into the same approved package-manager transaction when both are needed. Check global destinations for write access before a global npm install.
 - For a protected destination for a fork release upgrade, give the installer command for the user's terminal. Upgrade the active fork binary in its current directory; do not shadow it with a second copy. Use the Codagent fork's release installer at `https://github.com/Codagent-AI/Archon/releases/latest/download/install.sh`. For a fresh install, prefer a user-writable bin directory on PATH. If a PATH change is needed, include the command to add the chosen bin directory to PATH.
-- Give the exact sign-in commands for detected providers (`claude auth login` and `codex login` where applicable). For GitHub, give `export GH_TOKEN='<your GitHub token>'` or `export GITHUB_TOKEN='<your GitHub token>'`, using placeholders only, or `gh auth login --hostname github.com` if `gh` is installed. If the origin access probe fails, give its exact dry-run command (keep `--dry-run`) and the login or SSH key setup command appropriate to its origin. GitHub forge credentials and Git push access are separate checks. Ask the user to run the handoff commands themselves and rerun setup.
+- Use the Claude sign-in handoffs below for part 1 and the report. Give `codex login` where applicable. For GitHub, give `export GH_TOKEN='<your GitHub token>'` or `export GITHUB_TOKEN='<your GitHub token>'`, using placeholders only, or `gh auth login --hostname github.com` if `gh` is installed. If the origin access probe fails, give its exact dry-run command (keep `--dry-run`) and the login or SSH key setup command appropriate to its origin. GitHub forge credentials and Git push access are separate checks. Ask the user to do the handoffs themselves and rerun setup.
 - For a retired `codagent@agent-skills`, show the inventory's exact remove command for the affected CLI. Wait for the user to remove it themselves. If an incompatibility or manual prerequisite affects later items, defer those dependent items and list them in the report.
+
+### Claude sign-in handoffs
+
+When `claude-login` is `needs-signin`, give both options in the plan and report. Run `claude auth login`, or get a token from `claude setup-token` and use this snippet in the user settings file named by the detector:
+
+```json
+{
+  "env": {
+    "CLAUDE_CODE_OAUTH_TOKEN": "<your Claude Code token>",
+    "ACPX_CLAUDE_INCLUDE_USER_SETTINGS": "1"
+  }
+}
+```
+
+Tell the user to merge the entries into the existing settings without replacing other keys, set the file's mode to `600`, keep it out of dotfile sync, and start a new session. To return to `claude auth login`, remove the two entries. Claude Code keeps the exported token from its child processes, and the crosscheck's Codex MCP registration does not forward it. The acpx opt-in makes Claude reviewers load the user's own Claude settings, including plugins and hooks that acpx normally leaves out. On Codex, if the crosscheck has a Claude reviewer, also tell the user to export `ACPX_CLAUDE_INCLUDE_USER_SETTINGS=1` in the shell that starts Codex, because Codex does not read the Claude settings file.
+
+Count `claude-crosscheck-login` only when the crosscheck has a Claude reviewer. For part 1, use the configured reviewer list and the list recommended for part 2 to identify whether Claude is configured or planned. In the report, use the resulting list after applying, or the configured list if the user declined. Apply the same list rules to the Codex note above. If the crosscheck item counts and is `needs-signin`, list the crosscheck's Claude sign-in as pending with the detector's fix. It makes the report incomplete. If the fix places the token in the file, show the token entry with a placeholder and give the same merge, mode, dotfile sync, new session, and exported-token guidance as above. For an opt-in fix in the file or the shell, include the user-settings trade-off. Put both fixes in one handoff when both are needed. Setup never opens or writes the Claude settings file for these handoffs.
 
 ## Apply the approved plan
 

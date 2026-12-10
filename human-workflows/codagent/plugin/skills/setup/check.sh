@@ -124,6 +124,51 @@ provider_added() {
         { [ "$archon_build" = source ] || [ "$1" = "provider v$archon_version" ]; }
 }
 
+claude_auth_status() {
+    claude auth status </dev/null 2>/dev/null
+}
+
+report_claude_login() (
+    settings=${CLAUDE_CONFIG_DIR:-"$HOME/.claude"}/settings.json
+    if ! status=$(claude_auth_status); then
+        report claude-login needs-signin "claude auth login or configure a token from claude setup-token under env in $settings"
+        return
+    fi
+    if [ "$(printf '%s' "$status" | json_string authMethod .authMethod)" != oauth_token ]; then
+        report claude-login ok 'signed in'
+        return
+    fi
+    report claude-login ok 'signed in with a token'
+
+    placement=''
+    if [ "${CLAUDE_CODE_OAUTH_TOKEN+x}" ]; then
+        if ! status=$(unset CLAUDE_CODE_OAUTH_TOKEN; claude_auth_status); then
+            placement="put the token under env in $settings"
+        elif [ "$(printf '%s' "$status" | json_string authMethod .authMethod)" != oauth_token ]; then
+            report claude-crosscheck-login ok 'signed in'
+            return
+        fi
+    fi
+
+    opt_in=''
+    if [ "${ACPX_CLAUDE_INCLUDE_USER_SETTINGS:-}" != 1 ]; then
+        settings_fix="add \"ACPX_CLAUDE_INCLUDE_USER_SETTINGS\": \"1\" under env in $settings"
+        codex_fix='export ACPX_CLAUDE_INCLUDE_USER_SETTINGS=1 in the shell that starts Codex'
+        case $session in
+            claude) opt_in=$settings_fix ;;
+            codex) opt_in=$codex_fix ;;
+            *) opt_in="on Claude Code, $settings_fix; on Codex, $codex_fix" ;;
+        esac
+    fi
+    if [ -n "$placement$opt_in" ]; then
+        separator=''
+        [ -z "$placement" ] || [ -z "$opt_in" ] || separator='; '
+        report claude-crosscheck-login needs-signin "$placement$separator$opt_in; then start a new session"
+    else
+        report claude-crosscheck-login ok 'signed in'
+    fi
+)
+
 report_providers() (
     # Preserve every existing maintained provider, including Pi and providers whose
     # CLI is absent. A new onboarding install selects Claude and Codex from PATH.
@@ -144,12 +189,14 @@ report_providers() (
         fi
         [ "$mode" != roles ] && [ "$provider" != pi ] || continue
         case $provider in
-            claude) set -- claude auth status; login='claude auth login' ;;
-            codex) set -- codex login status; login='codex login' ;;
+            claude) login='claude auth login' ;;
+            codex) login='codex login' ;;
         esac
         if ! has "$provider"; then
             report "$provider-login" missing "$provider CLI is not on PATH; install it or put it on PATH, then run $login"
-        elif "$@" </dev/null >/dev/null 2>&1; then
+        elif [ "$provider" = claude ]; then
+            report_claude_login
+        elif codex login status </dev/null >/dev/null 2>&1; then
             report "$provider-login" ok 'signed in'
         else
             report "$provider-login" needs-signin "$login"
