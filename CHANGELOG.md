@@ -14,6 +14,8 @@ It works on Claude Code and Codex, on macOS and Linux. The `codagent` plugin's s
 
 - [#103](https://github.com/Codagent-AI/agent-workflows/pull/103) `codagent:setup` writes the approved role bindings as one chained command, so the writes no longer run at once and drop each other's bindings or leave Archon's `config.yaml` broken.
 - [#105](https://github.com/Codagent-AI/agent-workflows/pull/105) `codagent:setup` accepts a Claude Code token from `claude setup-token`: it offers putting the token in Claude's user settings file as a second way to sign in, and tells token users when the crosscheck's Claude reviewer also needs `ACPX_CLAUDE_INCLUDE_USER_SETTINGS`.
+- [#108](https://github.com/Codagent-AI/agent-workflows/pull/108) `codagent:setup` flags the retired Agent Skills plugin under its usual id, `codagent@codagent`, as well as `codagent@agent-skills`, with the matching remove command.
+- [#109](https://github.com/Codagent-AI/agent-workflows/pull/109) The fork page links the upstream pull requests for running script steps on the binary's own Bun and for finding Codex in `~/.local/bin` and on `PATH`.
 
 ## 0.0.5
 
