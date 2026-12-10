@@ -43,6 +43,8 @@
 - Rationale. evidence/crosscheck-diagnosis.log records the failed registration and the explicit cached-failure diagnosis. The server's installed definition works after Node is on PATH. The targeted retry keeps the test on the original server and E2E path.
 - What breaks if wrong. A changed cache schema can leave the trial with a stale startup failure, or a changed stream envelope can prevent the verifier from reading the reviewer result. Both are visible in trial evidence.
 
+Settled in review round 1. Follow-up issue: https://github.com/Codagent-AI/agent-workflows/issues/107
+
 ## DECIDE-6: Match the Claude plugin's actual crosscheck tool name
 
 - Question. Which tool events should count when decoding the final reviewer status?
@@ -71,6 +73,8 @@
 - Alternatives. Skip token checks whenever the gateway variable is present, or clear both on the first reprobe.
 - Rationale. Skipping would hide a settings-file token that still needs the opt-in. Clearing both early can hide an exported-only Claude Code token. The affected unit checks in evidence/before-pr-review-1/REVIEW-1.log cover gateway-only, ordinary-login fallback, settings-backed, and overlapping exports.
 - What breaks if wrong. A gateway-only user can be sent to the setup-token configuration, or a Codex user with an exported-only Claude token and a gateway can be told that the reviewer needs no fix.
+
+Settled in review round 1. Follow-up issue: https://github.com/Codagent-AI/agent-workflows/issues/106
 
 ## DECIDE-9: Acceptance round 1 coverage needs a decision
 
@@ -135,3 +139,16 @@
 - Rationale. Bold titles have no heading level. Treating the next standalone bold title as a boundary prevents a separate sign-in handoff from supplying missing evidence. Fence examples can contain shell comments or headings that are data.
 - What breaks if wrong. The assertion can pass a report with a missing crosscheck fix or reject a valid report with an example.
 - Evidence. `evidence/finalize-pending-section-unit.log` covers both reported failures, nested sections, real boundaries after fences, and replay of the saved token-only and signed-out replies. The live E2E case was outside the unit-only review round.
+
+## DECIDE-15: Separate setup trial facts from wording review
+
+- Step. Address the acceptance feedback selected in review round 1.
+- Question. How should E2E-1 report valid setup replies whose presentation differs from the trial's expected headings?
+- Requirement. Preserve the handoff content and consumer outcomes in the approved change. The reviewer asked the trial to use pass/fail for status and other factual outcomes and report wording as counts.
+- Decision. Report counts for the signed-out handoffs and pending fix, and retain the full replies for review. Remove Markdown heading parsing. Keep setup readiness, Archon login, reviewer result, settings mode and preserved keys as the automated outcomes.
+- Alternatives. Keep adjusting the heading parser, or stop collecting wording evidence. The first ties correctness to presentation. The second makes missing guidance harder to spot.
+- Rationale. The reviewer reported working setup behavior and a trial failure on a heading with an explanatory suffix. The saved replies let the reviewer judge the required content directly.
+- What breaks if wrong. A missing handoff detail can pass the automated facts, so the reviewer must still inspect the saved replies.
+- Evidence. `evidence/review-round-2-token-trial-unit.log` exercises the case with stubbed commands and saved replies. The reviewer reserved the live trial for the next head.
+
+Settled in review round 1.

@@ -32,6 +32,7 @@ None. A new suite for `check.sh` would break the repository rule, and the accept
   - `archon doctor` prints `Assistant login: claude: usable`.
   - The crosscheck's Claude reviewer status is succeeded. A trust refusal is reported as such, not as a sign-in failure.
   - The settings file is still mode 600 and still has its other keys.
+- Reporting: the trial prints wording counts for the signed-out handoffs and the pending crosscheck fix. Verify those details from the saved plan and report replies. Only setup readiness, Archon login, reviewer status, and settings preservation affect the automated pass/fail result.
 - Execution: `bash .claude/skills/setup-trial/scripts/trial-claude.sh <pushed branch> <new output folder>`, without `--workflow`, run from the defining session after the build. Not in CI.
 
 ## Acceptance Testing Envelope
