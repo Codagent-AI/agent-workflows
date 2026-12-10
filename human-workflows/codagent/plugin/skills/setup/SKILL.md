@@ -145,7 +145,12 @@ If configuration has only role binding notices, show the notices under “Config
 
 ### Claude sign-in handoffs
 
-When `claude-login` is `needs-signin`, give both options in the plan and report. Run `claude auth login`, or get a token from `claude setup-token` and use this snippet in the user settings file named by the detector:
+When `claude-login` is `needs-signin`, show a **Claude Code sign-in** section in both the plan and the report. In a plan with an installation table, point the sign-in row to this section and put the section immediately after the table, before the approval question. Include every instruction below in both places:
+
+- Offer `claude auth login`, or tell the user to run `claude setup-token` and merge the following entries under `env` in the user settings file named by the detector. Show the snippet with the placeholder intact.
+- Tell the user to keep their other settings, set the file's mode to `600`, keep it out of dotfile sync, and start a new session. To return to `claude auth login`, remove the two entries.
+- Say to the user: “An exported token is insufficient because Claude Code withholds it from child processes and the crosscheck's Codex MCP registration does not forward it.”
+- Explain that the acpx opt-in makes Claude reviewers load the user's own Claude settings, including plugins and hooks that acpx normally leaves out.
 
 ```json
 {
@@ -156,9 +161,11 @@ When `claude-login` is `needs-signin`, give both options in the plan and report.
 }
 ```
 
-Tell the user to merge the entries into the existing settings without replacing other keys, set the file's mode to `600`, keep it out of dotfile sync, and start a new session. To return to `claude auth login`, remove the two entries. Claude Code keeps the exported token from its child processes, and the crosscheck's Codex MCP registration does not forward it. The acpx opt-in makes Claude reviewers load the user's own Claude settings, including plugins and hooks that acpx normally leaves out. On Codex, if the crosscheck has a Claude reviewer, also tell the user to export `ACPX_CLAUDE_INCLUDE_USER_SETTINGS=1` in the shell that starts Codex, because Codex does not read the Claude settings file.
+On Codex, if the crosscheck has a Claude reviewer, also tell the user to export `ACPX_CLAUDE_INCLUDE_USER_SETTINGS=1` in the shell that starts Codex, because Codex does not read the Claude settings file.
 
-Count `claude-crosscheck-login` only when the crosscheck has a Claude reviewer. For part 1, use the configured reviewer list and the list recommended for part 2 to identify whether Claude is configured or planned. In the report, use the resulting list after applying, or the configured list if the user declined. Apply the same list rules to the Codex note above. If the crosscheck item counts and is `needs-signin`, list the crosscheck's Claude sign-in as pending with the detector's fix. It makes the report incomplete. If the fix places the token in the file, show the token entry with a placeholder and give the same merge, mode, dotfile sync, new session, and exported-token guidance as above. For an opt-in fix in the file or the shell, include the user-settings trade-off. Put both fixes in one handoff when both are needed. Setup never opens or writes the Claude settings file for these handoffs.
+Count `claude-crosscheck-login` only when the crosscheck has a Claude reviewer. For part 1, use the configured reviewer list and the list recommended for part 2 to identify whether Claude is configured or planned. In the report, use the resulting list after applying, or the configured list if the user declined. Apply the same list rules to the Codex note above.
+
+If the crosscheck item counts and is `needs-signin`, give the detector's fix under the heading **Pending Claude crosscheck sign-in** in the plan and report. This item makes the report incomplete. If the fix places the token in the file, show the token entry with a placeholder and repeat the merge, mode, dotfile sync, and new-session instructions. Say why an exported token is insufficient, using the sentence above. For an opt-in fix in the file or the shell, include the user-settings trade-off. Put both fixes under the one heading when both are needed. Setup never opens or writes the Claude settings file for these handoffs.
 
 ## Apply the approved plan
 

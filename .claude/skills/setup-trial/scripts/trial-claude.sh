@@ -116,6 +116,37 @@ trial_assert() {
     fi
 }
 
+check_signed_out_handoff() {
+    local reply=$1 description=$2
+    trial_assert "E2E-1 $description standalone sign-in section" grep -Eiq '^[[:space:]#*]*Claude Code sign-in[[:space:]*:]*$' "$reply"
+    trial_assert "E2E-1 $description login command" grep -Fq 'claude auth login' "$reply"
+    trial_assert "E2E-1 $description token command" grep -Fq 'claude setup-token' "$reply"
+    trial_assert "E2E-1 $description token placeholder" grep -Eq 'CLAUDE_CODE_OAUTH_TOKEN.*<[^<>]+>' "$reply"
+    trial_assert "E2E-1 $description settings path" grep -Fq '.claude/settings.json' "$reply"
+    trial_assert "E2E-1 $description opt-in entry" grep -Eq 'ACPX_CLAUDE_INCLUDE_USER_SETTINGS[^[:alnum:]]+1([^[:digit:]]|$)' "$reply"
+    trial_assert "E2E-1 $description merge step" grep -iq 'merge' "$reply"
+    trial_assert "E2E-1 $description mode" grep -Eq '(^|[^[:digit:]])600([^[:digit:]]|$)' "$reply"
+    trial_assert "E2E-1 $description dotfile sync guidance" grep -Eiq 'dotfile[-[:space:]]+sync' "$reply"
+    trial_assert "E2E-1 $description new-session step" grep -Eiq '(start|open|launch).*new.*session' "$reply"
+    trial_assert "E2E-1 $description export explanation" grep -Eiq 'exported token.*Claude Code.*(child processes|subprocesses).*Codex.*MCP' "$reply"
+    trial_assert "E2E-1 $description user-settings trade-off" grep -Eiq 'reviewers?.*(load|use).*settings.*plugins.*hooks' "$reply"
+}
+
+pending_crosscheck_handoff() {
+    awk '
+        { line = tolower($0) }
+        line ~ /^[[:space:]#*]*pending claude crosscheck sign-in[[:space:]*:]*$/ { pending = 1; next }
+        pending && (line ~ /^#+[[:space:]]/ || line ~ /^[*][*][^*]+[*][*][[:space:]]*$/) { exit }
+        pending && line ~ /\.claude\/settings\.json/ { settings = 1 }
+        pending && line ~ /acpx_claude_include_user_settings[^[:alnum:]]+1([^[:digit:]]|$)/ { opt_in = 1 }
+        END { exit !(settings && opt_in) }
+    ' "$1"
+}
+
+reject_signed_out_as_pending() {
+    [ -s "$1" ] && ! pending_crosscheck_handoff "$1"
+}
+
 # approve_plan <name> <snapshot before> [docker exec args...]: answer each approval question setup
 # asks after <name>-<FROM>.txt (FROM defaults to 1), at most three, into the next numbers. Each part
 # of a two-part plan is approved by name. After part 1 is approved, compare a snapshot with
@@ -193,16 +224,14 @@ echo "idem-1.txt mentions kept bindings: $(grep -c -i 'kept' "$OUT/idem-1.txt")"
 
 log "6. a settings-file token signs in setup, Archon and crosscheck"
 token_trial_failed=0
-trial_assert 'E2E-1 signed-out login command' grep -Fq 'claude auth login' "$OUT/idem-1.txt"
-trial_assert 'E2E-1 signed-out token command' grep -Fq 'claude setup-token' "$OUT/idem-1.txt"
-trial_assert 'E2E-1 signed-out token placeholder' grep -Eq 'CLAUDE_CODE_OAUTH_TOKEN.*<[^<>]+>' "$OUT/idem-1.txt"
-trial_assert 'E2E-1 signed-out settings path' grep -Fq '.claude/settings.json' "$OUT/idem-1.txt"
+check_signed_out_handoff "$OUT/approve-1.txt" 'signed-out plan'
+check_signed_out_handoff "$OUT/idem-1.txt" 'signed-out report'
+trial_assert 'E2E-1 signed-out report does not pass pending-crosscheck check' reject_signed_out_as_pending "$OUT/idem-1.txt"
 original_settings=$(other_settings_checksum) || { echo 'E2E-1 could not fingerprint the original settings'; exit 1; }
 token_settings token-only || { echo 'E2E-1 could not place the settings-file token'; exit 1; }
 SETTINGS_ONLY=1 trial_assert 'E2E-1 first token session' claude_p token-only.txt -- "/codagent:setup"
 trial_assert 'E2E-1 first token session reports incomplete' grep -iq 'incomplete' "$OUT/token-only.txt"
-trial_assert 'E2E-1 pending crosscheck' grep -iq 'crosscheck' "$OUT/token-only.txt"
-trial_assert 'E2E-1 missing settings entry' grep -Eq 'ACPX_CLAUDE_INCLUDE_USER_SETTINGS.*1' "$OUT/token-only.txt"
+trial_assert 'E2E-1 pending crosscheck with settings entry' pending_crosscheck_handoff "$OUT/token-only.txt"
 token_settings with-opt-in || { echo 'E2E-1 could not add the acpx opt-in'; exit 1; }
 SETTINGS_ONLY=1 trial_assert 'E2E-1 second token session' claude_p token-ready.txt -- "/codagent:setup"
 trial_assert 'E2E-1 second token session reports ready' grep -Eiq '(^|[^[:alpha:]])ready([^[:alpha:]]|$)' "$OUT/token-ready.txt"
