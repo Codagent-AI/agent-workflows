@@ -18,6 +18,8 @@
 - Rationale: This preserves the sole-source check and uses the available branch in a clone that lacks a local default branch or its tracking ref. See `evidence/check-20.md` and `evidence/check-22.md`.
 - What breaks if wrong: A misidentified default could select a different commit or cause Archon to reject the requested start point.
 
+Settled in review round 1. The reviewer kept the rule that launch uses the available copy of the default branch when only one exists, without another question.
+
 ## DECIDE-3: Audit: accept inspection evidence for prompt and skill failure cases
 
 - Step: Audit the implementation.
