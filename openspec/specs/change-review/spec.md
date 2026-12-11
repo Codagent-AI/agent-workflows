@@ -310,7 +310,7 @@ The review in an acceptance round and in a feedback round SHALL cover the branch
 - **THEN** the round's review covers the branch's own commits and the conflict resolutions, and not the base branch's commits
 
 ### Requirement: A commit a code review read is not a late commit
-Every code review SHALL record the commits it read, the same way before the pull request, in acceptance rounds, in feedback rounds and in finalize. A commit a review read SHALL NOT be a Late commit item on any later page. A commit no review read SHALL stay a Late commit item until a review reads it or the reviewer's answer closes it.
+Every code review SHALL record the commits it read, the same way before the pull request, in acceptance rounds, in feedback rounds and in finalize. A commit a review read SHALL NOT be a Late commit item on any later page. A commit that otherwise qualifies as a Late commit under the review-handoff rules SHALL stay a Late commit item until a review reads it or the reviewer's answer closes it.
 
 #### Scenario: Feedback round's review
 - **WHEN** a feedback round's code review reads the round's three commits

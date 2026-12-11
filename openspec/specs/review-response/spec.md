@@ -449,7 +449,7 @@ The `implement-on-archon` skill SHALL NOT stop an `archon serve` server. It MAY 
 - **THEN** the skill reuses it and does not stop it
 
 ### Requirement: Answered decisions and disputes stay closed
-Once the reviewer answers a decision or dispute, it SHALL stay closed on every later page, whatever later happens to its log entry's text, including a reworded title, an added line or a change of formatting. A new problem with something already answered SHALL be logged as a new entry, which the next page shows.
+Once the reviewer's answer closes a decision or dispute under the answer and work-closure rules, it SHALL stay closed on every later page, whatever later happens to its log entry's text, including a reworded title, an added line or a change of formatting. A new problem with something already answered SHALL be logged as a new entry, which the next page shows.
 
 #### Scenario: Kept decision is edited
 - **WHEN** the reviewer keeps an agent decision as it is, and a later round adds a line in bold to its log entry
@@ -490,11 +490,11 @@ When the round's response says the asked-for work needs a spec change and names 
 - **THEN** the next page shows the decision again
 
 ### Requirement: An item its answer did not cover stays open
-An item on a page whose saved answer has no choice for it SHALL stay open.
+An item on a page whose saved answer has no choice for it SHALL stay open, subject to the rule for factory items that have already been shown.
 
 #### Scenario: Page answered with a note only
 - **WHEN** the reviewer answers a page with a plain-text note and no item choices
-- **THEN** every item that page showed stays open
+- **THEN** the unanswered items stay open, subject to the rule for factory items that have already been shown
 
 ### Requirement: A failure answered with no work comes back when it changes
 A failed checklist row, a failed step or a failed acceptance that the reviewer answered without asking for work SHALL stay off later pages until the checklist row behind it or the failed step's problems change. Then it SHALL show again, as a new failure.

@@ -288,7 +288,7 @@ Use the round scope above. Read the prior exploration log as history and reprodu
 
 For any screenshots taken, save PNG, JPEG, GIF or WebP files under $ARTIFACTS_DIR/acceptance-screenshots/round-$INPUTS.acceptance_round/. Add manifest.json beside them as an array with one object per image, with file (the basename), title, outcome, revision and alt.
 
-For each screenshot and command entry, write an outcome in one or two plain sentences saying what you did as a user and what happened. Keep it within 400 characters. When you create a resource with its own web address, put its labeled HTTP or HTTPS address in `links` as an object with `label` and `href`. If you cleaned up the resource afterward, say so in the outcome.
+For each screenshot and command entry, write an outcome in one or two plain sentences saying what you did as a user and what happened. Keep it within 400 characters. When you create a resource with its own web address, put its labeled HTTP or HTTPS address in `links`, an array of objects with `label` and `href` even for a single link. For example, `"links": [{"label": "Ticket", "href": "https://example.org/tickets/7"}]`. If you cleaned up the resource afterward, say so in the outcome.
 
 Record the journeys you exercised as a JSON array at $ARTIFACTS_DIR/acceptance-journeys/round-$INPUTS.acceptance_round.json. Each object must have the exact keys `code`, `title`, `scenario` and `repeat`, all with string values. Continue the JOURNEY code sequence from previous rounds. Put the steps to rerun the scenario in the string named `repeat`. Use escaped newlines within the string for multiple steps. The review page and Retest use these records.
 

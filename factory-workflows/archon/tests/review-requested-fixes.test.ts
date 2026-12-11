@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { readState, saveHandoff, saveState } from '../.shared/lib/review-files.ts';
+import { readState, recordLogCodes, saveHandoff, saveState } from '../.shared/lib/review-files.ts';
 import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
@@ -104,7 +104,13 @@ test.each(['accepted', 'contested', 'no review', 'no result'] as const)('INTEG-4
     const ledger = box.read(`${folder}/dispute-log.md`);
     expect(ledger).not.toContain('REVIEW-3');
     expect(ledger).toContain('Still open.');
-    if (verdict === 'accepted') expect(box.read(`${folder}/decision-log.md`)).toContain('That rule is intentional.');
+    if (verdict === 'accepted') {
+      expect(box.read(`${folder}/decision-log.md`)).toContain('That rule is intentional.');
+      const recorded = readState(dir);
+      expect(recorded.findings[3].logged_as).toBe('DECIDE-2');
+      recordLogCodes(recorded, ledger);
+      expect(recorded.findings[3].logged_as).toBe('DECIDE-2');
+    }
   } finally {
     box.dispose();
   }

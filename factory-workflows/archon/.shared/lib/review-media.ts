@@ -34,13 +34,14 @@ function manifestEntries<T>(path: string, fields: (keyof T)[], problems: Manifes
   }
 }
 
-function webAddress(href: unknown): boolean {
-  if (typeof href !== 'string') return false;
+function webAddress(href: unknown): string | undefined {
+  if (typeof href !== 'string') return undefined;
   const url = URL.parse(href);
-  if (!url || ['http:', 'https:'].includes(url.protocol) === false) return false;
+  if (!url || ['http:', 'https:'].includes(url.protocol) === false) return undefined;
   const host = url.hostname.replace(/\.$/, '');
-  return !/(?:^|\.)localhost$/.test(host) && host !== '0.0.0.0' &&
-    !/^127\./.test(host) && host !== '[::1]' && !/^\[::ffff:7f[0-9a-f]{2}:/.test(host);
+  const local = /(?:^|\.)localhost$/.test(host) || host === '0.0.0.0' ||
+    /^127\./.test(host) || host === '[::1]' || /^\[::ffff:7f[0-9a-f]{2}:/.test(host);
+  return local ? undefined : url.href;
 }
 
 function evidenceLinks(links: EvidenceDescription['links'], problem: (detail: string) => void) {
@@ -49,10 +50,11 @@ function evidenceLinks(links: EvidenceDescription['links'], problem: (detail: st
     problem('links must be an array');
     return undefined;
   }
-  return links.filter((link, at) => {
-    if (typeof link?.label === 'string' && link.label.trim() && webAddress(link.href)) return true;
+  return links.flatMap((link, at) => {
+    const href = webAddress(link?.href);
+    if (typeof link?.label === 'string' && link.label.trim() && href) return [{ label: link.label, href }];
     problem(`link ${at + 1} needs a label and a nonlocal HTTP or HTTPS address`);
-    return false;
+    return [];
   });
 }
 

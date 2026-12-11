@@ -129,3 +129,23 @@
 - Alternatives. Treat generated URLs as sufficient proof of navigation, use an isolated acceptance environment for navigation, or verify against a real reviewer-reachable instance if one is provided.
 - Rationale. The round 2 findings report that configured publication produced numbered URLs with synthetic data. No new product defect, failed CI check, or base merge conflict was reported. Formatting and link generation are already supported by `evidence/acceptance-fix-1-description-setting.log`; neither that reproduction nor round 2 establishes deployment reachability.
 - What breaks if wrong. A correct-looking URL can still lead to an unavailable review page or an inaccessible log. Marking live navigation verified would conceal that uncertainty.
+
+## DECIDE-14: Keep ranked answer sources unique
+
+- Step. Fix choice lookup ambiguity found by PR review.
+- Question. Should saved answers identify the card separately or should ranking reject cards that share a source?
+- Requirement. The run takes the selected option's kind and wording from the page the reviewer answered.
+- Decision. Reject overlapping ranked sources. Fallback keeps the earlier valid card and places any remaining required source separately. Repeated failed steps still use existing failure merging.
+- Alternatives. Carry a card identifier through saved answers and every source-mapping consumer, or merge arbitrary overlapping cards.
+- Rationale. The source already identifies the question across closure, filing and requested-finding handling. Requiring a unique ranked source keeps that contract deterministic. The overlapping-source and repeated-failure cases passed in `evidence/fix-pr-review-regressions.log`.
+- What breaks if wrong. The server can show the wrong wording to the implementor or reject a work answer as no-work. Arbitrarily merging cards could also change which sources an answer covers.
+
+## DECIDE-15: Distinguish freshly numbered handoffs from historical log reads
+
+- Step. Fix an older dispute entry overwriting the current decision mapping.
+- Question. When the same review finding appears under two log codes, which operation can replace its current code?
+- Requirement. The current logged code links a reviewer work answer to the finding requested for verification.
+- Decision. A newly assigned handoff code can replace the mapping. Reading a previously numbered log only fills a missing mapping.
+- Alternatives. Always keep the first code or always use the last code read across both logs.
+- Rationale. A finding can legitimately move from a dispute to a decision, and the two files have independent numbering. The accepted-decline and concurrent dispute case passed in `evidence/fix-pr-review-regressions.log`.
+- What breaks if wrong. A later request on the visible decision can fail to reach its code review because review state still points to a historical dispute.

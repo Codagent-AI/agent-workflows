@@ -119,19 +119,25 @@ function questionAndCommandProblems(item: Item, tier: Tier, context: RankingCont
   if (item.evidence && !context.commands.includes(item.evidence)) problems.push(`unknown command evidence ${item.evidence}`);
   return problems;
 }
+function overlappingSources(item: Item, seen: Set<string>): string[] {
+  const sources = [...new Set(item.source)].filter(code => !isStepFailure(code));
+  const duplicates = sources.filter(code => seen.has(code));
+  for (const code of sources) seen.add(code);
+  return duplicates;
+}
+
 function itemProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext, fallback: boolean): string[] {
   const problems: string[] = [];
-  const identities = new Set<string>();
+  const sources = new Set<string>();
   const used = new Set<string>();
   const failures = new Set(required.flatMap(row => row.item.source.filter(isStepFailure)));
   for (const { tier, item } of entries(ranking)) {
     const shapeProblem = itemShapeProblem(item);
     if (shapeProblem) { problems.push(shapeProblem); continue; }
-    if (identities.has(itemIdentity(item))) problems.push(`item appears in two tiers: ${item.title}`);
+    problems.push(...overlappingSources(item, sources).map(code => `duplicate ranked source ${code}`));
     if (factoryType(item) || item.source.some(factoryCode)) problems.push(`Factory item in a tier: ${item.title}`);
     problems.push(...questionAndCommandProblems(item, tier, context));
     problems.push(...sourceProblems(item, context), ...linkProblems(item, context), ...failureProblems(item, failures, used));
-    identities.add(itemIdentity(item));
   }
   return [...problems, ...factoryRankingProblems(ranking, required, context, fallback)];
 }
@@ -227,6 +233,8 @@ function placeCandidates(placed: Ranking, ranking: Ranking, required: RequiredIt
   for (const { tier, item } of entries(ranking)) {
     const candidate = repairCandidate(item, tier, context, failures);
     if (!candidate || identities.has(itemIdentity(candidate))) continue;
+    const usedSources = new Set(entries(placed).flatMap(({ item: prior }) => prior.source));
+    if (overlappingSources(candidate, usedSources).length > 0) continue;
     if (candidate.source.some(isStepFailure)) mergeFailureConcerns(placed, candidate, tier);
     else placed[tier].push(candidate);
     identities.add(itemIdentity(candidate));

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, outputSchema, packNodes, type Sandbox, scriptPath } from './helpers.ts';
 import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
 import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
 import { rankingForPublication } from '../.shared/lib/finish-run.ts';
 
 let box: Sandbox;
@@ -276,4 +277,20 @@ test('INTEG-5 parsed schema options drive ranking and keep custom kinds', () => 
     { id: 'fix', kind: 'work', label: 'Fix it in the next round', detail: 'Fix the edge case.' },
     { id: 'defer', kind: 'follow-up', label: 'File a follow-up issue' },
   ]);
+});
+
+test('overlapping ranked sources are rejected and fallback restores uncovered requirements', () => {
+  const sources = ['DECIDE-1', 'DECIDE-2', 'DECIDE-3'];
+  const question = standardQuestion('Agent decision');
+  const concern = { type: 'Agent decision', title: 'Related choices', summary: 'Decisions to review.',
+    links: [{ label: 'Decision', target: 'log:DECIDE-1' }], questions: [question] };
+  const required = sources.map(source => ({ tier: 'yellow' as const, item: { ...concern, source: [source] } }));
+  const rank = { ...emptyRanking(), red: [{ ...concern, source: sources.slice(0, 2) }],
+    orange: [{ ...concern, source: sources.slice(1) }] };
+  expect(checkRanking(rank, required).problems).toContain('duplicate ranked source DECIDE-2');
+  const placed = placeRanking(rank, required);
+  expect(placed.red[0].source).toEqual(sources.slice(0, 2));
+  expect(placed.orange).toEqual([]);
+  expect(placed.yellow[0].source).toEqual(['DECIDE-3']);
+  expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
 });

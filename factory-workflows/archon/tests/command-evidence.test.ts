@@ -126,7 +126,8 @@ test('drops malformed outcomes and local links individually while preserving evi
     'http://localhost', 'http://test.localhost', 'http://0.0.0.0', 'http://127.0.0.2', 'http://[::1]', 'http://[::ffff:127.0.0.1]'];
   const links = [...hrefs.map((href, index) => ({ label: String(index), href })), { href: hrefs[0], label: '' }];
   manifest([
-    { ...entry('new'), shows: undefined, outcome: 'I filed a ticket and it appeared.', links },
+    { ...entry('new'), shows: undefined, outcome: 'I filed a ticket and it appeared.',
+      links: [{ ...links[0], href: ` ${hrefs[0]} ` }, ...links.slice(1)] },
     { ...entry('bad-outcome'), shows: undefined, outcome: 'x'.repeat(401) },
     { ...entry('missing-description'), shows: undefined },
   ]);
