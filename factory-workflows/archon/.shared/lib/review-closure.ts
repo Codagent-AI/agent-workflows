@@ -35,10 +35,6 @@ function bySource<T extends { item: string }>(entries: T[], shared: Map<string, 
   return result;
 }
 
-function responseChoices(entries: ResponseEntry[], shared: Map<string, string[]>): Map<string, ResponseEntry[]> {
-  return new Map([...bySource(entries, shared), ...bySource(entries, new Map())]);
-}
-
 function sourceClosed(choices: Choice[], responses: ResponseEntry[], rested: boolean): boolean {
   if (rested) return true;
   return choices.length > 0 && responses.length > 0 && responses.every(entry => complete.has(entry.status) ||
@@ -62,7 +58,7 @@ function applyPage(dir: string, page: PageEntry, current: Map<string, Item>, clo
   const items = publishedItems(dir, page);
   const shared = sharedSources(dir, page, items);
   const choices = bySource(readJson<SavedAnswer | null>(answersPath(dir, page.round), null)?.answers ?? [], shared);
-  const responses = responseChoices(responsesFor(dir, page.round), shared);
+  const responses = bySource(responsesFor(dir, page.round), shared);
   const stoodIn = new Set(factorySourcesShown(dir, page.round));
   const prints = readJson<Record<string, string>>(printsPath(dir, page.round), {});
   const shown = new Set([...items.flatMap(item => item.source), ...stoodIn]);

@@ -495,6 +495,6 @@ test('shared answers settle every grouped source while separate declined dispute
     { item: 'D-2', status: 'settled' }, { item: 'DECIDE-1', status: 'declined' }, { item: 'DECIDE-1', status: 'fixed' },
   ]));
   expect(inventory({ exec: box.exec, dir, changeFolder: folder }).required.flatMap(row => row.item.source))
-    .toEqual(['DECIDE-1', 'DECIDE-3', 'DECIDE-4', 'DISPUTE-1', 'DISPUTE-2', 'DISPUTE-3', 'DISPUTE-4']);
+    .toEqual(['DECIDE-1', 'D-2', 'DECIDE-3', 'DECIDE-4', 'DISPUTE-1', 'DISPUTE-2', 'DISPUTE-3', 'DISPUTE-4']);
   expect(placed.yellow.find(item => item.source.includes('DECIDE-4'))?.links).toEqual([{ label: 'How the agent decided', target: 'log:DECIDE-4' }]);
 });

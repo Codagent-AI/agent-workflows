@@ -1,5 +1,6 @@
 import { existsSync, rmSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { retainedChangeFolder } from './archive.ts';
 import { type CheckResult, fail, pass } from './check.ts';
 import { type Exec, output, runCommand } from './exec.ts';
 import { OPS, remoteOf } from './forge.ts';
@@ -83,12 +84,15 @@ function responseSources(dir: string, round: number, saved: Partial<ReviewAnswer
     ...(saved.screenshotComments ?? []).map(shot => shot.file), ...(saved.commandComments ?? []).map(command => command.ref)]);
 }
 
-function logCodes(folder: string): Set<string> {
-  const root = output(runCommand, 'git', ['rev-parse', '--show-toplevel']);
-  if (!root) return new Set();
+function logCodes(folder: string): Set<string> | undefined {
+  const retained = resolve(retainedChangeFolder(folder));
+  const git = ['-C', dirname(retained)];
+  const root = output(runCommand, 'git', [...git, 'rev-parse', '--show-toplevel']);
+  if (!root) return undefined;
   const logs = ['decision-log.md', 'dispute-log.md'].map(file =>
-    output(runCommand, 'git', ['show', `HEAD:${relative(root, resolve(folder, file))}`]) ?? '');
-  return new Set(logs.flatMap(log => [...log.matchAll(/^## ([\w-]+): /gm)].map(([, code]) => code))
+    output(runCommand, 'git', [...git, 'show', `HEAD:${relative(root, join(retained, file))}`]));
+  if (logs.every(log => log === undefined)) return undefined;
+  return new Set(logs.flatMap(log => [...(log ?? '').matchAll(/^## ([\w-]+): /gm)].map(([, code]) => code))
     .filter(code => decisionCode.test(code) || disputeCode.test(code)));
 }
 
@@ -120,12 +124,21 @@ export function checkResponse(dir: string, round: number, blocked: boolean, cont
     writeJson(file, []);
     return result(dir, 'check-response', fail('Review response is not a JSON array.'), 'Rewrite the review response as an array.');
   }
-  const known = responseSources(dir, round - 1, saved);
-  const logs = context.folder ? logCodes(context.folder) : new Set<string>();
-  const { valid, rejected } = sanitizeResponses(entries, known, logs);
+  return validateResponse(dir, file, responseSources(dir, round - 1, saved), { entries, folder: context.folder });
+}
+
+function validateResponse(dir: string, file: string, known: Set<string>, input: { entries: ResponseEntry[]; folder?: string }) {
+  const checksLogs = input.entries.some(entry => Array.isArray(entry?.logged) && entry.logged.length > 0);
+  const logs = checksLogs && input.folder ? logCodes(input.folder) : undefined;
+  const { valid, rejected } = sanitizeResponses(input.entries, known, logs ?? new Set<string>());
   if (!rejected) return pass();
+  const missingLogs = checksLogs && !logs;
+  if (missingLogs) writeText(`${file}.rejected`, readText(file));
   writeJson(file, valid);
-  return result(dir, 'check-response', fail('Review response contains an unknown item or status.'), 'Correct the rejected review response entries.');
+  const problem = missingLogs
+    ? 'Could not read the committed decision or dispute logs to validate review response log codes.'
+    : 'Review response contains an unknown item or status.';
+  return result(dir, 'check-response', fail(problem), 'Correct the rejected review response entries.');
 }
 
 export function recordRetest(dir: string, round: number, ready: boolean, reason: string) {
