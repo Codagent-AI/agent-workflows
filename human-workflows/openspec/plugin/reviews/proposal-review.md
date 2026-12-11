@@ -18,6 +18,11 @@ Spend depth in proportion to impact and reversibility. Look for consequential co
   ignores important failure, migration, rollout, maintenance, or second-order effects;
 - major decisions made without rationale or without considering a plausible better alternative.
 
+Also ask this of each solution the proposal puts forward: which, if any, is a workaround or band-aid
+that is likely to be brittle, is over-engineered, needs thinking outside the box, or is unlikely to fix
+the root cause? Look for the deeper cause behind each problem and for simpler fixes that remove
+machinery instead of adding it.
+
 Do not re-run the proposal step's go/no-go evaluation, invent requirements, or report missing downstream
 specifications, design, test plans, or tasks. Those artifacts do not exist yet by design.
 
@@ -30,5 +35,9 @@ For each material challenge:
 - explain the concrete concern;
 - recommend an alternative or a load-bearing question, including your preferred answer.
 
+For a solution flagged by the question above, name which of the four kinds of concern it is and
+recommend a concrete alternative, including a more radical one when it is simpler.
+
 Classify findings as **structural**, **significant**, or **minor**, then give a direct readiness
-assessment. Say plainly when no consequential challenge remains. Do not edit the proposal.
+assessment. Name the solutions that are sound as written. Say whether the proposal as a whole will fix the root
+cause. Say plainly when no consequential challenge remains. Do not edit the proposal.
