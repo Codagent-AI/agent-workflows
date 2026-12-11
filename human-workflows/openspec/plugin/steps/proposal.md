@@ -43,6 +43,10 @@ important relationship or decision.
 Present the recommendation, scope, and approach for user approval before writing. Include any
 consequential assumptions or defaults you selected so the user can correct them.
 
+In `## Why`, state the outcome the change must achieve, in terms the user would judge it by. When the
+change fixes a problem, name the cause it addresses. When earlier changes aimed at the same goal, say
+what they did and why they fell short.
+
 Write the approved proposal to `proposal.md` in the change folder using OpenSpec's template. After
 Capabilities and before Impact, add these sections:
 
