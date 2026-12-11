@@ -36,7 +36,7 @@ Ask the agent to define a new OpenSpec change, or start the skill directly.
 
 The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name.
 
-At the end of the approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. The define only pushes for **Write and stop**. For an implement choice, the run pushes and opens the pull request.
+At the end of the approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop** on the default branch, the define only commits locally. The define pushes only for **Write and stop** on a feature branch with an `origin` and a known default branch. After a successful push, it tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
 
 ## Documentation
 
