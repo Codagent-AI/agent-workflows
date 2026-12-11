@@ -382,7 +382,8 @@ test.each([true, false])('INT-009 spec-change fallback offers a targeted edit on
   const questions = dispute?.questions ?? [];
   const extra = { ...item('Dispute', 'DISPUTE-1'), questions: [{ ...questions[0], options: [...questions[0].options, unauthorized] }] };
   expect(checkRanking({ ...emptyRanking(), red: [extra] }, requiredRows).problems).toContain('exactly the allowed options');
-  expect([dispute?.questions?.[0].options.map(option => option.id), JSON.stringify(dispute).includes('Permit an empty note')]).toEqual([editable ? ['spec-edit', 'follow-up', 'drop'] : ['follow-up', 'drop'], false]);
+  expect(questions[0].options.map(option => option.id)).toEqual(editable ? ['spec-edit', 'follow-up', 'drop'] : ['follow-up', 'drop']);
+  if (editable) expect(questions[0].options[0].label).toBe('Permit an empty note');
   const plain = { ...extra, questions: [{ ...questions[0], options: questions[0].options.map(option => ({ ...option, detail: 'In plain words' })) }] };
   expect(checkRanking({ ...emptyRanking(), red: [plain] }, requiredRows).problems).not.toContain('exactly the allowed options');
 });

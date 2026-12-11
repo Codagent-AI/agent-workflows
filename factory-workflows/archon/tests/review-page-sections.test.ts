@@ -1,8 +1,9 @@
-import { emptyRanking } from '../.shared/lib/review-inventory.ts';
+import { emptyRanking, laterCommits } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { createSandbox, reviewPublisher, writeRecordedOutput } from './helpers.ts';
 import { expect, test } from 'bun:test';
 import { collectReview } from '../.shared/lib/review-send.ts';
+import { markReviewed } from '../.shared/lib/review-revisions.ts';
 import { render } from './review-dom.ts';
 
 const note = { item: 'CHECK-1', question: 0, option: 'note', note: 'Try this on a phone' };
@@ -201,10 +202,15 @@ test('INTEG-5 renders published tester evidence once from the actual page data',
 test('INTEG-3 publishes recorded journey titles and removes Retest for a plan reference without a recording', () => {
   const box = createSandbox();
   try {
+    const accepted = box.head();
     const first = box.commitFix('first journey change');
     const second = box.commitFix('second journey change');
     const artifact = { code: 'JOURNEY-1', title: 'Saved journey title', scenario: 'A user saves a setting.', repeat: 'Save and reload.' };
-    box.write('artifacts/acceptance-journeys/round-1.json', JSON.stringify([artifact]));
+    const other = { ...artifact, code: 'JOURNEY-2', title: 'Saved second journey' };
+    const reviewed = box.commitFix('fix covered by code review');
+    const dir = box.path('artifacts');
+    markReviewed(box.exec, dir, second, reviewed);
+    box.write('artifacts/acceptance-journeys/round-1.json', JSON.stringify([artifact, other]));
     const questions = [{ prompt: 'Exercise the journey?', options: [
       { id: 'retest', label: 'Retest', kind: 'work' as const },
       { id: 'skip-retest', label: 'Continue without retesting', kind: 'accept' as const },
@@ -213,7 +219,13 @@ test('INTEG-3 publishes recorded journey titles and removes Retest for a plan re
       links: [], source: [commit], questions, commits: [{ sha: commit, size: '1 file changed' }],
       journeys: [{ code, title: 'Ranker supplied title', commit }] });
     const forge = reviewPublisher(box);
-    const ranking = { ...emptyRanking(), orange: [late(first, artifact.code), late(second, 'AT-2')] };
+    const cited = { ...late(first, artifact.code), journeys: [
+      ...late(first, artifact.code).journeys, ...late(first, other.code).journeys,
+    ] };
+    const candidates = [cited, late(second, 'AT-2'), late(reviewed, other.code)];
+    const unread = laterCommits({ exec: box.exec, dir, changeFolder: '.' }, accepted).flatMap(commit => commit.source);
+    expect(unread).toEqual([first, second]);
+    const ranking = { ...emptyRanking(), orange: candidates.filter(candidate => unread.includes(candidate.source[0])) };
     publishPackage(forge.tools, { dir: box.path('artifacts'), folder: '.', ranking });
     const html = box.read('artifacts/review-page.html');
     const page = render(JSON.parse(/id="page-data">([^<]*)/.exec(html)?.[1] ?? '{}'));
@@ -221,7 +233,11 @@ test('INTEG-3 publishes recorded journey titles and removes Retest for a plan re
     expect(page('main').find('affected-journeys')?.byTag('a')[0].href).toContain(first);
     expect(page('main').byTag('input').filter(input => input.value === 'retest')).toHaveLength(1);
     const reruns = JSON.parse(box.read('artifacts/review/journeys-round-1.json'));
-    expect(reruns).toEqual([expect.objectContaining({ ...artifact, commit: first })]);
+    expect(reruns).toEqual([
+      expect.objectContaining({ ...artifact, commit: first }), expect.objectContaining({ ...other, commit: first }),
+    ]);
+    expect(page('main').textContent).toContain(other.title);
+    expect(page('main').textContent).not.toContain(reviewed);
   } finally {
     box.dispose();
   }

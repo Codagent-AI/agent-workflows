@@ -90,8 +90,8 @@ export function settleQuestions<T extends Asked, R extends { red: T[]; orange: T
 }
 
 export function disputeQuestion(edit: string): Question {
-  // The next round applies the dispute log's Spec edit line, so the option describes it and never quotes it; settleQuestions words the follow-up.
   const options = [followUp, drop];
-  if (edit) options.unshift(specEdit);
+  const action = edit.replace(/`([^`]+)`|\*\*([^*]+)\*\*/g, '$1$2').trim().replace(/[.!?]+$/, '');
+  if (action) options.unshift({ ...specEdit, label: action });
   return { prompt: 'How should the run handle this request to change approved behavior?', options };
 }

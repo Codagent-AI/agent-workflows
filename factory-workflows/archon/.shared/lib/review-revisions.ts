@@ -33,21 +33,29 @@ export function refreshBase(exec: Exec, dir: string, sleep?: import('./exec.ts')
 
 export function baseRevisions(exec: Exec, dir: string): string[] {
   const [, target] = readJson<string[]>(join(dir, 'review/merge-targets.json'), []);
-  const refs = [target, baseRef(exec, dir)?.ref];
+  const { base_revision } = readJson<{ base_revision?: string }>(join(dir, 'pull-request.json'), {});
+  const refs = [target, base_revision, baseRef(exec, dir)?.ref];
   return [...new Set(refs.flatMap(ref => {
     const sha = ref && output(exec, 'git', ['rev-parse', '--verify', `${ref}^{commit}`]);
     return sha ? [sha] : [];
   }))];
 }
 
+function mergedLocalBase(exec: Exec, dir: string, parents: string[][]): string[] {
+  const { base } = readJson<{ base?: string }>(join(dir, 'pull-request.json'), {});
+  const local = base && output(exec, 'git', ['rev-parse', '--verify', `refs/heads/${base}^{commit}`]);
+  return local && parents.some(([, ...merged]) => merged.includes(local)) ? [local] : [];
+}
+
 export function reviewRevisions(exec: Exec, dir: string, start: string, end: string): string[] {
   const revisions = gitOutput(exec, ['rev-list', '--first-parent', '--reverse', `${start}..${end}`]).split('\n').filter(Boolean);
-  const base = baseRevisions(exec, dir);
+  const parents = revisions.map(sha => commitParents(exec, sha));
+  const base = [...baseRevisions(exec, dir), ...mergedLocalBase(exec, dir, parents)];
   const excluded = base.length > 0 ? ['--not', ...base] : [];
   const baseCommits = new Set(gitOutput(exec, ['rev-list', `${start}..${end}`, ...excluded]).split('\n'));
   const commits = new Set<string>();
-  for (const sha of revisions) {
-    const [first, ...merged] = commitParents(exec, sha);
+  for (const [index, sha] of revisions.entries()) {
+    const [first, ...merged] = parents[index];
     for (const parent of merged) {
       const imported = gitOutput(exec, ['rev-list', '--reverse', `${first}..${parent}`, '--not', ...base, start]);
       for (const commit of imported.split('\n').filter(Boolean)) commits.add(commit);

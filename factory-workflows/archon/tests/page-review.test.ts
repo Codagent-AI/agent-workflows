@@ -483,3 +483,15 @@ test('INTEG-5 a null-field Late commit correction reaches publication with git f
     commits: [{ sha: late, size: expect.stringContaining('1 file changed'), href: expect.stringContaining(late) }],
   });
 });
+
+test('a page edit cannot remove Failure from a combined item in either type position', () => {
+  const ranking = placedRanking();
+  ranking.orange.push({ ...finding('Risk, Failure', 'Product failure'), source: ['risk:product-failure'] });
+  put(rankingFile, ranking);
+  expect(finish('prepare-page-review').ok).toBe(true);
+  const item = present(pageData().orange.find(entry => entry.title === 'Product failure'));
+  expect(finish('apply-page-edits', { edits: [{ action: 'remove', id: item.id, reason: 'Reviewed' }] }).ok).toBe(true);
+  const saved = read<Ranking>(rankingFile);
+  expect(saved.orange.some(entry => entry.source.includes('risk:product-failure'))).toBe(true);
+  expect(saved.factory.find(entry => entry.source.includes('factory:placed'))?.details).toContain('failures and open disputes must stay');
+});

@@ -113,3 +113,18 @@ test.each(['conflict', 'approval', 'filing refused', 'external'])('INTEG-2 carri
     expect(box.read('artifacts/review/unfiled-issues.md')).toContain('Include rollout notes.');
   }
 });
+
+test.each([false, true])('INTEG-2 a factory note sends feedback with filing selected only when checked (%s)', checked => {
+  const page = render({ ...publish(), orange: [] });
+  const card = page('main').byTag('article')[0];
+  card.byTag('input')[0].checked = checked;
+  const note = card.byTag('textarea')[0];
+  note.value = 'Investigate why the checks ran twice.';
+  page('#send-actions').find('send')?.onclick?.();
+  return Bun.sleep(0).then(() => {
+    const payload = page('#send-status').byTag('textarea')[0].value.split('\n')[0];
+    expect(JSON.parse(payload).answers).toEqual([{ ...file, option: checked ? 'file-issue' : 'note', note: note.value }]);
+    expect(start(payload).mode).toBe('feedback');
+    expect(requests()).toHaveLength(checked ? 1 : 0);
+  });
+});

@@ -3,7 +3,7 @@ import { answersPath, type Choice, type SavedAnswer } from './review-answer.ts';
 import { factorySourcesShown } from './review-factory.ts';
 import { readState } from './review-files.ts';
 import type { Item } from './review-inventory.ts';
-import { choiceKind, type PageEntry, publishedItems, publishedOption, readPages, sharedSources } from './review-pages.ts';
+import { choiceKind, type PageEntry, publishedItems, readPages, sharedSources } from './review-pages.ts';
 import { failureSource, printsPath, sourcePrint } from './review-prints.ts';
 import { pendingReviewRound } from './review-revisions.ts';
 import { asksForWork } from './review-send.ts';
@@ -39,15 +39,10 @@ function responseChoices(entries: ResponseEntry[], shared: Map<string, string[]>
   return new Map([...bySource(entries, shared), ...bySource(entries, new Map())]);
 }
 
-function sourceClosed(choices: Choice[], responses: ResponseEntry[], context: { rested: boolean; items: ReturnType<typeof publishedItems> }): boolean {
-  if (context.rested) return true;
-  if (choices.length === 0 || choices.some(choice => unknownOption(context.items, choice))) return false;
-  return responses.length > 0 && responses.every(entry => complete.has(entry.status) ||
+function sourceClosed(choices: Choice[], responses: ResponseEntry[], rested: boolean): boolean {
+  if (rested) return true;
+  return choices.length > 0 && responses.length > 0 && responses.every(entry => complete.has(entry.status) ||
     (entry.status === 'spec-change' && entry.logged?.some(code => disputeCode.test(code))));
-}
-
-function unknownOption(items: ReturnType<typeof publishedItems>, choice: Choice): boolean {
-  return Boolean(choice.option && !['other', 'note'].includes(choice.option) && !publishedOption(items, choice));
 }
 
 function restedChoices(choices: Choice[], items: ReturnType<typeof publishedItems>): boolean {
@@ -78,7 +73,7 @@ function applyPage(dir: string, page: PageEntry, current: Map<string, Item>, clo
     const rested = stoodIn.has(source) || restedChoices(selected, items);
     const done = failureSource(source, item)
       ? sameFailure(dir, source, item, { rested, print: prints[source] })
-      : sourceClosed(selected, responses.get(source) ?? [], { rested, items });
+      : sourceClosed(selected, responses.get(source) ?? [], rested);
     setClosed(closed, source, done);
   }
 }

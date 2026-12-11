@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, type Sandbox, writeRecordedOutput } from './helpers.ts';
 import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
 import { itemPrints, printsPath } from '../.shared/lib/review-prints.ts';
+import { applyPageReview, preparePageReview } from '../.shared/lib/page-review.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { factoryItem, factoryShown } from '../.shared/lib/review-factory.ts';
 import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
@@ -94,7 +95,7 @@ test.each([false, true])('INTEG-2 factory items and questionless notes rest by s
   expect(publish(2, [repeated, two]).data.factory).toEqual(outcome.data.factory);
 });
 
-test.each([false, true])('an item answered with no work shows again once its checklist row or log entry changes, not its spacing (%s)', changed => {
+test.each([false, true])('the checklist reopens on a changed failure while the answered decision stays closed (%s)', changed => {
   box.write('artifacts/step-results.json', '{}');
   box.write(`${folder}/checklist.md`, checklist('export.txt shows an error'));
   box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout.\n');
@@ -162,4 +163,34 @@ test('INTEG-4 shows a page review problem again only when its details change', (
   expect(card(2)).toBeUndefined();
   record('Run records could not be read');
   expect(card(2)?.details).toBe('Run records could not be read');
+});
+
+test.each([false, true])('INTEG-1 a stood-in acceptance failure returns after its problems change (promoted: %s)', promoted => {
+  let ranking = { ...emptyRanking(), factory: [two] };
+  if (promoted) {
+    box.git('remote', 'remove', 'origin');
+    box.addBareOrigin();
+    box.git('add', folder);
+    box.commit('record review sources');
+    box.write('artifacts/pull-request.json', JSON.stringify({ base: 'main', head_revision: box.head() }));
+    writeJson(box.path('artifacts/review-attention.json'), ranking);
+    const args = { ...input(), folder, round: 1 };
+    expect(preparePageReview(args, '').ok).toBe(true);
+    expect(applyPageReview(args, JSON.stringify({ edits: [{
+      action: 'move', id: 'factory-1', tier: 'red', slug: 'acceptance-cause',
+      item: { type: ['Failure'], links: [{ label: 'Cause', target: 'file.txt#L1' }], questions: [standardQuestion('Failure')] },
+    }] }))).toEqual({ ok: true, problems: '' });
+    ranking = JSON.parse(box.read('artifacts/review-attention.json'));
+  }
+  writeJson(printsPath(dir(), 1), itemPrints(dir(), inventory(input()).required.map(row => row.item)));
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 1, run: 'test', archonUrl: '' });
+  if (promoted) {
+    expect(ranking.red[0].source).toContain('failure:acceptance');
+    feedback(1, [leave('finding:acceptance-cause')]);
+  } else feedback(1, []);
+  const record = (problems: string) => box.write('artifacts/step-results.json', JSON.stringify({ acceptance: { ...failed, problems } }));
+  record(failed.problems);
+  expect(publish(2, [], []).items.flatMap(item => item.source)).not.toContain('failure:acceptance');
+  record('A second acceptance failure contradicts the saved output');
+  expect(publish(3, [], []).items.flatMap(item => item.source)).toContain('failure:acceptance');
 });

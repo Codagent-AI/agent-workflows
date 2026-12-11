@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
@@ -44,7 +45,7 @@ beforeEach(() => {
   box.write('artifacts/review/accepted-head.txt', box.head());
   box.write('artifacts/pull-request.json', JSON.stringify({ base: 'main', head_revision: box.head() }));
   logs([decision(1, 'Accepted'), decision(2, 'Custom accept'), decision(3, 'Work choice'), decision(4, 'Shared'),
-    decision(5, 'Unanswered', 'Settled in review round 1'), decision(6, 'Note only'), decision(7, 'Blank note')].join(''),
+    decision(5, 'Unknown option'), decision(10, 'Unanswered', 'Settled in review round 1'), decision(6, 'Note only'), decision(7, 'Blank note')].join(''),
   '## DISPUTE-1: Original title\n\n## DISPUTE-2: Work may need a spec change\n');
 });
 afterEach(() => box.dispose());
@@ -111,12 +112,46 @@ test.each(['fixed', 'declined', 'missing'])('INTEG-1 follows saved choices and c
   submitFirstRound();
   updateBetweenRounds(status);
   const second = publish(2).filter(source => !source.startsWith('factory:') && source !== 'failure:check-response');
-  expect(second).toEqual(expect.arrayContaining(['CHECK-1', 'DECIDE-5', 'DECIDE-6', 'DECIDE-8', 'DISPUTE-3']));
-  for (const source of ['DECIDE-1', 'DECIDE-2', 'DECIDE-7', 'DISPUTE-1']) expect(second).not.toContain(source);
+  expect(second).toEqual(expect.arrayContaining(['CHECK-1', 'DECIDE-6', 'DECIDE-8', 'DECIDE-10', 'DISPUTE-3']));
+  for (const source of ['DECIDE-1', 'DECIDE-2', 'DECIDE-5', 'DECIDE-7', 'DISPUTE-1']) expect(second).not.toContain(source);
   for (const source of ['DECIDE-3', 'DECIDE-4', 'DECIDE-9']) expect(second.includes(source)).toBe(status !== 'fixed');
   expect(second.includes('DISPUTE-2')).toBe(status === 'missing');
   expect(box.exists('artifacts/review/answered.json')).toBe(false);
   expect(startRound(forge.tools, { dir: dir(), folder, text: 'Review the change in the summary.' }).mode).toBe('feedback');
   expect(publish(3)).toEqual(expect.arrayContaining(second));
   expect(required()).toEqual(expect.arrayContaining(second));
+});
+
+test.each([true, false])('INTEG-4 routes a spec edit to the proper work folder and drop closes without code changes (archived: %s)', archived => {
+  const currentFolder = archived ? 'openspec/changes/archive/2026-01-01-demo' : folder;
+  if (archived) {
+    mkdirSync(box.path('openspec/changes/archive'), { recursive: true });
+    box.git('mv', folder, currentFolder);
+  }
+  box.write(`${currentFolder}/dispute-log.md`, [
+    '## DISPUTE-1: Timeouts', '- **Status:** spec-change', '- **Spec edit:** Permit a `30-second timeout`.',
+    '', '## DISPUTE-2: Export', '- Status: spec-change', '- Spec edit: Add a column.',
+  ].join('\n'));
+  box.git('add', 'openspec');
+  const head = box.commit('record the disputes');
+  box.write('artifacts/step-results.json', JSON.stringify({ archive: { ok: archived }, finalize: { ok: true } }));
+  const inv = inventory({ dir: dir(), exec: box.exec, changeFolder: currentFolder });
+  const disputes = inv.required.map(row => row.item).filter(item => item.specChange);
+  expect(disputes[0].questions?.[0].options[0]).toMatchObject({ id: 'spec-edit', kind: 'work', label: 'Permit a 30-second timeout' });
+  const ranking = { ...emptyRanking(), orange: disputes };
+  publishPackage(forge.tools, { dir: dir(), folder: currentFolder, ranking }, { round: 1, run: 'test', archonUrl: '' });
+  const answer = JSON.stringify({ action: 'feedback', round: 1, head, answers: [
+    choice('DISPUTE-1', 'spec-edit'), choice('DISPUTE-2', 'drop'),
+  ], screenshotComments: [] });
+  const round = startRound(forge.tools, { dir: dir(), folder: currentFolder, text: answer });
+  expect(round).toMatchObject({ work: true, archive_needed: !archived, change_folder: currentFolder });
+  expect(JSON.parse(box.read('artifacts/review-answers-round-1.json')).answers).toMatchObject([
+    { item: 'DISPUTE-1', option: 'spec-edit', label: 'Permit a 30-second timeout' },
+    { item: 'DISPUTE-2', option: 'drop' },
+  ]);
+  expect(box.head()).toBe(head);
+  expect(inventory({ dir: dir(), exec: box.exec, changeFolder: currentFolder }).required.flatMap(row => row.item.source)).not.toContain('DISPUTE-2');
+  box.write('artifacts/review-response-round-1.json', JSON.stringify([{ item: 'DISPUTE-1', status: 'fixed', note: 'Allowed a 30-second timeout.' }]));
+  publishPackage(forge.tools, { dir: dir(), folder: currentFolder, ranking: emptyRanking() }, { round: 2, run: 'test', archonUrl: '' });
+  expect(box.read('artifacts/review-page-round-2.html')).toContain('Allowed a 30-second timeout.');
 });

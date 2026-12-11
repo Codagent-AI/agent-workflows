@@ -58,7 +58,7 @@ function inventorySources(box: Sandbox) {
   return inventory({ exec: box.exec, dir: box.path('artifacts'), changeFolder: box.path(folder) }).required.flatMap(row => row.item.source);
 }
 
-test.each(['accepted', 'contested', 'no review'] as const)('INTEG-4 follows a direct low request, shared finding and %s decline', verdict => {
+test.each(['accepted', 'contested', 'no review', 'no result'] as const)('INTEG-4 follows a direct low request, shared finding and %s decline', verdict => {
   const box = createSandbox();
   try {
     const { dir, head } = setup(box);
@@ -76,6 +76,12 @@ test.each(['accepted', 'contested', 'no review'] as const)('INTEG-4 follows a di
       ['REVIEW-4', 'declined', 'DISPUTE-2'],
     ]);
     expect(state.findings[3]).toMatchObject({ contested: false, history: [{ note: 'That rule is intentional.' }] });
+    if (verdict === 'no result') {
+      expect(inventorySources(box)).not.toContain('DISPUTE-1');
+      expect(inventorySources(box)).toContain('DISPUTE-2');
+      expect(inventorySources(box)).not.toContain('DISPUTE-3');
+      return;
+    }
     run(box, 'record-review', { mode: 'feedback', place: 'feedback', review_name: 'review-feedback', end: prepared.end,
       result: JSON.stringify({ findings: [], verdicts: [
         { id: 'REVIEW-1', verdict: 'confirmed', reason: 'Fixed.' },
@@ -95,7 +101,10 @@ test.each(['accepted', 'contested', 'no review'] as const)('INTEG-4 follows a di
     expect(inventorySources(box)).not.toContain('DISPUTE-2');
     expect(inventorySources(box).includes('DECIDE-2')).toBe(verdict === 'accepted');
     expect(box.read(`${folder}/dispute-log.md`)).toContain('DISPUTE-3: Review finding REVIEW-2');
-    expect(box.read(`${folder}/dispute-log.md`)).not.toContain('REVIEW-3');
+    const ledger = box.read(`${folder}/dispute-log.md`);
+    expect(ledger).not.toContain('REVIEW-3');
+    expect(ledger).toContain('Still open.');
+    if (verdict === 'accepted') expect(box.read(`${folder}/decision-log.md`)).toContain('That rule is intentional.');
   } finally {
     box.dispose();
   }

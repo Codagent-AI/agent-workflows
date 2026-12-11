@@ -594,7 +594,7 @@
     const field = node('textarea', '', 'note');
     field.placeholder = 'Add a note (optional)';
     field.setAttribute('aria-label', 'Note');
-    field.value = stored?.answers?.find(choice => choice.item === code && choice.option === option)?.note ?? '';
+    field.value = stored?.answers?.find(choice => choice.item === code && (choice.option === option || (option === 'file-issue' && choice.option === 'note')))?.note ?? '';
     field.disabled = Boolean(stored);
     openComments.add(field);
     return field;
@@ -693,22 +693,26 @@
   const followUpChoices = () => rows.map(readRow).filter(row => rowKind(row) === 'follow-up')
     .map(({ options, required, ...choice }) => choice);
 
-  function feedbackAsksForWork(extra) {
-    return asksForWork([...rows.map(readRow), ...extra], [...comments.values()].map(comment => ({ comment })),
-      row => row.option === 'note' ? 'accept' : rowKind(row));
+  function feedbackAsksForWork(choices) {
+    return asksForWork(choices, [...comments.values()].map(comment => ({ comment })),
+      row => row.options ? rowKind(row) : 'accept');
   }
 
   async function send(action) {
     if (sending || sent) return;
     const extra = notes.map(({ code, note }) => ({ item: code, question: 0, option: 'note', note: note.value }));
-    const filing = factoryChoices.filter(({ box }) => box.checked)
-      .map(({ code, note }) => ({ item: code, question: 0, option: 'file-issue', note: note.value }));
-    if (action === 'feedback' && mergeButton && !feedbackAsksForWork(extra)) {
+    const filing = [];
+    for (const { code, box, note } of factoryChoices) {
+      if (box.checked) filing.push({ item: code, question: 0, option: 'file-issue', note: note.value });
+      else if (action === 'feedback' && note.value.trim()) extra.push({ item: code, question: 0, option: 'note', note: note.value });
+    }
+    const selected = rows.map(readRow);
+    if (action === 'feedback' && mergeButton && !feedbackAsksForWork([...selected, ...extra, ...filing])) {
       status.textContent = noWorkReason;
       return;
     }
     if (action === 'merge') filing.push(...followUpChoices());
-    const answer = collectReview({ action, extra, filing, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
+    const answer = collectReview({ action, extra, filing, round: data.round, head: data.head, rows: selected, screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
     sending = true;
     for (const row of rows) row.field.disabled = true;
     for (const { box } of factoryChoices) box.disabled = true;

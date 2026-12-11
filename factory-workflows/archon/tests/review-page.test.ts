@@ -168,7 +168,7 @@ test('publication rebuilds missing ranking from required items and refuses an un
   }
 });
 
-test.each(['merge targets', 'fresh base fetch', 'unreachable remote'])('clean PR-head imports stay visible using %s without imported base work', source => {
+test.each(['merge targets', 'fresh base fetch', 'unreachable remote', 'recorded forge base'])('clean PR-head imports stay visible using %s without imported base work', source => {
   const box = createSandbox();
   try {
     const input = rankingFixture(box);
@@ -189,10 +189,14 @@ test.each(['merge targets', 'fresh base fetch', 'unreachable remote'])('clean PR
       box.gitIn(bare, 'fetch', box.dir, 'base-tip:refs/heads/base-tip');
       box.git('update-ref', 'refs/remotes/origin/base-tip', input.start);
       box.write('artifacts/pull-request.json', '{"base":"base-tip"}');
-      if (source === 'unreachable remote') box.git('remote', 'set-url', 'origin', box.path('missing.git'));
+      if (source === 'recorded forge base') {
+        box.write('artifacts/pull-request.json', JSON.stringify({ base: 'base-tip', base_revision: baseWork }));
+        box.git('branch', '-D', 'base-tip');
+      }
+      if (source.endsWith('remote') || source === 'recorded forge base') box.git('remote', 'set-url', 'origin', box.path('missing.git'));
       refreshBase(box.exec, input.dir, () => undefined);
     }
-    const expected = source === 'unreachable remote' ? [pushed, baseWork] : [pushed];
+    const expected = [pushed];
     expect(inventory(input).later_commits.map(item => item.source[0])).toEqual(expected);
     expect(feedbackScope(box.exec, input.dir, input.start, 'HEAD').revisions.split('\n')).toEqual(expected);
   } finally {

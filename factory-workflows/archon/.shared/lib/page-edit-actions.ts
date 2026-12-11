@@ -78,7 +78,7 @@ function unusedSource(state: EditState, source: string) {
 function removeItem(state: EditState, edit: Edit, current: LocatedItem): string | undefined {
   const { source } = current.item;
   const openDispute = state.required.some(row => row.item.type === 'Dispute' && row.item.source.some(code => source.includes(code)));
-  if (current.item.type.split(',').includes('Failure') || source.some(code => code.startsWith('failure:')) || openDispute) return 'failures and open disputes must stay';
+  if (current.item.type.split(',').some(type => type.trim() === 'Failure') || source.some(code => code.startsWith('failure:')) || openDispute) return 'failures and open disputes must stay';
   for (const code of source.filter(candidate => /^(?:D|DECIDE)-\d+$/.test(candidate))) {
     state.ranking.leftOff?.push({ source: code, reason: edit.reason });
   }

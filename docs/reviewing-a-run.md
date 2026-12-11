@@ -90,7 +90,7 @@ Feedback is one answer to the run's wait: every answer, note and comment, the pa
 
 A feedback round then:
 
-1. Files a GitHub issue for each answer that chose "File a follow-up issue", with the item's title, its text and its log entry. The issue's link goes on your answer and in the next page's "Since round n". An issue that can't be filed is a High Failure concern, and each later round tries again until it is filed or you answer that concern without asking for work.
+1. Files a GitHub issue for each answer that chose "File a follow-up issue", with the item's title, its text and its log entry. The issue's link goes on your answer and in the next page's "Since round n". An issue that can't be filed becomes at least a Medium concern, and each later round tries again until it is filed or you answer that concern without asking for work.
 2. Merges in the latest base branch, and the pull request branch's remote tip if it moved. It resolves conflicts and records any judgment call in the decision log. A conflict that needs a person becomes a High concern on the next page.
 3. Has the implementor address each answer, note and comment.
 4. Runs code review, with one fix round, and pushes.
@@ -120,7 +120,7 @@ A commit stays on the page until a review round has read it, or you pick another
 
 The run merges the pull request at that head, files the selected issues and ends. If filing fails, the final status lists the missing issues, with their titles and bodies saved in the run artifacts.
 
-- If the branch moved or no longer merges cleanly, the forge refuses. The run runs a round with no feedback, resolves conflicts, and publishes a new page that says why.
+- If the branch moved or no longer merges cleanly, the forge refuses. The next round files any selected issues, resolves conflicts, and publishes a new page that says why the merge was refused.
 - If the repository's rules refuse, for example it needs an approval, the run asks again with the forge's reason and starts no round.
 - If the forge can't say whether the merge happened, the run reads the pull request back.
 - If you merged or closed the pull request yourself, your next answer ends the run: as merged, or as failed when it was closed.
