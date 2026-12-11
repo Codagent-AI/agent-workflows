@@ -1,10 +1,13 @@
 import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { retainedChangeFolder } from './archive.ts';
 import { type CheckResult, fail, pass } from './check.ts';
-import { type Exec, output } from './exec.ts';
+import { type Exec, output, runCommand } from './exec.ts';
 import { OPS, remoteOf } from './forge.ts';
 import type { Tools } from './pull-request.ts';
-import { publishedItems, readPages } from './review-pages.ts';
+import { decisionCode, disputeCode, type ResponseEntry } from './review-closure.ts';
+import type { ReviewAnswer } from './review-answer.ts';
+import { publishedItems, readPages, sharedSources } from './review-pages.ts';
 import { readJson, readText, recordStep, writeJson, writeText } from './run-files.ts';
 import { answersPath, responsePath, selectedJourneys } from './review-round.ts';
 
@@ -60,26 +63,58 @@ export function finishMerge(exec: Exec, dir: string, blocked: boolean, reason: s
   return merged.conflict ? abortMerge(exec, dir, merged.problems) : { ok: merged.ok, problems: merged.problems };
 }
 
-interface Response { item: string; status: string; note?: string; commit?: string; requestedFindings?: string[] }
 const responseStates = ['fixed', 'declined', 'no-change', 'unchanged', 'settled', 'spec-change'];
 
-function responseEntries(file: string): Response[] | undefined {
+function responseEntries(file: string): ResponseEntry[] | undefined {
   try {
     const parsed = readJson<unknown>(file, []);
-    return Array.isArray(parsed) ? parsed as Response[] : undefined;
+    return Array.isArray(parsed) ? parsed as ResponseEntry[] : undefined;
   } catch {
     return undefined;
   }
 }
-function responseSources(dir: string) {
-  const page = readPages(dir).at(-1);
-  return new Set(['note', ...(page ? publishedItems(dir, page).flatMap(item => item.source) : [])]);
+function responseSources(dir: string, round: number, saved: Partial<ReviewAnswer>): Set<string> {
+  const page = readPages(dir).find(entry => entry.round === round);
+  const items = page ? publishedItems(dir, page) : [];
+  const known = new Set(items.flatMap(item => item.source));
+  const shared = page ? sharedSources(dir, page, items) : new Map<string, string[]>();
+  const answered = (saved.answers ?? []).flatMap(({ item }) => shared.get(item) ?? [item])
+    .filter(item => item === 'note' || known.has(item));
+  return new Set([...answered, ...(saved.note?.trim() ? ['note'] : []),
+    ...(saved.screenshotComments ?? []).map(shot => shot.file), ...(saved.commandComments ?? []).map(command => command.ref)]);
 }
 
-export function checkResponse(dir: string, round: number, blocked: boolean, reason: string) {
-  if (blocked) result(dir, 'address-feedback', fail(reason), 'Address the saved review feedback.');
+function logCodes(folder: string): Set<string> | undefined {
+  const retained = resolve(retainedChangeFolder(folder));
+  const git = ['-C', dirname(retained)];
+  const root = output(runCommand, 'git', [...git, 'rev-parse', '--show-toplevel']);
+  if (!root) return undefined;
+  const logs = ['decision-log.md', 'dispute-log.md'].map(file =>
+    output(runCommand, 'git', [...git, 'show', `HEAD:${relative(root, join(retained, file))}`]));
+  if (logs.every(log => log === undefined)) return undefined;
+  return new Set(logs.flatMap(log => [...(log ?? '').matchAll(/^## ([\w-]+): /gm)].map(([, code]) => code))
+    .filter(code => decisionCode.test(code) || disputeCode.test(code)));
+}
+
+function sanitizeResponses(entries: ResponseEntry[], known: Set<string>, logs: Set<string>) {
+  let rejected = false;
+  const valid = entries.flatMap(entry => {
+    if (!(known.has(entry?.item) && responseStates.includes(entry.status))) {
+      rejected = true;
+      return [];
+    }
+    if (entry.logged === undefined) return [entry];
+    const logged = Array.isArray(entry.logged) ? entry.logged.filter(code => logs.has(code)) : [];
+    if (!Array.isArray(entry.logged) || logged.length !== entry.logged.length) rejected = true;
+    return [{ ...entry, logged }];
+  });
+  return { valid, rejected };
+}
+
+export function checkResponse(dir: string, round: number, blocked: boolean, context: { reason: string; folder?: string }) {
+  if (blocked) result(dir, 'address-feedback', fail(context.reason), 'Address the saved review feedback.');
   const file = responsePath(dir, round - 1);
-  const saved = readJson<{ action?: string; screenshotComments?: { file: string }[]; commandComments?: { ref: string }[] }>(answersPath(dir, round - 1), {});
+  const saved = readJson<Partial<ReviewAnswer>>(answersPath(dir, round - 1), {});
   if (!(existsSync(file) || blocked) && saved.action !== 'merge') {
     return result(dir, 'check-response', fail('Review response file is missing.'), 'Write the review response before publishing.');
   }
@@ -89,13 +124,21 @@ export function checkResponse(dir: string, round: number, blocked: boolean, reas
     writeJson(file, []);
     return result(dir, 'check-response', fail('Review response is not a JSON array.'), 'Rewrite the review response as an array.');
   }
-  const known = responseSources(dir);
-  for (const shot of saved.screenshotComments ?? []) known.add(shot.file);
-  for (const command of saved.commandComments ?? []) known.add(command.ref);
-  const valid = entries.filter(entry => known.has(entry?.item) && responseStates.includes(entry.status));
-  if (entries.length === valid.length) return pass();
+  return validateResponse(dir, file, responseSources(dir, round - 1, saved), { entries, folder: context.folder });
+}
+
+function validateResponse(dir: string, file: string, known: Set<string>, input: { entries: ResponseEntry[]; folder?: string }) {
+  const checksLogs = input.entries.some(entry => Array.isArray(entry?.logged) && entry.logged.length > 0);
+  const logs = checksLogs && input.folder ? logCodes(input.folder) : undefined;
+  const { valid, rejected } = sanitizeResponses(input.entries, known, logs ?? new Set<string>());
+  if (!rejected) return pass();
+  const missingLogs = checksLogs && !logs;
+  if (missingLogs) writeText(`${file}.rejected`, readText(file));
   writeJson(file, valid);
-  return result(dir, 'check-response', fail('Review response contains an unknown item or status.'), 'Correct the rejected review response entries.');
+  const problem = missingLogs
+    ? 'Could not read the committed decision or dispute logs to validate review response log codes.'
+    : 'Review response contains an unknown item or status.';
+  return result(dir, 'check-response', fail(problem), 'Correct the rejected review response entries.');
 }
 
 export function recordRetest(dir: string, round: number, ready: boolean, reason: string) {

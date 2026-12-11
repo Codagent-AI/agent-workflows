@@ -17,7 +17,7 @@ export interface PublishOptions {
 }
 
 const asset = (name: string) => readFileSync(join(import.meta.dir, name), 'utf8');
-const script = () => new Bun.Transpiler({ loader: 'ts' }).transformSync(asset('review-send.ts').replaceAll('export function', 'function').replaceAll('export async function', 'async function'));
+const script = () => new Bun.Transpiler({ loader: 'ts' }).transformSync(asset('review-send.ts').replaceAll('export const', 'const').replaceAll('export function', 'function').replaceAll('export async function', 'async function'));
 
 export function pageHtml(data: unknown): string {
   return `<!doctype html>
@@ -150,5 +150,8 @@ function saveJourneys(dir: string, round: number, items: Pick<Item, 'journeys' |
   })));
   const known = journeys(dir);
   writeJson(join(dir, 'review', `journeys-round-${round}.json`),
-    chosen.map(item => ({ ...known.find(journey => journey.code === item.code), ...item })));
+    chosen.flatMap(item => {
+      const journey = known.find(entry => entry.code === item.code);
+      return journey ? [{ ...journey, ...item }] : [];
+    }));
 }

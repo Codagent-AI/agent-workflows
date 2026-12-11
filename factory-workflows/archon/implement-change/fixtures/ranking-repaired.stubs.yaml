@@ -49,14 +49,14 @@ ci-cycle-status: {"done":true,"fix":false,"cycle":1,"ci_report":"","head":"22222
 finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
 finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
-review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[{"type":"Factory, Failure","title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":"","repeats":""}],"notTriedLive":[],"leftOff":[]}
-review-package__check-ranking: {"ok":false,"problems":"Unrepresented factory type Failure for Repeated review"}
+review-package__rank-review: {"red":[{"type":["Agent decision"],"title":"Related choices","summary":"Review the grouped decisions.","details":"","source":["DECIDE-1","DECIDE-2"],"questions":[{"prompt":"What should change?","options":[{"id":"fix","label":"Fix it","detail":"","kind":"work"},{"id":"keep","label":"Keep it","detail":"","kind":"accept"}]}],"journeys":[],"links":[],"evidence":""}],"orange":[{"type":["Agent decision"],"title":"Related choices","summary":"Review the grouped decisions.","details":"","source":["DECIDE-2","DECIDE-3"],"questions":[{"prompt":"What should change?","options":[{"id":"fix","label":"Fix it","detail":"","kind":"work"},{"id":"keep","label":"Keep it","detail":"","kind":"accept"}]}],"journeys":[],"links":[],"evidence":""}],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[{"type":["Factory"],"title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":""}],"notTriedLive":[],"leftOff":[]}
+review-package__check-ranking: {"ok":false,"problems":"duplicate ranked source DECIDE-2"}
 start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/valid-change","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
 review-package__prepare-page-review: {"ok":true,"problems":""}
-review-package__review-page: {"edits":[]}
+review-package__review-page: {"edits":[{"action":"replace","id":"yellow-1","tier":"","reason":"","item":{"type":null,"title":null,"summary":"The run repeated a test.","details":null,"questions":null,"links":null,"evidence":null},"slug":"","files":[],"feature":"","tests":""}]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-review-package__repair-ranking: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[{"type":"Factory","title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":"","repeats":""}],"notTriedLive":[],"leftOff":[]}
+review-package__repair-ranking: {"red":[],"orange":[],"yellow":[{"type":["Agent decision"],"title":"Keep the default","summary":"Use the existing default.","details":"","source":["DECIDE-1"],"questions":[{"prompt":"What should the run do?","options":[{"id":"keep","kind":"accept","label":"Keep the default","detail":""},{"id":"fix","kind":"work","label":"Fix it in the next round","detail":""}]}],"journeys":[],"links":[],"evidence":""}],"evidence":"passed","keyEvidence":[],"factory":[{"type":["Factory"],"title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":""}],"notTriedLive":[],"leftOff":[]}
 review-package__recheck-ranking: {"ok":true,"problems":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
@@ -74,7 +74,7 @@ fixture:
     - review-package__apply-page-edits
     - publish-review-package
   resolved-text-contains:
-    review-package__repair-ranking: Unrepresented factory type Failure for Repeated review
+    review-package__repair-ranking: duplicate ranked source DECIDE-2
   inputs:
     change_name: valid-change
     review_strategy: builtin

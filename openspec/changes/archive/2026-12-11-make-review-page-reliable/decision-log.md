@@ -1,0 +1,151 @@
+## DECIDE-1: Preserve valid response data when a logged code is invalid
+
+- Step. Validate and save checked feedback responses.
+- Question. Should one unknown `logged` code discard the entire response item or only that code?
+- Requirement. The response check reports unknown log codes, and completed checked work closes its original item. A spec-change response closes the original item only if it names a valid dispute.
+- Decision. Drop unknown log codes and report the validation failure while preserving the recognized item, status and any valid log codes.
+- Alternatives. Discard the whole entry or trust the submitted log code.
+- Rationale. This keeps valid checked work usable without closing an unrelated item. The three-page tests in `evidence/check-4.log` check the sanitized response and the following page.
+- What breaks if wrong. Discarding the whole entry can reopen completed work. Trusting the invalid code can close an unrelated entry or hide a request that still needs a spec-change dispute.
+
+## DECIDE-2: Keep answered findings closed when their linked code changes
+
+- Step. Replace closure checks that depended on an item's fingerprint.
+- Question. Should restoring or editing linked code reopen a previously accepted page-review finding?
+- Requirement. The closure design reads fingerprints only for failures. It retains a finding's basis for validating a finding with an unavailable link.
+- Decision. Keep accepted findings closed when their links change. Continue preserving the basis and original target for unresolved findings.
+- Alternatives. Treat a change in linked code like a new failed step and reopen the finding.
+- Rationale. Source identity still distinguishes a new concern, and link maintenance alone does not become a new reviewer request. The link restoration case is recorded in `evidence/check-37.log`.
+- What breaks if wrong. A concern the reviewer already handled comes back after unrelated code movement, or an unresolved finding loses its source reference.
+
+## DECIDE-3: Open screenshots in the viewer on answered pages
+
+- Step. Verify evidence presentation for published and previously answered pages.
+- Question. Should an answered page link straight to the screenshot file or use the screenshot viewer?
+- Requirement. Every screenshot opens in the viewer, whose controls traverse all screenshots including picks.
+- Decision. Keep the viewer available after submission and display stored comments read-only.
+- Alternatives. Keep the previous raw-file link on an answered page.
+- Rationale. The viewer preserves fit, navigation and the recorded outcome without changing the saved answer. The answered-page component tests are recorded in `evidence/check-44.log`.
+- What breaks if wrong. Opening an old page loses the screenshot sequence and outcome links, or accidentally allows editing saved comments.
+
+## DECIDE-4: Use acceptance records for published Retest journeys
+
+- Step. Build the Late commit section and the next round's Retest input.
+- Question. Should a legacy plan reference that passes ranking validation be enough to show a journey or offer Retest?
+- Requirement. The ranking validator recognizes the legacy plan reference, while the published list and retest work come from acceptance rounds that exercised the journey.
+- Decision. Keep the validator exception. Publish and rerun only journeys with a saved acceptance record, taking their titles from that record.
+- Alternatives. Reject all legacy references at ranking time or offer Retest using a plan reference without a recorded journey.
+- Rationale. The page can offer a reproducible rerun when the run has the recorded steps. See `evidence/check-22.log` and `evidence/check-23.log`.
+- What breaks if wrong. A valid legacy rank can fail unnecessarily, or a page can promise a Retest the round has no instructions to perform.
+
+## DECIDE-5: Keep source-specific responses authoritative within grouped questions
+
+- Step. Apply checked feedback to sources on the next page.
+- Question. When a grouped answer has competing response statuses, should a shared status replace a response that names a particular source?
+- Requirement. Shared questions cover the grouped sources, and a source addressed directly retains its own response. A decline keeps work open.
+- Decision. Use the shared response for sources without a direct response. Where multiple direct entries for a source disagree, keep it open if any leaves work unresolved.
+- Alternatives. Apply every shared status to every source, or let the last response entry win.
+- Rationale. This preserves the existing source-specific outcome without allowing ordering to hide a decline. See `evidence/check-5.log` and `evidence/closure-merge-recheck.log`.
+- What breaks if wrong. A grouped answer can hide unresolved work or reopen an entry whose source-specific work was completed.
+
+## DECIDE-6: Audit: unknown option ids close like other asked-for work
+
+- Step. Audit of the checked-response closure against review-response.
+- Question. Should an answer whose option id the page never offered, which the run counts as work, close its item when the round's response says the work was done?
+- Requirement. "Asked-for work keeps an item open until it is done" and "The run reads what each answer asks from its page" (an unoffered id counts as work). Test plan INTEG-1 lists "an option id the page never offered counts as work".
+- Decision. Yes. Counting it as work means a complete response (fixed, settled, no-change, unchanged) closes it; `sourceClosed` in `review-closure.ts` returning false for any unknown option contradicts this, and `INTEG-1` asserting DECIDE-5 stays open under a `fixed` response encodes the contradiction. Reported as a finding, not accepted.
+- Alternatives. Treat an unknown id as permanently open until the reviewer re-answers; reject it at the server.
+- Rationale. The definition gives one rule for work (open until done) and no exception for unfamiliar ids.
+- What breaks if wrong. A tampered or stale id would leave an item that was completed showing on every later page, or the run would silently close items on an answer it cannot read.
+
+## DECIDE-7: Audit: base-only commits are never late commits, even when the base refresh fails
+
+- Step. Audit of "unreachable remote" case in CHECK-21.
+- Question. Does the spec allow base-only history to appear as a Late commit when the base cannot be refreshed?
+- Requirement. change-review / review-handoff: base branch's own commits are not listed as late commits; no exception is stated.
+- Decision. No exception is approved. `review-page.test.ts` asserting `[pushed, baseWork]` for the unreachable-remote case is a deviation and is reported as a finding. Adding the exception needs the user's decision.
+- Alternatives. Accept the degradation as safe-side behavior.
+- Rationale. Changing an approved requirement is not within this audit.
+- What breaks if wrong. Reviewers see unrelated base commits as unread late work and are offered Retest for them.
+
+## DECIDE-8: Carry factory notes separately from the filing choice
+
+- Step. Resolve the audit finding about feedback with a factory note.
+- Question. What should happen to a written factory note when File issue is left unchecked?
+- Requirement. Written notes can start a feedback round, and a factory issue requires an explicit File issue choice.
+- Decision. Send an unchecked card's written note as feedback without an issue request. A checked card includes its note with the filing choice. Merge continues to send only selected filing choices.
+- Alternatives. Require File issue to send a note or automatically file an issue when a factory note is written.
+- Rationale. The page exposes a note separately from the public filing choice. The checked and unchecked cases are in `evidence/resolve-check-14.log`.
+- What breaks if wrong. Feedback could be lost, or a note could cause publication of an issue the reviewer did not select.
+
+## DECIDE-9: Use recorded base provenance when remote refresh fails
+
+- Step. Resolve the audit finding about base-only commits appearing in Late commits.
+- Question. How should range calculation recover when the saved remote-tracking tip predates a merge?
+- Requirement. Base-only commits are excluded and genuine PR-head imports and merge conflict resolutions stay eligible.
+- Decision. Save the forge's base SHA with the pull request, and recognize the named local base only when its tip is one of the merge parents in the range. Retain the existing fetched and explicitly recorded merge targets.
+- Alternatives. Trust any local base tip, interpret the merge subject as provenance, or suppress all imported side commits.
+- Rationale. Recorded SHAs and actual merge parents provide evidence about ancestry without hiding PR imports based on wording. The stale-remote cases are in `evidence/resolve-check-21.log`.
+- What breaks if wrong. Base work could appear for review and retest, or genuine product fixes could be hidden.
+
+
+## DECIDE-10: Step 0 — Acceptance round 1 — authorization of factory-card public issue target
+
+- **Question:** Does the live review page’s factory-card issue action target a repository authorized by the testing envelope?
+- **Requirement:** Public writes must remain in the designated trial repository; do not create issues in agent-workflows.
+- **Reading tested:** The card said “File issue (public, in Codagent-AI/agent-workflows)”; the envelope authorized the public trial repository and trial PR.
+- **Alternatives:** Treat this as an incidental test affordance or interpret the visible target as authorized.
+- **Rationale:** The UI explicitly named a different repository. I selected it in error while submitting mixed feedback; issue #117 was created and immediately closed. No further issue action was taken.
+- **What breaks if wrong:** A tester may create public effects outside the sandbox; alternatively, intended target policy is unclear. Leave the product/scope decision to human review.
+- **Evidence:** `acceptance-screenshots/round-1/round-one-selected-answers.png`; `acceptance-commands/round-1/close-out-of-scope-factory-issue.txt`; `acceptance-commands/round-1/verify-trial-cleanup.txt`.
+
+## DECIDE-11: Acceptance round 1 — ACCEPT-1 PR links depend on the trial setting
+
+- Step. Triage the published pull request description from acceptance round 1.
+- Question. Was the trial exercising the linked-description case, and does the pull request description also need direct run-log links?
+- Requirement. The “Archon's address is a setting” requirement in `openspec/specs/pack-settings-and-run-files/spec.md` requires a round page link when `archon_url` is set and a plain run reference when it is empty. The review-page requirements place the decision and dispute links on the page. The approved change does not define a direct run-log link or destination in the PR description.
+- Decision. Treat the missing review-page link as an acceptance setup mismatch. Keep the empty-setting behavior and retest publication with the reachable address of the authorized test Archon instance supplied as `archon_url`. Escalate any requirement for a direct run-log link in the PR body to the user for a destination and access decision.
+- Alternatives. Verify the PR link with the documented setting, infer an address on an unconfigured run, or add a direct link to run logs. The latter two would change behavior beyond the approved definition.
+- Rationale. The tester reported an empty page-index address, so that trial exercised the run-reference case. The isolated description reproduction confirmed both setting branches in `evidence/acceptance-fix-1-description-setting.log`. No CI failure or base conflict was reported.
+- What breaks if wrong. An inferred address may point to an unreachable or unintended server. A direct link to run logs in a public PR could expose operational details or lead readers to a destination they cannot access.
+
+
+## DECIDE-12: Acceptance round 2 — configured-address live click-through unavailable
+
+- Step. Retest ACCEPT-1's configured PR description and page log links.
+- Question. Can the synthetic round URLs be opened at the authorized reviewer-reachable Archon service, with the published page linking to committed decision and dispute logs?
+- Requirement. The retest reason asks for configured publication links; the plan authorizes one live trial, and that trial was already used in round 1.
+- Reading tested. No reviewer-reachable Archon address was provided. The round 2 synthetic publication output is in `acceptance-commands/round-2/configured-pr-description.txt`; it contains URLs on the reserved `reviewer.example` host and does not establish reachability or page rendering.
+- Alternatives. Start another live trial, guess an address, or stop at synthetic URL generation.
+- Rationale. The test plan authorizes one live trial only, already consumed. A guessed endpoint could be unintended; the synthetic check is safe but does not satisfy live click-through.
+- What breaks if wrong. The PR could link to pages or logs the reviewer cannot reach. This remains unconfirmed and is a limitation, not a product defect.
+
+## DECIDE-13: Acceptance round 2 — ACCEPT-1 remaining verification
+
+- Step. Triage the round 2 NOT_READY result.
+- Question. Does the remaining ACCEPT-1 work require a product change or an authorized environment for reviewer navigation?
+- Requirement. With `archon_url` configured, the PR description links to each numbered review page. The page links to the committed decision and dispute logs. The acceptance plan authorizes one live trial, which round 1 used.
+- Decision. Keep the approved behavior and carry forward the navigation check in the retest handoff. Use the authorized isolated acceptance setup to exercise the page route and log links. Any claim about reachability for actual reviewers still needs a reviewer-reachable Archon endpoint. A direct run-log link in the PR body remains the separate scope decision recorded in round 1.
+- Alternatives. Treat generated URLs as sufficient proof of navigation, use an isolated acceptance environment for navigation, or verify against a real reviewer-reachable instance if one is provided.
+- Rationale. The round 2 findings report that configured publication produced numbered URLs with synthetic data. No new product defect, failed CI check, or base merge conflict was reported. Formatting and link generation are already supported by `evidence/acceptance-fix-1-description-setting.log`; neither that reproduction nor round 2 establishes deployment reachability.
+- What breaks if wrong. A correct-looking URL can still lead to an unavailable review page or an inaccessible log. Marking live navigation verified would conceal that uncertainty.
+
+## DECIDE-14: Keep ranked answer sources unique
+
+- Step. Fix choice lookup ambiguity found by PR review.
+- Question. Should saved answers identify the card separately or should ranking reject cards that share a source?
+- Requirement. The run takes the selected option's kind and wording from the page the reviewer answered.
+- Decision. Reject overlapping ranked sources. Fallback keeps the earlier valid card and places any remaining required source separately. Repeated failed steps still use existing failure merging.
+- Alternatives. Carry a card identifier through saved answers and every source-mapping consumer, or merge arbitrary overlapping cards.
+- Rationale. The source already identifies the question across closure, filing and requested-finding handling. Requiring a unique ranked source keeps that contract deterministic. The overlapping-source and repeated-failure cases passed in `evidence/fix-pr-review-regressions.log`.
+- What breaks if wrong. The server can show the wrong wording to the implementor or reject a work answer as no-work. Arbitrarily merging cards could also change which sources an answer covers.
+
+## DECIDE-15: Distinguish freshly numbered handoffs from historical log reads
+
+- Step. Fix an older dispute entry overwriting the current decision mapping.
+- Question. When the same review finding appears under two log codes, which operation can replace its current code?
+- Requirement. The current logged code links a reviewer work answer to the finding requested for verification.
+- Decision. A newly assigned handoff code can replace the mapping. Reading a previously numbered log only fills a missing mapping.
+- Alternatives. Always keep the first code or always use the last code read across both logs.
+- Rationale. A finding can legitimately move from a dispute to a decision, and the two files have independent numbering. The accepted-decline and concurrent dispute case passed in `evidence/fix-pr-review-regressions.log`.
+- What breaks if wrong. A later request on the visible decision can fail to reach its code review because review state still points to a historical dispute.

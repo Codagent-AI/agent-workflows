@@ -5,20 +5,20 @@ import { type Exec, output } from './exec.ts';
 import { type CheckResult, fail, pass } from './check.ts';
 import { readText, writeText, recordStep, readJson, writeJson } from './run-files.ts';
 
-const logs = { decision: 'DECIDE', dispute: 'DISPUTE' };
-type LogKind = keyof typeof logs;
-const counter = /^## (?:DECIDE|DISPUTE|D|DP)-(\d+): /gm;
+import { logCounter, numberLog } from './log-numbering.ts';
+export { numberLog } from './log-numbering.ts';
+import { ARTIFACTS } from './artifacts.ts';
+import { readState, recordLogCodes, saveState } from './review-files.ts';
 
-export function numberLog(text: string, prefix: string): string {
-  let count = 0;
-  const existing = [...text.matchAll(counter)].map(match => Number(match[1]));
-  let next = Math.max(0, ...existing);
-  const numbered = text.replace(/^## (?:(?:DECIDE|DISPUTE|D|DP)-(\d+): )?(.*)$/gm, (_match, id: string | undefined, heading: string) => {
-    count += 1; return `## ${prefix}-${id ? Number(id) : ++next}: ${heading}`;
-  });
-  return count > 0 ? `${numbered.trim()}\n` : 'No entries.\n';
+function recordFindingCodes(dir: string, paths: string[]): void {
+  if (!existsSync(join(dir, ARTIFACTS.reviewState))) return;
+  const state = readState(dir);
+  for (const path of paths) recordLogCodes(state, readText(path));
+  saveState(dir, state);
 }
 
+const logs = { decision: 'DECIDE', dispute: 'DISPUTE' };
+type LogKind = keyof typeof logs;
 export function logMessage(name: string): string {
   const ticket = /^([a-z][a-z0-9]*)-(\d+)-.+$/.exec(name);
   return ticket ? `${ticket[1].toUpperCase()}-${ticket[2]}: Add decision and dispute logs` : `[logs] chore: add the decision and dispute logs for ${name}`;
@@ -29,7 +29,7 @@ function entries(text: string): string[] {
 }
 
 function numberNewEntries(current: string, added: string[], prefix: string): string[] {
-  let next = Math.max(0, ...[...current.matchAll(counter)].map(match => Number(match[1])));
+  let next = Math.max(0, ...[...current.matchAll(logCounter)].map(match => Number(match[1])));
   return added.map(entry => entry.replace(/^## (?:(?:DECIDE|DISPUTE|D|DP)-\d+: )?/, () => `## ${prefix}-${++next}: `));
 }
 
@@ -73,6 +73,7 @@ export function commitLogs(exec: Exec, dir: string, name: string): CheckResult {
   });
   writeJson(logCopies(dir), Object.fromEntries(copies.map(({ kind, ids }) => [kind, ids])));
   const paths = copies.map(copy => copy.path);
+  recordFindingCodes(dir, paths);
   const indexed = exec('git', ['add', '--', ...paths]);
   const result = indexed.status ? fail(indexed.stderr) : commit(exec, paths, logMessage(name));
   if (result.ok) writeJson(logState(dir), Object.fromEntries(source.map(log => [log.kind, log.entries.length])));
@@ -132,6 +133,7 @@ export function syncLogs(exec: Exec, dir: string, folder: string, name: string):
   if (staged?.status) result = fail(staged.stderr);
   else if (paths.length > 0) result = commit(exec, paths, logMessage(name));
   if (result.ok) {
+    recordFindingCodes(dir, paths);
     writeJson(state, Object.fromEntries(source.map(log => [log.kind, log.entries.length])));
     recordStep(dir, 'logs', { ...result, remaining: '' });
   } else restoreSync(exec, updates);

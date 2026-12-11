@@ -65,12 +65,20 @@ The page SHALL be titled after the pull request. It SHALL show, in this order: t
 - **THEN** the page links to both logs and does not show their entries
 
 ### Requirement: Key evidence and screenshots
-The key evidence section SHALL show the acceptance screenshots and command evidence the ranking picks, at most five in all, each with the title and the line on what it shows that the tester recorded for it. A command evidence entry SHALL also show its command and its excerpt. After it, all acceptance evidence SHALL appear, grouped by acceptance round, numbered from Round 1 as the run numbered them: the round's command evidence, each entry showing its title and line and opening to its command and excerpt, then the round's screenshots, each of which MUST open in a viewer. Each evidence entry SHALL show once on the page. An entry the ranking picked SHALL show in key evidence, and under its round as a one-line link to it. The viewer's Previous and Next SHALL step through every screenshot, picked ones included. Each command evidence entry SHALL have a "Full output" link that opens its saved output file in a new tab, relative to the page. The viewer SHALL open a screenshot fitted to its width, and a taller one SHALL scroll. It SHALL zoom in and out with buttons, ctrl and the scroll wheel, and a trackpad pinch, and its Fit button SHALL return to the width fit. On the page, the preview of a screenshot more than three times as tall as it is wide SHALL show its top at full width. An excerpt SHALL show its lines and spacing as the command printed them, with two exceptions. A line wider than 100 characters that ends in JSON, alone or after a shorter plain label, SHALL show that JSON indented, one field to a line, when converting it back gives the same JSON apart from its spacing and escaped characters. A line too long for its box SHALL wrap rather than scroll sideways. The command SHALL wrap the same way, and an excerpt taller than its box SHALL scroll down inside it. The page MUST NOT show a command's full output. A run with no screenshots and no command evidence MUST have no key evidence section and no acceptance evidence section.
+The key evidence section SHALL show the acceptance screenshots and command evidence the ranking picks, at most five in all, each with the title the tester recorded and, leading the entry, the outcome the tester recorded for it with its labeled links, or the line on what it shows when it has no outcome. A command evidence entry in key evidence SHALL also show its command and its excerpt, collapsed until opened. After it, all acceptance evidence SHALL appear, grouped by acceptance round, numbered from Round 1 as the run numbered them: the round's command evidence, each entry showing its title and its outcome or line and opening to its command and excerpt, then the round's screenshots, each of which MUST open in a viewer. Each evidence entry SHALL show once on the page. An entry the ranking picked SHALL show in key evidence, and under its round as a one-line link to it. The viewer's Previous and Next SHALL step through every screenshot, picked ones included. Each command evidence entry SHALL have a "Full output" link that opens its saved output file in a new tab, relative to the page. The viewer SHALL open a screenshot fitted to its width, and a taller one SHALL scroll. It SHALL zoom in and out with buttons, ctrl and the scroll wheel, and a trackpad pinch, and its Fit button SHALL return to the width fit. On the page, the preview of a screenshot more than three times as tall as it is wide SHALL show its top at full width. An excerpt SHALL show its lines and spacing as the command printed them, with two exceptions. A line wider than 100 characters that ends in JSON, alone or after a shorter plain label, SHALL show that JSON indented, one field to a line, when converting it back gives the same JSON apart from its spacing and escaped characters. A line too long for its box SHALL wrap rather than scroll sideways. The command SHALL wrap the same way, and an excerpt taller than its box SHALL scroll down inside it. The page MUST NOT show a command's full output. A run with no screenshots and no command evidence MUST have no key evidence section and no acceptance evidence section.
 
 #### Scenario: Key screenshots shown
 - **WHEN** the ranking picks two screenshots and one command evidence entry
-- **THEN** the key evidence section shows those three, each with the title and line the tester recorded
-- **AND** the command evidence entry shows its command and excerpt
+- **THEN** the key evidence section shows those three, each with the title and outcome the tester recorded
+- **AND** the command evidence entry shows its command and excerpt when opened
+
+#### Scenario: Outcome leads the entry
+- **WHEN** a picked command evidence entry's outcome says the tester filed a ticket as a user and the ticket was created, with a link labeled "The ticket"
+- **THEN** the entry shows that outcome and the link first, and its command and excerpt are collapsed below them
+
+#### Scenario: Entry without an outcome
+- **WHEN** a picked entry was recorded with a line on what it shows and no outcome
+- **THEN** the entry shows that line in the outcome's place
 
 #### Scenario: Screenshots grouped by round
 - **WHEN** the run recorded evidence in two acceptance rounds
@@ -196,20 +204,20 @@ The page SHALL have a "Send feedback" button that can always be clicked. Before 
 - **THEN** the run's wait receives one answer with the action feedback, every answer, note and screenshot comment, the "File issue" choice, the page's round and its head
 
 ### Requirement: Merge
-The page SHALL show a "Merge" button only when the run's archive and finalize passed. When red or orange items are on the page, Merge MUST first warn how many there are, that the answers on the page will not be sent, and how many factory issues will be filed. Merging SHALL send the action merge, the page's round, the head it shows and each "File issue" choice to the run's wait.
+The page SHALL show a "Merge" button only when the run's archive and finalize passed. When red or orange items are on the page, Merge MUST first warn how many there are, that the other answers on the page will not be sent, and how many follow-up and factory issues will be filed. Merging SHALL send the action merge, the page's round, the head it shows, each follow-up choice and each "File issue" choice to the run's wait.
 
 #### Scenario: Merge hidden after a failure
 - **WHEN** the archive or finalize did not pass
 - **THEN** the page has no "Merge" button
 
 #### Scenario: Merge warns about open items
-- **WHEN** the page has one red item and two orange items, one factory item's "File issue" box is checked, and the reviewer clicks "Merge"
-- **THEN** the page warns that three red or orange items are open, the answers will not be sent, and one factory issue will be filed
+- **WHEN** the page has one red item and two orange items, one orange item has "File a follow-up issue" chosen, one factory item's "File issue" box is checked, and the reviewer clicks "Merge"
+- **THEN** the page warns that three red or orange items are open, the other answers will not be sent, and one follow-up issue and one factory issue will be filed
 - **AND** sends nothing unless the reviewer confirms
 
 #### Scenario: Merge sent
 - **WHEN** the reviewer confirms the merge
-- **THEN** the run's wait receives one answer with the action merge, the page's round, its head and each "File issue" choice
+- **THEN** the run's wait receives one answer with the action merge, the page's round, its head, each follow-up choice and each "File issue" choice
 
 #### Scenario: Merge with no concerns
 - **WHEN** the page has no red or orange items, one factory item's "File issue" box is checked, and the reviewer clicks "Merge"
@@ -288,7 +296,7 @@ Above the title the page SHALL show its round and the repository. Under the titl
 - **THEN** the header shows 3 concerns
 
 ### Requirement: Links go to GitHub
-Every link that leaves the page SHALL go to GitHub: the pull request, a committed file and its line range at the page's head, the committed decision or dispute log at that head, or a commit. The one exception SHALL be a command evidence entry's "Full output" link. Apart from it, the page MUST NOT link to or name a file in the run's artifacts folder or on the machine that ran it. A link in agent text to anywhere else SHALL show as its label only. Every link that leaves the page SHALL open in a new tab. A link to a section or item on the page SHALL stay in the same tab.
+Every link that leaves the page SHALL go to GitHub: the pull request, a committed file and its line range at the page's head, the committed decision or dispute log at that head, or a commit. There SHALL be two exceptions: a command evidence entry's "Full output" link, and the links the tester recorded with an evidence entry's outcome, which MAY go to any web address. Apart from the "Full output" link, the page MUST NOT link to or name a file in the run's artifacts folder or on the machine that ran it. A link in agent text to anywhere else SHALL show as its label only. Every link that leaves the page SHALL open in a new tab. A link to a section or item on the page SHALL stay in the same tab.
 
 #### Scenario: Link to a committed file
 - **WHEN** an item links to a range in a committed file
@@ -297,6 +305,10 @@ Every link that leaves the page SHALL go to GitHub: the pull request, a committe
 #### Scenario: Link outside GitHub in agent text
 - **WHEN** an item's text has a link to a page outside GitHub
 - **THEN** the page shows the link's label as text, with no link
+
+#### Scenario: Outcome link outside GitHub
+- **WHEN** an evidence entry's outcome has a link labeled "The deployed preview" to a web address outside GitHub
+- **THEN** the page shows it as a link that opens in a new tab
 
 #### Scenario: Header links
 - **WHEN** the reviewer clicks the pull request link or a log link in the page's header
@@ -405,3 +417,19 @@ When the page cannot send an answer, it SHALL say why, send nothing and keep the
 - **THEN** the page says it cannot send from here
 - **AND** offers the answers as text to copy, with the Archon command that sends them to the run's wait
 - **AND** the command names the wait when the page has read it, and otherwise looks it up first
+
+### Requirement: Feedback that asks for no work is held back
+A click on "Send feedback" MUST NOT send when no chosen option asks for work and there is no note, Other text, summary comment, screenshot comment or command evidence comment. The page SHALL say that the feedback asks for no work and that Merge files the chosen follow-up and factory issues. When the archive or finalize did not pass, the page SHALL send such feedback, so a round can retry it.
+
+#### Scenario: Every item accepted
+- **WHEN** the reviewer leaves every yellow item as preselected, chooses "File a follow-up issue" on an orange item, writes no note and clicks "Send feedback"
+- **THEN** nothing is sent
+- **AND** the page says the feedback asks for no work and that Merge files the follow-up issue
+
+#### Scenario: A note makes it feedback
+- **WHEN** the reviewer accepts every item, writes a note on one, and clicks "Send feedback"
+- **THEN** the page sends the feedback
+
+#### Scenario: Retrying a failed finalize
+- **WHEN** finalize did not pass, the reviewer accepts every item and clicks "Send feedback"
+- **THEN** the page sends the feedback

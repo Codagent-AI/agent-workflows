@@ -4,8 +4,14 @@ import { stripVTControlCharacters } from 'node:util';
 import { commandChecksum, readCommandRecord } from './command-record.ts';
 import { type Exec, output } from './exec.ts';
 
-export interface Screenshot {
-  file: string; title: string; shows: string; revision: string; alt: string; round: number;
+interface EvidenceDescription {
+  shows?: string;
+  outcome?: string;
+  links?: { label: string; href: string }[];
+}
+
+export interface Screenshot extends EvidenceDescription {
+  file: string; title: string; revision: string; alt: string; round: number;
 }
 export interface Journey {
   code: string; title: string; scenario: string; repeat: string;
@@ -28,6 +34,44 @@ function manifestEntries<T>(path: string, fields: (keyof T)[], problems: Manifes
   }
 }
 
+function webAddress(href: unknown): string | undefined {
+  if (typeof href !== 'string') return undefined;
+  const url = URL.parse(href);
+  if (!url || ['http:', 'https:'].includes(url.protocol) === false) return undefined;
+  const host = url.hostname.replace(/\.$/, '');
+  const local = /(?:^|\.)localhost$/.test(host) || host === '0.0.0.0' ||
+    /^127\./.test(host) || host === '[::1]' || /^\[::ffff:7f[0-9a-f]{2}:/.test(host);
+  return local ? undefined : url.href;
+}
+
+function evidenceLinks(links: EvidenceDescription['links'], problem: (detail: string) => void) {
+  if (links === undefined) return undefined;
+  if (!Array.isArray(links)) {
+    problem('links must be an array');
+    return undefined;
+  }
+  return links.flatMap((link, at) => {
+    const href = webAddress(link?.href);
+    if (typeof link?.label === 'string' && link.label.trim() && href) return [{ label: link.label, href }];
+    problem(`link ${at + 1} needs a label and a nonlocal HTTP or HTTPS address`);
+    return [];
+  });
+}
+
+function described<T extends EvidenceDescription>(entries: T[], path: string, problems: ManifestProblem[]): T[] {
+  return entries.flatMap(({ outcome, links, shows, ...entry }, index) => {
+    const problem = (detail: string) => problems.push({ path, detail: `entry ${index + 1}: ${detail}` });
+    if (typeof shows !== 'string' && outcome === undefined) {
+      problem('needs shows or outcome');
+      return [];
+    }
+    const validOutcome = typeof outcome === 'string' && outcome.trim() && outcome.length <= 400;
+    if (outcome !== undefined && !validOutcome) problem('outcome must be nonempty and at most 400 characters');
+    const validLinks = evidenceLinks(links, problem);
+    return [{ ...entry, ...(typeof shows === 'string' && { shows }), ...(validOutcome && { outcome }), ...(validLinks && { links: validLinks }) } as T];
+  });
+}
+
 function evidenceRounds(dir: string, kind: string): string[] {
   const root = join(dir, kind);
   if (!existsSync(root)) return [];
@@ -36,10 +80,10 @@ function evidenceRounds(dir: string, kind: string): string[] {
     .map(entry => entry.name).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
 }
 
-export interface CommandEvidence {
-  file: string; title: string; shows: string; revision: string; command: string; excerpt: string; round: number;
+export interface CommandEvidence extends EvidenceDescription {
+  file: string; title: string; revision: string; command: string; excerpt: string; round: number;
 }
-type CommandManifest = Pick<CommandEvidence, 'title' | 'shows' | 'excerpt'> & { output: string };
+type CommandManifest = Pick<CommandEvidence, 'title' | 'excerpt'> & EvidenceDescription & { output: string };
 
 function plain(text: string): string {
   return stripVTControlCharacters(text).replace(/\r\n?/g, '\n');
@@ -49,10 +93,15 @@ function matchingExcerpt(excerpt: string, fullOutput: string): boolean {
   return excerpt.trim() !== '' && excerpt.split('\n').length <= 20 && `\n${plain(fullOutput)}\n`.includes(`\n${excerpt}\n`);
 }
 
+function presentDescription(entry: EvidenceDescription): EvidenceDescription {
+  const { shows, outcome, links } = entry;
+  return { ...(shows !== undefined && { shows }), ...(outcome && { outcome }), ...(links && { links }) };
+}
+
 function readCommand(folder: string, entry: CommandManifest, problems: ManifestProblem[]): CommandEvidence[] {
-  const { output: filename, title, shows } = entry;
+  const { output: filename, excerpt: excerptText, title } = entry;
   const file = `${folder}/${filename}`;
-  const excerpt = plain(entry.excerpt).replace(/\n$/, '');
+  const excerpt = plain(excerptText).replace(/\n$/, '');
   try {
     if (!filename || basename(filename) !== filename || /[\\]/.test(filename)) throw new Error('output must be a file in the round folder');
     if (!(filename.endsWith('.txt') && lstatSync(file).isFile())) throw new Error('output must be a regular .txt file');
@@ -62,7 +111,7 @@ function readCommand(folder: string, entry: CommandManifest, problems: ManifestP
     if (commandChecksum(outputBytes) !== record.checksum) throw new Error('output changed after it was recorded');
     if (!matchingExcerpt(excerpt, outputBytes.toString('utf8'))) throw new Error('excerpt must match up to 20 whole lines of the saved output');
     const name = basename(folder);
-    return [{ file: `acceptance-commands/${name}/${filename}`, round: Number(name.slice(6)), revision: record.revision, title, shows, command: record.command, excerpt }];
+    return [{ file: `acceptance-commands/${name}/${filename}`, round: Number(name.slice(6)), revision: record.revision, title, ...presentDescription(entry), command: record.command, excerpt }];
   } catch (error) {
     problems.push({ path: file, detail: String(error) });
     return [];
@@ -87,7 +136,7 @@ export function commands(dir: string, problems: ManifestProblem[] = []): Command
     const folder = join(dir, 'acceptance-commands', name);
     const manifest = join(folder, 'manifest.json');
     if (!existsSync(manifest)) return [];
-    const entries = manifestEntries<CommandManifest>(manifest, ['title', 'shows', 'excerpt', 'output'], problems)
+    const entries = described(manifestEntries<CommandManifest>(manifest, ['title', 'excerpt', 'output'], problems), manifest, problems)
       .flatMap(entry => readCommand(folder, entry, problems));
     return distinctEntries(entries, entry => `command output ${basename(entry.file)}`, manifest, problems);
   });
@@ -104,7 +153,7 @@ export function screenshots(dir: string, problems: ManifestProblem[] = []): Scre
     const folder = join(dir, 'acceptance-screenshots', name);
     const manifest = join(folder, 'manifest.json');
     if (!(existsSync(manifest) || containsScreenshots(folder))) return [];
-    const entries = manifestEntries<Omit<Screenshot, 'round'>>(manifest, ['file', 'title', 'shows', 'revision', 'alt'], problems);
+    const entries = described(manifestEntries<Omit<Screenshot, 'round'>>(manifest, ['file', 'title', 'revision', 'alt'], problems), manifest, problems);
     const valid = entries.filter(entry => {
       if (basename(entry.file) === entry.file && screenshotExtension.test(entry.file) && existsSync(join(folder, entry.file))) return true;
       problems.push({ path: manifest, detail: `Screenshot ${entry.file} is missing or invalid.` });

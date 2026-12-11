@@ -19,7 +19,7 @@ import { reviewMedia } from './review-media.ts';
 import { refreshBase } from './review-revisions.ts';
 import { checkRanking, placeRanking } from './review-package.ts';
 import { applyPageReview, preparePageReview } from './page-review.ts';
-import { addPlacementCard, fillTypes, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
+import { addPlacementCard, decodeRanking, fillOwnedFacts, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
 import { settleRanking } from './settle-ranking.ts';
 import { settleQuestions } from './review-questions.ts';
 import { currentPage, publishPackage } from './publish-review.ts';
@@ -124,15 +124,15 @@ function prepareRanking(input: FinishInputs, dir: string) {
   // What each item says on the page this round publishes, for telling later whether an answered item changed.
   writeJson(printsPath(dir, (readPages(dir).at(-1)?.round ?? 0) + 1), itemPrints(dir, inv.required.map(row => row.item)));
   writeJson(join(dir, 'review/human-checks.json'), humanChecks(input.folder));
-  writeJson(join(dir, 'review/answered.json'), inv.context.answered);
   return { accepted_head: inv.accepted_head, later_commits: JSON.stringify(inv.later_commits) };
 }
 
 function rankingNode(input: FinishInputs, dir: string): unknown {
   const inv = inventory({ exec: runCommand, dir, changeFolder: input.folder });
   const context = { ...inv.context, review: input.review };
-  const ranking = fillTypes(JSON.parse(input.result) as Ranking, inv.required);
+  const ranking = decodeRanking(input.result);
   const changes = stripCommitSources(ranking, context.commits);
+  fillOwnedFacts(ranking, inv.required);
   const placed = input.op === 'place-ranking' ? placeRanking(ranking, inv.required, context) : ranking;
   const checked = checkRanking(placed, inv.required, context, placed !== ranking);
   if (!checked.ok && input.op === 'place-ranking') throw new Error(checked.problems);
@@ -201,7 +201,7 @@ function roundNode(input: FinishInputs, dir: string): unknown {
       return merged;
     }
     case 'finish-merge': return finishMerge(runCommand, dir, input.blocked, input.reason);
-    case 'check-response': return checkResponse(dir, round, input.blocked, input.reason);
+    case 'check-response': return checkResponse(dir, round, input.blocked, input);
     case 'record-retest': return recordRetest(dir, round, input.status === 'true', input.reason);
     default: return undefined;
   }

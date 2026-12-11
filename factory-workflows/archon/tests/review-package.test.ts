@@ -3,9 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { inventory, emptyRanking, stepFailures, type Item, type Ranking, type RequiredItem } from '../.shared/lib/review-inventory.ts';
-import { itemPrints } from '../.shared/lib/review-prints.ts';
 import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
-import { settleRepeats } from '../.shared/lib/review-repeats.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { readPages } from '../.shared/lib/review-pages.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
@@ -30,7 +28,7 @@ const inv=()=>inventory({exec:box.exec,dir:box.path('artifacts'),changeFolder:fo
 test('INT-009 accepted head fallback and openspec-only commit exclusion',()=>{
   box.git('add','openspec');box.commit('logs');expect(inv().later_commits).toEqual([]);
   const changed=box.commitFix();expect(inv().later_commits.map(i=>i.source[0])).toEqual([changed]);
-  expect(inv().later_commits[0].details).toContain('1 file changed');expect(inv().accepted_head).toBe(accepted);
+  expect(inv().later_commits[0].commits?.[0].size).toContain('1 file changed');expect(inv().accepted_head).toBe(accepted);
   box.write('artifacts/acceptance-tested-revision.txt',changed);expect(inv().accepted_head).toBe(changed);
   box.write('artifacts/acceptance-round-status.txt',`READY ${accepted}\n`);expect(inv().accepted_head).toBe(accepted);
 });
@@ -57,8 +55,9 @@ test('INT-009 placement fills omissions corrects floors and names uncovered late
   const placed=placeRanking(ranking,source.required);expect(checkRanking(placed,source.required, undefined, true).ok).toBe(true);
   const late = placed.orange.find(i=>i.type==='Late commit');
   if (!late) throw new Error('missing late commit');
-  expect(late.summary).toContain('still needs review'); expect(late.details).toContain('Tests: none named.');
-  late.details='Tests: test';expect(checkRanking(placed,source.required, undefined, true).ok).toBe(false);
+  expect(late.summary).toContain('still needs review'); expect(late.commits?.[0].size).toContain('1 file changed');
+  late.details = 'The prose has no size or test list.';
+  expect(checkRanking(placed, source.required, undefined, true).ok).toBe(true);
 });
 test('INT-009 a late commit sized without openspec/ passes, and placement keeps its detail as written',()=>{
   const sha=box.commitFix();const source=inv();
@@ -66,7 +65,7 @@ test('INT-009 a late commit sized without openspec/ passes, and placement keeps 
   const ranking=emptyRanking();ranking.orange=[own];ranking.red=[item('Failure','I-1')];
   const late = source.required.filter(row => row.item.type === 'Late commit');
   expect(checkRanking(ranking, late).ok).toBe(true);
-  expect(checkRanking({ ...ranking, orange: [{ ...own, links: ranking.red[0].links }] }, late).problems).toContain('needs a commit link');
+  expect(checkRanking({ ...ranking, orange: [{ ...own, links: ranking.red[0].links }] }, late).ok).toBe(true);
   expect(checkRanking({ ...ranking, orange: [{ ...own, links: [] }] }, late).problems).toContain('missing links');
   const placed=placeRanking(ranking,source.required);
   expect(placed.orange.find(entry=>entry.source.includes(sha))?.summary).toBe(own.summary);
@@ -86,13 +85,13 @@ test('INT-009 grouped late commits retain every size tests and merged symptom af
   const ranking=emptyRanking();ranking.yellow=[{...item('Late commit, Agent decision','D-01'),title:'Grouped changes',summary:'Original symptom: integration changed.\nTests: regression.',source:[one,two,'D-01']}];
   const placed=placeRanking(ranking,[...source.required,...commits]);expect(checkRanking(placed,[...source.required,...commits], undefined, true).ok).toBe(true);
   const group=placed.orange.find(entry=>entry.source.includes(one)&&entry.source.includes(two));expect(group?.summary).toContain('Original symptom');expect(group?.summary).toContain('Tests: regression.');
-  for(const expected of commits){expect(group?.details).toContain(expected.item.title);expect(group?.details).toContain(expected.item.details?.split('\n')[0] ?? '');}
+  expect(group?.commits).toEqual(commits.flatMap(row => row.item.commits ?? []));
 });
 test('INT-009 merge conflict resolution is inventoried and OpenSpec-only merges are excluded',()=>{
   const base=box.head();box.git('checkout','-qb','side');box.commitFix('side');box.git('checkout','feature');box.commitFix('main');
   const merge=box.exec('git',['merge','side','--no-ff','-m','merge']);expect(merge.status).not.toBe(0);
   box.write('file.txt','product conflict resolution');box.git('add','file.txt');const merged=box.commit('merge resolved');
-  const found=inv().later_commits.find(entry=>entry.source.includes(merged));expect(found).toBeDefined();expect(found?.details).toContain('1 file changed');
+  const found=inv().later_commits.find(entry=>entry.source.includes(merged));expect(found).toBeDefined();expect(found?.commits?.[0].size).toContain('1 file changed');
   box.git('checkout','-qb','spec-side');box.write('openspec/specs/new/spec.md','spec');box.git('add','openspec/specs/new/spec.md');box.commit('spec');box.git('checkout','feature');box.git('merge','spec-side','--no-ff','-m','spec merge');
   expect(inv().later_commits.map(entry=>entry.source[0])).not.toContain(box.head());expect(base).toBe(accepted);
 });
@@ -168,7 +167,7 @@ function unfiledFollowUp() {
   steps(); const forge = publisher(); const rank = emptyRanking();
   rank.orange = [{ ...item('Dispute', 'DP-01'), title: 'Unsafe default', questions: [{ ...disputeQuestion(''), source: 'DP-01' }] }];
   publishPackage(forge.tools, { dir: dir(), folder, ranking: rank }, options); forge.refuseIssues('rate limited');
-  startRound(forge.tools, { dir: dir(), folder, text: feedback(choice('DP-01', 'follow-up')) });
+  startRound(forge.tools, { dir: dir(), folder, text: feedback({ ...choice('DP-01', 'follow-up'), note: 'Explain the issue.' }) });
   return forge;
 }
 test('a follow-up answer files one issue for its item, retried on resume, and the next page lists it', () => {
@@ -188,24 +187,9 @@ test('a follow-up answer files one issue for its item, retried on resume, and th
 test.each(['fix', 'leave'])('a follow-up that could not be filed is tried again next round until the person takes it on (%s)', answer => {
   const forge = unfiledFollowUp();
   publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, round: 2 }); forge.refuseIssues('');
-  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round: 2, head: box.head(), answers: [choice('failure:follow-up', answer)], screenshotComments: [] }) });
+  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round: 2, head: box.head(), answers: [choice('failure:follow-up', answer), { ...choice('note', ''), note: 'Review other details.' }], screenshotComments: [] }) });
   const issue = JSON.parse(box.read('artifacts/review-answers-round-1.json')).answers[0].issue;
   expect([issue, JSON.parse(box.read('artifacts/step-results.json'))['follow-up']]).toEqual([answer === 'fix' ? 'https://github.com/owner/repo/issues/31' : undefined, undefined]);
-});
-test('an item answered with no work stays off later pages until it changes, and a new decision or dispute may repeat it', () => {
-  steps({ retest: failedStep }); const forge = publisher();
-  publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, options);
-  box.write('artifacts/review/prints-round-1.json', JSON.stringify(itemPrints(dir(), inv().required.map(row => row.item))));
-  startRound(forge.tools, { dir: dir(), folder, text: feedback(choice('failure:retest', 'leave'), choice('I-1', 'keep'), choice('I-2', 'fix'), choice('DP-02', 'keep')) });
-  box.write('artifacts/review-response-round-1.json', JSON.stringify([{ item: 'DP-02', status: 'no-change', note: 'Kept the style' }]));
-  expect(inv().required.map(row => row.item.source[0])).toEqual(['I-2', 'D-01', 'DP-01']);
-  const answered = inv().context.answered; expect(answered.map(entry => entry.source)).toEqual(['failure:retest', 'I-1', 'DP-02']);
-  const repeat = (repeats: string, tier: 'orange' | 'yellow' = 'yellow') => ({ ...emptyRanking(), [tier]: [{ ...item('Dispute', 'DP-01'), repeats }] });
-  expect(['I-1', 'I-2'].map(code => checkRanking(repeat(code), inv().required, { ...inv().context, links: undefined }).problems.includes('under-ranked DP-01'))).toEqual([false, true]);
-  expect([settleRepeats(repeat('I-1', 'orange'), answered).yellow[0].answered, settleRepeats(repeat('I-2', 'orange'), answered).orange[0].answered]).toEqual([{ round: 1, answer: 'keep' }, undefined]);
-  box.write(`${folder}/dispute-log.md`, box.read(`${folder}/dispute-log.md`).replace('PR comment: style', 'PR comment: naming')); expect(inv().required.at(-1)?.item.source).toEqual(['DP-02']);
-  publishPackage(forge.tools, { dir: dir(), folder, ranking: emptyRanking() }, { ...options, round: 2 }); expect(dataBlock(box.read(pageFile(2))).red).toEqual([]);
-  steps({ retest: { ...failedStep, problems: 'a new failure' } }); expect(inv().required.map(row => row.item.source[0])).toContain('failure:retest');
 });
 test.each(['archive', 'finalize'])('INT-010 %s failure hides Merge', step => {
   steps({ [step]: failedStep }); const forge = publisher();
@@ -249,7 +233,7 @@ test('INT-007 feedback is escaped on the correct page and resumed from a single 
   const saved = box.read('artifacts/review-answers-round-1.json');
   expect(JSON.parse(saved).commandComments).toEqual(answer.commandComments);
   box.write('artifacts/review-response-round-1.json', JSON.stringify([{ item: answer.commandComments[0].ref, status: 'fixed' }]));
-  expect(checkResponse(dir(), 2, false, '').ok).toBe(true);
+  expect(checkResponse(dir(), 2, false, { reason: '' }).ok).toBe(true);
   const page = box.read(pageFile(1));
   expect(dataBlock(page, 'sent-answers')).toMatchObject(answer);
   expect(page).toContain('\\u003c/script\\u003e');
@@ -323,22 +307,22 @@ test.each(['closed', 'merged'])('INT-007 ends when PR was %s outside the run', s
   expect(started(forge, 'ordinary note')).toMatchObject({ mode: state });
   expect(JSON.parse(box.read('artifacts/review/outcome.json')).mode).toBe(state);
 });
-test('INT-009 response check drops invalid entries and settled codes stay out of later rankings', () => {
+test('INT-009 response check drops invalid entries and unchecked work cannot dismiss a checklist failure', () => {
   steps(); const forge = publisher();
   const rank = emptyRanking();
   rank.red = [{ ...item('Risk', 'I-2'), source: ['I-2', 'CHECK-2'] }];
   publishPackage(forge.tools, { dir: dir(), folder, ranking: rank }, options);
+  startRound(forge.tools, { dir: dir(), folder, text: feedback(choice('I-2', 'fix')) });
   box.write('artifacts/review-response-round-1.json', JSON.stringify([
     { item: 'I-2', status: 'no-change', note: 'resolved' }, { item: 'CHECK-2', status: 'no-change' },
     { item: 'MISSING-1', status: 'fixed' }, { item: 'I-2', status: 'invalid' },
   ]));
-  expect(checkResponse(dir(), 2, false, '').ok).toBe(false);
+  expect(checkResponse(dir(), 2, false, { reason: '' }).ok).toBe(false);
   expect(JSON.parse(box.read('artifacts/review-response-round-1.json'))).toHaveLength(2);
   box.write('artifacts/review-response-round-2.json', '[]');
   const source = inv();
   expect(source.required.some(row => row.item.source.includes('I-2'))).toBe(true);
-  expect(checkRanking(rank, [], source.context).ok).toBe(false);
-  expect(placeRanking(rank, [], source.context).red).toEqual([]);
+  expect(source.context.dismissed).not.toContain('I-2');
   expect(stepFailures(dir()).map(entry => entry.source[0])).toContain('failure:check-response');
 });
 test('INT-009 failure persists after a failed retest and a pass removes only listed commits', () => {
@@ -347,7 +331,10 @@ test('INT-009 failure persists after a failed retest and a pass removes only lis
   steps({ acceptance: failedStep });
   box.write('artifacts/review/journeys-round-1.json', JSON.stringify([{ commit: first, code: 'JOURNEY-1', sources: [first], coveredCommits: [first] },
     { commit: second, code: 'JOURNEY-2', sources: [second], coveredCommits: [second] }]));
-  box.write('artifacts/review-answers-round-1.json', JSON.stringify({ answers: [{ item: first, option: 'retest' }] }));
+  const question = { prompt: 'Rerun the journey?', options: [{ id: 'retest', kind: 'work', label: 'Retest' }] };
+  box.write('artifacts/review/pages.json', JSON.stringify([{ round: 1, file: 'retest-page.html' }]));
+  box.write('artifacts/retest-page.html', `<script type="application/json" id="page-data">${JSON.stringify({ orange: [{ source: [first], questions: [question] }] })}</script>`);
+  box.write('artifacts/review-answers-round-1.json', JSON.stringify({ answers: [{ item: first, question: 0, option: 'retest' }] }));
   recordRetest(dir(), 2, false, 'retest did not pass');
   expect(stepFailures(dir()).map(entry => entry.source[0])).toEqual(['failure:acceptance', 'failure:retest']);
   expect(inv().later_commits.map(entry => entry.source[0])).toEqual([first, second]);
@@ -371,11 +358,11 @@ test('INT-009 validates questions, mixed evidence picks and legacy journey commi
     { ...valid, keyEvidence: Array.from({ length: 6 }, () => picked) },
     { ...valid, keyEvidence: [{ ...picked, file: 'missing.png' }] },
     { ...valid, red: [{ ...valid.red[0], questions: [] }] },
-    ...[1, 5].map(count => ({ ...valid, red: [{ ...valid.red[0], questions: [{ prompt: 'Question', options: Array.from({ length: count }, (_, id) => ({ id: String(id), label: 'Choice' })) }] }] })),
+    ...[1, 5].map(count => ({ ...valid, red: [{ ...valid.red[0], questions: [{ prompt: 'Question', options: Array.from({ length: count }, (_, id) => ({ id: String(id), kind: 'work' as const, label: 'Choice' })) }] }] })),
   ];
   for (const rank of cases) expect(checkRanking(rank, [], context).ok).toBe(false);
   const late = { ...item('Late commit', accepted), journeys: [{ code: 'AT-001', title: 'Legacy', commit: accepted }],
-    questions: [{ prompt: 'Retest this?', options: [{ id: 'retest', label: 'Retest' }, { id: 'leave', label: 'Leave' }] }] };
+    questions: [{ prompt: 'Retest this?', options: [{ id: 'retest', kind: 'work' as const, label: 'Retest' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }] };
   expect(checkRanking({ ...valid, orange: [late] }, [], context).ok).toBe(true);
   for (const change of [{ code: 'JOURNEY-123' }, { commit: 'missing' }]) {
     expect(checkRanking({ ...valid, orange: [{ ...late, journeys: [{ ...late.journeys[0], ...change }] }] }, [], context).ok).toBe(false);
@@ -391,11 +378,12 @@ test.each([true, false])('INT-009 spec-change fallback offers a targeted edit on
   const requiredRows = inv().required; const ranking = { ...emptyRanking(), red: [item('Dispute', 'DISPUTE-1')] };
   expect(checkRanking(ranking, requiredRows).ok).toBe(false);
   const dispute = placeRanking(ranking, requiredRows).red.find(row => row.source.includes('DISPUTE-1'));
-  const unauthorized = { id: 'apply-anyway', label: 'Implement the request' }; expect(dispute).toBeDefined();
+  const unauthorized = { id: 'apply-anyway', kind: 'work' as const, label: 'Implement the request' }; expect(dispute).toBeDefined();
   const questions = dispute?.questions ?? [];
   const extra = { ...item('Dispute', 'DISPUTE-1'), questions: [{ ...questions[0], options: [...questions[0].options, unauthorized] }] };
   expect(checkRanking({ ...emptyRanking(), red: [extra] }, requiredRows).problems).toContain('exactly the allowed options');
-  expect([dispute?.questions?.[0].options.map(option => option.id), JSON.stringify(dispute).includes('Permit an empty note')]).toEqual([editable ? ['spec-edit', 'follow-up', 'drop'] : ['follow-up', 'drop'], false]);
+  expect(questions[0].options.map(option => option.id)).toEqual(editable ? ['spec-edit', 'follow-up', 'drop'] : ['follow-up', 'drop']);
+  if (editable) expect(questions[0].options[0].label).toBe('Permit an empty note');
   const plain = { ...extra, questions: [{ ...questions[0], options: questions[0].options.map(option => ({ ...option, detail: 'In plain words' })) }] };
   expect(checkRanking({ ...emptyRanking(), red: [plain] }, requiredRows).problems).not.toContain('exactly the allowed options');
 });
@@ -450,12 +438,14 @@ test('INT-007 Retest selects journeys from a red Late commit and ignores an unse
   steps(); const forge = publisher();
   const first = box.commitFix('journey one');
   const second = box.commitFix('journey two');
-  const retest = [{ prompt: 'Rerun?', options: [{ id: 'retest', label: 'Retest' }, { id: 'leave', label: 'Leave' }] }];
+  const retest = [{ prompt: 'Rerun?', options: [{ id: 'retest', kind: 'work' as const, label: 'Retest' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }];
   const orange = [first, second].map((commit, index) => ({ ...item('Late commit', commit), questions: retest,
     journeys: [{ code: `JOURNEY-${index + 1}`, title: `Journey ${index + 1}`, commit }] }));
   const scenario = 'A reviewer saves a preference.', repeat = '1. Save.\n2. Reload and verify.';
   box.write('artifacts/acceptance-journeys/round-0.json', JSON.stringify(orange.map(entry => ({ ...entry.journeys[0], scenario, repeat }))));
   publishPackage(forge.tools, { dir: dir(), folder, ranking: { ...emptyRanking(), red: [orange[0]], orange: [orange[1]] } }, options);
+  const page = dataBlock(box.read(pageFile(1)));
+  expect(page.red[0].journeys).toEqual([{ code: 'JOURNEY-1', title: 'Journey 1', commit: first }]);
   const answer = JSON.stringify({ action: 'feedback', round: 1, head: second, answers: [{ item: first, question: 0, option: 'retest' }], screenshotComments: [] });
   const round = started(forge, answer);
   expect(round).toMatchObject({ retest: true, round: 2 });

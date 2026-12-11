@@ -1,6 +1,21 @@
 import { factoryItem } from './review-factory.ts';
 import { TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
 
+import { normalizeQuestions } from './review-questions.ts';
+
+export function decodeType(type: string | string[]): string {
+  if (typeof type === 'string') return type;
+  return Array.isArray(type) ? type.join(', ') : '';
+}
+
+export function decodeRanking(result: string): Ranking {
+  const ranking = JSON.parse(result) as Ranking;
+  for (const tier of groups) {
+    if (Array.isArray(ranking?.[tier])) ranking[tier] = ranking[tier].map(item => item && ({ ...item, type: decodeType(item.type) }));
+  }
+  return ranking;
+}
+
 const groups = [...TIERS, 'factory'] as const;
 export const placedCode = 'factory:placed';
 
@@ -9,15 +24,24 @@ export function leftOffItem(entry: { source: string; reason: string }, required:
     ? required.find(row => row.item.type === 'Agent decision' && row.item.source.includes(entry.source)) : undefined;
 }
 
-export function fillTypes(ranking: Ranking, required: RequiredItem[]): Ranking {
+export function fillItemFacts(item: Item, required: RequiredItem[], factory = false): Item {
+  if (!Array.isArray(item?.source)) return item;
+  const { source } = item;
+  const covered = required.filter(row => row.item.source.some(code => source.includes(code)));
+  const types = [...(factory ? ['Factory'] : []), ...decodeType(item.type).split(',').map(tag => tag.trim()).filter(Boolean),
+    ...covered.map(row => row.item.type)];
+  const late = covered.filter(row => row.item.type === 'Late commit');
+  const links = Array.isArray(item.links) && late.length > 0 ? [...new Map(
+    [...item.links, ...late.flatMap(row => row.item.links)].map(link => [link?.target, link]),
+  ).values()] : item.links;
+  const { commits: _, ...authored } = item;
+  const commits = late.flatMap(row => row.item.commits ?? []);
+  return normalizeQuestions({ ...authored, links, type: [...new Set(types)].join(', '), ...(commits.length > 0 && { commits }) });
+}
+
+export function fillOwnedFacts(ranking: Ranking, required: RequiredItem[]): Ranking {
   for (const tier of groups) {
-    if (!Array.isArray(ranking?.[tier])) continue;
-    ranking[tier] = ranking[tier].map(item => {
-      if (!item || item.type || !Array.isArray(item.source)) return item;
-      const inferred = required.filter(row => row.item.source.some(code => item.source.includes(code))).map(row => row.item.type);
-      const types = tier === 'factory' ? ['Factory', ...inferred] : inferred;
-      return { ...item, type: [...new Set(types)].join(', ') };
-    });
+    if (Array.isArray(ranking?.[tier])) ranking[tier] = ranking[tier].map(item => fillItemFacts(item, required, tier === 'factory'));
   }
   return ranking;
 }
