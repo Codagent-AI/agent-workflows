@@ -117,7 +117,7 @@ $INPUTS.feedback_revisions
 
 Already handed-off findings (title, file, line):
 $INPUTS.handed_off
-Do not check or report them again. In a feedback cycle, verify the separately listed finding fixes the reviewer asked for. Return a verdict for each requested fix using its existing ID.
+Do not check or report them again. In a feedback cycle, verify the separately listed finding fixes the reviewer asked for. Return a verdict for each requested finding using its existing ID. For findings marked declined, judge the decline and its reason.
 
 Requested finding fixes, empty outside feedback:
 $INPUTS.requested

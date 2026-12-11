@@ -1,7 +1,7 @@
 // The scripts' filesystem and git boundary; finding transitions live in review.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { numberLog } from './logs.ts';
+import { numberLog } from './log-numbering.ts';
 import { required } from './check.ts';
 import { ARTIFACTS } from './artifacts.ts';
 import { runCommand } from './exec.ts';
@@ -32,11 +32,22 @@ export function saveResult(dir: string, state: ReviewState): void {
   write(join(dir, path), renderResult(state));
   saveState(dir, state);
 }
+export function recordLogCodes(state: ReviewState, text: string): void {
+  const codes = new Map([...text.matchAll(/^## ((?:DECIDE|DISPUTE)-\d+): Review finding ((?:REVIEW-\d+|R\d+))[, :]/gm)]
+    .map(([, code, id]) => [id, code]));
+  for (const finding of state.findings) {
+    const code = codes.get(finding.id);
+    if (code) finding.logged_as = code;
+  }
+}
+
 function updateLog(file: string, state: ReviewState, decisions: boolean, numbered: boolean): void {
   const ledger = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const next = handoff(state, ledger, decisions);
   if (next === ledger) return;
-  write(file, numbered ? numberLog(next, decisions ? 'DECIDE' : 'DISPUTE') : next);
+  const text = numbered ? numberLog(next, decisions ? 'DECIDE' : 'DISPUTE') : next;
+  write(file, text);
+  if (numbered) recordLogCodes(state, text);
 }
 export function saveHandoff(dir: string, state: ReviewState, folder?: string): void {
   const target = folder || dir;

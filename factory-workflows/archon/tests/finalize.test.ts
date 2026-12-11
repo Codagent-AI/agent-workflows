@@ -208,8 +208,8 @@ test('INT-008 finishMerge aborts a remaining target that introduces a second con
 
 test('INT-009 blocked feedback, missing responses are written as review failures', () => {
   const dir = box.path('artifacts');
-  expect(checkResponse(dir, 2, false, '').problems).toContain('missing');
-  expect(checkResponse(dir, 2, true, 'implementor stopped').ok).toBe(true);
+  expect(checkResponse(dir, 2, false, { reason: '' }).problems).toContain('missing');
+  expect(checkResponse(dir, 2, true, { reason: 'implementor stopped' }).ok).toBe(true);
   expect(stepFailures(dir).map(entry => entry.source[0])).toEqual(['failure:address-feedback', 'failure:check-response']);
 });
 
@@ -480,20 +480,21 @@ test('shared answers settle every grouped source while separate declined dispute
   ] }], yellow: [{ source: ['DECIDE-1', 'D-2', 'DISPUTE-1'], questions: [question] }] };
   box.write('artifacts/review/pages.json', '[{"round":1,"file":"page.html","status":"feedback sent"}]');
   box.write('artifacts/page.html', pageHtml(ranked));
+  box.write('artifacts/review-answers-round-1.json', JSON.stringify({ answers: ['D-2', 'DISPUTE-2', 'DISPUTE-3'].map((item, index) => ({ item, option: 'fix', question: index === 2 ? 1 : 0 })) }));
   box.write('artifacts/review-response-round-1.json', JSON.stringify([
     { item: 'D-2', status: 'unchanged' }, { item: 'DISPUTE-2', status: 'fixed' }, { item: 'DISPUTE-3', status: 'declined' },
   ]));
   const result = inventory({ exec: box.exec, dir, changeFolder: folder });
   expect(result.required.map(row => [row.tier, ...row.item.source])).toEqual([
-    ['yellow', 'DECIDE-4'], ['orange', 'DISPUTE-3'], ['yellow', 'DISPUTE-4'],
+    ['yellow', 'DECIDE-3'], ['yellow', 'DECIDE-4'], ['orange', 'DISPUTE-3'], ['yellow', 'DISPUTE-4'],
   ]);
   expect(checkRanking(emptyRanking(), result.required, result.context).problems).toContain('DISPUTE-4');
   const placed = placeRanking(emptyRanking(), result.required, result.context);
-  expect(placed.yellow[0].title).toBe('Export fields');
+  expect(placed.yellow.find(item => item.source.includes('DECIDE-4'))?.title).toBe('Export fields');
   box.write('artifacts/review-response-round-1.json', JSON.stringify([
     { item: 'D-2', status: 'settled' }, { item: 'DECIDE-1', status: 'declined' }, { item: 'DECIDE-1', status: 'fixed' },
   ]));
   expect(inventory({ exec: box.exec, dir, changeFolder: folder }).required.flatMap(row => row.item.source))
-    .toEqual(['DECIDE-1', 'DECIDE-4', 'DISPUTE-1', 'DISPUTE-2', 'DISPUTE-3', 'DISPUTE-4']);
-  expect(placed.yellow[0].links).toEqual([{ label: 'How the agent decided', target: 'log:DECIDE-4' }]);
+    .toEqual(['DECIDE-1', 'DECIDE-3', 'DECIDE-4', 'DISPUTE-1', 'DISPUTE-2', 'DISPUTE-3', 'DISPUTE-4']);
+  expect(placed.yellow.find(item => item.source.includes('DECIDE-4'))?.links).toEqual([{ label: 'How the agent decided', target: 'log:DECIDE-4' }]);
 });

@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { type Exec, output } from './exec.ts';
 import { remoteOf } from './forge.ts';
 import { gitNetwork } from './git-network.ts';
-import { readPages, sharedSources } from './review-pages.ts';
+import type { SavedAnswer } from './review-answer.ts';
+import { publishedItems, publishedOption, readPages, sharedSources } from './review-pages.ts';
 import { readJson, readText, writeJson } from './run-files.ts';
 
 export function commitParents(exec: Exec, sha: string): string[] {
@@ -70,9 +71,8 @@ export function feedbackScope(exec: Exec, dir: string, start: string, end: strin
 }
 
 const reviewedPath = (dir: string) => join(dir, 'review/reviewed-commits.json');
-const requestedPath = (dir: string) => join(dir, 'review/review-round-commits.json');
 export const reviewedCommits = (dir: string) => readJson<string[]>(reviewedPath(dir), []);
-/** Records the commits a review covered outside a review round, so they are not Late commit items. */
+/** Records the commits a review covered, so they are not Late commit items. */
 export function markReviewed(exec: Exec, dir: string, start: string, end: string): void {
   writeJson(reviewedPath(dir), [...new Set([...reviewedCommits(dir), ...reviewRevisions(exec, dir, start, end)])]);
 }
@@ -82,11 +82,15 @@ const answersFile = (dir: string, round: number) => join(dir, `review-answers-ro
 
 /** Each saved answer's option with the sources its question answers for on the page it came from. */
 function answeredItems(dir: string, file: string): { option: string; sources: string[] }[] {
-  const saved = file ? readJson<{ round?: number; answers?: { item: string; option: string }[] }>(file, {}) : {};
-  const answers = saved.answers ?? [];
-  const page = answers.length > 0 ? readPages(dir).find(entry => entry.round === saved.round) : undefined;
-  const shared = page ? sharedSources(dir, page) : new Map<string, string[]>();
-  return answers.map(choice => ({ option: choice.option, sources: shared.get(choice.item) ?? [choice.item] }));
+  const saved = file ? readJson<Partial<SavedAnswer>>(file, {}) : {};
+  const page = readPages(dir).find(entry => entry.round === saved.round);
+  if (!(page && saved.answers?.length)) return [];
+  const items = publishedItems(dir, page);
+  const shared = sharedSources(dir, page, items);
+  return saved.answers.flatMap(choice => {
+    const option = publishedOption(items, choice);
+    return option ? [{ option: option.id, sources: shared.get(choice.item) ?? [choice.item] }] : [];
+  });
 }
 
 /** The commits the saved answers sent to a review round: the commit sources of each item answered that way. */
@@ -94,20 +98,12 @@ export function reviewRoundCommits(dir: string, file: string): string[] {
   return [...new Set(answeredItems(dir, file).filter(entry => entry.option === 'review-round').flatMap(entry => entry.sources).filter(isCommit))];
 }
 
-/** A feedback review starts at the reviewed page's head, or earlier so it covers the commits the reviewer sent to a review round. The commits its range covers are saved for record-review. */
+/** A feedback review starts at the reviewed page's head, or earlier so it covers the commits the reviewer sent to a review round. */
 export function reviewRoundStart(exec: Exec, dir: string, answers: string, start: string): string {
   const commits = reviewRoundCommits(dir, answers);
   const isAncestor = (older: string, newer: string) => output(exec, 'git', ['merge-base', '--is-ancestor', older, newer]) !== undefined;
   const parents = commits.flatMap(sha => output(exec, 'git', ['rev-parse', '--verify', `${sha}^`]) ?? []);
-  const first = parents.reduce((earliest, parent) => (isAncestor(parent, earliest) ? parent : earliest), start);
-  // In the range first..HEAD: reachable from HEAD but not from first, including commits merged in from a side branch.
-  writeJson(requestedPath(dir), commits.filter(sha => isAncestor(sha, 'HEAD') && !isAncestor(sha, first)));
-  return first;
-}
-
-/** Once the feedback review has read its range, the review-round commits in that range count as reviewed. */
-export function markReviewRoundDone(dir: string): void {
-  writeJson(reviewedPath(dir), [...new Set([...reviewedCommits(dir), ...readJson<string[]>(requestedPath(dir), [])])]);
+  return parents.reduce((earliest, parent) => (isAncestor(parent, earliest) ? parent : earliest), start);
 }
 
 function answerRounds(dir: string): number[] {

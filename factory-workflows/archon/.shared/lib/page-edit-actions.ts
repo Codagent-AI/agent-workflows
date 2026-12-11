@@ -4,13 +4,15 @@ import { emptyRanking, TIERS, type Item, type NotTriedLive, type Ranking, type R
 import { checkRanking, questionOptional, type RankingContext } from './review-package.ts';
 import { validLiveLine } from './review-list.ts';
 import { standardQuestion } from './review-questions.ts';
-import { leftOffItem } from './review-ranking-fixes.ts';
+import { decodeType, fillItemFacts, leftOffItem } from './review-ranking-fixes.ts';
 
 type Group = Tier | 'factory';
-type Fields = Pick<Item, 'type' | 'title' | 'summary' | 'details' | 'links' | 'questions' | 'evidence'>;
+interface LocatedItem { id: string; group: Group; item: Item }
+type Editable = Pick<Item, 'title' | 'summary' | 'details' | 'links' | 'questions' | 'evidence'> & { type: string | string[] };
+type Fields = { [Key in keyof Editable]?: Editable[Key] | null };
 interface Edit {
   action: 'remove' | 'move' | 'replace' | 'add' | 'pick-evidence' | 'live';
-  id: string; sources: string[]; tier: string; reason: string; item: Fields;
+  id: string; tier: string; reason: string; item?: Fields | null;
   slug: string; files: string[]; feature: string; tests: string;
 }
 export interface EditData {
@@ -23,6 +25,7 @@ export interface EditState {
   ranking: Ranking; data: EditData; required: RequiredItem[]; context: RankingContext;
   changedFindings: Map<string, 'tier' | 'content'>; allowEmptyEvidence: boolean;
   liveLines: Map<string, NotTriedLive>;
+  editedItems: Map<string, LocatedItem | null>;
 }
 const groups = [...TIERS, 'factory'] as const;
 const isTier = (name: string): name is Tier => TIERS.some(value => value === name);
@@ -35,14 +38,15 @@ function synthesizedItem(original: Item, ranked: Item[]): boolean {
     !ranked.some(item => item.source.some(code => original.source.includes(code)));
 }
 
-function locate(state: EditState, edit: Edit) {
+function locate(state: EditState, edit: Edit): LocatedItem | undefined {
+  if (state.editedItems.has(edit.id)) return state.editedItems.get(edit.id) ?? undefined;
   for (const group of groups) {
     const original = state.data[group].find(item => item.id === edit.id);
-    if (!(original && sameSources(original.source, edit.sources))) continue;
+    if (!original) continue;
     const current = groups.flatMap(key => state.ranking[key].map(item => ({ group: key, item })))
       .find(({ item }) => sameSources(item.source, original.source));
-    if (current) return current;
-    if (synthesizedItem(original, state.ranking[group])) return { group, item: original };
+    if (current) return { ...current, id: edit.id };
+    if (synthesizedItem(original, state.ranking[group])) return { id: edit.id, group, item: original };
   }
   return undefined;
 }
@@ -53,22 +57,28 @@ function trackFindingEdit(state: EditState, item: Item, change: 'tier' | 'conten
   }
 }
 
-function put(state: EditState, current: { group: Group; item: Item }, destination?: Group, item?: Item) {
-  const { ranking } = state;
-  const index = ranking[current.group].indexOf(current.item);
-  if (index >= 0) ranking[current.group].splice(index, 1, ...(item && destination === current.group ? [item] : []));
-  if (item && destination && (index < 0 || destination !== current.group)) ranking[destination].push(item);
-  if (item) trackFindingEdit(state, item, item === current.item ? 'tier' : 'content');
+function put(state: EditState, current: LocatedItem, destination?: Group, item?: Item) {
+  const group = state.ranking[current.group];
+  const index = group.indexOf(current.item);
+  if (index >= 0) group.splice(index, 1);
+  if (!(item && destination)) {
+    state.editedItems.set(current.id, null);
+    return;
+  }
+  if (destination === current.group && index >= 0) group.splice(index, 0, item);
+  else state.ranking[destination].push(item);
+  state.editedItems.set(current.id, { id: current.id, group: destination, item });
+  trackFindingEdit(state, item, item === current.item ? 'tier' : 'content');
 }
 
 function unusedSource(state: EditState, source: string) {
   return groups.every(group => state.ranking[group].every(item => !item.source.includes(source)));
 }
 
-function removeItem(state: EditState, edit: Edit, current: { group: Group; item: Item }): string | undefined {
+function removeItem(state: EditState, edit: Edit, current: LocatedItem): string | undefined {
   const { source } = current.item;
   const openDispute = state.required.some(row => row.item.type === 'Dispute' && row.item.source.some(code => source.includes(code)));
-  if (source.some(code => code.startsWith('failure:')) || openDispute) return 'failures and open disputes must stay';
+  if (current.item.type.split(',').includes('Failure') || source.some(code => code.startsWith('failure:')) || openDispute) return 'failures and open disputes must stay';
   for (const code of source.filter(candidate => /^(?:D|DECIDE)-\d+$/.test(candidate))) {
     state.ranking.leftOff?.push({ source: code, reason: edit.reason });
   }
@@ -76,16 +86,18 @@ function removeItem(state: EditState, edit: Edit, current: { group: Group; item:
   return undefined;
 }
 
-function replacement(item: Item, fields: Fields): Item {
-  return { ...item, type: fields.type, title: fields.title, summary: fields.summary,
-    details: fields.details, links: fields.links, questions: fields.questions, evidence: fields.evidence };
+function replacement(item: Item, fields?: Fields | null): Item {
+  if (!fields || Object.values(fields).every(value => value == null)) return item;
+  return { ...item, type: fields.type == null ? item.type : decodeType(fields.type),
+    title: fields.title ?? item.title, summary: fields.summary ?? item.summary, details: fields.details ?? item.details,
+    links: fields.links ?? item.links, questions: fields.questions ?? item.questions, evidence: fields.evidence ?? item.evidence };
 }
 
 // Check the candidate before replacing the original. Required tier floors are
 // enforced by placement after the batch, so a valid move can still be raised.
 function candidateProblem(state: EditState, group: Group, item: Item, needsFile = false): string | undefined {
   const candidate = emptyRanking();
-  candidate[group].push(item);
+  candidate[group].push(fillItemFacts(item, state.required, group === 'factory'));
   const covered = state.required.filter(row => row.item.source.every(code => item.source.includes(code)));
   const required = covered.map(row => ({ ...row, tier: 'any' as const }));
   const checked = checkRanking(candidate, required, { ...state.context, allowEmptyEvidence: true });
@@ -98,7 +110,8 @@ function add(state: EditState, edit: Edit): string | undefined {
   const code = `${edit.tier === 'factory' ? 'factory' : 'finding'}:${edit.slug}`;
   if (scriptFactory(code) || !unusedSource(state, code)) return 'reserved or duplicate source';
   if (!edit.item) return 'an added item needs content';
-  const item = { ...edit.item, source: [code] };
+  const type = edit.tier === 'factory' ? 'Factory' : 'New finding';
+  const item = replacement({ type, title: '', summary: '', links: [], source: [code] }, edit.item);
   const problem = candidateProblem(state, edit.tier, item, edit.tier !== 'factory');
   if (problem) return problem;
   state.ranking[edit.tier].push(item);
@@ -108,14 +121,14 @@ function add(state: EditState, edit: Edit): string | undefined {
 
 function promotion(state: EditState, edit: Edit, item: Item): Item | undefined {
   const code = `finding:${edit.slug}`;
-  if (!(edit.item?.title && typeof item.type === 'string' && validSlug(edit.slug) && unusedSource(state, code))) return undefined;
+  if (!(validSlug(edit.slug) && unusedSource(state, code))) return undefined;
   return { ...item, type: item.type.split(',').map(tag => tag.trim()).filter(tag => tag !== 'Factory').join(', '),
     source: [code, ...item.source.filter(source => !factoryCode(source))] };
 }
 
-function move(state: EditState, edit: Edit, current: { group: Group; item: Item }): string | undefined {
+function move(state: EditState, edit: Edit, current: LocatedItem): string | undefined {
   if (!isTier(edit.tier)) return 'a ranked item cannot move into factory';
-  const item = edit.item?.title ? replacement(current.item, edit.item) : current.item;
+  const item = replacement(current.item, edit.item);
   const promotes = current.group === 'factory';
   const moved = promotes ? promotion(state, edit, item) : item;
   if (!moved) return 'factory promotion needs an item and an unused slug';
@@ -127,13 +140,13 @@ function move(state: EditState, edit: Edit, current: { group: Group; item: Item 
 
 function restoreDecision(state: EditState, edit: Edit): string | undefined {
   const record = state.data.leftOff.find(candidate => candidate.id === edit.id);
-  if (!(record && sameSources([record.source], edit.sources))) return 'unknown decision or mismatched sources';
+  if (!record) return 'unknown decision';
   const entry = state.ranking.leftOff?.find(candidate => candidate.source === record.source);
   const required = entry && leftOffItem(entry, state.required);
   if (!(required && isTier(edit.tier))) return 'decision cannot be restored to that tier';
   const defaultItem = questionOptional(required.item, edit.tier) ? required.item :
     { ...required.item, questions: [standardQuestion(required.item.type)] };
-  const item = edit.item?.title ? replacement(required.item, edit.item) : defaultItem;
+  const item = replacement(defaultItem, edit.item);
   const problem = candidateProblem(state, edit.tier, item);
   if (problem) return problem;
   state.ranking[edit.tier].push(item);
@@ -149,7 +162,7 @@ function editLive(state: EditState, edit: Edit): string | undefined {
     state.ranking.notTriedLive.push(next);
     return undefined;
   }
-  if (!(previous && sameSources(previous.source, edit.sources))) return 'unknown live line or mismatched sources';
+  if (!previous) return 'unknown live line';
   const index = state.ranking.notTriedLive.indexOf(previous);
   if (index < 0) return 'live line is no longer present';
   if (edit.action === 'remove') {
@@ -165,7 +178,7 @@ function editLive(state: EditState, edit: Edit): string | undefined {
 function editItem(state: EditState, edit: Edit): string | undefined {
   if (edit.action === 'move' && edit.id.startsWith('left-')) return restoreDecision(state, edit);
   const current = locate(state, edit);
-  if (!current) return 'unknown item or mismatched sources';
+  if (!current) return 'unknown item';
   if (current.item.source.some(scriptFactory)) return 'script factory items cannot be edited';
   if (edit.action === 'move') return move(state, edit, current);
   if (edit.action === 'remove') return removeItem(state, edit, current);

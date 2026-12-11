@@ -123,10 +123,9 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `acceptance-commands/round-<n>/manifest.json` | tester | Per-round command evidence entries. The handoff corrects entries that fail validation. |
 | `acceptance-commands/round-<n>/<name>.txt` and `<name>.record` | command recorder | Full output and its command, exit status, revision and checksum. The review page shows validated excerpts of up to 20 lines. |
 | `review/evidence.json`, `review/media-problems.json` | package scripts | Accepted screenshots and commands available to the ranker, and any manifest errors. |
-| `review/required.json`, `review/log-state.json`, `review/prints-round-<n>.json` | package scripts | Independently inventoried minimum tiers, counts of run-log entries copied to the committed logs, and each round's item text for telling whether an answered item changed. |
+| `review/required.json`, `review/log-state.json`, `review/prints-round-<n>.json` | package scripts | Independently inventoried minimum tiers, counts of run-log entries copied to the committed logs, and each round’s failure fingerprints from source records. |
 | `review-attention.json`, `review-package.md` | package scripts | Checked red, orange and yellow ranking with labeled links and generated PR description block. |
 | `review/human-checks.json` | ranking preparation | Human-only test IDs and titles extracted from the test plan. |
-| `review/answered.json` | ranking preparation | Items earlier pages asked about whose latest answer asked no work, with that answer, for matching a repeat to it. |
 | `review-page-round-<n>.html`, `review-page.html` | publisher | Each numbered review page and the latest page. |
 | `review/pages.json`, `review/outcome.json` | review scripts | Page index and terminal merge or close outcome. |
 | `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
@@ -144,7 +143,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `pr-body.md` | open-draft-pr | The pull request description, without markers. The publish-draft-pr script adds the markers and puts it in the body. |
 | `pull-request.json` | check-draft-pr script | The branch's open pull request as last checked: url, number, base, draft state and head revision. The tester compares its head with local HEAD. |
 | `review/before-pr.md`, `review/acceptance.md`, `review/feedback.md` | review scripts | Latest results for before the draft (including tail) and the latest reviewed acceptance round: ranges, unresolved findings and accepted declines. |
-| `review/state.json` | review scripts | All cycles, unique finding IDs, action history, handoffs and last reviewed revision. |
+| `review/state.json`, `review/reviewed-commits.json` | review scripts | All cycles, unique finding IDs, action history, handoffs, last reviewed revision and reviewed commits. |
 | `ci/round-<n>.md` | wait-ci script | Each round's CI result, failed-check logs and pull request comments. |
 
 ## Tests

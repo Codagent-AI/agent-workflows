@@ -286,7 +286,9 @@ Use the round scope above. Read the prior exploration log as history and reprodu
 - Do not fuzz or build an exhaustive edge-case matrix. Exploration is targeted by risk, not by volume.
 - Do not treat a successful command exit, an agent summary, or a screenshot alone as proof of behavior.
 
-For any screenshots taken, save PNG, JPEG, GIF or WebP files under $ARTIFACTS_DIR/acceptance-screenshots/round-$INPUTS.acceptance_round/. Add manifest.json beside them as an array with one object per image, with file (the basename), title, shows, revision and alt.
+For any screenshots taken, save PNG, JPEG, GIF or WebP files under $ARTIFACTS_DIR/acceptance-screenshots/round-$INPUTS.acceptance_round/. Add manifest.json beside them as an array with one object per image, with file (the basename), title, outcome, revision and alt.
+
+For each screenshot and command entry, write an outcome in one or two plain sentences saying what you did as a user and what happened. Keep it within 400 characters. When you create a resource with its own web address, put its labeled HTTP or HTTPS address in `links` as an object with `label` and `href`. If you cleaned up the resource afterward, say so in the outcome.
 
 Record the journeys you exercised as a JSON array at $ARTIFACTS_DIR/acceptance-journeys/round-$INPUTS.acceptance_round.json. Each object must have the exact keys `code`, `title`, `scenario` and `repeat`, all with string values. Continue the JOURNEY code sequence from previous rounds. Put the steps to rerun the scenario in the string named `repeat`. Use escaped newlines within the string for multiple steps. The review page and Retest use these records.
 
@@ -317,4 +319,4 @@ The recorder waits for every process holding its output streams to close them. S
 
 Before recording, use synthetic or public inputs and choose a command whose text, stdout and stderr are safe to retain in full. Keep shell tracing off and avoid dumping environment variables, credential files, private records or verbose request logs. Even a safe excerpt would still link to the full output. Review the complete saved output and command before adding the entry. If a capture exposes private data, omit or remove its manifest entry and discard the whole output and record from the run artifacts. Never redact or rewrite either file. Use a new name and safe inputs if you can repeat the check.
 
-Write `manifest.json` beside the outputs as an array with `title`, `shows`, `excerpt`, and `output` for each entry. Use a separate recorded output for each entry. Set `output` to the saved file's basename and use a verbatim run of at most 20 whole lines from it for `excerpt`. The reader gets the command and revision from the record. The manifest is optional when there is no command evidence.
+Write `manifest.json` beside the outputs as an array with `title`, `outcome`, `excerpt`, and `output` for each entry. Use a separate recorded output for each entry. Set `output` to the saved file's basename and use a verbatim run of at most 20 whole lines from it for `excerpt`. The reader gets the command and revision from the record. The manifest is optional when there is no command evidence.

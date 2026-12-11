@@ -4,6 +4,9 @@ import { OPS, type PrView, type Repo } from './forge.ts';
 import { type Tools, markBlock, spliceBody } from './pull-request.ts';
 import { readJson, readText } from './run-files.ts';
 
+import type { Choice } from './review-answer.ts';
+import type { OptionKind, Question } from './review-questions.ts';
+
 export interface PageEntry {
   round: number;
   file: string;
@@ -24,19 +27,37 @@ export const pagesPath = (dir: string) => join(dir, 'review/pages.json');
 export const readPages = (dir: string) => readJson<PageEntry[]>(pagesPath(dir), []);
 export const prefix = (round: number) => `Review round ${round}:`;
 
-export interface PageItem { type?: string; title: string; summary: string; details?: string; source: string[]; unlinkedSources?: string[]; questions?: { source?: string }[] }
+export interface PageItem { type?: string; title: string; summary: string; details?: string; source: string[]; unlinkedSources?: string[]; questions?: Question[] }
 
 /** The items a published page asked about, in every tier. */
 export function publishedItems(dir: string, page: PageEntry): PageItem[] {
+  if (!page.file) return [];
   const block = /<script type="application\/json" id="page-data">([^<]*)<\/script>/.exec(readText(join(dir, page.file)))?.[1];
   const data = JSON.parse(block ?? '{}') as Record<string, PageItem[] | undefined>;
   return ['red', 'orange', 'yellow', 'factory'].flatMap(tier => data[tier] ?? []).map(item => ({ ...item, summary: item.summary ?? (item as PageItem & { detail?: string }).detail ?? '' }));
 }
 
+export function publishedOption(items: PageItem[], choice: Choice) {
+  const item = items.find(entry => entry.source.includes(choice.item));
+  const question = item?.questions?.[choice.question];
+  if (question?.source && question.source !== choice.item) return undefined;
+  return question?.options?.find(option => option.id === choice.option);
+}
+
+export function choiceKind(items: PageItem[], choice: Choice): OptionKind | 'factory' {
+  if (choice.item === 'note') return 'work';
+  const option = publishedOption(items, choice);
+  if (option) return option.kind;
+  const item = items.find(entry => entry.source.includes(choice.item));
+  if (choice.option === 'file-issue' && item?.type?.startsWith('Factory') && choice.item.startsWith('factory:')) return 'factory';
+  if (choice.option === 'note' && item && !item.questions?.length && !choice.note?.trim()) return 'accept';
+  return choice.option ? 'work' : 'accept';
+}
+
 /** Each source behind an item's shared question on a published page, with all the sources that question answers for. A question of its own source answers for that source only. */
-export function sharedSources(dir: string, page: PageEntry): Map<string, string[]> {
+export function sharedSources(dir: string, page: PageEntry, items = publishedItems(dir, page)): Map<string, string[]> {
   const shared = new Map<string, string[]>();
-  for (const item of publishedItems(dir, page)) {
+  for (const item of items) {
     if (item.type?.startsWith('Factory') || (item.questions?.length && !item.questions.some(question => !question.source))) continue;
     const own = new Set(item.questions?.map(question => question.source).filter(Boolean));
     const sources = item.source.filter(source => !(own.has(source) || item.unlinkedSources?.includes(source)));

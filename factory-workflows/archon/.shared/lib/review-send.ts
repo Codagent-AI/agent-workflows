@@ -121,7 +121,11 @@ export function sizeTotals(rows: { files: number; added: number; modified: numbe
   }), { files: 0, added: 0, modified: 0, removed: 0 });
 }
 
-/** The line an item that repeats an earlier answered item shows, so the person sees what they already chose. */
-export function answeredLine(answered: { round: number; answer: string }): string {
-  return `You answered this in round ${answered.round}: ${answered.answer.replace(/[.\s]+$/, '')}.`;
+export const noWorkReason = 'This feedback asks for no work. Merge files the chosen follow-up and factory issues.';
+
+export function asksForWork<T extends { note?: string; other?: string }>(
+  choices: T[], comments: { comment?: string }[], kindOf: (choice: T) => string,
+): boolean {
+  return choices.some(choice => kindOf(choice) === 'work' || choice.note?.trim() || choice.other?.trim()) ||
+    comments.some(entry => Boolean(entry.comment?.trim()));
 }

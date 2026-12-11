@@ -72,6 +72,16 @@
     return parent;
   }
 
+  function evidenceDescription(entry) {
+    const description = node('span', '', 'evidence-description');
+    if (entry.outcome) description.append(node('span', entry.outcome));
+    else if (entry.shows) description.append(inline(node('span'), entry.shows));
+    for (const { label, href } of entry.links ?? []) {
+      if (label && /^https?:\/\//i.test(href)) description.append(link(label, href));
+    }
+    return description;
+  }
+
   const story = text => inline(node('p', '', 'story'), text);
 
   const listLine = line => /^\s*[-*] /.test(line);
@@ -242,7 +252,7 @@
       stage.scrollTop = 0;
       image.alt = current.alt;
       title.textContent = current.title;
-      detail.replaceChildren(story(current.shows));
+      detail.replaceChildren(evidenceDescription(current));
       position.textContent = `Acceptance round ${current.round} · ${index + 1} of ${shots.length}`;
       previous.disabled = index === 0;
       next.disabled = index === shots.length - 1;
@@ -263,8 +273,7 @@
   }
 
   function shotButton(shot, className) {
-    const control = stored ? link('', shot.href) : button('', className, () => showShot(shot));
-    control.className = className;
+    const control = button('', className, () => showShot(shot));
     const image = node('img');
     image.src = shot.href;
     image.alt = shot.alt || shot.title;
@@ -279,7 +288,7 @@
     const figure = node('figure', '', 'shot');
     const caption = node('figcaption');
     const cap = node('div', '', 'cap');
-    cap.append(node('b', shot.title), story(shot.shows));
+    cap.append(node('b', shot.title), evidenceDescription(shot));
     caption.append(cap);
     if (!sent) caption.append(button('Comment', 'comment-btn', () => showShot(shot, true)));
     const note = node('p', '', 'shot-note');
@@ -347,7 +356,7 @@
     const header = node(collapsible ? 'summary' : 'figcaption', '', collapsible ? '' : 'cmd-head');
     const cap = node(collapsible ? 'span' : 'div', '', 'cap');
     if (!collapsible) cap.append(node('span', `Round ${entry.round}${revisionLabel([entry])}`, 'cmd-meta'));
-    cap.append(node('b', entry.title), inline(node(collapsible ? 'span' : 'p'), entry.shows));
+    cap.append(node('b', entry.title), evidenceDescription(entry));
     const { footer, edit } = commandComment(entry, card);
     header.append(cap);
     if (!stored) {
@@ -376,7 +385,7 @@
       markComment(shot, mark);
       thumb.append(node('span', shot.title, 'thumb-label'), mark);
       const entry = node('li');
-      entry.append(thumb);
+      entry.append(thumb, evidenceDescription(shot));
       if (stored) {
         const note = node('p', '', 'shot-note');
         note.dataset.showText = 'true';
@@ -418,7 +427,7 @@
     if (data.keyEvidence.length) {
       key = section('key-evidence', 'Key evidence').block;
       const list = node('div', '', 'key-shots');
-      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry) : registerEvidence(entry, primaryShot(entry)));
+      for (const entry of data.keyEvidence) list.append(entry.kind === 'command' ? commandEvidence(entry, true) : registerEvidence(entry, primaryShot(entry)));
       key.append(list);
     }
     const rounds = [...new Set([...data.screenshots, ...commands].map(entry => entry.round))].sort((a, b) => b - a);
@@ -541,12 +550,15 @@
     for (const kind of item.type.split(',')) tags.append(node('span', kind.trim(), 'kind'));
     body.append(tags, inline(node('h3'), item.title));
     if (item.failLine) body.append(node('p', item.failLine, 'fail-line'));
-    if (item.answered) {
-      const earlier = node('p', answeredLine(item.answered), 'answered-line');
-      if (item.answered.issue) earlier.append(' ', link('The issue filed for it', item.answered.issue));
-      body.append(earlier);
-    }
+
     body.append(prose(item.summary ?? item.detail ?? ''));
+    for (const commit of item.commits ?? []) {
+      const row = node('p', '', 'commit-size');
+      row.append(link(commit.sha.slice(0, 8), commit.href));
+      if (commit.size) row.append(' · ', commit.size);
+      body.append(row);
+    }
+    if (item.journeys?.length) body.append(journeyList(item));
     const evidence = commands.find(entry => entry.file === (item.evidence?.file ?? item.evidence));
     if (item.details || evidence) {
       const more = node('details', '', 'item-more');
@@ -555,6 +567,18 @@
       if (evidence) more.append(evidenceLink(evidence));
       body.append(more);
     }
+  }
+
+  function journeyList(item) {
+    const list = node('ul', '', 'affected-journeys');
+    for (const journey of item.journeys) {
+      const line = node('li', `${journey.code} ${journey.title} · `);
+      const commit = item.commits?.find(entry => entry.sha === journey.commit);
+      const sha = journey.commit.slice(0, 8);
+      line.append(commit?.href ? link(sha, commit.href) : sha);
+      list.append(line);
+    }
+    return list;
   }
 
   function itemLinks(body, item) {
@@ -665,11 +689,25 @@
     return `${record.action === 'merge' ? 'Merge chosen' : 'Feedback sent'} at ${new Date(record.time).toLocaleString()}.`;
   }
 
+  const rowKind = row => row.options?.find(option => option.id === row.option)?.kind ?? (row.option ? 'work' : 'accept');
+  const followUpChoices = () => rows.map(readRow).filter(row => rowKind(row) === 'follow-up')
+    .map(({ options, required, ...choice }) => choice);
+
+  function feedbackAsksForWork(extra) {
+    return asksForWork([...rows.map(readRow), ...extra], [...comments.values()].map(comment => ({ comment })),
+      row => row.option === 'note' ? 'accept' : rowKind(row));
+  }
+
   async function send(action) {
     if (sending || sent) return;
     const extra = notes.map(({ code, note }) => ({ item: code, question: 0, option: 'note', note: note.value }));
     const filing = factoryChoices.filter(({ box }) => box.checked)
       .map(({ code, note }) => ({ item: code, question: 0, option: 'file-issue', note: note.value }));
+    if (action === 'feedback' && mergeButton && !feedbackAsksForWork(extra)) {
+      status.textContent = noWorkReason;
+      return;
+    }
+    if (action === 'merge') filing.push(...followUpChoices());
     const answer = collectReview({ action, extra, filing, round: data.round, head: data.head, rows: rows.map(readRow), screenshots: data.screenshots, commands, comments, note: comments.get('#summary') ?? '' });
     sending = true;
     for (const row of rows) row.field.disabled = true;
@@ -705,8 +743,9 @@
     if (!counts) { void send('merge'); return; }
     const dialog = node('dialog', '', 'confirm');
     const issues = factoryChoices.filter(({ box }) => box.checked).length;
+    const followUps = followUpChoices().length;
     dialog.append(node('h3', 'Merge pull request?'), node('p',
-      `Open concerns: ${counts}. Other answers will not be sent. ${issues} factory ${issues === 1 ? 'issue' : 'issues'} will be filed.`));
+      `Open concerns: ${counts}. Other answers will not be sent. ${followUps} follow-up ${followUps === 1 ? 'issue' : 'issues'} and ${issues} factory ${issues === 1 ? 'issue' : 'issues'} will be filed.`));
     const cancel = node('button', 'Cancel', 'merge');
     const confirm = node('button', 'Merge', 'send');
     cancel.onclick = () => dialog.close();

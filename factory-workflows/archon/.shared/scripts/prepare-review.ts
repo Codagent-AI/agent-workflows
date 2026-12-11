@@ -1,7 +1,5 @@
 import { artifactsDir, required } from '../lib/check.ts';
-import { join } from 'node:path';
-import { readJson, readText } from '../lib/run-files.ts';
-import { responsePath } from '../lib/review-round.ts';
+import { requestedFixes } from '../lib/review-requests.ts';
 import { feedbackScope, refreshBase, reviewRoundStart } from '../lib/review-revisions.ts';
 import { runCommand } from '../lib/exec.ts';
 import { checkoutStart } from '../lib/checkout.ts';
@@ -19,17 +17,6 @@ function startRevision(mode: string, dir: string, state: ReviewState): string {
   const observed = checkoutStart(required(process.env.INPUTS_START, 'start'), dir, false);
   if ('failure' in observed) throw new Error(`prepare-review: ${observed.failure.problems}`);
   return observed.start.commit;
-}
-
-function requestedFixes(path: string, folder: string, dir: string): string {
-  if (!path) return '';
-  const answer = readJson<{ round?: number; answers?: { item: string; option: string }[] }>(path, {});
-  const codes = new Set(answer.answers?.filter(choice => choice.option === 'fix').map(choice => choice.item));
-  const log = ['decision-log.md', 'dispute-log.md'].map(name => readText(join(folder, name))).join('\n');
-  const sections = log.split(/(?=^## )/m).filter(section => codes.has(/^## ([^:]+):/.exec(section)?.[1] ?? ''));
-  const replies = readJson<{ requestedFindings?: string[] }[]>(responsePath(dir, answer.round ?? 0), []);
-  const requested = replies.flatMap(entry => Array.isArray(entry.requestedFindings) ? entry.requestedFindings : []).filter(id => /^(?:REVIEW-\d+|R\d+)$/.test(id));
-  return [...codes, ...sections, ...requested].join('\n');
 }
 
 function reviewScope(mode: string, dir: string, range: { start: string; end: string; changeDir: string }) {
@@ -63,7 +50,7 @@ script(() => {
   if (mode !== 'tail' || start !== end) {
     startCycle(state, { place, start, end, round: Number(process.env.INPUTS_ROUND ?? '0') });
     if (mode === 'feedback') {
-      reopenRequested(state, requestedFixes(process.env.INPUTS_ANSWERS_FILE ?? '', changeDir, dir));
+      reopenRequested(state, requestedFixes(dir, process.env.INPUTS_ANSWERS_FILE ?? '', state));
     }
     saveState(dir, state);
   }

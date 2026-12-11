@@ -5,6 +5,7 @@ import { itemPrints, printsPath } from '../.shared/lib/review-prints.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { factoryItem, factoryShown } from '../.shared/lib/review-factory.ts';
 import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
 import { writeJson } from '../.shared/lib/run-files.ts';
 
@@ -49,7 +50,7 @@ function publish(round: number, factory: Item[], yellow = [note]) {
 }
 
 function feedback(round: number, answers: object[]) {
-  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round, head: box.head(), screenshotComments: [], answers }) });
+  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round, head: box.head(), screenshotComments: [], answers: [...answers, { item: 'note', option: '', question: 0, note: 'Review the other work.' }] }) });
 }
 const answer = (text: string) => feedback(1, [{ item: 'DECIDE-2', option: 'note', question: 0, note: text }]);
 const leave = (item: string) => ({ item, option: 'leave', question: 0, note: '' });
@@ -81,15 +82,14 @@ test.each([false, true])('INTEG-2 factory items and questionless notes rest by s
   }
   const inv = inventory(input());
   const required = inv.required.flatMap(row => row.item.source);
-  expect(required.includes('DECIDE-1')).toBe(changed);
+  expect(required).not.toContain('DECIDE-1');
   expect(required.includes('DECIDE-2')).toBe(changed);
   expect(required.includes('DECIDE-3')).toBe(changed);
   expect(required).not.toContain('failure:acceptance');
-  if (!changed) expect(inv.context.answered.find(item => item.source === 'DECIDE-2')?.answer).toBe('Accepted');
   const repeated = { ...one, summary: 'New wording about the same problem.' };
   const outcome = publish(2, [repeated, two], changed ? [note] : []);
   expect(outcome.data.factory.flatMap((item: Item) => item.source.filter(code => code.startsWith('factory:'))))
-    .toEqual(changed ? ['factory:wasted-round', 'factory:review-media'] : []);
+    .toEqual(changed ? ['factory:review-media'] : []);
   expect(outcome.data.yellow.length).toBe(Number(changed));
   expect(publish(2, [repeated, two]).data.factory).toEqual(outcome.data.factory);
 });
@@ -99,13 +99,13 @@ test.each([false, true])('an item answered with no work shows again once its che
   box.write(`${folder}/checklist.md`, checklist('export.txt shows an error'));
   box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout.\n');
   const sources = () => inventory(input()).required.flatMap(row => row.item.source);
-  publish(1, [], inventory(input()).required.map(row => row.item));
+  publish(1, [], inventory(input()).required.map(row => ({ ...row.item, questions: [standardQuestion(row.item.type)] })));
   feedback(1, [leave('CHECK-1'), leave('DECIDE-1')]);
   expect(sources()).toEqual([]);
   const decision = changed ? 'Chose a short timeout, and the same for retries.' : 'Chose a short timeout.';
   box.write(`${folder}/checklist.md`, checklist(changed ? 'export-2.txt shows a new error' : '  export.txt  shows an error  '));
   box.write(`${folder}/decision-log.md`, `## DECIDE-1: Timeout\n${decision}\n\n## DECIDE-2: Retries\nChose three retries.\n`);
-  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-1', 'DECIDE-2'] : ['DECIDE-2']);
+  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-2'] : ['DECIDE-2']);
 });
 
 test.each([false, true])('a description failure answered with no work stays off the next page when it fails the same way again (%s)', earlier => {

@@ -22,6 +22,8 @@ export interface Finding extends Defect {
   accepted_decline: boolean;
   /** Set when the person asked for a handed-off finding to be fixed, so it is not a new finding of the round. */
   reopened?: boolean;
+  logged_as?: string;
+  requests?: { cycle: number; sources: string[] }[];
   history: History[];
 }
 export interface Cycle {
@@ -151,7 +153,7 @@ export function handoffSection(state: ReviewState, finding: Finding): string {
   return `## Review finding ${finding.id}, ${place}: ${finding.title}\n\n- Question: Must this finding be fixed before the change is accepted? (${location(finding)})\n- Requirement: the ${finding.category} review instructions.\n- Step: ${place} review handoff.\n- Decision: ${ruling}${accepted}\n- Alternatives: fix or leave the finding open.\n- What breaks if wrong: ${finding.problem}\n- Rationale: suggested fix: ${finding.fix}; ${history}${cycle.blocked ? `; Fixer blocked: ${cycle.blocked}` : ''}. Result: review/${cycle.place}.md\n`;
 }
 export function handoff(state: ReviewState, ledger: string, decisions?: boolean): string {
-  const selected = state.findings.filter(f => !f.handed_off && f.severity !== 'low' && (decisions === undefined || f.accepted_decline === decisions) &&
+  const selected = state.findings.filter(f => !f.handed_off && (f.severity !== 'low' || f.reopened) && (decisions === undefined || f.accepted_decline === decisions) &&
     (f.state !== 'closed' || f.accepted_decline));
   if (selected.length === 0) return ledger;
   const sections = selected.map(f => handoffSection(state, f)).join('\n');
@@ -159,15 +161,21 @@ export function handoff(state: ReviewState, ledger: string, decisions?: boolean)
   return `${ledger.replace(/^No unresolved assumptions or context gaps\.\s*$/gm, '').trim()}\n\n${sections}`.trimStart();
 }
 
-export function reopenRequested(state: ReviewState, text: string): void {
-  const requested = new Set(text.match(/\b(?:REVIEW-\d+|R\d+)\b/g) ?? []);
-  for (const finding of state.findings) {
-    if (!(requested.has(finding.id) && finding.handed_off)) continue;
+export interface FixRequest { id: string; sources: string[]; declined: boolean; note: string }
+
+export function reopenRequested(state: ReviewState, requests: FixRequest[]): void {
+  for (const request of requests) {
+    const finding = state.findings.find(entry => entry.id === request.id);
+    if (!finding || (finding.state === 'closed' && !finding.accepted_decline)) continue;
     finding.cycle = state.current;
-    finding.state = 'fixed';
+    finding.state = request.declined ? 'declined' : 'fixed';
     finding.handed_off = false;
     finding.accepted_decline = false;
+    finding.contested = false;
     finding.reopened = true;
+    if (request.declined) finding.history.push({ round: 0, actor: 'fixer', action: 'declined', note: request.note });
+    finding.requests ??= [];
+    finding.requests.push({ cycle: state.current, sources: request.sources });
   }
 }
 

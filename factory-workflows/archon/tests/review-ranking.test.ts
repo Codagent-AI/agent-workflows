@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { createSandbox, type Sandbox, scriptPath } from './helpers.ts';
+import { createSandbox, outputSchema, packNodes, type Sandbox, scriptPath } from './helpers.ts';
 import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
 import { standardQuestion } from '../.shared/lib/review-questions.ts';
 import { rankingForPublication } from '../.shared/lib/finish-run.ts';
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => box.dispose());
 
-function run(op: string, ranking: Ranking, review = true) {
+function run(op: string, ranking: unknown, review = true) {
   const result = Bun.spawnSync([process.execPath, scriptPath('finish')], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: input().dir, INPUTS_OP: op, INPUTS_RESULT: JSON.stringify(ranking),
     INPUTS_CHANGE_FOLDER: folder, INPUTS_REVIEW: String(review),
@@ -82,8 +82,8 @@ test('INTEG-1 factory stand-ins satisfy required sources and invalid factory sha
     factory('Factory, Failure', 'factory:external-cause', 'failure:acceptance'),
   ];
   expect(run('check-ranking', ranking).ok).toBe(true);
-  const variants: [Item, string][] = [
-    [factory('Factory', 'factory:wasted-round', 'DECIDE-1'), 'DECIDE-1'],
+  expect(run('check-ranking', { ...ranking, factory: [factory('Factory', 'factory:wasted-round', 'DECIDE-1'), ranking.factory[1]] }).ok).toBe(true);
+  const invalid: [Item, string][] = [
     [factory('Factory, Risk', 'factory:wasted-round', 'CHECK-1'), 'CHECK-1'],
     [factory('Factory, Failure', 'factory:wasted-round'), 'Unrepresented factory type Failure'],
     [factory('Factory, Agent decision, Failure', 'factory:wasted-round', 'DECIDE-1'), 'Unrepresented factory type Failure'],
@@ -91,7 +91,7 @@ test('INTEG-1 factory stand-ins satisfy required sources and invalid factory sha
     [factory('Factory, Agent decision', 'factory:one', 'factory:two', 'DECIDE-1'), 'A wasted round'],
     [{ ...ranking.factory[0], questions: [standardQuestion('Factory')] }, 'A wasted round'],
   ];
-  for (const [item, problem] of variants) {
+  for (const [item, problem] of invalid) {
     expect(run('check-ranking', { ...ranking, factory: [item, ranking.factory[1]] }).problems).toContain(problem);
   }
   expect(run('check-ranking', { ...ranking, yellow: [ranking.factory[0]] }).problems).toContain('Factory item in a tier');
@@ -106,7 +106,7 @@ test('INTEG-1 checks optional questions and fixes missing rows, overlong summari
   const issue = ranking.orange[0];
   issue.questions = [];
   expect(run('check-ranking', ranking).problems).toContain(issue.title);
-  decision.questions = [{ prompt: 'Choose', options: [{ id: 'keep', label: 'Keep' }, { id: 'leave', label: 'Leave' }] }];
+  decision.questions = [{ prompt: 'Choose', options: [{ id: 'keep', kind: 'accept' as const, label: 'Keep' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }];
   issue.questions = [standardQuestion(issue.type)];
   expect(run('check-ranking', ranking).problems).toBe(`invalid questions or journeys for ${decision.title}`);
   issue.questions = [];
@@ -240,4 +240,40 @@ test.each(['factory:page-review', 'factory:archive-links'])('INTEG-4 rejects a r
   const ranking = ranked();
   ranking.factory.push(factory('Factory', code));
   expect(run('check-ranking', ranking).problems).toContain(code);
+});
+
+test('INTEG-5 parsed schema options drive ranking and keep custom kinds', () => {
+  const ranker = packNodes('implement-change').find(entry => entry.id === 'rank-review');
+  const editor = packNodes('implement-change').find(entry => entry.id === 'review-page');
+  if (!(ranker && editor)) throw new Error('Missing agent schemas');
+  const rankSchema = outputSchema(ranker) as { properties: { yellow: { items: { properties: Record<string, unknown> } } } };
+  const fields = rankSchema.properties.yellow.items.properties;
+  expect(fields.type).toMatchObject({ type: 'array', minItems: 1, items: { enum: [
+    'Risk', 'Failure', 'Agent decision', 'Dispute', 'Late commit', 'Human check', 'New finding', 'Factory',
+  ] } });
+  expect(fields.questions).toMatchObject({ items: { properties: { options: { items: {
+    required: expect.arrayContaining(['kind']), properties: { kind: { enum: ['accept', 'follow-up', 'work'] } },
+  } } } } });
+  expect(fields).not.toHaveProperty('repeats');
+  expect(outputSchema(editor)).toMatchObject({ properties: { edits: { items: { properties: { item: { properties: {
+    title: { type: ['string', 'null'] }, questions: { anyOf: expect.arrayContaining([{ type: 'null' }]) },
+  } } } } } } });
+
+  const ranking = ranked();
+  const decision = ranking.yellow.find(item => item.source.includes('DECIDE-1'));
+  if (!decision) throw new Error('Missing decision');
+  const types = fields.type as { items: { enum: string[] } };
+  const [decisionType] = types.items.enum.filter(value => value === 'Agent decision');
+  const custom = { ...decision, type: [decisionType], questions: [{ prompt: 'Keep this choice?', options: [
+    { id: 'keep', label: 'Keep the earlier decision', kind: 'accept' },
+    { id: 'fix', label: 'Incorrect wording', kind: 'accept', detail: 'Fix the edge case.' },
+    { id: 'defer', label: 'Later', kind: 'follow-up' },
+  ] }] };
+  expect(run('check-ranking', { ...ranking, yellow: ranking.yellow.map(item => item === decision ? custom : item) }).ok).toBe(true);
+  const saved = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  expect(saved.yellow.find(item => item.source.includes('DECIDE-1'))?.questions?.[0].options).toMatchObject([
+    { id: 'keep', kind: 'accept', label: 'Keep the earlier decision' },
+    { id: 'fix', kind: 'work', label: 'Fix it in the next round', detail: 'Fix the edge case.' },
+    { id: 'defer', kind: 'follow-up', label: 'File a follow-up issue' },
+  ]);
 });

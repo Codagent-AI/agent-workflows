@@ -4,7 +4,7 @@ import { disputeQuestion } from '../.shared/lib/review-questions.ts';
 import { expect, test } from 'bun:test';
 import { renameSync, mkdirSync } from 'node:fs';
 import { rankingForPublication } from '../.shared/lib/finish-run.ts';
-import { feedbackScope, markReviewRoundDone, refreshBase } from '../.shared/lib/review-revisions.ts';
+import { feedbackScope, markReviewed, refreshBase } from '../.shared/lib/review-revisions.ts';
 import { numberLog } from '../.shared/lib/logs.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
@@ -60,7 +60,7 @@ test('dynamic review markup lays out concerns, zooms the screenshot viewer and s
     screenshots: [{ href: 'one.png', file: 'one.png', round: 0, title: 'Start', shows: 'Before' }, { href: 'two.png', file: 'two.png', round: 2, title: 'Retest', shows: 'After' }],
     size: [{ language: 'Go', files: 1, added: 2, modified: 3, removed: 4 }, { language: 'TypeScript', files: 2, added: 9, modified: 0, removed: 1 }],
     red: [{ type: 'Failure', title: 'Item title', source: ['CHECK-1'], summary: 'Details',
-      questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix' }, { id: 'leave', label: 'Leave' }] }] }] };
+      questions: [{ prompt: 'Choose', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }] }] };
   const querySelector = render(data);
   const main = querySelector('main');
   const item = main.find('item');
@@ -97,7 +97,7 @@ test('dynamic review markup lays out concerns, zooms the screenshot viewer and s
 test('placing a dispute grouped with a late commit retains a separate Retest question', () => {
   const commit = 'a'.repeat(40);
   const journey = { code: 'JOURNEY-1', title: 'Launch', commit };
-  const shared = { prompt: 'Keep this integration?', options: [{ id: 'keep', label: 'Keep' }, { id: 'remove', label: 'Remove' }] };
+  const shared = { prompt: 'Keep this integration?', options: [{ id: 'keep', kind: 'accept' as const, label: 'Keep' }, { id: 'remove', kind: 'work' as const, label: 'Remove' }] };
   const item = { type: 'Dispute, Late commit', questions: [shared], title: 'Shared issue', summary: 'One cause', links: [{ label: 'Source', target: 'file.txt' }],
     source: ['DISPUTE-1', commit], journeys: [journey] };
   const expected = { ...item, type: 'Dispute', source: ['DISPUTE-1'], journeys: [],
@@ -105,7 +105,7 @@ test('placing a dispute grouped with a late commit retains a separate Retest que
   const context = { media: [], commands: [], dismissed: [], journeys: [journey.code], commits: [commit] };
   const placed = placeRanking({ ...emptyRanking(), orange: [item] }, [{ tier: 'red', item: expected }], context);
   expect(placed.red[0].questions?.map(question => question.options.map(option => option.id)))
-    .toEqual([['follow-up', 'drop'], ['keep', 'remove'], ['retest', 'leave']]);
+    .toEqual([['follow-up', 'drop'], ['keep', 'remove'], ['retest', 'skip-retest']]);
   expect(placed.red[0].questions?.[1].prompt).toBe(shared.prompt);
 });
 
@@ -219,7 +219,7 @@ test('a moved but unsuccessful archive keeps the archived folder for feedback an
 test('a no-change response cannot dismiss a checklist failure or a commit its review round has not read', () => {
   const box = createSandbox();
   try {
-    const input = rankingFixture(box); const late = box.commitFix();
+    const input = rankingFixture(box); const base = box.head(); const late = box.commitFix();
     box.write('artifacts/review/pages.json', '[{"round":1,"file":"review-page-round-1.html"}]');
     box.write('artifacts/review-page-round-1.html', '<script type="application/json" id="page-data">{}</script>');
     box.write('artifacts/review-answers-round-1.json', JSON.stringify({ round: 1, answers: [{ item: late, option: 'review-round' }] }));
@@ -228,7 +228,7 @@ test('a no-change response cannot dismiss a checklist failure or a commit its re
     const result = inventory(input);
     expect(result.context.dismissed).toEqual([]);
     expect(result.required.map(row => [row.tier, row.item.source[0]])).toEqual([['red', 'CHECK-1'], ['red', 'CHECK-2'], ['orange', late]]);
-    box.write('artifacts/review/review-round-commits.json', JSON.stringify([late])); markReviewRoundDone(input.dir);
+    markReviewed(box.exec, input.dir, base, late);
     expect(inventory(input).later_commits).toEqual([]);
   } finally { box.dispose(); }
 });
@@ -309,7 +309,7 @@ test.each([
   ['null journey', { journeys: [null] }],
   ['questions object', { questions: {} }],
   ['null question', { questions: [null] }],
-  ['invalid option detail', { questions: [{ prompt: 'Choose', options: [{ id: 'fix', label: 'Fix', detail: {} }, { id: 'leave', label: 'Leave' }] }] }],
+  ['invalid option detail', { questions: [{ prompt: 'Choose', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix', detail: {} }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }] }],
 ])('malformed ranking collections are reported and repaired (%s)', (_shape, malformed) => {
   const item = { type: 'Risk', title: 'Coverage', summary: 'Missing check', links: [{ label: 'Source', target: 'file.txt' }], source: ['CHECK-1'] };
   const raw = { ...emptyRanking(), red: [{ ...item, ...malformed }] } as unknown as ReturnType<typeof emptyRanking>;
@@ -340,11 +340,11 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   const head = '0123456789abcdef0123456789abcdef01234567';
   const href = `${forgeBase}/blob/${head}/file.txt#L2`;
   const red = { type: 'Failure', title: 'The `verify` command fails', source: ['failure:acceptance'], failLine: 'Acceptance stopped.',
-    questions: [{ source: 'hidden-id', prompt: 'How should export work?', options: [{ id: 'fix', label: 'Fix' }, { id: 'leave', label: 'Leave' }] }],
+    questions: [{ source: 'hidden-id', prompt: 'How should export work?', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }],
     summary: `Coverage:\n- **Test** \`verify\`\n* </script><img onerror=x>\n\n[allowed](${href}) [other](https://example.test/) [lookalike](https://github.com/owner/repo-lookalike/blob/${head}/file.txt) [local](file:///tmp/private)`,
     evidence: command, links: [] };
   const yellow = { ...red, type: 'Agent decision', title: 'Use the default', evidence: undefined, failLine: undefined,
-    source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }], answered: { round: 1, answer: 'File a follow-up issue.', issue: `${forgeBase}/issues/3` } };
+    source: ['DECIDE-1'], links: [{ label: 'What changed', href }, { label: 'Why', href: `${href}0` }] };
   const data = { title: 'Export settings', round: 2, head, run: 'review-run', repository: 'owner/repo', pullRequest: 7,
     pullRequestUrl: `${forgeBase}/pull/7`, logs: { decisions: href, disputes: `${href}0` }, forgeBase, summary: '', recap: [], size: null,
     red: [red], orange: [], yellow: [yellow], commands: [command], keyEvidence: [command], merge: true,
@@ -373,7 +373,6 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   expect(main.children.at(-1)?.children.filter(child => child.className === 'tier-group').map(child => child.id)).toEqual(['red', 'yellow']);
   expect(main.byTag('article').map(article => article.children[0].textContent)).toEqual(['1', '2']);
   expect(main.find('tier-head')?.find('dot')?.className).toBe('dot red'); expect(main.find('tier-head')?.find('c')?.textContent).toBe('(1)');
-  const earlier = main.find('answered-line'); expect([earlier?.textContent, earlier?.byTag('a').map(anchor => anchor.href)]).toEqual(['You answered this in round 1: File a follow-up issue. The issue filed for it', [`${forgeBase}/issues/3`]]);
   expect(main.find('links')?.byTag('a').map(anchor => anchor.textContent)).toEqual(['What changed', 'Why']);
   expect(main.find('links-label')?.textContent).toBe('On GitHub');
   const concern = main.find('item-body');
@@ -385,15 +384,15 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   expect(concern?.find('prose')?.byTag('strong')).toHaveLength(1);
   expect(page('.rail > ol').byTag('code').map(code => code.textContent)).toEqual(['verify']);
   expect(main.byTag('pre').map(entry => entry.textContent)).toEqual([displayExcerpt(command.excerpt)]);
-  expect(main.byTag('details')).toHaveLength(1);
+  expect(main.byTag('details')).toHaveLength(2);
   const key = main.children[1];
   const gallery = key.find('all-shots');
   expect(gallery?.children[0].textContent).toBe('All acceptance evidence (1 screenshot, 1 command)');
   expect(gallery?.byTag('h4').map(heading => heading.textContent)).toEqual(['Acceptance round 2', 'Acceptance round 1 · decafbad']);
   expect(gallery?.byTag('h5').map(heading => heading.textContent)).toEqual(['Screenshots (1)', 'Commands (1)']);
-  expect(key.find('cmd-head')?.find('cmd-meta')?.textContent).toBe('Round 1 · decafbad');
-  expect(key.find('cmd-head')?.byTag('p')[0].textContent).toBe(command.shows);
-  expect(key.find('cmd-head')?.find('comment-btn')).toBeDefined();
+  expect(key.find('cmd-row')?.open).toBe(false);
+  expect(key.find('evidence-description')?.textContent).toBe(command.shows);
+  expect(key.find('cmd-row')?.find('comment-btn')).toBeDefined();
   expect(key.find('prompt')?.textContent).toBe('$');
   const comment = key.byTag('textarea')[0];
   expect(comment.hidden).toBe(true);
@@ -401,7 +400,7 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   expect(comment.hidden).toBe(false);
   comment.value = 'Can this explain which value failed?';
   comment.listeners.get('input')?.();
-  expect(main.find('cmd-row')).toBeUndefined();
+  expect(main.find('cmd-row')).toBeDefined();
   const answer = collectReview({ action: 'feedback', round: 2, head: data.head, rows: [], screenshots: [],
     commands: [command, command], comments: new Map([[file, comment.value]]) });
   expect('commandComments' in answer && answer.commandComments).toEqual([{ ref: file, round: 1, comment: comment.value }]);

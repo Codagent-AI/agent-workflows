@@ -31,7 +31,7 @@ In this order:
 
 1. **Header.** The round, the repository, a link to the pull request, the head the page shows, the run, links to the committed decision and dispute logs, and the number of concerns.
 2. **Description.** The change summary and a size count by language, from `cloc`, for the pull request against its base. Lock files aren't counted. From round 2, it opens with "Since round n", a list of what the last round did: the answers that got work done, the follow-up issues filed, its other commits, the base merge and the retest. It also names each finding the round's code reviews made and what became of it: fixed, on this page, or left as minor. Answers that needed nothing done aren't listed.
-3. **Key evidence.** Up to five screenshots or command outputs the ranking picked, each with a title and a line on what it shows. A command shows its command and an excerpt of up to 20 lines. The full output stays in the run. A line of JSON wider than 100 characters shows indented, one field to a line, when only its spacing changes. Other long lines, and the command, wrap instead of scrolling sideways. A quote taller than its box scrolls down inside it.
+3. **Key evidence.** Up to five screenshots or command outputs the ranking picked, with the tester’s title, outcome and links to any results it recorded. Older entries use their recorded note. Open a command entry to see its command and excerpt of up to 20 lines. The full output stays in the run. A line of JSON wider than 100 characters shows indented, one field to a line, when only its spacing changes. Other long lines, and the command, wrap instead of scrolling sideways. A quote taller than its box scrolls down inside it.
 4. **All acceptance evidence,** grouped by acceptance round. Each screenshot opens in a viewer that fits the width, and zooms with buttons, ctrl and the scroll wheel, or a pinch. Fit returns it to the width.
 5. **Concerns.** High, then Medium, then Low, numbered across the page.
 
@@ -63,7 +63,7 @@ Each concern has a type tag:
 | Failure | A spec behavior that failed, or a failed step: acceptance, a retest, the archive or finalize |
 | Agent decision | An entry in the decision log |
 | Dispute | An entry in the dispute log |
-| Late commit | Commits after the accepted head |
+| Late commit | Unreviewed commits after the accepted head |
 | Human check | A check the test plan leaves to you |
 
 A merged item lists each type it covers. Item text is written for a person, without decision codes or file paths in the prose.
@@ -76,7 +76,7 @@ Each High, Medium and Low concern ends with one or more questions. A question of
 - High and Medium questions start with nothing chosen. You must answer them before you can send feedback.
 - The page does not keep answers across a reload.
 
-An item you answered without asking for work (keep, leave, drop or file a follow-up issue, with no note or Other text) stays off later pages, failed steps and failed checklist rows included. It comes back only when its text changes, or, for a failed step, the problems behind it. When the ranking matches a new decision or dispute to such an item, it shows the new one at Low with "You answered this in round n", your answer and any issue filed for it.
+An item you accept or send to a follow-up without a note or Other text stays off later pages. A reorganized decision or dispute log entry stays closed. A genuinely new problem gets a new log entry. A failed checklist row or step can return when its underlying record changes. A work request stays open until the response records that it was handled. A requested code-review finding remains open until the review confirms a fix and can return as a dispute or a decision explaining an accepted decline.
 
 You can also comment on any screenshot or command output, and in a box under the summary for anything without its own place. These go with your feedback.
 
@@ -84,13 +84,13 @@ A failed step is a High concern. Its first line says what failed. Its options fi
 
 ## Send feedback
 
-**Send feedback** can always be clicked. Before you click, the page says how many concerns have unanswered High or Medium questions. If any are unanswered, nothing is sent. The page marks them, links to each concern, and scrolls to the first.
+**Send feedback** can always be clicked. Before you click, the page says how many concerns have unanswered High or Medium questions. If any are unanswered, nothing is sent. The page marks them, links to each concern, and scrolls to the first. The page also requires a work choice or written feedback, except when archive or finalize needs a retry.
 
 Feedback is one answer to the run's wait: every answer, note and comment, the page's round, and its head. Then the page shows what was sent and when, and both buttons are disabled. Reopening the page later shows it as a read-only record, even from a copy of the artifacts.
 
 A feedback round then:
 
-1. Files a GitHub issue for each answer that chose "File a follow-up issue", with the item's title, its text and its log entry. The issue's link goes on your answer, in the log entry and in the next page's "Since round n". An issue that can't be filed is a High Failure concern, and each later round tries again until it is filed or you answer that concern without asking for work.
+1. Files a GitHub issue for each answer that chose "File a follow-up issue", with the item's title, its text and its log entry. The issue's link goes on your answer and in the next page's "Since round n". An issue that can't be filed is a High Failure concern, and each later round tries again until it is filed or you answer that concern without asking for work.
 2. Merges in the latest base branch, and the pull request branch's remote tip if it moved. It resolves conflicts and records any judgment call in the decision log. A conflict that needs a person becomes a High concern on the next page.
 3. Has the implementor address each answer, note and comment.
 4. Runs code review, with one fix round, and pushes.
@@ -107,7 +107,7 @@ The spec edit changes the spec and the code together, in the change's delta befo
 
 ### Retest and review a late commit
 
-A Late commit concern covers commits after acceptance, including a feedback round's own fixes. A finalize fix that its CI cycle's review already read isn't one. It lists each acceptance journey those commits could affect, with its code, title and the commit that touches it.
+A Late commit concern covers commits after acceptance that no code review read. A code review removes every commit it read from later Late commit lists, including during feedback and finalize. It lists each acceptance journey those commits could affect, with its code, title and the commit that touches it.
 
 - **Retest** reruns the listed journeys in a new acceptance round, whose evidence joins the page. If it passes, the commits leave the concern. If it fails, the round doesn't fix it. The failure is a High concern on the next page.
 - **Run a review round** has the reviewer review the commit, the implementor fix what it finds, and the reviewer check the fixes. It isn't offered when code review is off.
@@ -116,9 +116,9 @@ A commit stays on the page until a review round has read it, or you pick another
 
 ## Merge
 
-**Merge** appears only when the archive and finalize passed. If High or Medium concerns are open, it first warns how many, and that your answers won't be sent. It sends the action merge, the page's round and the head it shows.
+**Merge** appears only when the archive and finalize passed. If High or Medium concerns are open, it first counts them and tells you which follow-up and factory issues will be filed. It sends Merge, the page's round and head, and the selected issue choices.
 
-The run then merges the pull request through the forge at that head, and the run ends as succeeded whatever the page's items were.
+The run merges the pull request at that head, files the selected issues and ends. If filing fails, the final status lists the missing issues, with their titles and bodies saved in the run artifacts.
 
 - If the branch moved or no longer merges cleanly, the forge refuses. The run runs a round with no feedback, resolves conflicts, and publishes a new page that says why.
 - If the repository's rules refuse, for example it needs an approval, the run asks again with the forge's reason and starts no round.
@@ -181,4 +181,4 @@ An illustrative entry:
 - Implementor: titles are checked on save.
 ```
 
-An entry that only records your answer on a page is marked `Settled in review round <n>`. A settled dispute stays in the log but isn't ranked again.
+The round’s response names any log entries it wrote while carrying out your answer. The logs keep settled disputes as records.

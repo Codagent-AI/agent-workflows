@@ -118,3 +118,27 @@ test('command evidence is optional for empty and screenshot-only rounds', () => 
   expect(checkRound(2)).toBe('none');
   expect(reviewMedia(dir())).toMatchObject({ shots: [expect.objectContaining({ title: 'View' })], commands: [], problems: [] });
 });
+
+test('drops malformed outcomes and local links individually while preserving evidence', () => {
+  const names = ['new', 'bad-outcome', 'missing-description'];
+  for (const name of names) writeRecordedOutput(box, artifact(`${name}.txt`), 'observed\n');
+  const hrefs = ['https://example.org/ticket', 'http://example.org/result', 'javascript:alert(1)', 'file:///tmp/a',
+    'http://localhost', 'http://test.localhost', 'http://0.0.0.0', 'http://127.0.0.2', 'http://[::1]', 'http://[::ffff:127.0.0.1]'];
+  const links = [...hrefs.map((href, index) => ({ label: String(index), href })), { href: hrefs[0], label: '' }];
+  manifest([
+    { ...entry('new'), shows: undefined, outcome: 'I filed a ticket and it appeared.', links },
+    { ...entry('bad-outcome'), shows: undefined, outcome: 'x'.repeat(401) },
+    { ...entry('missing-description'), shows: undefined },
+  ]);
+  const media = reviewMedia(dir());
+  expect(media.commands.map(({ title }) => title)).toEqual(names.slice(0, 2));
+  expect(media.commands[0]).toMatchObject({ outcome: 'I filed a ticket and it appeared.', links: links.slice(0, 2) });
+  expect(media.commands[1]).not.toHaveProperty('outcome');
+  expect(media.problems).toHaveLength(11);
+  expect(checkRound(1)).toBe(media.problems.map(({ path, detail }) => `- ${path}: ${detail}`).join('\n'));
+  const head = box.head();
+  const page = buildPageData({ dir: dir(), folder: '.', ranking: emptyRanking() },
+    { dir: dir(), folder: '.', base: head, head, exec: box.exec }, { round: 1, summary: '' });
+  expect(page.factory[0]?.source).toContain('factory:review-media');
+  expect(page.commands[0]?.links).toEqual(links.slice(0, 2));
+});

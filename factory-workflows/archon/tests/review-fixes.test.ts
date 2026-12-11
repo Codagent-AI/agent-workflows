@@ -31,9 +31,9 @@ test('fallback deduplicates repeated stand-in sources and keeps the observation'
   expect(placed.yellow).toEqual([]);
 });
 
-test('fallback restores late-commit facts when summary trimming splits the shortstat', () => {
+test('fallback keeps git size separate from a trimmed late-commit summary', () => {
   const sha = 'a'.repeat(40);
-  const item: Item = { type: 'Late commit', title: 'Late change', summary: 'Review the change.', details: '3 files changed.\nTests: bun test',
+  const item: Item = { type: 'Late commit', title: 'Late change', summary: 'Review the change.', commits: [{ sha, size: '3 files changed' }],
     links: [{ label: 'Commit', target: `commit:${sha}` }], source: [sha], questions: [standardQuestion('Late commit')] };
   const needed: RequiredItem[] = [{ item, tier: 'orange' }];
   const summary = `${'a'.repeat(383)} 3 files changed. Tests: x`;
@@ -41,7 +41,7 @@ test('fallback restores late-commit facts when summary trimming splits the short
   expect(checkRanking(ranking, needed).ok).toBe(true);
   const placed = placeRanking(ranking, needed);
   expect(placed.orange[0].summary.length).toBeLessThanOrEqual(400);
-  expect(placed.orange[0].details).toContain('3 files changed.\nTests: bun test');
+  expect(placed.orange[0].commits).toEqual(item.commits);
 });
 
 const page: PageEntry = { round: 1, file: 'review-page-round-1.html', head: 'head', message: '', state: '', time: '',

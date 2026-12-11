@@ -1,5 +1,5 @@
 import { TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
-import { type Question, standardQuestion } from './review-questions.ts';
+import { type Question, retest, skipRetest, standardQuestion } from './review-questions.ts';
 
 function disputeChoices(item: Item, required: RequiredItem[]): Item[] {
   const disputes = required.filter(row => row.item.specChange).map(row => row.item);
@@ -46,13 +46,11 @@ function repairDisputeQuestions(item: Item, disputes: Item[]): Question[] {
   });
   const needsShared = hasSharedSource(item, disputes);
   const shared = needsShared ? unused.filter(question => !question.source && isSharedQuestion(question)) : [];
-  const retest = item.journeys?.length ? [unused.find(isRetestQuestion) ?? {
-    prompt: 'Retest the affected journeys?', options: [
-      { id: 'retest', label: 'Retest' }, { id: 'leave', label: 'Continue without retesting' },
-    ],
+  const retestQuestions = item.journeys?.length ? [unused.find(isRetestQuestion) ?? {
+    prompt: 'Retest the affected journeys?', options: [retest, skipRetest],
   }] : [];
-  if (needsShared && shared.length + retest.length === 0) shared.push(standardQuestion(item.type));
-  return [...own, ...shared, ...retest];
+  if (needsShared && shared.length + retestQuestions.length === 0) shared.push(standardQuestion(item.type));
+  return [...own, ...shared, ...retestQuestions];
 }
 
 export function bindDisputeQuestions(ranking: Ranking, required: RequiredItem[], repair = false): Ranking {
@@ -72,5 +70,5 @@ export function bindDisputeQuestions(ranking: Ranking, required: RequiredItem[],
 
 function isRetestQuestion(question?: Question): boolean {
   const ids = new Set(question?.options.map(option => option.id));
-  return ids.size === 2 && ids.has('retest') && ids.has('leave');
+  return ids.size === 2 && ids.has('retest') && ids.has('skip-retest');
 }

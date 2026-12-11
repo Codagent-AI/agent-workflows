@@ -5,6 +5,7 @@ import { endRun } from '../.shared/lib/finish-run.ts';
 import { pageOffState } from '../.shared/lib/publish-review.ts';
 import { withFindingBasis, withMovedFindingBasis } from '../.shared/lib/review-findings.ts';
 import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
 import { itemPrints } from '../.shared/lib/review-prints.ts';
 import { createSandbox, scriptPath, type Sandbox } from './helpers.ts';
 
@@ -28,7 +29,7 @@ function finding(code: string, line: number): Item {
     links: [{ label: 'Code', target: `file.txt#L${line}` }] };
 }
 
-test('a recorded fix closes a finding whose answered lines changed, while changed no-work findings reopen', () => {
+test('a recorded fix closes a finding whose answered lines changed, and accepted findings stay closed after line changes', () => {
   const codes = ['finding:fixed', 'finding:changed', 'finding:unchanged'];
   const items = codes.map((code, index) => withFindingBasis(gitAt(initial), finding(code, index + 1)));
   const dir = box.path('artifacts');
@@ -37,13 +38,13 @@ test('a recorded fix closes a finding whose answered lines changed, while change
   write('review/findings.json', items.map(item => ({ round: 1, tier: 'orange', item })));
   write('review/prints-round-1.json', itemPrints(dir, items));
   write('review/pages.json', [{ round: 1, file: 'review-page-round-1.html' }]);
-  box.write('artifacts/review-page-round-1.html', `<script type="application/json" id="page-data">${JSON.stringify({ orange: items })}</script>`);
-  write('review-answers-round-1.json', { answers: codes.map((item, index) => ({ item, option: index === 0 ? 'fix' : 'leave' })) });
+  box.write('artifacts/review-page-round-1.html', `<script type="application/json" id="page-data">${JSON.stringify({ orange: items.map(item => ({ ...item, questions: [standardQuestion(item.type)] })) })}</script>`);
+  write('review-answers-round-1.json', { answers: codes.map((item, index) => ({ item, question: 0, option: index === 0 ? 'fix' : 'leave' })) });
   write('review-response-round-1.json', [{ item: codes[0], status: 'fixed' }]);
 
   const current = inventory({ exec: gitAt(updated), dir, changeFolder: 'change' });
-  expect(current.required.map(row => row.item.source[0])).toEqual([codes[1]]);
-  expect(current.context.dismissed).toEqual(expect.arrayContaining([codes[0], codes[2]]));
+  expect(current.required).toEqual([]);
+  expect(current.context.dismissed).toEqual(expect.arrayContaining(codes));
 });
 
 test('a tier-only finding move keeps current links and retains only unavailable older targets', () => {

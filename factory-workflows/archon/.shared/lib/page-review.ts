@@ -8,8 +8,7 @@ import { findingsPath, readFindings, withFindingBasis, withMovedFindingBasis, ty
 import { inventory, TIERS, type Ranking } from './review-inventory.ts';
 import { checkRanking, placeRanking } from './review-package.ts';
 import { buildPageData, pageReviewProblems } from './review-page-data.ts';
-import { itemPrints, printsPath } from './review-prints.ts';
-import { addPlacementCard, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
+import { addPlacementCard, fillOwnedFacts, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
 import { baseRevisions } from './review-revisions.ts';
 import { settleRanking } from './settle-ranking.ts';
 import { readJson, readText, writeJson } from './run-files.ts';
@@ -57,7 +56,7 @@ function updatedFinding(input: ReviewInput, state: EditState, stored: Finding[],
 }
 
 function prepareWrites(input: ReviewInput, state: EditState, updated: Ranking): Map<string, unknown> {
-  const { dir, round } = input;
+  const { dir } = input;
   const files = new Map<string, unknown>([[rankingPath(dir), updated]]);
   if (state.changedFindings.size === 0) return files;
   const stored = readFindings(dir);
@@ -67,9 +66,7 @@ function prepareWrites(input: ReviewInput, state: EditState, updated: Ranking): 
   const findings = edits.map(edit => updatedFinding(input, state, stored, edit));
   const sources = new Set(findings.flatMap(row => row.item.source.filter(code => code.startsWith('finding:'))));
   const retained = stored.filter(row => !row.item.source.some(code => sources.has(code)));
-  const prints = printsPath(dir, round);
   files.set(findingsPath(dir), [...retained, ...findings]);
-  files.set(prints, { ...readJson<Record<string, string>>(prints, {}), ...itemPrints(dir, edits.map(row => row.item)) });
   return files;
 }
 
@@ -119,8 +116,9 @@ export function applyPageReview(input: ReviewInput, result: string, rename = ren
       const current = ranking.notTriedLive[index];
       return current && current.feature === line.feature && current.tests === line.tests ? [[line.id, current]] : [];
     }));
-    const state: EditState = { ranking, data, required, context: { ...context, review: input.review }, changedFindings: new Map(), allowEmptyEvidence: false, liveLines };
+    const state: EditState = { ranking, data, required, context: { ...context, review: input.review }, changedFindings: new Map(), allowEmptyEvidence: false, liveLines, editedItems: new Map() };
     changes.push(...applyEdits(state, edits), ...stripCommitSources(ranking, context.commits));
+    fillOwnedFacts(ranking, required);
     const options = { ...context, review: input.review, allowEmptyEvidence: state.allowEmptyEvidence };
     const checked = checkRanking(ranking, required, options);
     const placed = checked.ok ? ranking : placeRanking(ranking, required, options);
