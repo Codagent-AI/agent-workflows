@@ -1,34 +1,39 @@
 # Proposal Review
 
-Give a constructive adversarial review of a completed proposal before specifications and design.
-Strengthen the chosen direction by challenging its motivation, scope, and high-level approach—not by
-manufacturing objections or writing a replacement proposal.
+Review a proposal before its specifications and design are written. Answer one question: will this
+approach achieve what the change is for, and is it the simplest approach that would? Judge it against
+that goal, not only against the problems the proposal lists. Do not reopen whether the goal is worth
+pursuing, invent requirements, or report missing specifications, design, test plans, or tasks. Those
+come later by design.
 
 ## Review
 
-Read the full proposal, relevant existing specifications and code, and repository context. Research
-credible alternatives and current external evidence when they materially affect the assessment.
+Read the proposal, the relevant specifications and code, and the repository's instructions, including
+the design principles they state. Research alternatives and outside evidence when they would change
+your answer. Spend depth in proportion to impact and reversibility.
 
-Spend depth in proportion to impact and reversibility. Look for consequential concerns such as:
-
-- a weakly evidenced problem, mistimed investment, or simpler non-build alternative;
-- scope that is too broad, too narrow, internally unclear, or unlikely to solve the stated problem;
-- capabilities that do not create a coherent contract for later specifications;
-- a high-level architecture that conflicts with existing patterns, adds avoidable complexity, or
-  ignores important failure, migration, rollout, maintenance, or second-order effects;
-- major decisions made without rationale or without considering a plausible better alternative.
-
-Do not re-run the proposal step's go/no-go evaluation, invent requirements, or report missing downstream
-specifications, design, test plans, or tasks. Those artifacts do not exist yet by design.
+- Question the diagnosis. Is the cause the proposal names the real one, or a symptom of something
+  deeper? If earlier changes aimed at the same goal, why did they fall short, and does this one avoid
+  that?
+- For each solution, ask whether it removes the cause or treats a symptom, whether it just moves the
+  problem somewhere else, and whether it adds more than the problem needs.
+- Look beyond the proposal's frame for a simpler or more radical approach, such as removing a feature,
+  changing who owns what, or reframing the problem. If one would reach the goal better, say so, even
+  when it replaces much of the proposal.
+- Where the proposal says how the change will be shown to work, ask whether that would catch the next
+  failure, not only the known ones.
+- Note anything else consequential: weak evidence for the problem, unclear scope, capabilities that do
+  not add up to a contract for specifications, or a major decision made without a reason.
 
 ## Report
 
-For each material challenge:
+Open with a verdict: is this approach likely to achieve the goal, and if not, what would? Then, for
+each consequential finding:
 
-- cite the proposal section and relevant evidence;
+- cite the proposal section and the evidence;
 - state the strongest case for the proposal's choice;
-- explain the concrete concern;
-- recommend an alternative or a load-bearing question, including your preferred answer.
+- explain the concern;
+- recommend a concrete alternative, or a question with your preferred answer.
 
-Classify findings as **structural**, **significant**, or **minor**, then give a direct readiness
-assessment. Say plainly when no consequential challenge remains. Do not edit the proposal.
+Classify findings as **structural**, **significant**, or **minor**. Name the solutions that are sound as
+written. Say plainly when no consequential challenge remains. Do not edit the proposal.
