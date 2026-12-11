@@ -58,18 +58,18 @@ Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`.
 
 Then work through the five steps with the agent: proposal, specs, design, test plan and approach review. The agent can't move on until the step's file is written. At the end the plugin validates the change and commits `openspec/changes/add-dark-mode/`. [Defining a change](defining-a-change.md) has the details.
 
-Run the define on a branch, or on the default branch. Either way the change must be committed where Archon can find it. On a branch with an origin, the define also pushes it. It opens a pull request if `gh` is available and signed in. Otherwise it tells you which branch and base to use.
+At the approach review, choose an implementation option to commit the documents and launch Archon in the same session. Choose **Write and stop** to finish the define and launch later.
 
 ## 3. Implement it with Archon
 
-In the same repository, ask for the change to be implemented:
+If you chose **Write and stop**, launch from the same repository and name the branch that holds the committed change as the base for a new branch. For example, use `main` if that is where you committed it:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/codagent-archon:implement-on-archon add-dark-mode` |
-| Codex | `$implement-on-archon add-dark-mode` |
+| Claude Code | `/codagent-archon:implement-on-archon add-dark-mode starting from main` |
+| Codex | `$implement-on-archon add-dark-mode starting from main` |
 
-The skill checks where the change is, launches the run, waits without using the model, and tells you when it stops. The run builds the change on its own branch in an Archon worktree and opens a draft pull request. It can take half an hour or more. You can define your next change in the meantime. See [Implementing a change](implementing-a-change.md).
+The skill checks the branch the run will start from, launches the run, waits without using the model, and tells you when it stops. The run builds the change in an Archon worktree and opens a draft pull request. It can take half an hour or more. You can define your next change in the meantime. See [Implementing a change](implementing-a-change.md).
 
 ## 4. Review and merge
 

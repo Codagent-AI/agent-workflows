@@ -58,7 +58,8 @@ function registerNextStep({ server, context, calls, cwdFor }: ToolDeps): void {
         "Runs the define-openspec-change workflow for an OpenSpec change. Call it with change_name and start: true to begin a define " +
         "or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when " +
         "the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says " +
-        "what is missing. After the last step it validates the change and commits its documents. Carry out every result it returns.",
+        "what is missing. After the last step it validates the change and commits its documents. Pass publish: false on that call " +
+        "to skip pushing and opening a pull request. Carry out every result it returns.",
       inputSchema: {
         change_name: z
           .string()
@@ -68,8 +69,9 @@ function registerNextStep({ server, context, calls, cwdFor }: ToolDeps): void {
           .boolean()
           .optional()
           .describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
+        publish: z.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step."),
       },
-      // The last call commits, pushes the branch and opens a pull request.
+      // The last call commits and can push the branch and open a pull request.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     async (args, extra) => guarded(() => nextStep({ ...context, cwd: cwdFor(extra) }, calls, args)),

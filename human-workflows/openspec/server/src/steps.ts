@@ -276,13 +276,10 @@ export function renderStep(input: RenderInput): string {
     parts.push(input.guidance);
   }
 
-  let completion =
-    `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}". ` +
-    "Make that call the final action of the step, and carry out the instructions it returns in this conversation. " +
-    "Do not merely say that the step is complete.";
-  if (!nextStepId(workflow, step)) {
-    completion += " This is the last step: that call validates the change and commits its documents.";
-  }
-  parts.push(completion);
+  const call = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
+  const completion = nextStepId(workflow, step)
+    ? "Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete."
+    : "This is the last step. The call validates the change and commits its documents. Pass publish: false if the step calls for skipping publication. Then carry out the rest of the step in this conversation.";
+  parts.push(`${call} ${completion}`);
   return parts.join("\n\n");
 }

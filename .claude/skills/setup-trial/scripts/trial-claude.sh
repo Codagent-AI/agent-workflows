@@ -288,7 +288,7 @@ echo "$(basename "$last") reports @lead kept: $(grep -c -i -E '@lead.*kept' "$la
 if [ -n "$WORKFLOW" ]; then
     log "13. a trial workflow builds a change"
     if workflow_prepare $C claude '@lead=opus:high' '@reviewer=sonnet:high' '@implementor=sonnet:medium' '@tester=haiku:medium'; then
-        WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH. Launch the run, tell me its run ID, and stop there: I will watch it myself."
+        WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH starting from main. Launch the run, tell me its run ID, and stop there: I will watch it myself."
         workflow_finish $C
     else
         echo "workflow: NOT-STARTED"

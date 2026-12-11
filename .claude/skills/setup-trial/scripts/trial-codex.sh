@@ -98,7 +98,7 @@ term $C bash -lc 'pgrep -af "archon serve" | cut -c1-60; p=$(jq -r .port ~/.arch
 if [ -n "$WORKFLOW" ]; then
     log "6. a trial workflow builds a change"
     if workflow_prepare $C codex '@lead=gpt-6.2-astra:high' '@reviewer=gpt-6.2-sol:high' '@implementor=gpt-6.2-sol:medium' '@tester=gpt-6-luna:medium'; then
-        WD=$CLONE LIMIT=20m codex_x workflow-1.txt "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH. Launch the run, tell me its run ID, and stop there: I will watch it myself."
+        WD=$CLONE LIMIT=20m codex_x workflow-1.txt "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH starting from main. Launch the run, tell me its run ID, and stop there: I will watch it myself."
         workflow_finish $C
     else
         echo "workflow: NOT-STARTED"

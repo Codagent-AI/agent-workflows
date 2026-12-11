@@ -22,7 +22,13 @@ In the repository that holds the change:
 | Claude Code | `/codagent-archon:implement-on-archon <change-name>`, or ask to implement the change with Archon |
 | Codex | `$implement-on-archon <change-name>`, or ask to implement the change with Archon |
 
-The change must be committed under `openspec/changes/<name>/`. A worktree sees only commits, so uncommitted files are not enough. The skill looks for the change on the remote default branch, then on your local default branch, then on the branch you have checked out, and reports a missing change if none has it.
+Commit the change under `openspec/changes/<name>/`. The skill checks only the branch where the run will start.
+
+- If you name an existing local implementation branch, the skill checks that branch. If you also give a base, it asks whether to use the existing branch or choose a new name.
+- For a new implementation branch, name a base, such as `starting from main`. If you omit the base, the skill asks which branch to use. If you choose the default branch, it uses whichever copy contains the other. It asks which copy to use when your local branch and origin have diverged.
+- If you leave out the implementation branch and a local branch already has the change's name, the skill asks whether to reuse it or choose another name. If only origin has that name, the skill asks for a different one.
+
+If the change is missing from the selected branch, the skill names that branch and stops. When you choose to implement at the end of a [define](defining-a-change.md), the define supplies the branch and any base needed for the launch.
 
 The skill then:
 

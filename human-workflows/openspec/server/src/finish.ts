@@ -243,10 +243,10 @@ async function publishBranch(root: string, env: NodeJS.ProcessEnv, state: Define
 }
 
 /**
- * Finishes a define after approach-review: validates, commits only the change folder, then pushes
- * and opens a pull request when the current branch is not the default branch.
+ * Finishes a define after approach-review: validates, commits only the change folder, and
+ * publishes an eligible branch when publishing is enabled.
  */
-export async function finishDefine(context: Context, root: string, state: DefineState): Promise<ToolText> {
+export async function finishDefine(context: Context, root: string, state: DefineState, publish = true): Promise<ToolText> {
   const refusal = await validationRefusal(context, root, state);
   if (refusal) {
     return refusal;
@@ -267,6 +267,12 @@ export async function finishDefine(context: Context, root: string, state: Define
   ];
   const branchResult = await git("symbolic-ref", "--quiet", "--short", "HEAD");
   const branch = branchResult.code === 0 ? branchResult.stdout.trim() : undefined;
+  if (!publish) {
+    const location = branch === undefined ? `at commit ${sha}` : `on ${branch}`;
+    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of the user's choice from this step.");
+    logEvent(context, root, "finished", { change: name, sha, branch, outcome: "unpublished" });
+    return { text: lines.join("\n") };
+  }
   const { base, outcome, lines: publishLines } = await publishBranch(root, context.env, state, branch);
   lines.push(...publishLines, "", "Tell the user the define workflow is finished and pass on the result above. Do not call next_step again.");
   logEvent(context, root, "finished", { change: name, sha, branch, base, outcome });

@@ -6,7 +6,7 @@ A Claude Code and Codex plugin that defines an OpenSpec change with you, in your
 
 - macOS or Linux.
 - Node.js 22 or later and the `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
-- A git repository with an `openspec/` folder. On a feature branch, Git push access to `origin` lets define push the branch. A signed-in `gh` is optional and lets it open a pull request.
+- A git repository with an `openspec/` folder. For **Write and stop** on a feature branch, Git push access to `origin` lets define push the branch. A signed-in `gh` lets it open a pull request.
 - acpx 0.23 or later on `PATH` and at least one configured reviewer. Sign in to the agents you use, such as `claude`, `codex` and `agy`.
 
 [Setup](../../docs/setup.md#requirements) has the details.
@@ -35,6 +35,10 @@ Ask the agent to define a new OpenSpec change, or start the skill directly.
 | Codex | `$define [change-name] [what you want]` |
 
 The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name.
+
+At the end of the approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
+
+The define uses the local `origin/HEAD` when present. If the remote default branch changed, a stale `origin/HEAD` can cause **Write and stop** to push the new default branch. Refresh that ref with `git remote set-head origin --auto` before finishing.
 
 ## Documentation
 
