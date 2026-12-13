@@ -279,18 +279,42 @@ test('INTEG-5 parsed schema options drive ranking and keep custom kinds', () => 
   ]);
 });
 
-test('overlapping ranked sources are rejected and fallback restores uncovered requirements', () => {
+test('overlapping ranked sources are rejected and fallback keeps unique optional work', () => {
   const sources = ['DECIDE-1', 'DECIDE-2', 'DECIDE-3'];
   const question = standardQuestion('Agent decision');
   const concern = { type: 'Agent decision', title: 'Related choices', summary: 'Decisions to review.',
     links: [{ label: 'Decision', target: 'log:DECIDE-1' }], questions: [question] };
   const required = sources.map(source => ({ tier: 'yellow' as const, item: { ...concern, source: [source] } }));
   const rank = { ...emptyRanking(), red: [{ ...concern, source: sources.slice(0, 2) }],
-    orange: [{ ...concern, source: sources.slice(1) }] };
+    orange: [{ ...concern, title: 'Optional finding', summary: 'An unread finding still needs a choice.',
+      source: [...sources.slice(1), 'REVIEW-2'], questions: [{ ...question, source: 'DECIDE-2' },
+        { ...question, prompt: 'Check the optional finding?' }] }], yellow: [{ ...concern, source: ['DECIDE-2'] }] };
   expect(checkRanking(rank, required).problems).toContain('duplicate ranked source DECIDE-2');
   const placed = placeRanking(rank, required);
   expect(placed.red[0].source).toEqual(sources.slice(0, 2));
-  expect(placed.orange).toEqual([]);
-  expect(placed.yellow[0].source).toEqual(['DECIDE-3']);
+  expect(placed.orange).toMatchObject([{ source: ['DECIDE-3', 'REVIEW-2'],
+    summary: 'An unread finding still needs a choice.', questions: [{ prompt: 'Check the optional finding?' }] }]);
+  expect(placed.orange[0].questions).toHaveLength(1);
+  expect(placed.yellow).toEqual([]);
   expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
+});
+
+test('fallback merges overlapping required findings and decisions at the highest tier', () => {
+  const decision: Item = { type: 'Agent decision', title: 'Recorded choice', summary: 'Keep the decision context.',
+    source: ['DECIDE-1'], links: [{ label: 'Decision', target: 'log:DECIDE-1' }] };
+  const finding: Item = { type: 'New finding, Agent decision', title: 'Promoted finding',
+    summary: 'Fix the underlying defect.', details: 'The defect also affects the next round.',
+    source: ['finding:promoted', 'DECIDE-1'], links: [{ label: 'Code', target: 'file.txt#L1' }],
+    questions: [standardQuestion('New finding')] };
+  const required = [{ tier: 'yellow' as const, item: decision }, { tier: 'red' as const, item: finding }];
+  const standIn = factory('Factory, Agent decision', 'factory:wasted-round', 'DECIDE-1');
+  for (const cards of [[], [standIn]]) {
+    const placed = placeRanking({ ...emptyRanking(), factory: cards }, required);
+    expect(placed.red).toMatchObject([{ type: 'Agent decision, New finding', source: ['DECIDE-1', 'finding:promoted'],
+      summary: decision.summary, links: [...decision.links, ...finding.links], questions: finding.questions }]);
+    expect(placed.red[0].details).toContain(finding.summary);
+    expect(placed.red[0].details).toContain(finding.details as string);
+    expect(placed.yellow).toEqual([]);
+    expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
+  }
 });

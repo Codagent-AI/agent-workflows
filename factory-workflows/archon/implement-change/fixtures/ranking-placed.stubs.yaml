@@ -57,7 +57,7 @@ review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 review-package__repair-ranking: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
-review-package__recheck-ranking: {"ok":false,"problems":"still missing"}
+review-package__recheck-ranking: {"ok":false,"problems":"duplicate ranked source DECIDE-1"}
 review-package__place-ranking: {"ok":true,"problems":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}

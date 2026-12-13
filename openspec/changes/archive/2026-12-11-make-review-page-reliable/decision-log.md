@@ -159,3 +159,23 @@
 - Alternatives. Revert the clarifications or ask the ranker to infer which entries are open from the full logs.
 - Rationale. The revised wording describes the shipped behavior. The workflow builds the open-source inventory before ranking, while the logs retain historical entries for context. The checked response carries the decision code as specified by the archived review handoff.
 - What breaks if wrong. Closed log entries could return as concerns or invalid `leftOff` entries, or the live spec could imply that base-only commits and already shown factory items always need new review.
+
+## DECIDE-17: Join required records that share a ranked source
+
+- Step. Address PR review of deterministic ranking placement.
+- Question. How should placement cover both a stored promoted finding and the open decision or dispute that the finding still represents?
+- Requirement. The ranking must cover every required record at its minimum tier and must identify a unique ranked item for each source used to look up saved answers.
+- Decision. When a required record spans overlapping cards, place the records together at the highest applicable tier. Keep the combined sources, types, details, links and questions. Keep factory coverage eligible when it can cover the full requirement without duplicating ranked sources.
+- Alternatives. Allow the two cards to share an answer source, omit either requirement, or require ranked placement to cover both together.
+- Rationale. One ranked card satisfies the independent coverage and answer-lookup checks. A factory stand-in that only covers the decision would otherwise compete for the same source. The grouped fallback regression is in `evidence/fix-pr-overlapping-ranking-final.log`.
+- What breaks if wrong. After promoting a factory stand-in for an open decision, the next round's fallback can fail with a duplicate-source error before it publishes the page.
+
+## DECIDE-18: Keep unique sources on a partially overlapping candidate
+
+- Step. Address PR review of fallback candidate retention.
+- Question. How should fallback preserve an authored concern when only some sources duplicate a higher-ranked card?
+- Requirement. Placement retains legal ranking content and keeps saved answers unambiguous.
+- Decision. Keep the shared source on the first ranked card. Retain the later card's unique sources, wording and applicable questions, dropping an explicitly scoped question when its source stayed on the first card. Cards with no unique ordinary source remain subject to deduplication.
+- Alternatives. Drop the entire later card or combine all overlapping authored cards into one question group.
+- Rationale. A later card may be the sole record of an optional concern and can keep its own question. The overlapping candidate regression is in `evidence/fix-pr-overlapping-ranking-final.log`.
+- What breaks if wrong. A low-severity unlogged review finding grouped with a duplicate decision can vanish from the fallback page, or its answer can be applied to the earlier decision.

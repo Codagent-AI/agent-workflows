@@ -29,7 +29,7 @@ export function fillItemFacts(item: Item, required: RequiredItem[], factory = fa
   const { source } = item;
   const covered = required.filter(row => row.item.source.some(code => source.includes(code)));
   const types = [...(factory ? ['Factory'] : []), ...decodeType(item.type).split(',').map(tag => tag.trim()).filter(Boolean),
-    ...covered.map(row => row.item.type)];
+    ...covered.flatMap(row => row.item.type.split(',').map(tag => tag.trim()))];
   const late = covered.filter(row => row.item.type === 'Late commit');
   const links = Array.isArray(item.links) && late.length > 0 ? [...new Map(
     [...item.links, ...late.flatMap(row => row.item.links)].map(link => [link?.target, link]),
@@ -37,6 +37,33 @@ export function fillItemFacts(item: Item, required: RequiredItem[], factory = fa
   const { commits: _, ...authored } = item;
   const commits = late.flatMap(row => row.item.commits ?? []);
   return normalizeQuestions({ ...authored, links, type: [...new Set(types)].join(', '), ...(commits.length > 0 && { commits }) });
+}
+
+export function mergeRankedItems(items: Item[]): Item {
+  const [head, ...rest] = items;
+  return { ...head,
+    type: [...new Set(items.flatMap(item => item.type.split(',').map(type => type.trim())))].join(', '),
+    source: [...new Set(items.flatMap(item => item.source))],
+    unlinkedSources: [...new Set(items.flatMap(item => item.unlinkedSources ?? []))],
+    details: [...new Set([head.details, ...rest.flatMap(item => [item.summary, item.details])].filter(Boolean))].join('\n\n'),
+    links: [...new Map(items.flatMap(item => item.links).map(link => [link.target, link])).values()],
+    questions: [...new Map(items.flatMap(item => item.questions ?? []).map(question => [JSON.stringify(question), question])).values()],
+    journeys: items.flatMap(item => item.journeys ?? []),
+    evidence: items.find(item => item.evidence)?.evidence,
+    basis: items.find(item => item.basis)?.basis,
+  };
+}
+
+export function unusedRankedSources(item: Item, used: Set<string>): Item | undefined {
+  const source = item.source.filter(code => code.startsWith('failure:') || !used.has(code));
+  if (source.length === 0) return undefined;
+  if (source.length === item.source.length) return item;
+  return { ...item, source,
+    unlinkedSources: Array.isArray(item.unlinkedSources) ? item.unlinkedSources.filter(code => source.includes(code)) : undefined,
+    questions: Array.isArray(item.questions) ? item.questions.filter(question => !question?.source || source.includes(question.source)) : undefined,
+    journeys: Array.isArray(item.journeys) ? item.journeys.filter(journey => !item.source.includes(journey?.commit) || source.includes(journey.commit)) : undefined,
+    commits: Array.isArray(item.commits) ? item.commits.filter(commit => source.includes(commit?.sha)) : undefined,
+  };
 }
 
 export function fillOwnedFacts(ranking: Ranking, required: RequiredItem[]): Ranking {
