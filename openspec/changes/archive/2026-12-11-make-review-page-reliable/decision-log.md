@@ -38,15 +38,15 @@
 - Rationale. The page can offer a reproducible rerun when the run has the recorded steps. See `evidence/check-22.log` and `evidence/check-23.log`.
 - What breaks if wrong. A valid legacy rank can fail unnecessarily, or a page can promise a Retest the round has no instructions to perform.
 
-## DECIDE-5: Keep source-specific responses authoritative within grouped questions
+## DECIDE-5: Evaluate checked responses together for shared questions
 
-- Step. Apply checked feedback to sources on the next page.
-- Question. When a grouped answer has competing response statuses, should a shared status replace a response that names a particular source?
-- Requirement. Shared questions cover the grouped sources, and a source addressed directly retains its own response. A decline keeps work open.
-- Decision. Use the shared response for sources without a direct response. Where multiple direct entries for a source disagree, keep it open if any leaves work unresolved.
-- Alternatives. Apply every shared status to every source, or let the last response entry win.
-- Rationale. This preserves the existing source-specific outcome without allowing ordering to hide a decline. See `evidence/check-5.log` and `evidence/closure-merge-recheck.log`.
-- What breaks if wrong. A grouped answer can hide unresolved work or reopen an entry whose source-specific work was completed.
+- Step. Apply the before-PR review fix for checked responses on the next page.
+- Question. How do competing response statuses affect sources covered by one shared question?
+- Requirement. A response to a shared question covers every source sharing it. A source with a separate question is settled by its own response.
+- Decision. Evaluate the responses to a shared question together for every source it covers. A completed response for one source cannot close the group while another response leaves work open. Responses to separate questions remain independent.
+- Alternatives. Let each directly named response override the shared responses, or let the last response win.
+- Rationale. The former rule could hide work the implementor declined. The mixed-response and separate-question unit cases document the current rule in `evidence/review-fix-response-unit.log`, and the post-acceptance cases reran it in `evidence/post-acceptance-review-recheck.log`.
+- What breaks if wrong. A shared item can disappear even though part of its work remains open, or completion of a separate question can be made to depend on unrelated work.
 
 ## DECIDE-6: Audit: unknown option ids close like other asked-for work
 
@@ -149,3 +149,13 @@
 - Alternatives. Always keep the first code or always use the last code read across both logs.
 - Rationale. A finding can legitimately move from a dispute to a decision, and the two files have independent numbering. The accepted-decline and concurrent dispute case passed in `evidence/fix-pr-review-regressions.log`.
 - What breaks if wrong. A later request on the visible decision can fail to reach its code review because review state still points to a historical dispute.
+
+## DECIDE-16: Retain the clarified specs and use the open-source inventory for ranking
+
+- Step. Apply round 1 feedback in the archived change.
+- Question. Should the next round change the live spec wording from finalize, or clarify how ranking uses the existing closure rules?
+- Requirement. Closed decisions and disputes stay closed. Late commits still have to qualify under the review-handoff rules. The rule for a factory item already shown still applies when an answer omits item choices.
+- Decision. Keep the live change-review and review-response wording from finalize. Rank and repair only decision and dispute sources listed in `review/required.json`. Record the accepted wording in the checked response under its saved note.
+- Alternatives. Revert the clarifications or ask the ranker to infer which entries are open from the full logs.
+- Rationale. The revised wording describes the shipped behavior. The workflow builds the open-source inventory before ranking, while the logs retain historical entries for context. The checked response carries the decision code as specified by the archived review handoff.
+- What breaks if wrong. Closed log entries could return as concerns or invalid `leftOff` entries, or the live spec could imply that base-only commits and already shown factory items always need new review.
