@@ -8,7 +8,22 @@ function disputeChoices(item: Item, required: RequiredItem[]): Item[] {
 
 function matchesDisputeChoices(question: Question | undefined, expected: Item): boolean {
   const allowed = expected.questions?.[0]?.options ?? [];
-  return question?.options.length === allowed.length && allowed.every(wanted => question.options.some(option => option.id === wanted.id));
+  return Array.isArray(question?.options) && question.options.length === allowed.length &&
+    (!question.source || question.source === expected.source[0]) &&
+    allowed.every(wanted => question.options.some(option => option?.id === wanted.id));
+}
+
+export function questionsForRemainingSources(item: Item, source: string[], required: RequiredItem[]): Question[] {
+  const disputes = disputeChoices(item, required);
+  if (!Array.isArray(item.questions)) return [];
+  return item.questions.map((question, index) => bindPositionalDispute(question, disputes[index]))
+    .filter(question => question && (question.source ? source.includes(question.source) :
+      disputes.length === 0 || !isDisputeQuestion(question)));
+}
+
+function bindPositionalDispute(question: Question, dispute?: Item): Question {
+  if (!(dispute && matchesDisputeChoices(question, dispute))) return question;
+  return { ...question, source: dispute.source[0] };
 }
 
 function hasSharedSource(item: Item, disputes: Item[]): boolean {
@@ -34,8 +49,12 @@ export function choiceProblems(ranking: Ranking, required: RequiredItem[]): stri
 }
 
 function isSharedQuestion(question: Question): boolean {
-  const ids = new Set(question.options.map(option => option.id));
-  return !(ids.has('spec-edit') || ids.has('retest') || (ids.has('follow-up') && ids.has('drop')));
+  return !isDisputeQuestion(question) && question.options.every(option => option.id !== 'retest');
+}
+
+function isDisputeQuestion(question: Question): boolean {
+  const ids = new Set(Array.isArray(question.options) ? question.options.map(option => option?.id) : []);
+  return ids.has('spec-edit') || (ids.has('follow-up') && ids.has('drop'));
 }
 
 function repairDisputeQuestions(item: Item, disputes: Item[]): Question[] {

@@ -2,7 +2,7 @@ import { type CheckResult, fail, pass } from './check.ts';
 import { emptyRanking, TIERS, type Ranking, type RequiredItem, type Item, type Tier } from './review-inventory.ts';
 import { type LinkContext, resolveTarget } from './review-links.ts';
 import { type KeyEvidence, retest, standardQuestion, validQuestion, withoutReviewRound } from './review-questions.ts';
-import { factoryCode, factoryProblems, factoryType } from './review-factory.ts';
+import { factoryCode, factoryProblems, factoryType, representedFactoryType } from './review-factory.ts';
 import { liveLine, trimSummary, validLiveLine } from './review-list.ts';
 import { bindDisputeQuestions, choiceProblems } from './review-dispute-questions.ts';
 import { addPlacementCard, fillOwnedFacts, leftOffItem, mergeRankedItems, placementChanges, unusedRankedSources } from './review-ranking-fixes.ts';
@@ -201,9 +201,11 @@ function repairedItem(item: Item, tier: Tier, context: RankingContext): Item {
   if (journeys.length > 0) fallbackQuestion.options.unshift(retest);
   return { ...cleaned, questions: [...questions, fallbackQuestion] };
 }
-function repairCandidate(item: Item, tier: Tier, context: RankingContext, sources: { failures: Set<string>; used: Set<string> }): Item | undefined {
+function repairCandidate(item: Item, tier: Tier, context: RankingContext, sources: {
+  failures: Set<string>; used: Set<string>; required: RequiredItem[];
+}): Item | undefined {
   if (!validItem(item) || factoryType(item) || item.source.some(code => context.dismissed.includes(code))) return;
-  const candidate = unusedRankedSources(item, sources.used);
+  const candidate = unusedRankedSources(item, sources.used, sources.required);
   if (!candidate) return;
   const source = [...new Set(candidate.source.filter(code => !factoryCode(code) && (!isStepFailure(code) || sources.failures.has(code))))];
   if (source.length === 0) return;
@@ -216,9 +218,10 @@ function mergeConcerns(placed: Ranking, candidate: Item, options: {
   tier: Tier; related: ReturnType<typeof entries>; context: RankingContext;
 }): void {
   const { tier, related, context } = options;
-  const highest = TIERS[Math.min(TIERS.indexOf(tier), ...related.map(entry => TIERS.indexOf(entry.tier)))];
+  const concerns = [...related, { tier, item: candidate }].sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier));
   for (const entry of related) placed[entry.tier] = placed[entry.tier].filter(item => item !== entry.item);
-  const merged = related.length > 0 ? mergeRankedItems([...related.map(entry => entry.item), candidate]) : candidate;
+  const merged = related.length > 0 ? mergeRankedItems(concerns.map(entry => entry.item)) : candidate;
+  const highest = concerns[0].tier;
   placed[highest].push(repairedItem(merged, highest, context));
 }
 
@@ -233,7 +236,7 @@ function placeCandidates(placed: Ranking, ranking: Ranking, required: RequiredIt
   const used = new Set<string>();
   const failures = new Set(required.flatMap(row => row.item.source.filter(isStepFailure)));
   for (const { tier, item } of entries(ranking)) {
-    const candidate = repairCandidate(item, tier, context, { failures, used });
+    const candidate = repairCandidate(item, tier, context, { failures, used, required });
     if (!candidate || identities.has(itemIdentity(candidate))) continue;
     if (candidate.source.some(isStepFailure)) mergeFailureConcerns(placed, candidate, tier, context);
     else placed[tier].push(candidate);
@@ -250,13 +253,21 @@ function attachUnavailableSources(placed: Ranking, required: RequiredItem[], con
       source: ['failure:archive', ...item.source], unlinkedSources: item.source, questions: [] }, 'red', context);
   }
 }
+function trimFactory(item: Item, grouped: RequiredItem[], required: RequiredItem[], resting: Record<string, string>): Item {
+  const partial = new Set(grouped.filter(row => !covers(item, row)).flatMap(row => row.item.source));
+  const source = item.source.filter(code => factoryCode(code) || !partial.has(code));
+  if (source.length === item.source.length) return item;
+  const types = source.filter(code => !factoryCode(code)).map(code => representedFactoryType(code, required, resting));
+  return { ...item, source, type: [...new Set(['Factory', ...types.filter(Boolean)])].join(', ') };
+}
 function placeFactory(placed: Ranking, factory: Item[], required: RequiredItem[], context: RankingContext) {
   const grouped = required.filter(row => row.item.source.length > 1);
   const used = new Set(entries(placed).flatMap(({ item }) => item.source));
-  for (const item of factory) {
-    if (!(validItem(item) && validCollections(item)) || factoryProblems(item, required, context.restingFactory).length > 0 ||
+  for (const candidate of factory) {
+    if (!(validItem(candidate) && validCollections(candidate))) continue;
+    const item = trimFactory(candidate, grouped, required, context.restingFactory ?? {});
+    if (factoryProblems(item, required, context.restingFactory).length > 0 ||
         linkProblems(item, context).length > 0 || item.source.some(code => used.has(code))) continue;
-    if (grouped.some(row => !covers(item, row) && row.item.source.some(code => item.source.includes(code)))) continue;
     placed.factory.push({ ...item, source: [...new Set(item.source)] });
     for (const code of item.source) used.add(code);
   }

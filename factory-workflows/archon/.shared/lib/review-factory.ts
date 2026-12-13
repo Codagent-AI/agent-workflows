@@ -12,6 +12,11 @@ export const factoryType = (item: Item) => item.type.split(',').some(type => typ
 const standInType = (row: RequiredItem) => ['Agent decision', 'Dispute'].includes(row.item.type) ||
   row.item.source[0] === 'failure:acceptance';
 
+export function representedFactoryType(code: string, required: RequiredItem[], resting: Record<string, string>): string | undefined {
+  const row = required.find(expected => expected.item.source.includes(code));
+  return row && !standInType(row) ? undefined : row?.item.type ?? resting[code];
+}
+
 export function factoryProblems(item: Item, required: RequiredItem[], resting: Record<string, string> = {}, placed = false): string[] {
   const { source, title } = item;
   const types = item.type.split(',').map(type => type.trim());
@@ -23,8 +28,7 @@ export function factoryProblems(item: Item, required: RequiredItem[], resting: R
   }
   const represented = new Set<string>();
   const problems = source.filter(code => !factoryCode(code)).flatMap(code => {
-    const row = required.find(expected => expected.item.source.includes(code));
-    const type = row && !standInType(row) ? undefined : row?.item.type ?? resting[code];
+    const type = representedFactoryType(code, required, resting);
     if (type) represented.add(type);
     return type && types.includes(type) ? [] : [`Invalid factory source ${code} for ${title}`];
   });

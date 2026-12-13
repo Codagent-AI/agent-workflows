@@ -307,14 +307,12 @@ test('fallback merges overlapping required findings and decisions at the highest
     source: ['finding:promoted', 'DECIDE-1'], links: [{ label: 'Code', target: 'file.txt#L1' }],
     questions: [standardQuestion('New finding')] };
   const required = [{ tier: 'yellow' as const, item: decision }, { tier: 'red' as const, item: finding }];
-  const standIn = factory('Factory, Agent decision', 'factory:wasted-round', 'DECIDE-1');
-  for (const cards of [[], [standIn]]) {
-    const placed = placeRanking({ ...emptyRanking(), factory: cards }, required);
-    expect(placed.red).toMatchObject([{ type: 'Agent decision, New finding', source: ['DECIDE-1', 'finding:promoted'],
-      summary: decision.summary, links: [...decision.links, ...finding.links], questions: finding.questions }]);
-    expect(placed.red[0].details).toContain(finding.summary);
-    expect(placed.red[0].details).toContain(finding.details as string);
-    expect(placed.yellow).toEqual([]);
-    expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
-  }
+  const placed = placeRanking(emptyRanking(), required);
+  expect(placed.red).toMatchObject([{ type: 'New finding, Agent decision', source: ['finding:promoted', 'DECIDE-1'],
+    title: finding.title, summary: finding.summary, links: [...finding.links, ...decision.links], questions: finding.questions }]);
+  expect(placed.red[0].details).toContain(finding.details as string);
+  expect(placed.red[0].details).toContain(decision.title);
+  expect(placed.red[0].details).toContain(decision.summary);
+  expect(placed.yellow).toEqual([]);
+  expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
 });

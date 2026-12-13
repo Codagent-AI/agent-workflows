@@ -2,10 +2,11 @@ import { expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher } from './helpers.ts';
 import { factoryIssue, factoryItem, factoryShown, mediaProblemDetails, visibleFactory } from '../.shared/lib/review-factory.ts';
 import { emptyRanking, type Item, type RequiredItem } from '../.shared/lib/review-inventory.ts';
-import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { checkRanking, placeRanking, type RankingContext } from '../.shared/lib/review-package.ts';
 import { embeddedJson, type PageEntry, sentBlock } from '../.shared/lib/review-pages.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
-import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { disputeQuestion, standardQuestion } from '../.shared/lib/review-questions.ts';
+import { settleRanking } from '../.shared/lib/settle-ranking.ts';
 
 const decision: Item = { type: 'Agent decision', title: 'A decision', summary: 'Review the decision.',
   links: [{ label: 'Decision', target: 'log:D-1' }], source: ['D-1'] };
@@ -29,6 +30,66 @@ test('fallback deduplicates repeated stand-in sources and keeps the observation'
   const placed = placeRanking(ranking, required);
   expect(placed.factory[0].source).toEqual(['factory:repeat', 'D-1']);
   expect(placed.yellow).toEqual([]);
+});
+
+const rankingContext: RankingContext = { media: [], commands: [], journeys: [], commits: [], dismissed: [] };
+
+test('fallback keeps the remaining dispute’s own positional spec edit', () => {
+  const disputes: Item[] = ['Allow A', 'Allow B'].map((edit, index) => ({ type: 'Dispute', specChange: true,
+    title: edit, summary: 'A spec edit is open.', links: [{ label: 'Dispute', target: `log:DISPUTE-${index + 1}` }],
+    source: [`DISPUTE-${index + 1}`], questions: [{ ...disputeQuestion(edit), prompt: `Should we ${edit}?` }] }));
+  const needed: RequiredItem[] = disputes.map(item => ({ item, tier: 'orange' }));
+  const grouped = { ...disputes[1], source: disputes.flatMap(item => item.source), questions: disputes.flatMap(item => item.questions ?? []) };
+  const placed = placeRanking({ ...emptyRanking(), red: [disputes[0]], orange: [grouped] }, needed);
+  const settled = settleRanking(placed, needed, rankingContext);
+  expect(settled.orange[0].source).toEqual(['DISPUTE-2']);
+  expect(settled.orange[0].questions).toEqual([{ ...disputeQuestion('Allow B'), prompt: 'Should we Allow B?', source: 'DISPUTE-2' }]);
+});
+
+test.each([false, true])('fallback removes detached commit facts and choices (authored question: %s)', authored => {
+  const sha = 'a'.repeat(40);
+  const commit: Item = { type: 'Late commit', title: 'Commit', summary: 'The commit needs review.', source: [sha],
+    links: [{ label: 'Commit', target: `commit:${sha}` }], commits: [{ sha, size: '1 file changed' }] };
+  const needed: RequiredItem[] = [...required, { item: commit, tier: 'orange' }];
+  const mixed = { ...decision, source: [sha, ...decision.source], links: commit.links,
+    questions: authored ? [standardQuestion('Late commit')] : [] };
+  const placed = placeRanking({ ...emptyRanking(), red: [commit], orange: [mixed] }, needed);
+  const settled = settleRanking(placed, needed, rankingContext);
+  expect(settled.orange[0]).toMatchObject({ source: decision.source, type: decision.type, links: decision.links,
+    questions: [standardQuestion(decision.type)] });
+  expect(settled.orange[0].commits).toBeUndefined();
+  expect(settled.red[0].commits).toEqual(commit.commits);
+});
+
+test('fallback drops types that belong only to removed checklist and dispute sources', () => {
+  const risk = { ...decision, type: 'Risk', source: ['CHECK-1'] };
+  const dispute = { ...decision, type: 'Dispute', source: ['DISPUTE-1'] };
+  const needed: RequiredItem[] = [...required, ...[risk, dispute].map(item => ({ item, tier: 'red' as const }))];
+  const orange = [{ ...decision, type: 'Agent decision, Risk, Dispute', source: ['CHECK-1', 'DISPUTE-1', 'D-1'] }];
+  const placed = placeRanking({ ...emptyRanking(), red: [risk, dispute], orange }, needed);
+  expect(placed.orange[0]).toMatchObject({ source: decision.source, type: decision.type });
+});
+
+test('fallback keeps a new concern when its only type belonged to a removed source', () => {
+  const source = ['REVIEW-2'];
+  const mixed = { ...decision, title: 'An unlogged concern', source: [...decision.source, ...source] };
+  const placed = placeRanking({ ...emptyRanking(), red: [decision], orange: [mixed] }, required);
+  expect(placed.orange[0]).toMatchObject({ title: mixed.title, source, type: 'New finding' });
+});
+
+test('fallback keeps a factory observation and only its eligible stand-in sources', () => {
+  const dispute: Item = { ...decision, type: 'Dispute', source: ['DISPUTE-1'], links: [{ label: 'Dispute', target: 'log:DISPUTE-1' }] };
+  const finding: Item = { ...decision, type: 'New finding, Agent decision', source: ['finding:promoted', ...decision.source] };
+  const needed: RequiredItem[] = [...required, { item: finding, tier: 'red' }, { item: dispute, tier: 'yellow' }];
+  const observation = { ...misplaced('factory:repeat', ['D-1']), details: 'The run repeated a round with no new work.' };
+  const second = { ...misplaced('factory:mixed', ['D-1', 'DISPUTE-1']), type: 'Factory, Agent decision, Dispute' };
+  const placed = placeRanking({ ...emptyRanking(), factory: [observation, second] }, needed);
+  expect(placed.red[0].source).toEqual(finding.source);
+  expect(placed.factory.slice(0, 2)).toEqual([
+    { ...observation, type: 'Factory', source: ['factory:repeat'] },
+    { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'] },
+  ]);
+  expect(placed.factory[2].details).not.toContain('from factory to red');
 });
 
 test('fallback keeps git size separate from a trimmed late-commit summary', () => {

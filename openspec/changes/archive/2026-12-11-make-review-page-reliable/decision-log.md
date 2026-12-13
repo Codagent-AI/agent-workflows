@@ -179,3 +179,13 @@
 - Alternatives. Drop the entire later card or combine all overlapping authored cards into one question group.
 - Rationale. A later card may be the sole record of an optional concern and can keep its own question. The overlapping candidate regression is in `evidence/fix-pr-overlapping-ranking-final.log`.
 - What breaks if wrong. A low-severity unlogged review finding grouped with a duplicate decision can vanish from the fallback page, or its answer can be applied to the earlier decision.
+
+## DECIDE-19: Type a retained concern when its original type belonged to a removed source
+
+- Step. Address finalize review of ranking fallback.
+- Question. What type should a retained optional concern have when removing its duplicate source leaves no applicable authored or required type?
+- Requirement. Each ranked item has one or more valid types, and the script fills the types of the records the item covers.
+- Decision. Use New finding for the retained concern when no type remains after dropping types owned by removed sources and restoring the types of the records still covered.
+- Alternatives. Leave the removed record's type on the card or drop the remaining concern.
+- Rationale. The optional concern retains its own text and question without appearing to represent the removed record. See `evidence/finalize-review-ranking-unit-final.log`, “fallback keeps a new concern when its only type belonged to a removed source.”
+- What breaks if wrong. An unlogged finding grouped with a decision may be labeled too generally as New finding, even when the author intended a more specific type and supplied it only for the combined card.
