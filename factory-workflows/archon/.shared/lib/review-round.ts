@@ -6,9 +6,14 @@ import { retainedChangeFolder } from './archive.ts';
 import { fileAfterMerge, fileFollowUps } from './review-filing.ts';
 import { OPS, type PrView } from './forge.ts';
 import type { Tools } from './pull-request.ts';
-import { description, type PageEntry, pagesPath, readPages, sentBlock, updateDescription, viewNumber } from './review-pages.ts';
+import { choiceKind, description, type PageEntry, type PageItem, pagesPath, publishedItems, publishedOption, readPages, sentBlock, updateDescription, viewNumber } from './review-pages.ts';
 import { descriptionLinks, forgeBase } from './review-links.ts';
 import { readJson, readText, type StepResult, writeJson, writeText } from './run-files.ts';
+
+import { asksForWork, noWorkReason } from './review-send.ts';
+import type { Choice } from './review-answer.ts';
+
+const filesIssue = (items: PageItem[], choice: Choice) => ['follow-up', 'factory'].includes(choiceKind(items, choice));
 
 type Mode = 'first' | 'feedback' | 'refused' | 'stale' | 'merged' | 'closed';
 
@@ -32,9 +37,9 @@ function plainAnswer(text: string, current: { round: number; head: string }): Re
   return { ...current, action: 'feedback', note: text };
 }
 
-function structuredAnswer(page: { round: number; head: string }, answer: Partial<ReviewAnswer>): ReviewAnswer | undefined {
+function structuredAnswer(page: { round: number; head: string }, answer: Partial<ReviewAnswer>, items: PageItem[]): ReviewAnswer | undefined {
   if (answer.action === 'merge') {
-    const answers = Array.isArray(answer.answers) ? answer.answers.filter(choice => choice?.option === 'file-issue') : [];
+    const answers = Array.isArray(answer.answers) ? answer.answers.filter(choice => choice && filesIssue(items, choice)) : [];
     return { ...page, action: 'merge', ...(answers.length > 0 ? { answers } : {}) };
   }
   if (answer.action === 'feedback' && Array.isArray(answer.answers) && Array.isArray(answer.screenshotComments)) {
@@ -45,18 +50,18 @@ function structuredAnswer(page: { round: number; head: string }, answer: Partial
   return undefined;
 }
 
-export function parseAnswer(text: string, page: PageEntry, saved?: SavedAnswer | null): ReviewAnswer | undefined {
+export function parseAnswer(text: string, page: PageEntry, saved?: SavedAnswer | null, items: PageItem[] = []): ReviewAnswer | undefined {
   const trimmed = text.trim();
   if (trimmed === '') return undefined;
   const current = { round: page.round, head: page.head };
   const answer = pageAnswer(trimmed);
   if (!answer) {
     const plain = plainAnswer(text, current);
-    const answers = saved?.answers?.filter(choice => choice.option === 'file-issue');
+    const answers = saved?.answers?.filter(choice => filesIssue(items, choice));
     return plain && (answers?.length ?? 0) > 0 ? { ...plain, answers } : plain;
   }
   if (answer.round !== current.round || answer.head !== current.head) return undefined;
-  return structuredAnswer(current, answer);
+  return structuredAnswer(current, answer, items);
 }
 
 function results(dir: string) {
@@ -72,7 +77,10 @@ interface RetestJourney {
 }
 export function selectedJourneys(dir: string, answeredRound: number): RetestJourney[] {
   const saved = readJson<SavedAnswer | null>(answersPath(dir, answeredRound), null);
-  const selected = new Set(saved?.answers?.filter(choice => choice.option === 'retest').map(choice => choice.item));
+  const page = readPages(dir).find(entry => entry.round === answeredRound);
+  if (!(page && saved?.answers?.length)) return [];
+  const items = publishedItems(dir, page);
+  const selected = new Set(saved.answers.filter(choice => publishedOption(items, choice)?.id === 'retest').map(choice => choice.item));
   if (selected.size === 0) return [];
   const path = join(dir, 'review', `journeys-round-${answeredRound}.json`);
   return readJson<RetestJourney[]>(path, []).filter(entry => entry.sources.some(code => selected.has(code)));
@@ -205,7 +213,9 @@ export function startRound(tools: Tools, input: RoundInput) {
   if (outcome) return roundOutput(input, page.round, outcome.mode, outcome.reason);
   const saved = readJson<SavedAnswer | null>(answersPath(input.dir, page.round), null);
   if (resumePending(page, saved)) return begin(tools, input, page);
-  const answer = parseAnswer(input.text, page, saved);
+  const items = publishedItems(input.dir, page);
+  const answer = parseAnswer(input.text, page, saved, items);
+  if (answer?.answers) answer.answers = answer.answers.map(choice => canonicalChoice(items, choice));
   if (!answer && (!(saved && ['current', 'merged'].includes(page.status)))) return roundOutput(input, page.round, 'stale', page.reason);
   const view = readPr(tools, page);
   if (view.pr.state === 'merged') return finishExistingMerge(tools, input, pages, answer);
@@ -216,9 +226,27 @@ export function startRound(tools: Tools, input: RoundInput) {
 // A merge made outside the page still marks the page merged and files the saved "File issue" choices.
 function finishExistingMerge(tools: Tools, input: RoundInput, pages: PageEntry[], answer?: ReviewAnswer) {
   const page = pages.at(-1) as PageEntry;
-  const filesIssues = answer?.answers?.some(choice => choice.option === 'file-issue');
+  const items = publishedItems(input.dir, page);
+  const filesIssues = answer?.answers?.some(choice => filesIssue(items, choice));
   if (answer && (answer.action === 'merge' || filesIssues)) recordAnswer(input.dir, page, { ...answer, time: new Date().toISOString() });
   return merged(tools, input, pages, page);
+}
+
+function canonicalChoice(items: PageItem[], choice: Choice): Choice {
+  const option = publishedOption(items, choice);
+  const { item, question, note, other } = choice;
+  return { item, question, option: choice.option, note, other,
+    ...(option && { label: option.label, detail: option.detail ?? '' }) };
+}
+
+function retriesFailedStep(dir: string): boolean {
+  const steps = results(dir);
+  return !(steps.archive?.ok && steps.finalize?.ok);
+}
+
+function feedbackAsksForWork(items: PageItem[], answer: ReviewAnswer): boolean {
+  return Boolean(answer.note?.trim()) || asksForWork(answer.answers ?? [],
+    [...answer.screenshotComments ?? [], ...answer.commandComments ?? []], choice => choiceKind(items, choice));
 }
 
 function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen: { answer?: ReviewAnswer; saved: SavedAnswer | null }) {
@@ -226,6 +254,9 @@ function applyAnswer(tools: Tools, input: RoundInput, pages: PageEntry[], chosen
   const { answer, saved } = chosen;
   const response = saved && !answer ? saved : { ...answer as ReviewAnswer, time: new Date().toISOString() };
   if (response.action === 'merge') return mergeAnswer(tools, input, pages, { answer: response, retry: !answer });
+  if (answer && !retriesFailedStep(input.dir) && !feedbackAsksForWork(publishedItems(input.dir, page), answer)) {
+    return roundOutput(input, page.round, 'stale', noWorkReason);
+  }
   recordAnswer(input.dir, page, response);
   page.status = 'feedback sent';
   if (page.reason && !page.refusals) page.refusals = [page.reason];

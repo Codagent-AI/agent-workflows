@@ -4,7 +4,8 @@ import { emptyRanking, type Ranking } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { factoryItem } from '../.shared/lib/review-factory.ts';
 import { parseAnswer, startRound } from '../.shared/lib/review-round.ts';
-import { readPages } from '../.shared/lib/review-pages.ts';
+import { disputeQuestion } from '../.shared/lib/review-questions.ts';
+import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
 import { checkResponse, recordRetest } from '../.shared/lib/review-work.ts';
 
 let box: Sandbox;
@@ -46,7 +47,7 @@ beforeEach(() => {
 afterEach(() => box.dispose());
 
 test('INTEG-3 feedback files selected factory issues once and records a linked recap', () => {
-  start(answer('feedback', 1, [choice, note]));
+  start(answer('feedback', 1, [choice, note, { item: 'note', option: '', question: 0, note: 'Review the summary.' }]));
   const issue = issues()[0]?.request;
   expect(issue).toMatchObject({
     repo: { host: 'github.com', path: 'Codagent-AI/agent-workflows' },
@@ -64,9 +65,9 @@ test('INTEG-3 feedback files selected factory issues once and records a linked r
     { item: note.item, status: 'fixed', note: 'Checked the phone layout.' },
     { item: choice.item, status: 'no-change' }, { item: 'note', status: 'fixed', note: 'Addressed the note' },
   ]));
-  expect(checkResponse(dir(), 2, false, '').ok).toBe(true);
+  expect(checkResponse(dir(), 2, false, { reason: '' }).ok).toBe(true);
   box.write('artifacts/review-response-round-1.json', JSON.stringify([{ item: 'unknown', status: 'no-change' }]));
-  expect(checkResponse(dir(), 2, false, '').problems).toContain('unknown');
+  expect(checkResponse(dir(), 2, false, { reason: '' }).problems).toContain('unknown');
   publish(2, factoryRanking());
   const data = dataBlock(2);
   expect(data.recap).toContainEqual({ note: 'Filed a factory issue:', label: 'A wasted round', href: url });
@@ -83,7 +84,7 @@ test.each(['new', 'already merged', 'resume'])('INTEG-3 merge files pending choi
     }));
   }
   const page = readPages(dir())[0];
-  expect(parseAnswer(answer('merge', 1, [choice, { ...choice, option: 'fix' }]), page)?.answers).toEqual([choice]);
+  expect(parseAnswer(answer('merge', 1, [choice, { ...choice, option: 'fix' }]), page, null, publishedItems(dir(), page))?.answers).toEqual([choice]);
   expect(start(mode === 'resume' ? '' : answer('merge')).mode).toBe('merged');
   expect(issues()).toHaveLength(1);
   if (mode === 'new') expect(forge.seen.map(call => call.op).indexOf('pr.merge')).toBeLessThan(forge.seen.map(call => call.op).indexOf('workitem.create'));
@@ -123,7 +124,7 @@ test.each<[typeof choice, string]>([[choice, 'fix'], [choice, 'leave'], [followU
   ('INTEG-3 a refused issue becomes orange, retries when requested and appears only in the filing round (%j, %s)', (request, option) => {
   const isFactory = request.option === 'file-issue';
   if (!isFactory) publish(1, { ...emptyRanking(), orange: [{ ...questionless, type: 'Dispute',
-    title: 'DP-7: A deferred dispute', source: [request.item] }] });
+    title: 'DP-7: A deferred dispute', source: [request.item], questions: [disputeQuestion('')] }] });
   forge.refuseIssues('temporary failure');
   start(answer('feedback', 1, [request]));
   expect(JSON.parse(box.read('artifacts/step-results.json'))['follow-up'].problems).toContain('temporary failure');

@@ -63,6 +63,7 @@ describe('checkDraftPr (check-draft-pr.sh)', () => {
         number: 7,
         branch: 'feature',
         base: 'main',
+        base_revision: 'def456',
         draft: true,
         head_revision: box.head(),
       },

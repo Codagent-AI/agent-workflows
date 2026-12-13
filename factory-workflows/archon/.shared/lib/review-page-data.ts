@@ -2,12 +2,14 @@ import { join } from 'node:path';
 import { output } from './exec.ts';
 import type { PackageSource } from './publish-review.ts';
 import { factoryItem, factoryShown, mediaProblemDetails, visibleFactory } from './review-factory.ts';
+import { closedSources } from './review-closure.ts';
 import { readState } from './review-files.ts';
 import { filedIssuesForRound } from './review-filing.ts';
-import { branchCommits, failureTier, restingSources, stepFailures, TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
+import { branchCommits, failureTier, stepFailures, TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
 import { type LinkContext, resolveTarget, urlPath } from './review-links.ts';
 import { reviewMedia } from './review-media.ts';
 import { readPages } from './review-pages.ts';
+import { standardQuestion, validQuestion } from './review-questions.ts';
 import { roundReview } from './review.ts';
 import { readJson, type StepResult } from './run-files.ts';
 
@@ -29,7 +31,7 @@ function generatedCards(dir: string): Item[] {
 
 /** Step failures still on the page: not those answered with no work that have not changed since. */
 function openFailures(dir: string, failures: Item[]): Item[] {
-  const resting = restingSources(dir, failures);
+  const resting = closedSources(dir, failures);
   return failures.filter(item => !resting.has(item.source[0]));
 }
 
@@ -95,7 +97,7 @@ function acceptanceRecaps(media: ReturnType<typeof reviewMedia>) {
     found[type].push(text);
     rounds.set(round, found);
   };
-  for (const entry of [...media.shots, ...media.commands]) add(entry.round, 'evidence', entry.shows);
+  for (const entry of [...media.shots, ...media.commands]) add(entry.round, 'evidence', entry.outcome ?? entry.shows ?? '');
   for (const journey of media.journeys) {
     const round = /round-(\d+)\.json$/.exec(journey.artifact)?.[1];
     if (round !== undefined) add(Number(round), 'journeys', journey.title);
@@ -104,6 +106,33 @@ function acceptanceRecaps(media: ReturnType<typeof reviewMedia>) {
     const text = detail.journeys.length > 0 ? `Exercised ${detail.journeys.join(', ')}.` : detail.evidence[0];
     return [round, text];
   }));
+}
+
+function pageItemLinks(item: Item, links: LinkContext, local?: boolean) {
+  return item.links.flatMap<{ label: string; target?: string; href?: string; resolved?: boolean }>(({ target, label }) => {
+    const resolved = resolveTarget(target, links);
+    if (local) return [{ label, target, resolved: 'href' in resolved }];
+    if (item.commits?.some(commit => target === `commit:${commit.sha}`)) return [];
+    return 'href' in resolved ? [{ label, href: resolved.href }] : [];
+  });
+}
+
+function recordedJourneys(item: Item, titles: Map<string, string>, tier: string): Item {
+  if (!item.journeys?.length) return item;
+  const journeys = item.journeys.flatMap(journey => {
+    const title = titles.get(journey.code);
+    return title ? [{ ...journey, title }] : [];
+  });
+  if (journeys.length > 0) return { ...item, journeys };
+  const questions = item.questions?.flatMap(question => {
+    const options = question.options.filter(option => !['retest', 'skip-retest'].includes(option.id));
+    const remaining = { ...question, options };
+    return validQuestion(remaining) ? [remaining] : [];
+  }) ?? [];
+  if (questions.length === 0 && (tier === 'red' || tier === 'orange') && item.type !== 'Late commit') {
+    questions.push(standardQuestion(item.type.includes('Failure') ? 'Failure' : ''));
+  }
+  return { ...item, journeys, questions };
 }
 
 export function buildPageData(source: PackageSource, links: LinkContext, options: ContentOptions) {
@@ -119,12 +148,14 @@ export function buildPageData(source: PackageSource, links: LinkContext, options
     return entry ? [entry] : [];
   });
   const orange = [...ranking.orange].sort((a, b) => Number(b.type.includes('Late commit')) - Number(a.type.includes('Late commit')));
-  const visible = (items: Item[], tier: string) => items.map((item, index) => ({
-    ...item, id: `${tier}-${index + 1}`, links: item.links.flatMap<{ label: string; target?: string; href?: string; resolved?: boolean }>(({ target, label }) => {
-      const resolved = resolveTarget(target, links);
-      if (options.local) return [{ label, target, resolved: 'href' in resolved }];
-      return 'href' in resolved ? [{ label, href: resolved.href }] : [];
-    }),
+  const titles = new Map(media.journeys.map(({ code, title }) => [code, title]));
+  const visible = (items: Item[], tier: string) => items
+    .map(item => options.local ? item : recordedJourneys(item, titles, tier))
+    .map((item, index) => ({
+    ...item, id: `${tier}-${index + 1}`, commits: item.commits?.map(commit => {
+      const resolved = resolveTarget(`commit:${commit.sha}`, links);
+      return { ...commit, ...('href' in resolved && { href: resolved.href }) };
+    }), links: pageItemLinks(item, links, options.local),
     evidence: options.local ? item.evidence : commands.find(command => command.file === item.evidence)?.file,
     questions: item.questions ?? [],
   }));

@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test';
+import { closedSources, type ResponseEntry } from '../.shared/lib/review-closure.ts';
+import { pageHtml } from '../.shared/lib/publish-review.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { checkResponse } from '../.shared/lib/review-work.ts';
+import { createSandbox, type Sandbox } from './helpers.ts';
+
+const answer = (item: string, question = 0) => ({ item, option: 'fix', question });
+const responseFile = 'artifacts/review-response-round-1.json';
+
+function saveResponses(box: Sandbox, responses: ResponseEntry[]) {
+  box.write(responseFile, JSON.stringify(responses));
+}
+
+test('mixed responses hold a shared question open and settle dedicated questions independently', () => {
+  const box = createSandbox(false);
+  try {
+    const question = standardQuestion('Dispute');
+    const source = ['D-1', 'D-2', 'DP-1', 'DP-2'];
+    const item = { source, type: 'Dispute', title: 'Related work', summary: '', links: [],
+      questions: [question, { ...question, source: 'DP-1' }, { ...question, source: 'DP-2' }] };
+    box.write('artifacts/review/pages.json', '[{"round":1,"file":"page.html"}]');
+    box.write('artifacts/page.html', pageHtml({ orange: [item] }));
+    box.write('artifacts/review-answers-round-1.json', JSON.stringify({ answers: [answer('D-1'), answer('DP-1', 1), answer('DP-2', 2)] }));
+    const responses = [
+      { item: 'D-1', status: 'declined' }, { item: 'D-2', status: 'fixed' },
+      { item: 'DP-1', status: 'fixed' }, { item: 'DP-2', status: 'declined' },
+    ];
+    saveResponses(box, responses);
+    expect(closedSources(box.path('artifacts'), [item])).toEqual(new Set(['DP-1']));
+    saveResponses(box, responses.map(entry => entry.item === 'D-1' ? { ...entry, status: 'fixed' } : entry));
+    expect(closedSources(box.path('artifacts'), [item])).toEqual(new Set(['D-1', 'D-2', 'DP-1']));
+  } finally {
+    box.dispose();
+  }
+});
+
+test.each([true, false])('response validation uses archived committed log codes or reports unavailable logs (%s)', logsExist => {
+  const box = createSandbox();
+  try {
+    const folder = 'openspec/changes/demo';
+    const retained = 'openspec/changes/archive/2026-01-01-demo';
+    box.write(`${retained}/proposal.md`, 'Archived change');
+    if (logsExist) box.write(`${retained}/dispute-log.md`, '## DISPUTE-1: Request\n');
+    box.git('add', 'openspec');
+    box.commit('archive demo');
+    box.write('artifacts/review-answers-round-1.json', JSON.stringify({ note: 'Consider this request.' }));
+    const response = { item: 'note', status: 'spec-change', logged: ['DISPUTE-1'] };
+    saveResponses(box, [response]);
+    const checked = checkResponse(box.path('artifacts'), 2, false, { folder: box.path(folder), reason: '' });
+    if (logsExist) {
+      expect(checked.ok).toBe(true);
+      expect(JSON.parse(box.read(responseFile))).toEqual([response]);
+    } else {
+      expect(checked.problems).toContain('Could not read the committed decision or dispute logs');
+      expect(JSON.parse(box.read(responseFile))).toEqual([{ ...response, logged: [] }]);
+      expect(JSON.parse(box.read(`${responseFile}.rejected`))).toEqual([response]);
+    }
+  } finally {
+    box.dispose();
+  }
+});

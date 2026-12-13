@@ -7,7 +7,7 @@ import {
   handedOff, handoff, reopenRequested, renderResult, settled, startCycle, type Defect, type FindingState, type ReviewState,
 } from '../.shared/lib/review.ts';
 import { collectReview, initialChoice, missingAnswers, sizeTotals } from '../.shared/lib/review-send.ts';
-import { markReviewRoundDone, pendingReviewRound, reviewedCommits } from '../.shared/lib/review-revisions.ts';
+import { pendingReviewRound, reviewedCommits } from '../.shared/lib/review-revisions.ts';
 import { followUp, settleQuestions } from '../.shared/lib/review-questions.ts';
 import { createSandbox, outputSchema, packNodes, scriptPath, type Sandbox } from './helpers.ts';
 
@@ -380,7 +380,7 @@ test.each(['confirmed', 'rejected'] as const)('a feedback review reopens only a 
   addFindings(state, [defect({ title: 'Other handed-off finding' })]);
   handoff(state, '');
   startCycle(state, { place: 'feedback', round: 2, start: 'previous', end: 'next' });
-  reopenRequested(state, 'Fix REVIEW-1 only');
+  reopenRequested(state, [{ id: 'REVIEW-1', sources: [], declined: false, note: '' }]);
   expect(activeFindings(state).map(finding => finding.id)).toEqual(['REVIEW-1']);
   judge(state, verdict);
   expect(state.findings[0].state).toBe(verdict === 'confirmed' ? 'closed' : 'open');
@@ -394,7 +394,7 @@ test.each(['Other', 'note', 'plain text', 'custom option'])('feedback review reo
   mkdirSync(join(artifacts, 'review'), { recursive: true });
   writeFileSync(join(artifacts, 'review/state.json'), JSON.stringify(state));
   const answer = join(artifacts, 'review-answers-round-1.json');
-  writeFileSync(answer, JSON.stringify({ round: 1, answers: [{ item: 'DISPUTE-1', option: 'custom' }], note: source }));
+  writeFileSync(answer, JSON.stringify({ action: 'feedback', round: 1, answers: [{ item: 'DISPUTE-1', option: 'custom' }], note: source }));
   writeFileSync(join(artifacts, 'review-response-round-1.json'), JSON.stringify([{ item: 'note', status: 'fixed', requestedFindings: ['REVIEW-1'] }]));
   const start = box.head();
   const changed = box.commitFix('feedback fix\n');
@@ -406,14 +406,15 @@ test.each(['Other', 'note', 'plain text', 'custom option'])('feedback review reo
 
 test('a review round answer starts the feedback review before the late commit it names', () => {
   const [before, late, answer, other] = [box.head(), box.commitFix('late fix\n'), join(artifacts, 'review-answers-round-1.json'), 'b'.repeat(40)];
-  mkdirSync(join(artifacts, 'review'), { recursive: true }); writeFileSync(join(artifacts, 'review/pages.json'), JSON.stringify([{ round: 1, file: 'review-page-round-1.html', head: late }]));
-  writeFileSync(join(artifacts, 'review-page-round-1.html'), `<script type="application/json" id="page-data">${JSON.stringify({ orange: [{ source: ['DECIDE-2', late, other], questions: [{ prompt: 'Shared' }, { source: other, prompt: 'Own' }] }] })}</script>`);
-  writeFileSync(answer, JSON.stringify({ round: 1, answers: [{ item: 'DECIDE-2', option: 'review-round' }, { item: other, option: 'keep' }] })); const fix = box.commitFix('feedback fix\n');
+  mkdirSync(join(artifacts, 'review'), { recursive: true }); writeFileSync(join(artifacts, 'review/pages.json'), JSON.stringify([{ round: 1, file: 'review-page-round-1.html', head: late }, { round: 2, file: 'review-page-round-2.html', head: late }]));
+  writeFileSync(join(artifacts, 'review-page-round-1.html'), `<script type="application/json" id="page-data">${JSON.stringify({ orange: [{ source: ['DECIDE-2', late, other], questions: [{ prompt: 'Shared', options: [{ id: 'review-round', kind: 'work' }] }, { source: other, prompt: 'Own', options: [{ id: 'keep', kind: 'accept' }] }] }] })}</script>`);
+  writeFileSync(answer, JSON.stringify({ round: 1, answers: [{ item: 'DECIDE-2', question: 0, option: 'review-round' }, { item: other, question: 1, option: 'keep' }] })); const fix = box.commitFix('feedback fix\n');
   const review = run('prepare-review', { mode: 'feedback', place: 'feedback', start: late, change_dir: 'openspec/changes/demo', round: 2, answers_file: answer });
   expect([review.start, review.revisions]).toEqual([before, `${late}\n${fix}`]);
   expect(pendingReviewRound(artifacts)).toEqual(['DECIDE-2', late]); const later = join(artifacts, 'review-answers-round-2.json');
-  writeFileSync(later, JSON.stringify({ round: 2, answers: [{ item: late, option: 'keep' }] })); expect(pendingReviewRound(artifacts)).toEqual([]); rmSync(later); markReviewRoundDone(artifacts);
-  expect([pendingReviewRound(artifacts), reviewedCommits(artifacts)]).toEqual([[], [late]]);
+  writeFileSync(join(artifacts, 'review-page-round-2.html'), `<script type="application/json" id="page-data">${JSON.stringify({ orange: [{ source: [late], questions: [{ options: [{ id: 'keep', kind: 'accept' }] }] }] })}</script>`);
+  writeFileSync(later, JSON.stringify({ round: 2, answers: [{ item: late, question: 0, option: 'keep' }] })); expect(pendingReviewRound(artifacts)).toEqual([]); rmSync(later); record({ ...review, place: 'feedback' }, [], 'feedback');
+  expect([pendingReviewRound(artifacts), reviewedCommits(artifacts)]).toEqual([[], [late, fix]]);
 });
 
 test('a finalize review covers only its cycle\'s fix and keeps what it reviewed off the late commits', () => {
@@ -426,12 +427,12 @@ test('a finalize review covers only its cycle\'s fix and keeps what it reviewed 
 });
 
 test('late commits gain a review round option, follow-ups get the workflow wording, and yellow items that recommend work move to orange', () => {
-  const ask = (...codes: string[]) => ({ prompt: codes.join(' '), options: codes.map(id => ({ id, label: id })) }); const { orange, yellow } = settleQuestions({ red: [], orange: [{ type: 'Late commit', questions: [ask('keep', 'fix')] }, { type: 'Late commit, Agent decision', questions: [ask('a', 'b', 'c', 'd'), ask('retest', 'leave')] }],
+  const ask = (...codes: string[]) => ({ prompt: codes.join(' '), options: codes.map(id => ({ id, label: id, kind: ['keep', 'leave', 'accept', 'skip-review', 'skip-retest'].includes(id) ? 'accept' as const : 'work' as const })) }); const { orange, yellow } = settleQuestions({ red: [], orange: [{ type: 'Late commit', questions: [ask('keep', 'fix')] }, { type: 'Late commit, Agent decision', questions: [ask('a', 'b', 'c', 'd'), ask('retest', 'skip-retest')] }],
     yellow: [{ type: 'Risk', questions: [ask('accept', 'try')] }, { type: 'Risk', questions: [ask('fix', 'accept')] }] });
   const ids = (items: typeof orange) => items.map(item => item.questions?.map(question => question.options.map(option => option.id).join(' ')));
-  expect([ids(orange), ids(yellow)]).toEqual([[['keep fix review-round'], ['a b c d', 'review-round keep', 'retest leave'], ['accept try'], ['fix accept']], []]);
+  expect([ids(orange), ids(yellow)]).toEqual([[['keep fix review-round'], ['a b c d', 'review-round skip-review', 'retest skip-retest'], ['fix accept']], [['accept try']]]);
   const off = settleQuestions({ red: [], orange: [{ type: 'Late commit', questions: [ask('review-round', 'keep'), ask('a', 'review-round', 'b')] }], yellow: [{ type: 'Late commit', questions: [ask('accept', 'leave')] }] }, false);
-  expect([ids(off.orange), ids(off.yellow)]).toEqual([[['a b'], ['accept leave']], []]); const later = { prompt: 'Later?', options: [{ id: 'follow-up', label: 'Define a follow-up change', detail: 'Records it' }, { id: 'drop', label: 'Drop it' }] }; expect(settleQuestions({ red: [{ type: 'Dispute', questions: [later] }], orange: [], yellow: [] }).red[0].questions?.[0].options).toEqual([followUp, later.options[1]]);
+  expect([ids(off.orange), ids(off.yellow)]).toEqual([[['a b']], [['accept leave']]]); const later = { prompt: 'Later?', options: [{ id: 'follow-up', kind: 'follow-up' as const, label: 'Define a follow-up change', detail: 'Records it' }, { id: 'drop', kind: 'accept' as const, label: 'Drop it' }] }; expect(settleQuestions({ red: [{ type: 'Dispute', questions: [later] }], orange: [], yellow: [] }).red[0].questions?.[0].options).toEqual([{ ...followUp, kind: 'follow-up' as const, detail: 'Records it' }, { ...later.options[1], label: 'Drop the request' }]);
 });
 
 test('unanswered red and orange questions count plain blanks and empty Other, with yellow optional', () => {
@@ -447,7 +448,7 @@ test('question defaults start blank for required tiers and restore saved answers
 });
 
 test('collects choice values, notes and nonblank screenshot comments with the acceptance round', () => {
-  const row = { item: 'CHECK-1', question: 1, option: 'other', other: 'Try again', note: 'More context' }; const options = [{ id: 'check', label: 'Check it', detail: 'Checked live' }]; const chosen = { ...row, option: 'check', label: 'Check it', detail: 'Checked live' };
+  const row = { item: 'CHECK-1', question: 1, option: 'other', other: 'Try again', note: 'More context' }; const options = [{ id: 'check', kind: 'work' as const, label: 'Check it', detail: 'Checked live' }]; const chosen = { ...row, option: 'check', label: 'Check it', detail: 'Checked live' };
   const input = { round: 2, head: 'reviewed', rows: [{ ...row, required: true, options }, { ...row, option: 'check', required: true, options }],
     screenshots: [{ file: 'one.png', round: 1 }, { file: 'two.png', round: 3 }],
     comments: new Map([['one.png', ''], ['two.png', 'Alignment']]) };
@@ -464,4 +465,22 @@ test('collects choice values, notes and nonblank screenshot comments with the ac
 test('change size totals combine both languages and all change columns', () => {
   expect(sizeTotals([{ files: 3, added: 5, modified: 3, removed: 2 }, { files: 1, added: 7, modified: 1, removed: 6 }]))
     .toEqual({ files: 4, added: 12, modified: 4, removed: 8 });
+});
+
+test('INTEG-3 records feedback and re-review commits while an absent or blocked review leaves commits unread', () => {
+  const start = box.head();
+  const first = box.commitFix('feedback change');
+  const input = { place: 'feedback', mode: 'feedback', start, change_dir: 'openspec/changes/demo', round: 2 };
+  const prepared = run('prepare-review', input);
+  record({ ...prepared, place: 'feedback' }, [defect()], 'feedback');
+  const refix = box.commitFix('fix reviewed finding');
+  run('record-review-fixes', { review_name: 'fix-feedback', result: { blocked: false, reason: '', actions: [{ id: 'REVIEW-1', action: 'fixed', note: 'done' }] } });
+  run('end-review-round', { place: 'feedback', blocked: false, end: refix, review_name: 're-review-feedback',
+    result: { findings: [], verdicts: [{ id: 'REVIEW-1', verdict: 'confirmed', reason: 'verified' }] } });
+  box.commitFix('review does not return any result');
+  const interrupted = run('prepare-review', { ...input, start: refix, round: 3 });
+  run('record-review', { ...interrupted, mode: 'feedback', review_name: 'missing result' }, true);
+  run('end-review-round', { place: 'feedback', blocked: true });
+  expect(reviewedCommits(artifacts)).toEqual([first, refix]);
+  expect(existsSync(join(artifacts, 'review/review-round-commits.json'))).toBe(false);
 });

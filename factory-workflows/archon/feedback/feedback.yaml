@@ -90,6 +90,7 @@ nodes:
     runtime: bun
     with:
       op: check-response
+      change_folder: $INPUTS.change_folder
       blocked: $address-feedback.output.blocked
       reason: $address-feedback.output.reason
       round: $INPUTS.round

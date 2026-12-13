@@ -56,7 +56,10 @@ nodes:
           items: &ranked-item
             type: object
             properties:
-              type: { type: string }
+              type: &item-types
+                type: array
+                minItems: 1
+                items: { type: string, enum: [Risk, Failure, Agent decision, Dispute, Late commit, Human check, New finding, Factory] }
               title: { type: string }
               summary: { type: string }
               details: { type: string }
@@ -77,7 +80,8 @@ nodes:
                           id: { type: string }
                           label: { type: string }
                           detail: { type: string }
-                        required: [id, label, detail]
+                          kind: { type: string, enum: [accept, follow-up, work] }
+                        required: [id, label, detail, kind]
                         additionalProperties: false
                   required: [prompt, options]
                   additionalProperties: false
@@ -101,8 +105,7 @@ nodes:
                   required: [label, target]
                   additionalProperties: false
               evidence: { type: string }
-              repeats: { type: string }
-            required: [type, title, summary, details, source, questions, journeys, links, evidence, repeats]
+            required: [type, title, summary, details, source, questions, journeys, links, evidence]
             additionalProperties: false
         orange:
           type: array
@@ -241,21 +244,21 @@ nodes:
             properties:
               action: { type: string, enum: [remove, move, replace, add, pick-evidence, live] }
               id: { type: string }
-              sources:
-                type: array
-                items: { type: string }
               tier: { type: string }
               reason: { type: string }
               item:
                 type: object
                 properties:
-                  type: { type: string }
-                  title: { type: string }
-                  summary: { type: string }
-                  details: { type: string }
-                  questions: *questions
-                  links: *item-links
-                  evidence: { type: string }
+                  type:
+                    anyOf: [*item-types, { type: 'null' }]
+                  title: { type: [string, 'null'] }
+                  summary: { type: [string, 'null'] }
+                  details: { type: [string, 'null'] }
+                  questions:
+                    anyOf: [*questions, { type: 'null' }]
+                  links:
+                    anyOf: [*item-links, { type: 'null' }]
+                  evidence: { type: [string, 'null'] }
                 required: [type, title, summary, details, questions, links, evidence]
                 additionalProperties: false
               slug: { type: string }
@@ -265,7 +268,7 @@ nodes:
                 items: { type: string }
               feature: { type: string }
               tests: { type: string }
-            required: [action, id, sources, tier, reason, item, slug, files, feature, tests]
+            required: [action, id, tier, reason, item, slug, files, feature, tests]
             additionalProperties: false
       required: [edits]
       additionalProperties: false

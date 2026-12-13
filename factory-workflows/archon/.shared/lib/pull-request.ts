@@ -23,6 +23,7 @@ export interface PrSummary {
   base: string;
   draft: boolean;
   head_revision: string;
+  base_revision?: string;
 }
 
 export interface DraftPrResult extends CheckResult {
@@ -68,6 +69,7 @@ const summary = (found: Lookup, view: PrView): PrSummary => ({
   base: view.pr.base,
   draft: view.pr.is_draft,
   head_revision: view.pr.head_revision ?? '',
+  ...(view.pr.base_revision && { base_revision: view.pr.base_revision }),
 });
 
 /** One look at the branch's open pull request. */

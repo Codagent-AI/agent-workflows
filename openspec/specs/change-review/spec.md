@@ -172,7 +172,7 @@ The cycle before the pull request SHALL run at most three fixer turns, each foll
 - **THEN** the rounds stop, the findings keep their states, and the run continues
 
 ### Requirement: A later cycle does not reopen recorded findings
-A review SHALL NOT check a finding that an earlier cycle added to the decision log or the dispute log, unless the reviewer's answer on the review page asks for it to be fixed. Then the feedback round's review SHALL check that fix.
+A review SHALL NOT check a finding that an earlier cycle recorded, in a log or only in its review result, unless the reviewer's answer on the review page asks for work on it, whatever its severity and whether or not it went to a log. Then the feedback round's review SHALL check that fix, and the finding SHALL stay on later pages until a review confirms the fix. A finding the implementor declines to fix SHALL NOT be counted as fixed.
 
 #### Scenario: Recorded finding is handed off
 - **WHEN** a finding was added to either log in an earlier cycle and no answer asks for it to be fixed
@@ -181,6 +181,23 @@ A review SHALL NOT check a finding that an earlier cycle added to the decision l
 #### Scenario: Reviewer asks for a logged finding to be fixed
 - **WHEN** the reviewer's answer asks for a disputed finding to be fixed
 - **THEN** the feedback round's review checks the fix, confirming or rejecting it
+
+#### Scenario: Low finding the reviewer asks to fix
+- **WHEN** the reviewer chooses "Fix it in the next round" on a `low` finding that went to neither log
+- **THEN** the feedback round's review checks the fix
+
+#### Scenario: Fix asked for with the ranking's own option
+- **WHEN** the reviewer chooses a work option the ranking wrote for a finding, such as "Guard the empty list"
+- **THEN** the feedback round's review checks the fix
+
+#### Scenario: Fix rejected
+- **WHEN** the feedback round's review rejects the fix for a finding the reviewer asked to fix
+- **THEN** the next page still shows the finding
+
+#### Scenario: Fix declined
+- **WHEN** the implementor declines to fix a finding the reviewer asked to fix
+- **THEN** the feedback round's review checks it as a decline, not as a fix
+- **AND** unless a review in that round confirms a fix, the next page shows the finding again, as a decision when the review accepted the decline and as a dispute otherwise
 
 ### Requirement: The pull request's head is reviewed
 The draft pull request SHALL open only after a review covered its exact head. When a step after the review commits before the pull request opens, the workflow SHALL review the new changes first.
@@ -239,7 +256,7 @@ When a review ends without a result in the findings shape, the workflow SHALL fa
 - **THEN** the run fails, naming the review and where its output is
 
 ### Requirement: Findings that were not fixed go to the logs
-When a cycle's fix rounds stop, the workflow SHALL add to the run's `dispute-log.md` each `high` or `medium` finding that is not closed, with both sides of a contested or disputed finding, and to the run's `decision-log.md` each `high` or `medium` finding that closed because the reviewer accepted a decline or a reply, with the fixer's reason. A `low` finding that is not closed SHALL stay in the review result only. The run SHALL continue. Findings SHALL NOT fail the run.
+When a cycle's fix rounds stop, the workflow SHALL add to the run's `dispute-log.md` each `high` or `medium` finding that is not closed, with both sides of a contested or disputed finding, and to the run's `decision-log.md` each `high` or `medium` finding that closed because the reviewer accepted a decline or a reply, with the fixer's reason. A `low` finding that is not closed SHALL stay in the review result only, unless the reviewer asked for it to be fixed: then it SHALL go to the dispute log as a `high` or `medium` one does. The run SHALL continue. Findings SHALL NOT fail the run.
 
 #### Scenario: Findings remain before the pull request
 - **WHEN** `high` or `medium` findings are not closed when the rounds before the pull request stop
@@ -258,7 +275,7 @@ When a cycle's fix rounds stop, the workflow SHALL add to the run's `dispute-log
 - **THEN** the finding closes, and its decision-log entry holds the finding and the fixer's reason
 
 #### Scenario: Low finding
-- **WHEN** a `low` finding is not closed when the rounds stop
+- **WHEN** a `low` finding that the reviewer did not ask to fix is not closed when the rounds stop
 - **THEN** it is listed in the review result and added to neither log
 
 #### Scenario: Findings remain in an acceptance round
@@ -268,6 +285,10 @@ When a cycle's fix rounds stop, the workflow SHALL add to the run's `dispute-log
 #### Scenario: Nothing remains
 - **WHEN** every `high` and `medium` finding of a cycle closed with a confirmed fix
 - **THEN** nothing is added to either log
+
+#### Scenario: Requested low finding still open
+- **WHEN** the reviewer asked for a `low` finding to be fixed, and the feedback round's review rejects the fix
+- **THEN** the finding is added to the dispute log, and the next page shows it
 
 ### Requirement: A round's review leaves out the base branch's commits
 The review in an acceptance round and in a feedback round SHALL cover the branch's own commits since the last reviewed revision and the conflict resolutions from merging in the base branch, and SHALL leave out the base branch's own commits. In an acceptance round it SHALL also cover the fix's uncommitted changes.
@@ -287,3 +308,22 @@ The review in an acceptance round and in a feedback round SHALL cover the branch
 #### Scenario: Feedback round after a base merge
 - **WHEN** a feedback round merged in the base branch, which brought in commits the branch did not make
 - **THEN** the round's review covers the branch's own commits and the conflict resolutions, and not the base branch's commits
+
+### Requirement: A commit a code review read is not a late commit
+Every code review SHALL record the commits it read, the same way before the pull request, in acceptance rounds, in feedback rounds and in finalize. A commit a review read SHALL NOT be a Late commit item on any later page. A commit that otherwise qualifies as a Late commit under the review-handoff rules SHALL stay a Late commit item until a review reads it or the reviewer's answer closes it.
+
+#### Scenario: Feedback round's review
+- **WHEN** a feedback round's code review reads the round's three commits
+- **THEN** the next page has no Late commit item for any of them
+
+#### Scenario: Re-review of the round's fixes
+- **WHEN** a feedback round's re-review reads the fix commits made for its findings
+- **THEN** the next page has no Late commit item for those fixes
+
+#### Scenario: Review is off
+- **WHEN** code review is off and a feedback round commits a fix
+- **THEN** the next page has a Late commit item for it
+
+#### Scenario: Review ends without a result
+- **WHEN** a feedback round's code review fails before it records a result
+- **THEN** the next page still has a Late commit item for each commit no review read

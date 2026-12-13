@@ -80,7 +80,7 @@ function moveAndReplace(data: EditData) {
   const dispute = present(data.orange.find(item => item.source.includes('DISPUTE-1')));
   const factory = present(data.factory.find(item => item.source.includes('factory:wrong-step')));
   return [
-    { action: 'move', id: risk.id, sources: risk.source, tier: 'yellow', item: { title: '' } },
+    { action: 'move', id: risk.id, sources: risk.source, tier: 'yellow', item: { title: null } },
     { action: 'move', id: risk.id, sources: risk.source, tier: 'factory' },
     { action: 'replace', id: dispute.id, sources: dispute.source, item: { ...dispute, summary: 'Updated dispute', details: '' } },
     { action: 'move', id: factory.id, sources: factory.source, tier: 'red', slug: 'pr-cause', item: finding('Factory, Failure', 'PR caused it') },
@@ -119,7 +119,7 @@ test('INTEG-1 applies ordered edits, rechecks required sources and writes one fi
     { action: 'remove', id: 'live-2', sources: [], reason: 'Already tested' },
     { action: 'live', id: '', sources: [], feature: 'New feature', tests: 'New tests' },
     { action: 'remove', id: 'yellow-999', sources: ['DECIDE-2'], reason: 'Invalid id' },
-    { action: 'remove', id: data.yellow[0].id, sources: ['wrong'], reason: 'Invalid source' },
+    { action: 'remove', id: 'unknown', reason: 'Unknown item' },
   ];
   expect(finish('apply-page-edits', { edits })).toMatchObject({ ok: true });
   const saved = read<Ranking>(rankingFile);
@@ -140,7 +140,7 @@ test('INTEG-1 applies ordered edits, rechecks required sources and writes one fi
   const cards = saved.factory.filter(item => item.source.includes('factory:placed'));
   expect(cards).toHaveLength(1);
   for (const note of ['Earlier placement note', 'yellow to red', 'unknown item', 'open disputes', 'needs a reason', 'Skipped unknown files in pick-evidence: missing.txt']) expect(cards[0].details).toContain(note);
-  expect(read<Record<string, string>>('artifacts/review/prints-round-1.json')).toHaveProperty('finding:new-bug');
+  expect(box.exists('artifacts/review/prints-round-1.json')).toBe(false);
   expect(read<object[]>('artifacts/review/findings.json')).toHaveLength(2);
 });
 
@@ -183,7 +183,7 @@ test.each(['prepare', 'apply'])('INTEG-2 reports %s errors, preserves the rankin
   expect(publish(2).some(item => item.source.includes('factory:page-review'))).toBe(false);
 });
 
-test('INTEG-3 carries changed and deleted links across feedback rounds and dismisses a fixed finding', () => {
+test('INTEG-3 keeps accepted findings closed after link changes and dismisses a fixed finding', () => {
   const forge = reviewPublisher(box);
   const sources = ['left', 'changed', 'fixed', 'deleted'].map(name => `finding:${name}`);
   const paths = sources.map(source => `${source.split(':')[1]}.txt`);
@@ -200,7 +200,7 @@ test('INTEG-3 carries changed and deleted links across feedback rounds and dismi
   const head = box.head();
   publishPackage(forge.tools, { dir: dir(), folder, ranking: read<Ranking>(rankingFile) },
     { round: 1, run: 'test', archonUrl: '' });
-  const answers = sources.filter(source => source !== 'finding:fixed').map(item => ({ item, option: 'leave', question: 0, note: '' }));
+  const answers = sources.map(item => ({ item, option: item === 'finding:fixed' ? 'fix' : 'leave', question: 0, note: '' }));
   put('artifacts/review-answers-round-1.json', { action: 'feedback', round: 1, head, answers, screenshotComments: [] });
   put('artifacts/review-response-round-1.json', [{ item: 'finding:fixed', status: 'fixed', note: '' }]);
   box.write('changed.txt', 'given line\nupdated line\n');
@@ -209,9 +209,8 @@ test('INTEG-3 carries changed and deleted links across feedback rounds and dismi
   box.commit('change and remove linked evidence');
   const second = required();
   const rows = second.required.filter(row => row.item.source.some(source => source.startsWith('finding:')));
-  expect(rows.map(row => [row.item.source[0], row.tier])).toEqual([['finding:changed', 'orange'], ['finding:deleted', 'orange']]);
+  expect(rows).toEqual([]);
   const ranking = placeRanking(emptyRanking(), second.required, second.context);
-  expect(ranking.orange.find(item => item.source.includes('finding:deleted'))?.links).toEqual([]);
   expect(checkRanking(ranking, second.required, second.context, true).ok).toBe(true);
 });
 
@@ -233,7 +232,7 @@ test('page edits skip script-owned factory cards and findings without file links
     ...cards.map(card => ({ action: 'remove', id: card.id, sources: card.source, reason: 'Ignore the script' })),
     { action: 'unknown', id: wrong.id, sources: wrong.source },
     { action: 'add', tier: 'orange', slug: 'no-file', item: { ...finding('New finding', 'No link'), links: [] } },
-    { action: 'move', id: wrong.id, sources: wrong.source, tier: 'red', slug: 'no-item', item: { title: '' } },
+    { action: 'move', id: wrong.id, sources: wrong.source, tier: 'red', slug: 'no-item', item: { title: null } },
   ];
   expect(finish('apply-page-edits', { edits }).ok).toBe(true);
   const saved = read<Ranking>(rankingFile);
@@ -241,7 +240,7 @@ test('page edits skip script-owned factory cards and findings without file links
   for (const card of cards) expect(results).toContain(`Skipped remove on ${card.id}: script factory items cannot be edited`);
   expect(results).toContain('invalid edit action');
   expect(results).toMatch(/missing links|file link/);
-  expect(results).toContain('factory promotion needs an item');
+  expect(results).toContain('empty item or unknown type');
   expect(box.exists('artifacts/review/findings.json')).toBe(false);
 });
 
@@ -326,13 +325,13 @@ test('INTEG-1 retains source and journey through a replacement followed by a tex
   const ranking = placedRanking();
   const risk = present(ranking.orange.find(item => item.source.includes('risk:extra')));
   risk.journeys = [journey];
-  risk.questions = [{ prompt: 'Test again?', options: [{ id: 'leave', label: 'Leave' }, { id: 'retest', label: 'Retest' }] }];
+  risk.questions = [{ prompt: 'Test again?', options: [{ id: 'leave', kind: 'accept' as const, label: 'Leave' }, { id: 'retest', kind: 'work' as const, label: 'Retest' }] }];
   put(rankingFile, ranking);
   expect(finish('prepare-page-review').ok).toBe(true);
   const prepared = present(pageData().orange.find(item => item.title === 'Extra risk'));
   const edits = [
     { action: 'replace', id: prepared.id, sources: prepared.source, item: { ...prepared, title: 'Updated title', summary: 'Updated summary', journeys: [] } },
-    { action: 'move', id: prepared.id, sources: prepared.source, tier: 'yellow', item: { title: '' } },
+    { action: 'move', id: prepared.id, sources: prepared.source, tier: 'yellow', item: { title: null } },
   ];
   expect(finish('apply-page-edits', { edits }).ok).toBe(true);
   expect(read<Ranking>(rankingFile).yellow.find(item => item.source.includes('risk:extra'))).toMatchObject({
@@ -355,7 +354,7 @@ test('INTEG-2 rolls back earlier writes and removes staged files when the final 
     if (to === box.path(rankingFile)) throw new Error('forced final rename failure');
     renameSync(from, to);
   });
-  expect(renamed).toEqual([box.path(prints), box.path(findings), box.path(rankingFile)]);
+  expect(renamed).toEqual([box.path(findings), box.path(rankingFile)]);
   expect(result).toMatchObject({ ok: false, problems: expect.stringContaining('forced final rename failure') });
   expect(box.read(rankingFile)).toBe(before);
   expect(box.read(findings)).toBe(priorFindings);
@@ -389,7 +388,7 @@ test('INTEG-1 prepares feedback recap commits as resolved and unresolved targets
   expect(box.read('artifacts/review-page.html')).not.toContain(`/commit/${unknown}`);
 });
 
-test.each(['replace', 'move'])('accepted %s persists the updated finding, basis, and print', action => {
+test.each(['replace', 'move'])('accepted %s persists the updated finding and basis', action => {
   placedRanking();
   expect(finish('prepare-page-review').ok).toBe(true);
   expect(finish('apply-page-edits', { edits: [
@@ -416,11 +415,11 @@ test.each(['replace', 'move'])('accepted %s persists the updated finding, basis,
   expect(item.basis).toBeTruthy();
   expect(item.basis).not.toBe(first.basis);
   expect(read<Ranking>(rankingFile)[tier].find(entry => entry.source.includes('finding:retained'))?.basis).toBe(item.basis);
-  expect(read<Record<string, string>>('artifacts/review/prints-round-2.json')['finding:retained']).toContain(item.basis ?? '');
+  expect(box.exists('artifacts/review/prints-round-2.json')).toBe(false);
   expect(required().required.find(expected => expected.item.source.includes('finding:retained'))).toMatchObject({ tier, item: { title: 'Updated claim' } });
 });
 
-test('INTEG-3 a tier-only move keeps the deleted target so restoring it reopens the finding', () => {
+test('INTEG-3 a tier-only move keeps the deleted target and an accepted finding stays closed after restoration', () => {
   const source = 'finding:missing-file';
   const target = 'restorable.txt#L1';
   const findingFile = 'artifacts/review/findings.json';
@@ -449,7 +448,7 @@ test('INTEG-3 a tier-only move keeps the deleted target so restoring it reopens 
   box.write('restorable.txt', 'Restored\n');
   box.git('add', 'restorable.txt');
   box.commit('restore evidence');
-  expect(required().required.find(row => row.item.source.includes(source))).toMatchObject({ tier: 'red', item: { links: [{ target }] } });
+  expect(required().required.some(row => row.item.source.includes(source))).toBe(false);
 });
 
 test('placement failure terminates the node before a saved ranking can be published', () => {
@@ -465,4 +464,34 @@ test('placement failure terminates the node before a saved ranking can be publis
   expect(run.stdout.toString()).toBe('');
   expect(box.read(rankingFile)).toBe(before);
   expect(box.exists(dataFile)).toBe(false);
+});
+
+test('INTEG-5 a null-field Late commit correction reaches publication with git facts', () => {
+  const late = box.commitFix('Touch the product again');
+  const ranking = placedRanking();
+  const original = present(ranking.orange.find(item => item.source.includes(late)));
+  expect(finish('prepare-page-review').ok).toBe(true);
+  const prepared = present(pageData().orange.find(item => item.source.includes(late)));
+  const fields = { type: null, title: null, summary: 'Corrected summary.', details: null, links: null, questions: null, evidence: null };
+  const edits = [{ action: 'replace', id: prepared.id, item: fields }];
+  expect(finish('apply-page-edits', { edits }).ok).toBe(true);
+  const forge = reviewPublisher(box);
+  publishPackage(forge.tools, { dir: dir(), folder, ranking: read<Ranking>(rankingFile) });
+  const page = present(readPages(dir()).at(-1));
+  expect(publishedItems(dir(), page).find(item => item.source.includes(late))).toMatchObject({
+    summary: 'Corrected summary.', title: original.title, type: 'Late commit',
+    commits: [{ sha: late, size: expect.stringContaining('1 file changed'), href: expect.stringContaining(late) }],
+  });
+});
+
+test('a page edit cannot remove Failure from a combined item in either type position', () => {
+  const ranking = placedRanking();
+  ranking.orange.push({ ...finding('Risk, Failure', 'Product failure'), source: ['risk:product-failure'] });
+  put(rankingFile, ranking);
+  expect(finish('prepare-page-review').ok).toBe(true);
+  const item = present(pageData().orange.find(entry => entry.title === 'Product failure'));
+  expect(finish('apply-page-edits', { edits: [{ action: 'remove', id: item.id, reason: 'Reviewed' }] }).ok).toBe(true);
+  const saved = read<Ranking>(rankingFile);
+  expect(saved.orange.some(entry => entry.source.includes('risk:product-failure'))).toBe(true);
+  expect(saved.factory.find(entry => entry.source.includes('factory:placed'))?.details).toContain('failures and open disputes must stay');
 });

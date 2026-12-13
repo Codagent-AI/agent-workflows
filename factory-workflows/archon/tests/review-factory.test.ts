@@ -2,9 +2,11 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createSandbox, reviewPublisher, type Sandbox, writeRecordedOutput } from './helpers.ts';
 import { emptyRanking, inventory, type Item } from '../.shared/lib/review-inventory.ts';
 import { itemPrints, printsPath } from '../.shared/lib/review-prints.ts';
+import { applyPageReview, preparePageReview } from '../.shared/lib/page-review.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { factoryItem, factoryShown } from '../.shared/lib/review-factory.ts';
 import { publishedItems, readPages } from '../.shared/lib/review-pages.ts';
+import { standardQuestion } from '../.shared/lib/review-questions.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
 import { writeJson } from '../.shared/lib/run-files.ts';
 
@@ -49,7 +51,7 @@ function publish(round: number, factory: Item[], yellow = [note]) {
 }
 
 function feedback(round: number, answers: object[]) {
-  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round, head: box.head(), screenshotComments: [], answers }) });
+  startRound(forge.tools, { dir: dir(), folder, text: JSON.stringify({ action: 'feedback', round, head: box.head(), screenshotComments: [], answers: [...answers, { item: 'note', option: '', question: 0, note: 'Review the other work.' }] }) });
 }
 const answer = (text: string) => feedback(1, [{ item: 'DECIDE-2', option: 'note', question: 0, note: text }]);
 const leave = (item: string) => ({ item, option: 'leave', question: 0, note: '' });
@@ -81,31 +83,30 @@ test.each([false, true])('INTEG-2 factory items and questionless notes rest by s
   }
   const inv = inventory(input());
   const required = inv.required.flatMap(row => row.item.source);
-  expect(required.includes('DECIDE-1')).toBe(changed);
+  expect(required).not.toContain('DECIDE-1');
   expect(required.includes('DECIDE-2')).toBe(changed);
   expect(required.includes('DECIDE-3')).toBe(changed);
   expect(required).not.toContain('failure:acceptance');
-  if (!changed) expect(inv.context.answered.find(item => item.source === 'DECIDE-2')?.answer).toBe('Accepted');
   const repeated = { ...one, summary: 'New wording about the same problem.' };
   const outcome = publish(2, [repeated, two], changed ? [note] : []);
   expect(outcome.data.factory.flatMap((item: Item) => item.source.filter(code => code.startsWith('factory:'))))
-    .toEqual(changed ? ['factory:wasted-round', 'factory:review-media'] : []);
+    .toEqual(changed ? ['factory:review-media'] : []);
   expect(outcome.data.yellow.length).toBe(Number(changed));
   expect(publish(2, [repeated, two]).data.factory).toEqual(outcome.data.factory);
 });
 
-test.each([false, true])('an item answered with no work shows again once its checklist row or log entry changes, not its spacing (%s)', changed => {
+test.each([false, true])('the checklist reopens on a changed failure while the answered decision stays closed (%s)', changed => {
   box.write('artifacts/step-results.json', '{}');
   box.write(`${folder}/checklist.md`, checklist('export.txt shows an error'));
   box.write(`${folder}/decision-log.md`, '## DECIDE-1: Timeout\nChose a short timeout.\n');
   const sources = () => inventory(input()).required.flatMap(row => row.item.source);
-  publish(1, [], inventory(input()).required.map(row => row.item));
+  publish(1, [], inventory(input()).required.map(row => ({ ...row.item, questions: [standardQuestion(row.item.type)] })));
   feedback(1, [leave('CHECK-1'), leave('DECIDE-1')]);
   expect(sources()).toEqual([]);
   const decision = changed ? 'Chose a short timeout, and the same for retries.' : 'Chose a short timeout.';
   box.write(`${folder}/checklist.md`, checklist(changed ? 'export-2.txt shows a new error' : '  export.txt  shows an error  '));
   box.write(`${folder}/decision-log.md`, `## DECIDE-1: Timeout\n${decision}\n\n## DECIDE-2: Retries\nChose three retries.\n`);
-  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-1', 'DECIDE-2'] : ['DECIDE-2']);
+  expect(sources()).toEqual(changed ? ['CHECK-1', 'DECIDE-2'] : ['DECIDE-2']);
 });
 
 test.each([false, true])('a description failure answered with no work stays off the next page when it fails the same way again (%s)', earlier => {
@@ -162,4 +163,34 @@ test('INTEG-4 shows a page review problem again only when its details change', (
   expect(card(2)).toBeUndefined();
   record('Run records could not be read');
   expect(card(2)?.details).toBe('Run records could not be read');
+});
+
+test.each([false, true])('INTEG-1 a stood-in acceptance failure returns after its problems change (promoted: %s)', promoted => {
+  let ranking = { ...emptyRanking(), factory: [two] };
+  if (promoted) {
+    box.git('remote', 'remove', 'origin');
+    box.addBareOrigin();
+    box.git('add', folder);
+    box.commit('record review sources');
+    box.write('artifacts/pull-request.json', JSON.stringify({ base: 'main', head_revision: box.head() }));
+    writeJson(box.path('artifacts/review-attention.json'), ranking);
+    const args = { ...input(), folder, round: 1 };
+    expect(preparePageReview(args, '').ok).toBe(true);
+    expect(applyPageReview(args, JSON.stringify({ edits: [{
+      action: 'move', id: 'factory-1', tier: 'red', slug: 'acceptance-cause',
+      item: { type: ['Failure'], links: [{ label: 'Cause', target: 'file.txt#L1' }], questions: [standardQuestion('Failure')] },
+    }] }))).toEqual({ ok: true, problems: '' });
+    ranking = JSON.parse(box.read('artifacts/review-attention.json'));
+  }
+  writeJson(printsPath(dir(), 1), itemPrints(dir(), inventory(input()).required.map(row => row.item)));
+  publishPackage(forge.tools, { dir: dir(), folder, ranking }, { round: 1, run: 'test', archonUrl: '' });
+  if (promoted) {
+    expect(ranking.red[0].source).toContain('failure:acceptance');
+    feedback(1, [leave('finding:acceptance-cause')]);
+  } else feedback(1, []);
+  const record = (problems: string) => box.write('artifacts/step-results.json', JSON.stringify({ acceptance: { ...failed, problems } }));
+  record(failed.problems);
+  expect(publish(2, [], []).items.flatMap(item => item.source)).not.toContain('failure:acceptance');
+  record('A second acceptance failure contradicts the saved output');
+  expect(publish(3, [], []).items.flatMap(item => item.source)).toContain('failure:acceptance');
 });

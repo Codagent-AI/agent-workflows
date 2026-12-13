@@ -33,7 +33,7 @@ At the end of every run whose acceptance rounds end, ready or not, whatever fail
 - **THEN** no ranking, page review or page is made
 
 ### Requirement: A decision log records what the definition did not settle
-Each agent SHALL record in the run's `decision-log.md`, as it works, each point the definition did not settle that it settled on its own and that could change behavior, scope or integration. Each entry SHALL give the step, the question, the requirement, the decision, the alternatives, the rationale and what breaks if it is wrong. After the acceptance rounds, a script SHALL number the entries `DECIDE-1`, `DECIDE-2` and so on and commit the log in the change folder. Entries the run's log gains in a later round SHALL be added to the committed log in that round, numbered after its last entry. An entry that only records the reviewer's answer SHALL be marked `Settled in review round <n>`.
+Each agent SHALL record in the run's `decision-log.md`, as it works, each point the definition did not settle that it settled on its own and that could change behavior, scope or integration. Each entry SHALL give the step, the question, the requirement, the decision, the alternatives, the rationale and what breaks if it is wrong. After the acceptance rounds, a script SHALL number the entries `DECIDE-1`, `DECIDE-2` and so on and commit the log in the change folder. Entries the run's log gains in a later round SHALL be added to the committed log in that round, numbered after its last entry. An entry written while carrying out the reviewer's answer SHALL be named in the round's response. No entry SHALL be marked settled.
 
 #### Scenario: Agent settles an open or ambiguous point
 - **WHEN** the implementor, the auditor or the tester makes a choice the definition left open, reads an ambiguous or conflicting requirement one way, finds a planned check cannot work, judges a reproduced violation not to be one, or makes an assumption where a spec was unclear
@@ -61,7 +61,7 @@ Each agent SHALL record in the run's `decision-log.md`, as it works, each point 
 
 #### Scenario: Entry records the reviewer's answer
 - **WHEN** an agent records in the decision log a choice the reviewer made on a page
-- **THEN** the entry is marked `Settled in review round <n>`
+- **THEN** the round's response names the entry with the answered item, and the entry has no settled mark
 
 #### Scenario: No pending decision field
 - **WHEN** an entry is written
@@ -95,11 +95,15 @@ The workflow SHALL commit `dispute-log.md` in the change folder, numbered `DISPU
 - **THEN** the entry states the finding's problem once, as what breaks if the decision is wrong
 
 ### Requirement: The testing evidence is gathered for the ranking
-The workflow SHALL gather the testing evidence for the ranking: each spec behavior's verdict and evidence from the checklist, what the acceptance tester exercised and did not, text equivalents of its screenshots, its command evidence, the human-only checks the test plan reserves for a person, the test plan's known risk areas and the live checks its acceptance envelope authorizes, and each commit after the accepted head with the tests that cover it. Screenshots and logs SHALL stay in the run's artifacts folder. The page MUST NOT show the testing evidence as a section, and CI results SHALL NOT be repeated.
+The workflow SHALL gather the testing evidence for the ranking: each spec behavior's verdict and evidence from the checklist, what the acceptance tester exercised and did not, text equivalents of its screenshots, its command evidence, the human-only checks the test plan reserves for a person, the test plan's known risk areas and the live checks its acceptance envelope authorizes, and each commit after the accepted head that no code review read. Screenshots and logs SHALL stay in the run's artifacts folder. The page MUST NOT show the testing evidence as a section, and CI results SHALL NOT be repeated.
 
 #### Scenario: Commits follow acceptance
-- **WHEN** commits were made after the accepted head, which is the last acceptance round's `READY` revision, else its last tested revision, else the head when the pull request opened, as saved when the acceptance rounds end; a retest does not change it
-- **THEN** the evidence lists them, with their size as `git diff --shortstat` reports it and a sentence starting `Tests:` that names the tests covering them or says none do
+- **WHEN** commits that no code review read were made after the accepted head, which is the last acceptance round's `READY` revision, else its last tested revision, else the head when the pull request opened, as saved when the acceptance rounds end; a retest does not change it
+- **THEN** the evidence lists them, each with its link and its size as `git diff --shortstat` reports it
+
+#### Scenario: Reviewed commits follow acceptance
+- **WHEN** the only commits after the accepted head are ones a code review read
+- **THEN** the evidence lists no commits after acceptance
 
 #### Scenario: Commits touch only the change folder
 - **WHEN** a commit after the accepted head changes only files under `openspec/`, such as the logs, the archive or a recorded dispute
@@ -120,7 +124,7 @@ The workflow SHALL gather the testing evidence for the ranking: each spec behavi
 
 #### Scenario: Command evidence
 - **WHEN** the tester recorded command evidence in an acceptance round
-- **THEN** the evidence lists each entry with its title, what it shows, its command and its excerpt
+- **THEN** the evidence lists each entry with its title, its outcome or else what it shows, its links, its command and its excerpt
 
 #### Scenario: Evidence is not a section
 - **WHEN** the page is written
@@ -194,7 +198,7 @@ The reviewer, in a fresh session after finalize, SHALL rank every item from the 
 - **THEN** no item says the pull request fixes a failure of that behavior
 
 ### Requirement: Each item has a type
-Each ranked item SHALL have a type: Risk for a spec behavior that is not verified, Failure for one that failed, for a failed step, or for a cause the page review traced to the pull request, Agent decision for a decision-log entry, Dispute for a dispute-log entry, Late commit for the commits after the accepted head, Human check for a check the test plan leaves to the person, New finding for a defect the page review noticed, or Factory for a factory item. A merged item SHALL list each type it covers.
+Each ranked item SHALL have a type: Risk for a spec behavior that is not verified, Failure for one that failed, for a failed step, or for a cause the page review traced to the pull request, Agent decision for a decision-log entry, Dispute for a dispute-log entry, Late commit for the commits after the accepted head that no code review read, Human check for a check the test plan leaves to the person, New finding for a defect the page review noticed, or Factory for a factory item. The ranking and the page review SHALL pick types only from this list. A merged item SHALL list each type it covers.
 
 #### Scenario: Item merges two kinds
 - **WHEN** a failed behavior and a dispute become one item
@@ -274,11 +278,11 @@ A script SHALL build its own list of required items from files the ranking agent
 - the checklist's failed rows, its unverified rows that no test counts for, and each failed step other than acceptance, a follow-up issue and the description must be red;
 - a follow-up issue that could not be filed and a failed description update must be at least orange;
 - a failed acceptance must be an item, at any tier, or be covered by a factory item;
-- each other open dispute-log entry other than a pull request comment, spec-change disputes included, must be at least orange or be covered by a factory item, and the commits after the accepted head must be at least orange;
+- each other open dispute-log entry other than a pull request comment, spec-change disputes included, must be at least orange or be covered by a factory item, and the commits after the accepted head that no code review read must be at least orange;
 - each open pull request comment dispute must be at least yellow or be covered by a factory item;
 - each open decision-log entry must be at least yellow, be covered by a factory item, or be left off with a reason.
 
-A decision-log or dispute-log entry SHALL be open unless it is marked settled or an earlier round's response record marks it fixed, unchanged or settled, and SHALL be open again once it changes after its latest answer. A response to a question that an item's entries share SHALL settle every entry that shares it. An entry with a question of its own SHALL be settled only by the response to that entry. An item whose latest answer asked for no work SHALL NOT be required until it changes. An item that repeats an earlier answer SHALL be required only at yellow.
+A decision-log or dispute-log entry SHALL be open until the reviewer's answers close it, as the review response says, whatever its log text says. A response to a question that an item's entries share SHALL settle every entry that shares it. An entry with a question of its own SHALL be settled only by the response to that entry. An item the reviewer's answers closed SHALL NOT be required again, except a failure whose checklist row or problems change.
 
 #### Scenario: Spec-change dispute in orange
 - **WHEN** the ranking puts a dispute that needs a spec change in orange
@@ -305,8 +309,12 @@ A decision-log or dispute-log entry SHALL be open unless it is marked settled or
 - **THEN** the check rejects it, naming the entry
 
 #### Scenario: Decision settled in an earlier round
-- **WHEN** the reviewer answered a decision's item in round 1 and the response record marks it unchanged
+- **WHEN** the reviewer kept a decision's item as it is in round 1
 - **THEN** the round 2 ranking need not include it
+
+#### Scenario: Log text is not read
+- **WHEN** a decision-log entry has a line saying it was settled in a review round, and no page has asked the reviewer about it
+- **THEN** the entry is still required
 
 #### Scenario: Grouped answer
 - **WHEN** an item covering two decisions was answered in round 1 and the response record marks it fixed
@@ -379,7 +387,7 @@ The pull request description SHALL give the run's state as succeeded or needs at
 - **THEN** the state line says the run needs attention and names finalize, with no count of red items
 
 ### Requirement: The ranking asks a question on each item that needs one
-The ranking agent SHALL end each red and orange item with one or more questions, each with two to four options, the recommended one first. A yellow item MAY have no question, and so MAY an item that covers only late commits when code review is off and no journey would retest them. Each question SHALL offer at least one option that asks the run for work, which is any option other than keeping, leaving or dropping it. Each question SHALL ask what the reviewer wants for the product or the pull request, not about the agents' process, and each option SHALL say in one line what choosing it does. An item about testing that was not done MUST NOT offer filing a follow-up issue.
+The ranking agent SHALL end each red and orange item with one or more questions, each with two to four options, the recommended one first. A yellow item MAY have no question, and so MAY an item that covers only late commits when code review is off and no journey would retest them. Each question SHALL offer at least one option whose kind is work or follow-up. Each question SHALL ask what the reviewer wants for the product or the pull request, not about the agents' process, and each option SHALL say in one line what choosing it does. An item about testing that was not done MUST NOT offer filing a follow-up issue.
 
 #### Scenario: Yellow decision
 - **WHEN** the ranking puts an agent decision in yellow and no option would ask the run for work
@@ -398,15 +406,19 @@ The ranking agent SHALL end each red and orange item with one or more questions,
 - **THEN** its options include testing it in the next round and do not include filing a follow-up issue
 
 ### Requirement: The ranking picks the key evidence
-The ranking agent SHALL pick up to five of the run's acceptance screenshots and command evidence entries as key evidence. Each SHALL show with the title and the line on what it shows that the tester recorded for it, and the ranking agent SHALL NOT write its own. It SHALL prefer evidence of the change working as a person would see it, such as full views of the product in a live or real run, over test images and close-ups of one detail. When the run has neither, it SHALL pick none.
+The ranking agent SHALL pick up to five of the run's acceptance screenshots and command evidence entries as key evidence. Each SHALL show with the title and the outcome that the tester recorded for it, or its one-line note when it has no outcome, and the ranking agent SHALL NOT write its own. It SHALL prefer evidence of the change working as a person would see it, such as full views of the product in a live or real run, over test images and close-ups of one detail. Among equally relevant entries, it SHALL prefer ones with an outcome and a link. When the run has neither screenshots nor command evidence, it SHALL pick none.
 
 #### Scenario: Screenshots picked
 - **WHEN** the run has twenty acceptance screenshots and six command evidence entries
-- **THEN** the ranking names up to five of them in all, and each shows with the title and line the tester recorded for it
+- **THEN** the ranking names up to five of them in all, and each shows with the title and outcome the tester recorded for it
 
 #### Scenario: Live views preferred
 - **WHEN** the run has screenshots of the live product and screenshots of a test image and of one header at phone width
 - **THEN** the key evidence includes the live views before either close-up
+
+#### Scenario: Outcome and link preferred
+- **WHEN** two command evidence entries show the same behavior, and only one has an outcome and a link to the ticket it made
+- **THEN** the key evidence includes the one with the outcome and link
 
 #### Scenario: Only command evidence
 - **WHEN** the run has command evidence and no screenshots
@@ -418,11 +430,10 @@ The ranking agent SHALL pick up to five of the run's acceptance screenshots and 
 
 ### Requirement: The check covers questions and key evidence
 The script SHALL also reject a ranking with:
-- a red or orange item without a question, other than an item that covers only late commits when code review is off and no journey would retest them, a question without two to four options, or a question whose every option is keep, leave or drop;
+- a red or orange item without a question, other than an item that covers only late commits when code review is off and no journey would retest them, a question without two to four options, or a question whose every option has the kind accept;
 - key evidence that names a screenshot or command evidence entry the run does not have, names more than five, or names none when the run has either;
 - an item that names a command evidence entry the run does not have;
 - a link whose target is not a file committed at the head, an entry in the committed logs or a commit in the pull request;
-- a Late commit item that does not link each commit it covers;
 - a Late commit journey that no acceptance round recorded, unless the test plan lists it as an `AT-` case;
 - a dispute that needs a spec change whose question does not offer the follow-up and drop options.
 
@@ -439,11 +450,11 @@ The script SHALL also reject a ranking with:
 - **THEN** the check accepts it
 
 #### Scenario: Question that asks no work
-- **WHEN** an item's only question offers "Keep it as it is" and "Leave it for me to handle"
+- **WHEN** an item's only question offers "Keep it as it is" and "Leave it for me to handle", both with the kind accept
 - **THEN** the check rejects the ranking, naming the item
 
 #### Scenario: Option the ranking agent names
-- **WHEN** a question offers an option the ranking agent named "try it on a phone", and "Keep it as it is"
+- **WHEN** a question offers an option the ranking agent named "try it on a phone", with the kind work, and "Keep it as it is"
 - **THEN** the check accepts it, since that option asks for work
 
 #### Scenario: Unknown screenshot
@@ -463,7 +474,7 @@ The script SHALL also reject a ranking with:
 - **THEN** the check rejects the ranking, naming the code
 
 ### Requirement: The fallback keeps the agent's valid questions and picks
-When the script places items itself, it SHALL write each one plainly: a title from the entry's heading or the behavior it covers, without its code, a one-line summary saying what is open, and a labeled link to its source, never a code, a file path or a whole log entry in the text. It SHALL give the standard question to each item without a valid one, and to a dispute that needs a spec change an option to make the edit its entry records, worded without quoting it, the follow-up and the drop options, or only the last two when it records no edit. It SHALL remove from a yellow item the agent wrote a question whose every option is keep, leave or drop. It SHALL keep the key evidence that names the run's screenshots or command evidence, at most five, and drop the rest. When no pick is valid, the page SHALL have no key evidence section, and all evidence SHALL still show.
+When the script places items itself, it SHALL write each one plainly: a title from the entry's heading or the behavior it covers, without its code, a one-line summary saying what is open, and a labeled link to its source, never a code, a file path or a whole log entry in the text. It SHALL give the standard question to each item without a valid one, and to a dispute that needs a spec change an option to make the edit its entry records, worded without quoting it, the follow-up and the drop options, or only the last two when it records no edit. It SHALL remove from a yellow item the agent wrote a question whose every option has the kind accept. It SHALL keep the key evidence that names the run's screenshots or command evidence, at most five, and drop the rest. When no pick is valid, the page SHALL have no key evidence section, and all evidence SHALL still show.
 
 #### Scenario: Item placed by the script
 - **WHEN** the script places a required item the ranking left out
@@ -476,6 +487,10 @@ When the script places items itself, it SHALL write each one plainly: a title fr
 #### Scenario: Spec-change dispute placed by the script
 - **WHEN** the script places a dispute that needs a spec change and its entry records an edit
 - **THEN** the item is orange, and its question offers making that edit, filing a follow-up issue, and dropping it
+
+#### Scenario: Spec edit written in bold
+- **WHEN** the dispute's entry records its edit on a line written as `**Spec edit:** ...`
+- **THEN** the item's question offers making that edit
 
 #### Scenario: Yellow question that asks no work
 - **WHEN** the repaired ranking still has a yellow item whose only question offers keeping it or leaving it
@@ -537,7 +552,7 @@ Every Late commit item SHALL offer the option "Run a review round", which says t
 - **THEN** the page's item also offers "Run a review round" in that question
 
 ### Requirement: No review round with code review off
-When the run's code review is off, a Late commit item SHALL NOT offer "Run a review round". A question that removing it leaves with only keep, leave or drop options SHALL be removed, even from an orange item. A question that removing it leaves with one option that asks for work SHALL also offer leaving it to the person reviewing. A Retest question SHALL stay.
+When the run's code review is off, a Late commit item SHALL NOT offer "Run a review round". A question that removing it leaves with only options of the kind accept SHALL be removed, even from an orange item. A question that removing it leaves with one option that asks for work SHALL also offer leaving it to the person reviewing. A Retest question SHALL stay.
 
 #### Scenario: Code review off
 - **WHEN** the run's review strategy is none and a fix lands after acceptance that no journey retests
@@ -546,21 +561,6 @@ When the run's code review is off, a Late commit item SHALL NOT offer "Run a rev
 #### Scenario: Code review off with journeys to retest
 - **WHEN** the run's review strategy is none and a late commit could affect a journey
 - **THEN** its Late commit item keeps its Retest question and offers no review round
-
-### Requirement: A repeat of an answered item shows the earlier answer
-The ranking agent MAY match a decision or dispute to an earlier item whose latest answer asked for no work, when both raise the same problem. A matched item SHALL be yellow, and the page SHALL show on it the round of the earlier answer and what it was, with a link to any issue filed for it. A script SHALL ignore a match for any other item, or to an item whose latest answer asked for work.
-
-#### Scenario: Gap already sent to a follow-up
-- **WHEN** round 3's code review finds a gap that the reviewer sent to a follow-up issue in round 2, and the ranking matches the new decision to the old one
-- **THEN** page 3 shows the new decision in yellow with "You answered this in round 2" and that answer, linking to the issue
-
-#### Scenario: Earlier answer asked for work
-- **WHEN** the ranking matches an item to one whose latest answer asked for a fix
-- **THEN** the script ignores the match and the item keeps its tier
-
-#### Scenario: Failure matched
-- **WHEN** the ranking matches a failed step to an earlier item
-- **THEN** the script ignores the match
 
 ### Requirement: Factory items report what the factory did wrong
 The ranking agent SHALL write a factory item, of type Factory, for each thing the factory itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. The factory is the pack's workflows, commands and scripts and the Archon engine that runs them. Run behavior that no step explained, such as a push the pull request did not call for, SHALL also be a factory item. What happened outside the factory, such as a pull request review bot that skipped the pull request, a CI service, the forge, a model provider or the repository's own instructions, MUST NOT be a factory item, since the factory cannot fix it. Since its issue is public, a factory item MUST NOT include private details of the run's repository, such as its code, file contents or log output. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
@@ -737,11 +737,15 @@ The page review SHALL trace each factory item the ranker wrote, and each run beh
 - **THEN** the page review does not trace it
 
 ### Requirement: The page review returns edits that a script applies
-The page review SHALL return its fixes as a list of edits, each naming the item it changes: remove an item, move it to another tier, replace its text, options or links, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
+The page review SHALL return its fixes as a list of edits, each naming by its id the item it changes: remove an item, move it to another tier, change the fields it names among its title, summary, details, options and links while keeping the rest, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
 
 #### Scenario: Edits applied
-- **WHEN** the page review returns an edit moving an item from orange to yellow and an edit replacing another item's summary
+- **WHEN** the page review returns an edit moving an item from orange to yellow and an edit changing another item's summary
 - **THEN** the published page shows both changes
+
+#### Scenario: Edit changes one field
+- **WHEN** the page review returns an edit that changes only a Late commit item's summary
+- **THEN** the published item shows the new summary and keeps its type, title, commit links, size and questions
 
 #### Scenario: Decision left off by mistake
 - **WHEN** the ranking left a decision off, saying the design settled it, and the design does not mention it
@@ -756,7 +760,7 @@ The page review SHALL return its fixes as a list of edits, each naming the item 
 - **THEN** the page is published as the ranking was placed
 
 ### Requirement: The script limits what an edit can do
-The script SHALL NOT apply an edit that removes a failure or an open dispute, or that removes a decision without giving a reason. An edit that names an item the ranking does not have, or that the script cannot apply, SHALL be skipped. When an edit leaves an item below its required tier, the placing SHALL raise it. A removed decision SHALL count as left off, with the edit's reason. An edit SHALL NOT move a ranked item into factory.
+The script SHALL NOT apply an edit that removes a failure or an open dispute, or that removes a decision without giving a reason. An edit that names an item the ranking does not have, or that the script cannot apply, SHALL be skipped. An edit SHALL NOT be skipped for a fact a script fills, such as an item's type, a commit link or a size. When an edit leaves an item below its required tier, the placing SHALL raise it. A removed decision SHALL count as left off, with the edit's reason. An edit SHALL NOT move a ranked item into factory.
 
 #### Scenario: Edit removes a failure
 - **WHEN** an edit removes the item for a failed finalize
@@ -773,6 +777,10 @@ The script SHALL NOT apply an edit that removes a failure or an open dispute, or
 #### Scenario: Ranked item moved into factory
 - **WHEN** an edit moves an orange item into factory
 - **THEN** the script skips it, and the item stays orange
+
+#### Scenario: Correction without a type
+- **WHEN** an edit corrects a false sentence in a Late commit item's details and gives no type and no `Tests:` sentence
+- **THEN** the script applies it, and the published item shows the correction with its type and size
 
 ### Requirement: A failed page review script leaves the page as placed
 When the page review's own preparation or the applying of its edits fails, the page SHALL be published from the ranking as it was placed, with a factory item saying that the page was not reviewed, or that its edits were not applied, and why. The run SHALL go on. An error in assembling the page's content, which publish also needs, SHALL fail the publish, as it does today.
@@ -799,14 +807,14 @@ The page review SHALL be tried once more when it fails on a transient error or e
 - **THEN** the run fails, naming the page review, and resuming it runs the page review again
 
 ### Requirement: Concerns the page review adds have their own source
-A concern the page review adds, or a factory item it turns into a concern, SHALL have a source of its own that the check accepts in a tier without a matching required entry. A later round SHALL track that source like any other item's: its answer, whether it changed, and whether it is required again.
+A concern the page review adds, or a factory item it turns into a concern, SHALL have a source of its own that the check accepts in a tier without a matching required entry. A later round SHALL track that source like any other item's: its answer, and whether that answer closed it.
 
 #### Scenario: Factory item becomes a concern
 - **WHEN** the page review turns a factory item into a red Failure concern
 - **THEN** the check accepts it in red
 
 #### Scenario: Added concern answered
-- **WHEN** the reviewer answers a New finding concern with "Leave it for me to handle" in round 1 and nothing it covers changes
+- **WHEN** the reviewer answers a New finding concern with "Leave it for me to handle" in round 1
 - **THEN** round 2 does not require it
 
 ### Requirement: Only listed late commits are commit sources
@@ -816,3 +824,40 @@ After the ranking, a script SHALL remove from each item every commit source that
 - **WHEN** an item cites a commit that the finalize review already covered and the list of late commits does not include
 - **THEN** the script removes that commit from the item's sources
 - **AND** drops the item when it has no other source
+
+### Requirement: Every option has a kind
+Every option on the page SHALL carry a kind: accept when choosing it accepts the item as it is, follow-up when it files an issue and changes nothing in the pull request, and work when it asks the next round for work. An option the ranking or the page review writes SHALL carry a kind, and only its kind SHALL say what choosing it does. No script SHALL read meaning from the id of an option the workflow did not write.
+
+#### Scenario: Ranking's own accept option
+- **WHEN** the ranking recommends its own option "Keep the earlier answer", with the id `keep-earlier` and the kind accept, on an agent decision
+- **THEN** the item can be yellow, and choosing the option asks no work
+
+#### Scenario: Ranking's own work option
+- **WHEN** the ranking offers its own option "Try it on a phone" with the kind work
+- **THEN** the item's question asks for work, and choosing the option sends it to the next round
+
+#### Scenario: Ranking's own follow-up option
+- **WHEN** the ranking offers its own option with the kind follow-up and the id `defer`
+- **THEN** the page shows it as "File a follow-up issue" with the workflow's wording, and choosing it files an issue
+
+### Requirement: The workflow writes the standard options
+The standard options SHALL come from the workflow, each with its own id and a fixed kind and label: "Fix it in the next round" (work), "Leave it for me to handle" (accept), "File a follow-up issue" (follow-up), "Run a review round" (work), "Keep it without a review" (accept), "Retest" (work), "Continue without retesting" (accept), the spec edit (work) and dropping a dispute (accept). One an agent writes SHALL keep that id, kind and label, and any detail it adds.
+
+#### Scenario: Ranking rewords a standard option
+- **WHEN** the ranking offers "Run a review round" with its own wording and the kind accept
+- **THEN** the page shows the workflow's wording, and the option asks for work
+
+### Requirement: Scripts fill the facts they own
+After the ranking and again after the page review's edits, a script SHALL set on each item the facts it owns: the type of each record the item covers, its sources, each late commit's link and size from git, and the standard options. The check SHALL NOT reject an item for a missing or different fact that a script fills, and SHALL NOT look in an item's text for a size or a `Tests:` sentence.
+
+#### Scenario: Late commit without its size
+- **WHEN** the ranking writes a Late commit item whose details give no size and no `Tests:` sentence
+- **THEN** the check accepts it, and the page shows the commit's link and its size as git reports it
+
+#### Scenario: Wrong size in the text
+- **WHEN** the ranking's details say a late commit changed two files, and git says it changed three
+- **THEN** the page shows the size git reports
+
+#### Scenario: Type left out
+- **WHEN** the ranking merges a failed behavior and a dispute into one item and types it only Failure
+- **THEN** the page shows the item's type as `Failure, Dispute`

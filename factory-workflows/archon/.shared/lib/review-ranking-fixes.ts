@@ -1,5 +1,20 @@
-import { factoryItem } from './review-factory.ts';
+import { factoryCode, factoryItem } from './review-factory.ts';
 import { TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
+import { questionsForRemainingSources } from './review-dispute-questions.ts';
+import { normalizeQuestions, validQuestion } from './review-questions.ts';
+
+export function decodeType(type: string | string[]): string {
+  if (typeof type === 'string') return type;
+  return Array.isArray(type) ? type.join(', ') : '';
+}
+
+export function decodeRanking(result: string): Ranking {
+  const ranking = JSON.parse(result) as Ranking;
+  for (const tier of groups) {
+    if (Array.isArray(ranking?.[tier])) ranking[tier] = ranking[tier].map(item => item && ({ ...item, type: decodeType(item.type) }));
+  }
+  return ranking;
+}
 
 const groups = [...TIERS, 'factory'] as const;
 export const placedCode = 'factory:placed';
@@ -9,15 +24,74 @@ export function leftOffItem(entry: { source: string; reason: string }, required:
     ? required.find(row => row.item.type === 'Agent decision' && row.item.source.includes(entry.source)) : undefined;
 }
 
-export function fillTypes(ranking: Ranking, required: RequiredItem[]): Ranking {
+const tags = (type: string) => type.split(',').map(tag => tag.trim()).filter(Boolean);
+const coveredRows = (source: string[], required: RequiredItem[]) => required.filter(row => row.item.source.every(code => source.includes(code)));
+const requiredTypes = (covered: RequiredItem[]) => covered.flatMap(row => tags(row.item.type));
+
+export function fillItemFacts(item: Item, required: RequiredItem[], factory = false): Item {
+  if (!Array.isArray(item?.source)) return item;
+  const { source } = item;
+  const covered = coveredRows(source, required);
+  const types = [...(factory ? ['Factory'] : []), ...tags(decodeType(item.type)), ...requiredTypes(covered)];
+  const late = covered.filter(row => row.item.type === 'Late commit');
+  const links = Array.isArray(item.links) && late.length > 0 ? [...new Map(
+    [...item.links, ...late.flatMap(row => row.item.links)].map(link => [link?.target, link]),
+  ).values()] : item.links;
+  const { commits: _, ...authored } = item;
+  const commits = late.flatMap(row => row.item.commits ?? []);
+  return normalizeQuestions({ ...authored, links, type: [...new Set(types)].join(', '), ...(commits.length > 0 && { commits }) });
+}
+
+export function mergeRankedItems(items: Item[]): Item {
+  const [head, ...rest] = items;
+  return { ...head,
+    type: [...new Set(items.flatMap(item => tags(item.type)))].join(', '),
+    source: [...new Set(items.flatMap(item => item.source))],
+    unlinkedSources: [...new Set(items.flatMap(item => item.unlinkedSources ?? []))],
+    details: [...new Set([head.details, ...rest.flatMap(item => [item.title, item.summary, item.details])]
+      .filter(part => part && part !== head.title && part !== head.summary))].join('\n\n'),
+    links: [...new Map(items.flatMap(item => item.links).map(link => [link.target, link])).values()],
+    questions: [...new Map(items.flatMap(item => item.questions ?? []).map(question => [JSON.stringify(question), question])).values()],
+    journeys: items.flatMap(item => item.journeys ?? []),
+    evidence: items.find(item => item.evidence)?.evidence,
+    basis: items.find(item => item.basis)?.basis,
+  };
+}
+
+const commitOption = new Set(['review-round', 'skip-review', 'retest', 'skip-retest']);
+
+function remainingType(item: Item, required: RequiredItem[], covered: RequiredItem[], hasCommit: boolean): string {
+  const former = new Set(requiredTypes(coveredRows(item.source, required)));
+  const current = requiredTypes(covered);
+  const types = new Set([...tags(item.type).filter(tag => !former.has(tag)), ...current]);
+  if (!hasCommit) types.delete('Late commit');
+  return [...types].join(', ') || 'New finding';
+}
+
+export function unusedRankedSources(item: Item, used: Set<string>, required: RequiredItem[]): Item | undefined {
+  const source = item.source.filter(code => code.startsWith('failure:') || !used.has(code));
+  if (source.length === 0) return undefined;
+  if (source.length === item.source.length) return item;
+  const covered = coveredRows(source, required);
+  const removedCommits = new Set(item.source.filter(code => !source.includes(code)).map(code => `commit:${code}`));
+  const hasCommit = source.some(code => /^[a-f0-9]{40,64}$/i.test(code));
+  const links = item.links.filter(link => !removedCommits.has(link.target));
+  const questions = questionsForRemainingSources(item, source, required).filter(validQuestion);
+  return { ...item, source, type: remainingType(item, required, covered, hasCommit),
+    links: links.length > 0 ? links : covered.flatMap(row => row.item.links),
+    unlinkedSources: Array.isArray(item.unlinkedSources) ? item.unlinkedSources.filter(code => source.includes(code)) : undefined,
+    questions: hasCommit ? questions : questions.map(question => ({ ...question,
+      options: question.options.filter(option => !commitOption.has(option.id)),
+    })).filter(validQuestion),
+    journeys: hasCommit && Array.isArray(item.journeys)
+      ? item.journeys.filter(journey => !item.source.includes(journey?.commit) || source.includes(journey.commit)) : [],
+    commits: Array.isArray(item.commits) ? item.commits.filter(commit => source.includes(commit?.sha)) : undefined,
+  };
+}
+
+export function fillOwnedFacts(ranking: Ranking, required: RequiredItem[]): Ranking {
   for (const tier of groups) {
-    if (!Array.isArray(ranking?.[tier])) continue;
-    ranking[tier] = ranking[tier].map(item => {
-      if (!item || item.type || !Array.isArray(item.source)) return item;
-      const inferred = required.filter(row => row.item.source.some(code => item.source.includes(code))).map(row => row.item.type);
-      const types = tier === 'factory' ? ['Factory', ...inferred] : inferred;
-      return { ...item, type: [...new Set(types)].join(', ') };
-    });
+    if (Array.isArray(ranking?.[tier])) ranking[tier] = ranking[tier].map(item => fillItemFacts(item, required, tier === 'factory'));
   }
   return ranking;
 }
@@ -77,7 +151,8 @@ function itemChanges(before: Ranking, after: Ranking): string[] {
   const placed = rows(after);
   const used = new Set<Item>();
   const changes = placed.flatMap(({ tier, item }) => {
-    const match = original.find(row => !used.has(row.item) && row.item.source.some(code => item.source.includes(code)));
+    const match = original.find(row => !used.has(row.item) && row.item.source.some(code =>
+      item.source.includes(code) && (tier === 'factory' || row.tier === 'factory' ? factoryCode(code) : true)));
     if (!match) return [`Placed ${item.title} in ${tier}.`];
     used.add(match.item);
     const notes = tier === match.tier ? [] : [`Moved ${item.title} from ${match.tier} to ${tier}.`];
