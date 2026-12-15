@@ -563,7 +563,7 @@ When the run's code review is off, a Late commit item SHALL NOT offer "Run a rev
 - **THEN** its Late commit item keeps its Retest question and offers no review round
 
 ### Requirement: Factory items report what the factory did wrong
-The ranking agent SHALL write a factory item, of type Factory, for each thing the factory itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. The factory is the pack's workflows, commands and scripts and the Archon engine that runs them. Run behavior that no step explained, such as a push the pull request did not call for, SHALL also be a factory item. What happened outside the factory, such as a pull request review bot that skipped the pull request, a CI service, the forge, a model provider or the repository's own instructions, MUST NOT be a factory item, since the factory cannot fix it. Since its issue is public, a factory item MUST NOT include private details of the run's repository, such as its code, file contents or log output. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
+The ranking agent SHALL write a factory item, of type Factory, for each thing the factory itself did wrong while the change was fine, such as a false alarm, a wasted round or bad bookkeeping, saying what happened and what it cost. The factory is the pack's workflows, commands and scripts and the Archon engine that runs them. Run behavior that no step explained, such as a push the pull request did not call for, SHALL also be a factory item. What happened outside the factory, such as a pull request review bot that skipped the pull request, a CI service, the forge, a model provider or the repository's own instructions, MUST NOT be a factory item, since the factory cannot fix it. Since its issue is public, a factory item MUST NOT include private details of the run's repository: its name, owner or pull request, what its product and tests do, its code, file contents or log output. It SHALL describe what the factory did in general terms. A factory item SHALL have no tier and no question, and MUST NOT cover the pull request's content. When a factory mistake changed the pull request, the fix it needs SHALL be an ordinary item, and the mistake behind it MAY also be a factory item.
 
 #### Scenario: Wasted round
 - **WHEN** an acceptance round was repeated without fixing the merge conflict that stopped it
@@ -582,6 +582,11 @@ The ranking agent SHALL write a factory item, of type Factory, for each thing th
 #### Scenario: Review bot skipped the pull request
 - **WHEN** the pull request review bot skipped the pull request and reported its check as passing
 - **THEN** no factory item reports it
+
+#### Scenario: Factory mistake while testing a private product
+- **WHEN** the factory reran a test that creates a record in the product's outside system more often than the test plan allowed
+- **THEN** a factory item says live tests were rerun past the plan's limit and which steps did it
+- **AND** it names neither the repository nor the system, and does not say what the test creates
 
 ### Requirement: A factory item can stand in for a decision, a dispute or a failed acceptance
 A factory item MAY list as its source an open decision, an open dispute or a failed acceptance whose entry is only about what the run did and changed nothing in the pull request. The check SHALL count it as that required item, so the same mistake does not appear twice. The check SHALL reject a factory item that lists any other required item, such as a checklist row, another failed step or a late commit.

@@ -309,11 +309,16 @@ A follow-up or factory issue that cannot be filed in a feedback round SHALL be a
 - **THEN** later rounds do not try to file that issue again
 
 ### Requirement: A "File issue" choice files a factory issue
-When a feedback round starts, the workflow SHALL file one GitHub issue in `Codagent-AI/agent-workflows`, whatever repository the run is in, for each factory item whose "File issue" box the reviewer checked, and none for an item left unchecked. The issue SHALL be titled with the item's title and hold its summary and details, the reviewer's note, a link to the pull request and the run's ID. Its link SHALL be recorded on the saved answer.
+When a feedback round starts, the workflow SHALL file one GitHub issue in `Codagent-AI/agent-workflows`, whatever repository the run is in, for each factory item whose "File issue" box the reviewer checked, and none for an item left unchecked. The issue SHALL be titled with the item's title and hold its summary and details, the reviewer's note and the run's ID. Because the issue is public and the run's repository may be private, the workflow SHALL add the repository's name and a link to the pull request only when the run is in `Codagent-AI/agent-workflows` itself. The issue's link SHALL be recorded on the saved answer.
 
 #### Scenario: File issue checked
 - **WHEN** the reviewer checks "File issue" on a factory item, adds a note and sends feedback from a run in another repository
-- **THEN** the next round files one issue in `Codagent-AI/agent-workflows` titled with the item's title, holding its summary, details, the note, the pull request's link and the run's ID
+- **THEN** the next round files one issue in `Codagent-AI/agent-workflows` titled with the item's title, holding its summary, details, the note and the run's ID
+- **AND** the workflow adds neither the run's repository nor its pull request to the issue
+
+#### Scenario: File issue checked in the pack's own repository
+- **WHEN** the reviewer checks "File issue" on a factory item in a run in `Codagent-AI/agent-workflows`
+- **THEN** the issue also links the pull request
 
 #### Scenario: File issue left unchecked
 - **WHEN** the reviewer sends feedback without checking a factory item's "File issue" box

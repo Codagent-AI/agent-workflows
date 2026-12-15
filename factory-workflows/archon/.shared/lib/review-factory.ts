@@ -79,12 +79,15 @@ export function mediaProblemDetails(dir: string, problems: ManifestProblem[]): s
   return problems.map(({ path, detail }) => `${relative(dir, path)}: ${artifactRelative(dir, detail)}`).join('\n');
 }
 
+const issueRepo = { host: 'github.com', path: 'Codagent-AI/agent-workflows' };
+
+/** The issue is public and the forge does not report whether the run's repository is, so only a run in the issue's own repository links its pull request. */
 export function factoryIssue(page: PageEntry, choice: Choice, item: PageItem, dir: string) {
-  const { path } = page.ref.repo;
-  const marker = `<!-- codagent factory: ${path}#${page.ref.number} ${choice.item} -->`;
-  const pr = `${forgeBase(page.ref.repo)}/pull/${page.ref.number}`;
+  const { repo, number } = page.ref;
+  const marker = `<!-- codagent factory: run ${page.run} ${choice.item} -->`;
+  const pr = forgeBase(repo) === forgeBase(issueRepo) ? `Pull request: ${forgeBase(repo)}/pull/${number}` : '';
   const details = choice.item === 'factory:review-media' ? artifactRelative(dir, item.details ?? '') : item.details;
-  const body = [marker, item.summary, details, choice.note, `Pull request: ${pr}`, `Run: ${page.run}`]
+  const body = [marker, item.summary, details, choice.note, pr, `Run: ${page.run}`]
     .filter(Boolean).join('\n\n');
-  return { repo: { host: 'github.com', path: 'Codagent-AI/agent-workflows' }, title: item.title, body, marker };
+  return { repo: issueRepo, title: item.title, body, marker };
 }

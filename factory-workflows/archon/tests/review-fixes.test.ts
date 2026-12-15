@@ -121,6 +121,17 @@ test('media diagnostics and factory issues hide absolute artifact paths, includi
   expect(issue.body).toContain(choice.note);
 });
 
+test.each([
+  ['github.com', 'Codagent-AI/agent-workflows', true],
+  ['github.com', 'Codagent-AI/other', false],
+  ['git.example.test', 'Codagent-AI/agent-workflows', false],
+])('a factory issue links the pull request only from its own repository (%s/%s)', (host, path, linked) => {
+  const from = { ...page, ref: { repo: { host, path }, number: 7 } };
+  const { body } = factoryIssue(from, choice, factoryItem(choice.item, 'Missing output', 'A file was not found.', ''), '/artifacts');
+  expect(body.includes(`https://${host}/${path}/pull/7`)).toBe(linked);
+  expect(body.includes(path)).toBe(linked);
+});
+
 test('an unchanged legacy media diagnostic stays off later pages after path redaction', () => {
   const box = createSandbox();
   try {

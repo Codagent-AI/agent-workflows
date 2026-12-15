@@ -51,11 +51,12 @@ test('INTEG-3 feedback files selected factory issues once and records a linked r
   const issue = issues()[0]?.request;
   expect(issue).toMatchObject({
     repo: { host: 'github.com', path: 'Codagent-AI/agent-workflows' },
-    marker: '<!-- codagent factory: owner/repo#7 factory:round -->', title: 'A wasted round',
+    marker: '<!-- codagent factory: run test-run factory:round -->', title: 'A wasted round',
   });
-  for (const text of ['The round repeated.', 'It delayed the result.', choice.note, 'https://github.com/owner/repo/pull/7', 'test-run']) {
+  for (const text of ['The round repeated.', 'It delayed the result.', choice.note, 'test-run']) {
     expect((issue as { body: string }).body).toContain(text);
   }
+  expect(JSON.stringify(issue)).not.toContain('owner/repo');
   const url = saved().answers[0].issue;
   expect(url).toContain('/issues/');
   start('');
