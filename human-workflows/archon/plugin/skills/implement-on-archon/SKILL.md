@@ -156,7 +156,7 @@ Find the cause before changing anything. For the run itself (its reason, the fai
 
 Then act by cause:
 
-- **Environment or transient** (network, provider outage, a provider's login expired, forge authentication, a missing tool such as `openspec`, a crashed process, a stall that `end-turn` can recover): fix what you can without secrets. For a login, ask the user to run it themselves (in Claude Code, `! codex login`, for example); never read or copy credential files. Then `archon workflow resume <runId> --cwd <main> --detach --json` and go back to step 3. Resume at most twice for the same cause; after that, report.
+- **Environment or transient** (network, provider outage, a provider's login expired, forge authentication, a missing tool such as `openspec`, a crashed process, a stall that `end-turn` can recover): fix what you can without secrets. For a login, ask the user to run it themselves (in Claude Code, `! codex login`, for example); never read or copy credential files. Then `archon workflow resume --run <runId> --cwd <main> --json` and go back to step 3. Resume at most twice for the same cause; after that, report.
 - **A human question** (`REPAIR_BLOCKED`, `implementation-blocked.md`, an attention wait other than the review page): put it to the user. Never answer it yourself. Ask the user how to proceed once they have answered; the pack has no input for a late answer, so it usually means updating the change and starting a new run.
 - **The change's own work did not converge** (a strict recheck still failing after its repairs, the evidence repairs exhausted): report the problems. Do not edit or push the implementation branch yourself unless the user asks.
 - **A pack defect** (a script or workflow bug in agent-workflows) or an **Archon defect**: describe the cause with the evidence and ask the user before fixing. Offer to file an issue on the repository that owns it.
@@ -164,7 +164,7 @@ Then act by cause:
   - A fix to the code in the run's worktree reaches a resume.
   - A pack fix does not, yet: Archon freezes the workflow, commands and scripts when a run starts, and a resume refuses a changed copy. Tell the user, and ask whether to start a new run. A pack-developer opt-in to resume on edited source is requested upstream in coleam00/Archon#5605; check it before assuming this is still true.
 
-For `owner_lost`: confirm the run's process is gone before doing anything (`archon-cli`, `operate/managing-runs.md`, "Cancel vs abandon"), and ask the user before `archon workflow abandon`.
+For `owner_lost`: confirm the run's process is gone before doing anything (`archon-cli`, `operate/managing-runs.md`, "Cancel vs abandon"), and ask the user before `archon workflow abandon --run <runId>`.
 
 ## Do not
 

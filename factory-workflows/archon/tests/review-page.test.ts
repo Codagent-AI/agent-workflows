@@ -45,8 +45,9 @@ test.each(['round-12', 'no wait', '409', 'file', 'offline', 'offline after GET']
   if (unavailable.includes(scenario)) {
     expect(result).toMatchObject({ kind: 'copy', text: JSON.stringify(answer) });
     if (result.kind !== 'copy') throw new Error('missing command');
-    expect(result.command).toContain(scenario === 'offline after GET' ? "--occurrence 'known'" : 'workflow get');
-    expect(result.command).toContain('workflow answer');
+    // Once the GET named the wait, the ref carries it; before that, the command looks it up.
+    expect(result.command).toContain(scenario === 'offline after GET' ? "--ref 'r:known'" : `--ref 'r':"$(archon workflow get 'r' --json`);
+    expect(result.command).toContain('workflow answer --ref');
   } else expect(result.kind).toBe('stale');
   expect(mock.calls()).toBe(expectedCalls[scenario] ?? 1);
 });
