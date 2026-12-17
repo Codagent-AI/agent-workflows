@@ -143,7 +143,7 @@ From a shell, look up the wait's id, then send the answer:
 ```sh
 run=<run-id>
 pause=$(archon workflow get "$run" --json | jq -er '.metadata.wait.pauseId')
-archon workflow answer "$run" --occurrence "$pause" --text merge
+archon workflow answer --ref "$run:$pause" --text merge
 ```
 
 For feedback, pass your note as the `--text` value instead of `merge`. An answer for an earlier pause is refused, and Archon names the current one.

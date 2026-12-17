@@ -122,7 +122,7 @@ A failed step after the acceptance rounds does not fail the run, with one except
 ## What to do next
 
 - **A question only you can answer.** The run has no input for a late answer. Update the change, commit it, and start a new run.
-- **An environment problem**, such as a provider login that expired, a missing tool, or a network error. Fix it, then resume: `archon workflow resume <run-id> --cwd <checkout> --detach --json`. See [Troubleshooting](troubleshooting.md).
+- **An environment problem**, such as a provider login that expired, a missing tool, or a network error. Fix it, then resume: `archon workflow resume --run <run-id> --cwd <checkout> --json`. See [Troubleshooting](troubleshooting.md).
 - **A defect in the pack.** Archon freezes the workflow when a run starts, and a resume refuses a changed copy. A pack fix reaches only a new run.
 - **Work that didn't converge.** Read the problems, then decide: fix the change and start again, or fix the branch yourself.
 

@@ -100,7 +100,7 @@ workflow_stop() {
         paused) [ -n "$answered" ] || return 0 ;;
     esac
     echo "cancelling run $run (${status:-status unknown})"
-    term "$c" bash -lc "archon workflow cancel $run --cwd $CLONE"
+    term "$c" bash -lc "archon workflow cancel --run $run --cwd $CLONE"
     # cancel stops the run's owning process before it returns, so the run has ended by now.
     status=$(workflow_run_status "$c" "$run")
     case $status in completed | failed | cancelled) return 0 ;; esac
@@ -124,7 +124,7 @@ workflow_merge() {
     pause=$(jq -r "$OCCURRENCE" "$OUT/workflow-run.json")
     echo "answering merge at pause $pause; the fixture's main is at $before"
     # Detached in the container, so the run never depends on this script's process.
-    term "$c" bash -lc "setsid nohup archon workflow answer $run --occurrence '$pause' --text merge --cwd $CLONE >/tmp/workflow-answer.log 2>&1 </dev/null &"
+    term "$c" bash -lc "setsid nohup archon workflow answer --ref $run:$pause --text merge --cwd $CLONE >/tmp/workflow-answer.log 2>&1 </dev/null &"
     # The answer reaches the run a moment after it is sent. Wait until the run has taken it as merge,
     # so the wait for the run's end does not stop at the pause the answer has not reached yet.
     workflow_wait "$c" "$run" workflow-run-answered.json --answer --pause "$pause" --max-hours 1 |

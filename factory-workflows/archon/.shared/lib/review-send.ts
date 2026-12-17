@@ -7,9 +7,11 @@ export async function sendReview(input: {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   let occurrence = '';
   const fallback = () => {
-    const id = quote(input.run || decodeURIComponent(run ?? ''));
+    const runId = input.run || decodeURIComponent(run ?? '');
+    const id = quote(runId);
     const lookup = `$(archon workflow get ${id} --json | jq -er '.metadata.wait.pauseId')`;
-    return { kind: 'copy' as const, text, command: `archon workflow answer ${id} --occurrence ${occurrence ? quote(occurrence) : `"${lookup}"`} --text ${quote(text)}` };
+    const ref = occurrence ? quote(`${runId}:${occurrence}`) : `${id}:"${lookup}"`;
+    return { kind: 'copy' as const, text, command: `archon workflow answer --ref ${ref} --text ${quote(text)}` };
   };
   const stale = { kind: 'stale' as const };
   if (!(run && ['http:', 'https:'].includes(page.protocol))) return fallback();
