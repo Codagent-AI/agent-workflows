@@ -18,16 +18,30 @@ function testPaths(text: string): string[] {
     .map(path => path.replace(/^(?:\.\/)+/, '')).filter(isTestPath);
 }
 
-function planProse(plan: string): string {
+function nextFence(fence: string, marker = '', trailing = ''): string {
+  if (!fence) return marker;
+  return marker.startsWith(fence) && !trailing.trim() ? '' : fence;
+}
+
+interface PlanBlock { prose: string[]; raw: string[] }
+
+function planBlocks(plan: string): PlanBlock[] {
   let fence = '';
-  const lines: string[] = [];
+  let block: PlanBlock = { prose: [], raw: [] };
+  const blocks = [block];
   for (const line of plan.split(/\r?\n/)) {
     const [, marker, trailing] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-    if (!fence && !marker) lines.push(line);
-    else if (!fence) fence = marker;
-    else if (marker?.startsWith(fence) && !trailing.trim()) fence = '';
+    if (!(fence || marker)) {
+      if (/^#{1,3} /.test(line)) {
+        block = { prose: [], raw: [] };
+        blocks.push(block);
+      }
+      block.prose.push(line);
+    }
+    block.raw.push(line);
+    fence = nextFence(fence, marker, trailing);
   }
-  return lines.join('\n');
+  return blocks;
 }
 
 function planField(block: string, label: string): string | undefined {
@@ -35,17 +49,21 @@ function planField(block: string, label: string): string | undefined {
   return block.match(pattern)?.[1].trim().toLowerCase();
 }
 
+function liveTestOutsideCi(block: string): boolean {
+  const effects = planField(block, 'Live effects');
+  return effects !== undefined && !/^none[.]?$/.test(effects) && !/^yes\b/.test(planField(block, 'Live in CI') ?? '');
+}
+
 export function testPlanIds(plan: string): PlanIds {
   const result: PlanIds = { ci: new Set(), liveOutsideCi: new Set(), livePathsOutsideCi: new Set() };
-  const blocks = planProse(plan).split(/(?=^#{1,3} )/m);
-  for (const block of blocks) {
+  for (const { prose, raw } of planBlocks(plan)) {
+    const block = prose.join('\n');
     const id = block.match(/^### ((?:INTEG|E2E)-\d+):/)?.[1];
     if (!id) continue;
-    const effects = planField(block, 'Live effects');
-    const live = effects !== undefined && !/^none[.]?$/.test(effects);
-    const excluded = live && !/^yes\b/.test(planField(block, 'Live in CI') ?? '');
+    const excluded = liveTestOutsideCi(block);
     (excluded ? result.liveOutsideCi : result.ci).add(id);
-    if (excluded) for (const path of testPaths(block)) result.livePathsOutsideCi.add(path);
+    if (!excluded) continue;
+    for (const path of testPaths(raw.join('\n'))) result.livePathsOutsideCi.add(path);
   }
   return result;
 }

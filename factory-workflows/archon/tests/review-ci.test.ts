@@ -37,6 +37,16 @@ test.each(['`', '~'])('review CI skips headings and fields inside %s fences', de
   expect(citesCiTest(committedBlob, ids, 'E2E-1')).toBe(false);
 });
 
+test('review CI vetoes a path named only in an excluded entry’s fenced commands', () => {
+  const ids = testPlanIds([
+    '### E2E-1: Outside CI', '- Execution:', '  ```sh', '# prepare the sandbox',
+    'bun test ./tests/live/publish.test.ts', '  ```', '- Live effects: creates one record',
+    '### E2E-2: Local', '- Execution:', '~~~sh', 'bun test tests/local.test.ts', '~~~',
+  ].join('\n'));
+  expect(citesCiTest(committedBlob, ids, 'Allowance spent for tests/live/publish.test.ts')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'tests/local.test.ts')).toBe(true);
+});
+
 describe('review CI inventory', () => {
   const folder = 'openspec/changes/demo';
   let box: Sandbox;
