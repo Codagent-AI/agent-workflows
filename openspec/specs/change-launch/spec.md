@@ -123,7 +123,7 @@ For a target that is plain text, the skill SHALL launch the run with no item and
 - **THEN** both runs start on different default branches and the skill said each time that nothing holds the text
 
 ### Requirement: A maintenance launch needs no committed change
-The skill SHALL NOT look for a committed change before it launches a maintenance run. It SHALL start the run from the remote default branch, or from the branch the person names.
+The skill SHALL NOT look for a committed change before it launches a maintenance run. It SHALL start the run from the remote copy of the branch its pull request targets, or from the branch the person names.
 
 #### Scenario: No change folder in the repository
 - **WHEN** the repository has no `openspec/changes/` folder
@@ -301,6 +301,25 @@ When the run will cut a new branch for a change and the skill is given a base, t
 #### Scenario: The local default branch is behind
 - **WHEN** the base is `main`, and `origin/main` has the change from a merge that the local `main` has not pulled
 - **THEN** the run's branch is cut from `origin/main`
+
+### Requirement: The pull request target is passed to the run
+The skill SHALL pass the pull request target to Archon with `--base` whenever the person names or chooses one. When the run will cut a new branch from a base other than the default branch and the person named no target, the skill SHALL ask whether the pull request targets the base or the default branch, and SHALL launch nothing until the person answers. Before it launches with a target, the skill SHALL check that `origin` has the target branch, and SHALL launch nothing and say so when it does not. The launch report SHALL name the target when the skill passed one, and for an existing branch SHALL say that an open pull request keeps its base.
+
+#### Scenario: New branch off an integration branch
+- **WHEN** the skill is given the new branch `add-dark-mode` and the base `integration`, which holds the change, and no target
+- **THEN** the skill asks whether the pull request targets `integration` or the default branch before it launches
+
+#### Scenario: Target chosen
+- **WHEN** the person answers that the pull request targets `integration`
+- **THEN** the skill launches with `--from integration --base integration`, and the launch report names `integration` as the target
+
+#### Scenario: New branch off the default branch
+- **WHEN** the base is the default branch and the person named no target
+- **THEN** the skill does not ask for a target and launches without `--base`
+
+#### Scenario: Target not on origin
+- **WHEN** the person chooses the local branch `feature/x` as the target and `origin` has no `feature/x`
+- **THEN** the skill launches nothing and says the target is not on `origin`
 
 ### Requirement: A missing base is asked for
 When the run will cut a new branch for a change and no base is given, the skill SHALL ask the person which branch to start from, and SHALL look for the committed change only on the branch they name. It SHALL NOT search other branches for the change.

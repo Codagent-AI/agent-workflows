@@ -31,19 +31,23 @@ The pack SHALL open or update the pull request from the title and description fi
 - **WHEN** `pr-title.txt` and `pr-body.md` exist
 - **THEN** a script node creates or updates the pull request from them
 
-### Requirement: A new pull request opens as a draft on the default branch
-When the branch has no open pull request, the workflow SHALL create one as a draft against the remote's default branch, with the generated description as its body.
+### Requirement: A new pull request opens as a draft on the run's base branch
+When the branch has no open pull request, the workflow SHALL create one as a draft against the run's base branch, with the generated description as its body. The run's base branch is the `BASE_BRANCH` Archon resolved for the run, from `--base`, the item's landing branch or the repository's `worktree.baseBranch`, or, when Archon resolved none, the remote's default branch.
 
 #### Scenario: No pull request exists
 - **WHEN** the branch has no open pull request and the title file is not empty
 - **THEN** a draft pull request is created with the title, the default branch as base, and the description between the generated-body markers
+
+#### Scenario: Run launched with a base
+- **WHEN** the run was launched with `--base integration` and the branch has no open pull request
+- **THEN** the draft pull request is created with `integration` as base
 
 #### Scenario: Title is empty
 - **WHEN** the pull request must be created and the title is empty
 - **THEN** the step fails saying the title is missing or empty
 
 #### Scenario: Default branch unknown
-- **WHEN** the remote's default branch cannot be read
+- **WHEN** the run has no base branch and the remote's default branch cannot be read
 - **THEN** the step fails naming the remote
 
 ### Requirement: An existing pull request keeps what a human added

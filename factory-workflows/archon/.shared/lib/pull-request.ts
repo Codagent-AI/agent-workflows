@@ -138,10 +138,13 @@ function fetchAndMerge(exec: Exec, target: ReturnType<typeof branchTarget>, slee
     : fetched;
 }
 
-function pushBase(exec: Exec, remote: string, dir: string | undefined, sleep: Sleep): Reply<string> {
+/** The branches a push refuses: the pull request's base, or before it exists the run's base and the remote's default. */
+function pushBases(exec: Exec, remote: string, dir: string | undefined, sleep: Sleep): Reply<string[]> {
   const recorded = dir && readJson<{ base?: string } | null>(join(dir, 'pull-request.json'), null);
-  if (recorded) return recorded.base ? { ok: true, value: recorded.base } : problem('the recorded pull request has no base');
-  return remoteDefault(exec, remote, sleep);
+  if (recorded) return recorded.base ? { ok: true, value: [recorded.base] } : problem('the recorded pull request has no base');
+  const fallback = remoteDefault(exec, remote, sleep);
+  if (!fallback.ok) return fallback;
+  return { ok: true, value: [runBaseBranch(), fallback.value].filter(Boolean) };
 }
 
 export function acceptancePush(exec: Exec, pushed = 'acceptance fixes', sleep: Sleep = wait, dir?: string): PushResult {
@@ -149,9 +152,9 @@ export function acceptancePush(exec: Exec, pushed = 'acceptance fixes', sleep: S
   const branch = output(exec, 'git', ['branch', '--show-current']);
   if (!branch) return unable('HEAD is detached; check out the change branch');
   const target = branchTarget(exec, branch);
-  const base = pushBase(exec, target.remote, dir, sleep);
-  if (!base.ok) return { ...unable(base.problem), person: true };
-  if (branch === base.value) return { ...unable(`will not push the base branch '${branch}'`), person: true };
+  const bases = pushBases(exec, target.remote, dir, sleep);
+  if (!bases.ok) return { ...unable(bases.problem), person: true };
+  if (bases.value.includes(branch)) return { ...unable(`will not push the base branch '${branch}'`), person: true };
   const changes = status(exec, ['--untracked-files=no']);
   if (changes === undefined) return unable('could not inspect tracked changes');
   if (changes) return unable(`tracked changes are uncommitted; commit them before pushing\n${changes}`);
@@ -205,11 +208,20 @@ export interface Description {
   link?: (block: string, repo: Repo) => string;
 }
 
-/** The base branch a new pull request targets: the remote's default branch. */
-function defaultBranch(exec: Exec): Reply<string> {
+/**
+ * The `BASE_BRANCH` Archon resolved for the run (`--base`, the item's landing branch or
+ * `worktree.baseBranch`, else the default branch it detected); empty when it resolved none.
+ */
+function runBaseBranch(): string {
+  return process.env.BASE_BRANCH?.trim() ?? '';
+}
+
+/** The base branch a new pull request targets: the run's base branch, else the remote's default branch. */
+function newPrBase(exec: Exec): Reply<string> {
+  const base = runBaseBranch();
+  if (base) return { ok: true, value: base };
   const remote = remoteOf(exec);
-  if (!remote.ok) return remote;
-  return remoteDefault(exec, remote.value.name);
+  return remote.ok ? remoteDefault(exec, remote.value.name) : remote;
 }
 
 function remoteDefault(exec: Exec, remote: string, sleep: Sleep = wait): Reply<string> {
@@ -228,7 +240,7 @@ function remoteDefault(exec: Exec, remote: string, sleep: Sleep = wait): Reply<s
 function createDraft(tools: Tools, found: Lookup, description: Description): CheckResult {
   const { exec, forge } = tools;
   if (description.title.trim() === '') return fail('the pull request title is missing or empty');
-  const base = defaultBranch(exec);
+  const base = newPrBase(exec);
   if (!base.ok) return fail(base.problem);
   const created = forge.call(OPS.create, {
     repo: found.repo,
