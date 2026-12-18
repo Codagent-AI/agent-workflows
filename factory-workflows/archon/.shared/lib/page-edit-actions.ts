@@ -1,7 +1,7 @@
 import { findingSource } from './review-findings.ts';
 import { factoryCode, factoryProblems, scriptFactory } from './review-factory.ts';
 import { TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
-import { keepableRankedItem, questionOptional, validItem, type RankingContext } from './review-package.ts';
+import { keepableRankedItem, questionOptional, validItemContent, type RankingContext } from './review-package.ts';
 import { validLiveLine } from './review-list.ts';
 import { standardQuestion } from './review-questions.ts';
 import { decodeType, fillItemFacts, leftOffItem, repairItemLinks } from './review-ranking-fixes.ts';
@@ -95,7 +95,7 @@ function replacement(item: Item, fields?: Fields | null): Item {
 
 function candidateProblem(state: EditState, group: Group, item: Item, needsFile = false): string | undefined {
   const filled = fillItemFacts(item, state.required, group === 'factory');
-  if (!validItem(filled)) return 'item needs a title, summary and valid type';
+  if (!validItemContent(filled)) return 'item needs a title, summary and valid type';
   if (group === 'factory') return factoryProblems(filled, state.required, state.context.restingFactory)[0];
   const links = repairItemLinks(filled, state.required, state.context);
   if (needsFile && !links.some(link => !link.target.includes(':'))) return 'new findings need a committed file link';

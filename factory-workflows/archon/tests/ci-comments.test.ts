@@ -111,6 +111,7 @@ test.each([false, true])('INTEG-7 only an unresolved thread triggers a fix among
     expect(finalizeProblems(report, box.head())).toEqual(threaded ? ['review comments remain actionable'] : []);
     const info = renderReport(report).split('### Informational Conversation Comments')[1];
     for (const entry of comments) expect(info).toContain(entry.body);
+    expect(info).toContain('use a review thread or submit a requested-changes review');
   } finally {
     box.dispose();
   }

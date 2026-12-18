@@ -55,7 +55,6 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
   const failing: [string, () => void, string][] = [
     ['tester reported not ready', () => put(ARTIFACTS.roundStatus, 'NOT_READY\n'), "round status is 'NOT_READY'"],
     ['tester recorded no status', () => remove(ARTIFACTS.roundStatus), 'recorded no round status'],
-    ['head moved after testing', () => void box.commitFix(), "not 'READY"],
     ['exploration log missing', () => remove(ARTIFACTS.explorationLog), 'exploration-log.md is missing or empty'],
     [
       'tester did not record the tested revision',
@@ -78,6 +77,14 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
     const gate = checkGate(box.exec, evidence, false);
     expect(gate.ready).toBe(false);
     expect(gate.reasons).toContain(`- ${reasons[0]}`);
+  });
+
+  test('names the reported revision and current HEAD when acceptance status is stale', () => {
+    const reported = converged();
+    const current = box.commitFix();
+    const gate = checkGate(box.exec, evidence, false);
+    expect(gate.ready).toBe(false);
+    expect(gate.reasons).toContain(`'READY ${reported}', not 'READY ${current}'`);
   });
 
   test('an empty handoff file does not count', () => {

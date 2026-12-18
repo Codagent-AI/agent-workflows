@@ -1,9 +1,9 @@
 name: codagent-review-package
 description: >-
   Building block of codagent-implement-change. Rank what the reviewer should
-  look at and check the ranking with one repair.
+  look at, then check and place the ranking before page review.
 
-# The reviewer ranks what the person should see. The workflow checks the ranking and allows one repair.
+# The reviewer ranks what the person should see. Placement checks the ranking, mends fields and adds required items.
 inputs:
   change_name: { required: true }
   change_folder: { required: true, description: The change folder record-archive returns. }

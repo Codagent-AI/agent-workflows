@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import type { ReviewState } from '../.shared/lib/review.ts';
+import { applyVerdicts, emptyState, startCycle, addFindings, type FindingState, type ReviewState, type Verdict } from '../.shared/lib/review.ts';
 import { createSandbox, scriptPath, type Sandbox } from './helpers.ts';
 
 let box: Sandbox;
@@ -42,4 +42,21 @@ test('INTEG-6 re-review persists mapped verdicts and brings only the rejected fi
   expect(declined).toMatchObject({ state: 'contested' });
   expect(declined.history.at(-1)).toMatchObject({ action: 'contested', note: expect.stringContaining('rejected') });
   expect(replied).toMatchObject({ state: 'closed', accepted_decline: true });
+});
+
+const mappings: [FindingState, Verdict['verdict'], FindingState, Verdict['verdict']][] = [
+  ['replied', 'confirmed', 'closed', 'accepted'],
+  ['replied', 'rejected', 'disputed', 'contested'],
+  ['declined', 'confirmed', 'closed', 'accepted'],
+];
+test.each(mappings)('maps a %s finding with verdict %s to %s', (initial, verdict, expected, action) => {
+  const state = emptyState();
+  startCycle(state, { place: 'before-pr', round: 0, start: 'base', end: 'head' });
+  addFindings(state, [{ title: 'Validate input', file: 'file.txt', line: 1, severity: 'high',
+    category: 'quality', problem: 'Input can be empty', fix: 'Validate input before use' }]);
+  const [finding] = state.findings;
+  finding.state = initial;
+  applyVerdicts(state, [{ id: finding.id, verdict, reason: 'Reviewer rationale' }]);
+  expect(finding).toMatchObject({ state: expected, accepted_decline: action === 'accepted' });
+  expect(finding.history.at(-1)).toMatchObject({ action, note: `Reviewer rationale (Reviewer returned ${verdict}.)` });
 });

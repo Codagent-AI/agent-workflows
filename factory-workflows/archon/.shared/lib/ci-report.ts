@@ -40,10 +40,12 @@ export function renderReport(result: CiResult): string {
   if (comments) {
     section('PR Comments', comments.unresolvedThreads.flatMap(threadLines));
     section('Deferred Threads', comments.deferredThreads.flatMap(threadLines));
-    section('Informational Conversation Comments', [
+    const conversation = [
       ...comments.issueComments.map(comment => commentLine(comment)),
       ...comments.informationalBotComments.map(comment => commentLine(comment, ' (bot)')),
-    ]);
+    ];
+    section('Informational Conversation Comments', conversation);
+    if (conversation.length > 0) lines.push('', 'To request work, use a review thread or submit a requested-changes review.');
   }
   section('Passing Checks', passing.map(plainCheckLine));
   section('Skipped Checks', skipped.map(plainCheckLine));

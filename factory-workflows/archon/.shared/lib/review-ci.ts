@@ -13,9 +13,9 @@ export function passedFinalizeChecks(exec: Exec, ci: Partial<CiResult>): boolean
 
 interface PlanIds { ci: Set<string>; liveOutsideCi: Set<string> }
 
-function planField(block: string, label: string): string {
-  const pattern = new RegExp(String.raw`^[ \t]*(?:[-*+]\s+)?(?:\*\*)?${label}(?:\*\*)?\s*:(?:\*\*)?[ \t]*(\w+)`, 'im');
-  return block.match(pattern)?.[1].toLowerCase() ?? '';
+function planField(block: string, label: string): string | undefined {
+  const pattern = new RegExp(String.raw`^[ \t]*(?:[-*+][ \t]+)?(?:\*\*)?${label}(?:\*\*)?[ \t]*:(?:\*\*)?([^\r\n]*)`, 'im');
+  return block.match(pattern)?.[1].trim().toLowerCase();
 }
 
 export function testPlanIds(plan: string): PlanIds {
@@ -25,7 +25,8 @@ export function testPlanIds(plan: string): PlanIds {
     const id = block.match(/^### ((?:INTEG|E2E)-\d+):/)?.[1];
     if (!id) continue;
     const effects = planField(block, 'Live effects');
-    const excluded = effects && effects !== 'none' && planField(block, 'Live in CI') !== 'yes';
+    const live = effects !== undefined && !/^none[.]?$/.test(effects);
+    const excluded = live && !/^yes\b/.test(planField(block, 'Live in CI') ?? '');
     (excluded ? result.liveOutsideCi : result.ci).add(id);
   }
   return result;

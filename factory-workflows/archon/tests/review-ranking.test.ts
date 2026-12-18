@@ -224,7 +224,9 @@ test('INTEG-4 checks left-off reasons and adds a placement card only for substan
   decision.links = [];
   expect(run('place-ranking', ranking).ok).toBe(true);
   const read = (): Ranking => JSON.parse(box.read('artifacts/review-attention.json'));
-  expect(read().yellow.find(item => item.source.includes('DECIDE-1'))?.type).toBe('Agent decision');
+  expect(read().yellow.find(item => item.source.includes('DECIDE-1'))).toMatchObject({
+    type: 'Agent decision', links: [{ target: 'log:DECIDE-1' }],
+  });
   expect(read().factory).toEqual([]);
 
   ranking.yellow = ranking.yellow.filter(item => item !== decision);
@@ -372,8 +374,12 @@ test('INTEG-3 placement keeps a concern while mending its evidence, retest optio
   expect(details).toContain('Cleared evidence for An authored concern because it names no recorded command evidence');
   expect(details).toContain('Dropped a retest option from An authored concern because it lists no journeys');
   expect(details).toContain('Removed broken or superseded links from An authored concern');
-  expect(details).toContain('Dropped Unlinked optional finding because the item had no link or source record to link to');
+  expect(details).toContain('Dropped Unlinked optional finding because the item had no usable link or source record to link to');
   expect(details).not.toContain('Agent decision');
+  expect(run('prepare-page-review', {}).ok).toBe(true);
+  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  expect(page.red.find(item => item.title === merged.title)).toMatchObject({ summary: merged.summary, questions });
+  expect(page.factory.find(item => item.source.includes('factory:placed'))?.details).toBe(details);
 });
 
 test('INTEG-3 placement raises a spec dispute and restores a failed row and a left-off finding', () => {
@@ -404,4 +410,67 @@ test('fallback limits key evidence to five valid picks and permits none', () => 
   const ranking = { ...emptyRanking(), keyEvidence: ['absent', ...media].map(file => ({ file })) };
   expect(placeRanking(ranking, [], context).keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
   expect(placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context).keyEvidence).toEqual([]);
+});
+
+test('INTEG-3 placement creates source links for a linkless merged concern and replaces an unusable retest question', () => {
+  const files = ['proof.txt', 'other.txt'];
+  const ids = files.map(file => `acceptance-commands/round-1/${file}`);
+  for (const path of ids) writeRecordedOutput(box, `artifacts/${path}`, 'test passed\n');
+  box.write('artifacts/acceptance-commands/round-1/manifest.json', JSON.stringify(files.map(output =>
+    ({ title: 'Test result', outcome: 'The check passed', excerpt: 'test passed', output }))));
+  expect(inventory(input()).context.commands).toEqual(ids);
+  const ranking = ranked();
+  const [decision] = ranking.yellow.splice(0, 1);
+  const row = ranking.red.find(item => item.source.includes('CHECK-3')) as Item;
+  const merged = { ...row, title: 'Authored overlap', summary: 'The decision affects this check.',
+    source: [...row.source, ...decision.source], links: [], evidence: ids.join(' '),
+    questions: [{ prompt: 'Try it?', options: [retest, standardQuestion('Risk').options[1]] }] };
+  ranking.red = ranking.red.filter(item => item !== row).concat(merged);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  expect(saved.red.find(item => item.title === merged.title)).toMatchObject({
+    summary: merged.summary, evidence: '', links: [...row.links, ...decision.links], questions: [standardQuestion('Risk')],
+  });
+  expect(saved.factory.at(-1)?.details).toContain('Dropped a retest option from Authored overlap because it lists no journeys');
+});
+
+test('INTEG-3 placement keeps a concern whose valid target has an empty link label', () => {
+  const ranking = ranked();
+  ranking.orange.push({ type: 'Risk', title: 'Authored risk with a link', summary: 'Explain the impact.',
+    source: ['risk:authored'], links: [{ label: '', target: 'file.txt#L1' }], questions: [standardQuestion('Risk')] });
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  expect(saved.orange.find(item => item.source.includes('risk:authored'))).toMatchObject({
+    title: 'Authored risk with a link', summary: 'Explain the impact.', links: [{ label: 'Source', target: 'file.txt#L1' }],
+  });
+  expect(saved.factory.at(-1)?.details).toContain('Filled a missing link label for Authored risk with a link');
+});
+
+test('INTEG-3 placement terminates when the only required decision link cannot be recovered', () => {
+  box.write(`${folder}/decision-log.md`, '## DECIDE-1: Choice\nOpen.\n\n## DECIDE-2: Uncommitted record\nOpen.\n');
+  const result = Bun.spawnSync([process.execPath, scriptPath('finish')], { cwd: box.dir, env: {
+    ...process.env, ARTIFACTS_DIR: input().dir, INPUTS_OP: 'place-ranking',
+    INPUTS_CHANGE_FOLDER: folder, INPUTS_RESULT: JSON.stringify(emptyRanking()),
+  } });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain('deterministic ranking failed: missing links for Uncommitted record');
+  expect(box.exists('artifacts/review-attention.json')).toBe(false);
+});
+
+test('placement merges two reports of one finalize failure and records the merge', () => {
+  box.write('artifacts/step-results.json', JSON.stringify({ finalize: failed }));
+  const ranking = ranked();
+  const final = ranking.red.find(item => item.source.includes('failure:finalize')) as Item;
+  ranking.orange.push({ ...final, title: 'CI symptom', summary: 'The same check failed after the push.' });
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  const all = [...saved.red, ...saved.orange, ...saved.yellow].filter(item => item.source.includes('failure:finalize'));
+  expect(all).toHaveLength(1);
+  expect(saved.red).toContainEqual(all[0]);
+  expect(all[0].details).toContain('The same check failed after the push.');
+  expect(saved.factory.at(-1)?.details).toContain(`Merged CI symptom into ${final.title}`);
+  expect(run('prepare-page-review', {}).ok).toBe(true);
+  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  expect([...page.red, ...page.orange].filter(item => item.source.includes('failure:finalize'))).toHaveLength(1);
+  expect(page.red.find(item => item.source.includes('failure:finalize'))?.details).toContain('The same check failed after the push.');
 });

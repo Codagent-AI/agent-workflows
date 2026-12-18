@@ -103,3 +103,17 @@ test('a factory slug falls back for non-ASCII titles and fits the 60-character b
   expect(saved.factory.find(item => item.title === longTitle)?.source)
     .toEqual(['factory:repeated-checks-in-an-unusually-long-title-with-several']);
 });
+
+test('INTEG-4 keeps a corrected summary when the edit also leaves a link label blank', () => {
+  const page = putRanking();
+  const dispute = itemWith(page.orange, disputes[0]);
+  const edits = [{ action: 'replace', id: dispute.id, item: {
+    summary: 'Corrected with a usable target', links: [{ label: '', target: 'file.txt#L1' }],
+  } }];
+  expect(applyPageReview(reviewInput(), JSON.stringify({ edits })).ok).toBe(true);
+  const saved = read<Ranking>(rankingFile);
+  const item = itemWith(saved.orange, disputes[0]);
+  expect(item.summary).toBe('Corrected with a usable target');
+  expect(item.links).toContainEqual({ label: 'Source', target: 'file.txt#L1' });
+  expect(saved.factory.at(-1)?.details).toContain('Filled a missing link label');
+});

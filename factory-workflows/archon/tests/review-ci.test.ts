@@ -71,6 +71,13 @@ describe('review CI inventory', () => {
     expect(tiers()).toEqual(['red', 'red', 'red', 'list', 'list']);
   });
 
+  test('INTEG-8 live effects can start with punctuation or appear on a following line', () => {
+    const effects = ['`gh issue create` opens one issue', '"Creates one record"', '(one record per run)', '\n  - Creates one record', 'None until it opens a record', 'None.'];
+    const testPlan = effects.map((value, index) => `### INTEG-${index + 1}: Example\n- **Live effects:** ${value}`).join('\n');
+    setup(effects.map((_, index) => `| CHECK-${index + 1} | Behavior | INTEG-${index + 1} | | not verified |`), { testPlan });
+    expect(tiers()).toEqual(['red', 'red', 'red', 'red', 'red', 'list']);
+  });
+
   test('rejects undefined IDs and partial tokens', () => {
     setup([
       '| CHECK-1 | Unknown ID | | INTEG-9 | not verified |',
