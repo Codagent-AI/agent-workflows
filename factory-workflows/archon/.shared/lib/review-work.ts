@@ -96,19 +96,43 @@ function logCodes(folder: string): Set<string> | undefined {
     .filter(code => decisionCode.test(code) || disputeCode.test(code)));
 }
 
-function sanitizeResponses(entries: ResponseEntry[], known: Set<string>, logs: Set<string>) {
-  let rejected = false;
-  const valid = entries.flatMap(entry => {
-    if (!(known.has(entry?.item) && responseStates.includes(entry.status))) {
-      rejected = true;
-      return [];
-    }
-    if (entry.logged === undefined) return [entry];
-    const logged = Array.isArray(entry.logged) ? entry.logged.filter(code => logs.has(code)) : [];
-    if (!Array.isArray(entry.logged) || logged.length !== entry.logged.length) rejected = true;
-    return [{ ...entry, logged }];
+function mendNote(entries: ResponseEntry[], known: Set<string>, saved: Partial<ReviewAnswer>) {
+  const note = (saved.note || saved.answers?.find(choice => choice.item === 'note')?.note)?.trim();
+  if (!note || entries.some(entry => entry?.item === 'note')) return;
+  return entries.find(entry => {
+    const item = typeof entry?.item === 'string' ? entry.item.trim() : '';
+    return item && !known.has(entry.item) && !/^(?:red|orange|yellow|factory|left|live)-\d+$/.test(item) &&
+      responseStates.includes(entry.status) && note.startsWith(item);
   });
-  return { valid, rejected };
+}
+
+function responseLogs(entry: ResponseEntry, logs: Set<string>, label: string, problems: string[]): ResponseEntry {
+  if (entry.logged === undefined) return entry;
+  if (!Array.isArray(entry.logged)) {
+    problems.push(`${label} has invalid log codes.`);
+    return { ...entry, logged: [] };
+  }
+  const logged = entry.logged.filter(code => {
+    if (logs.has(code)) return true;
+    problems.push(`${label} names unknown log code ${code}.`);
+    return false;
+  });
+  return { ...entry, logged };
+}
+
+function sanitizeResponses(entries: ResponseEntry[], known: Set<string>, options: {
+  logs: Set<string>; saved: Partial<ReviewAnswer>;
+}) {
+  const problems: string[] = [];
+  const note = mendNote(entries, known, options.saved);
+  const valid = entries.flatMap((entry, index) => {
+    const label = `Response entry ${index + 1} (item ${JSON.stringify(entry?.item)}, status ${JSON.stringify(entry?.status)})`;
+    if (entry === note) return [responseLogs({ ...entry, item: 'note' }, options.logs, label, problems)];
+    if (known.has(entry?.item) && responseStates.includes(entry.status)) return [responseLogs(entry, options.logs, label, problems)];
+    problems.push(`${label} has an unknown item or status.`);
+    return [];
+  });
+  return { valid, problems, mended: Boolean(note) };
 }
 
 export function checkResponse(dir: string, round: number, blocked: boolean, context: { reason: string; folder?: string }) {
@@ -124,21 +148,20 @@ export function checkResponse(dir: string, round: number, blocked: boolean, cont
     writeJson(file, []);
     return result(dir, 'check-response', fail('Review response is not a JSON array.'), 'Rewrite the review response as an array.');
   }
-  return validateResponse(dir, file, responseSources(dir, round - 1, saved), { entries, folder: context.folder });
+  return validateResponse(dir, file, responseSources(dir, round - 1, saved), { entries, folder: context.folder, saved });
 }
 
-function validateResponse(dir: string, file: string, known: Set<string>, input: { entries: ResponseEntry[]; folder?: string }) {
+function validateResponse(dir: string, file: string, known: Set<string>, input: {
+  entries: ResponseEntry[]; folder?: string; saved: Partial<ReviewAnswer>;
+}) {
   const checksLogs = input.entries.some(entry => Array.isArray(entry?.logged) && entry.logged.length > 0);
   const logs = checksLogs && input.folder ? logCodes(input.folder) : undefined;
-  const { valid, rejected } = sanitizeResponses(input.entries, known, logs ?? new Set<string>());
-  if (!rejected) return pass();
-  const missingLogs = checksLogs && !logs;
-  if (missingLogs) writeText(`${file}.rejected`, readText(file));
-  writeJson(file, valid);
-  const problem = missingLogs
-    ? 'Could not read the committed decision or dispute logs to validate review response log codes.'
-    : 'Review response contains an unknown item or status.';
-  return result(dir, 'check-response', fail(problem), 'Correct the rejected review response entries.');
+  const { valid, problems, mended } = sanitizeResponses(input.entries, known, { logs: logs ?? new Set(), saved: input.saved });
+  if (problems.length > 0) writeText(`${file}.rejected`, readText(file));
+  if (mended || problems.length > 0) writeJson(file, valid);
+  if (problems.length === 0) return pass();
+  if (checksLogs && !logs) problems.unshift('Could not read the committed decision or dispute logs to validate review response log codes.');
+  return result(dir, 'check-response', fail(problems), 'Correct the rejected review response entries.');
 }
 
 export function recordRetest(dir: string, round: number, ready: boolean, reason: string) {

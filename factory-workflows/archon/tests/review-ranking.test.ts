@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { createSandbox, outputSchema, packNodes, type Sandbox, scriptPath } from './helpers.ts';
+import { createSandbox, outputSchema, packNodes, type Sandbox, scriptPath, writeRecordedOutput } from './helpers.ts';
 import { emptyRanking, inventory, type Item, type Ranking } from '../.shared/lib/review-inventory.ts';
-import { standardQuestion } from '../.shared/lib/review-questions.ts';
+import { retest, standardQuestion } from '../.shared/lib/review-questions.ts';
 import { checkRanking, placeRanking } from '../.shared/lib/review-package.ts';
+import { decodeRanking, fillOwnedFacts, stripCommitSources } from '../.shared/lib/review-ranking-fixes.ts';
 import { rankingForPublication } from '../.shared/lib/finish-run.ts';
 
 let box: Sandbox;
@@ -19,13 +20,19 @@ beforeEach(() => {
   box.write(`${folder}/checklist.md`, '| ID | Behavior | Evidence | Status |\n|---|---|---|---|\n| CHECK-1 | Covered feature | tests/feature.test.ts | not verified |\n| CHECK-2 | Missing feature | nothing | not verified |\n| CHECK-3 | Broken feature | failed check | failed |\n| CHECK-4 | Local-only feature | tests/local-only.test.ts is outside CI | not verified |\n');
   box.git('add', '.');
   const head = box.commit('definition and test');
-  box.write('artifacts/pull-request.json', JSON.stringify({ head_revision: head }));
+  box.write('artifacts/pull-request.json', JSON.stringify({ head_revision: head, base_revision: head }));
   box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, 'follow-up': failed, description: failed, finalize: passed }));
   box.write('artifacts/ci/latest.json', JSON.stringify({ status: 'passed', headSha: head, hadChecks: true, passedChecks: [{ name: 'test' }] }));
 });
 afterEach(() => box.dispose());
 
 function run(op: string, ranking: unknown, review = true) {
+  if (op === 'check-ranking') {
+    const { required, context } = inventory(input());
+    const decoded = decodeRanking(JSON.stringify(ranking));
+    stripCommitSources(decoded, context.commits);
+    return checkRanking(fillOwnedFacts(decoded, required), required, { ...context, review });
+  }
   const result = Bun.spawnSync([process.execPath, scriptPath('finish')], { cwd: box.dir, env: {
     ...process.env, ARTIFACTS_DIR: input().dir, INPUTS_OP: op, INPUTS_RESULT: JSON.stringify(ranking),
     INPUTS_CHANGE_FOLDER: folder, INPUTS_REVIEW: String(review),
@@ -141,7 +148,7 @@ test('INTEG-1 the late commit exception applies only with review off and no jour
   if (!withCommit) throw new Error('Missing late commit');
   ranking.notTriedLive = [];
   ranking.red.push({ ...inventory(input()).required[0].item, questions: [standardQuestion('Risk')] });
-  ranking.orange.push(withCommit.item);
+  ranking.orange.push({ ...withCommit.item, questions: [] });
   expect(run('check-ranking', ranking, false).ok).toBe(true);
   expect(run('check-ranking', ranking, true).problems).toContain(withCommit.item.title);
   expect(run('place-ranking', ranking, false).ok).toBe(true);
@@ -187,7 +194,7 @@ test('INTEG-1 fallback preserves valid ranker factory stand-ins and Not tried li
   expect(run('check-ranking', ranking).problems).toContain('CHECK-2');
   expect(run('place-ranking', ranking).ok).toBe(true);
   const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
-  expect(placed.factory).toContainEqual(standIn);
+  expect(placed.factory).toContainEqual({ ...standIn, links: [{ label: 'How the agent decided', target: 'log:DECIDE-1' }] });
   expect(placed.notTriedLive).toEqual([list]);
   expect([...placed.red, ...placed.orange, ...placed.yellow].flatMap(item => item.source)).not.toContain('DECIDE-1');
 });
@@ -201,7 +208,7 @@ test('INTEG-4 strips covered commit sources, keeps late ones and accepts a new f
     source: [covered, 'finding:new'], links: [{ label: 'Code', target: 'file.txt#L1' }], questions: [standardQuestion('Risk')] };
   ranking.orange.push(finding);
   ranking.yellow.push({ ...finding, title: 'Reviewed commit', source: [covered], questions: [] });
-  expect(run('check-ranking', ranking)).toMatchObject({ ok: true, problems: '' });
+  expect(run('place-ranking', ranking)).toMatchObject({ ok: true, problems: '' });
   const saved = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
   expect(saved.orange.map(item => item.source)).toContainEqual([late]);
   expect(saved.orange.map(item => item.source)).toContainEqual(['finding:new']);
@@ -214,7 +221,8 @@ test('INTEG-4 checks left-off reasons and adds a placement card only for substan
   if (!decision) throw new Error('Expected an open decision');
   decision.questions = [];
   decision.type = '';
-  expect(run('check-ranking', ranking).ok).toBe(true);
+  decision.links = [];
+  expect(run('place-ranking', ranking).ok).toBe(true);
   const read = (): Ranking => JSON.parse(box.read('artifacts/review-attention.json'));
   expect(read().yellow.find(item => item.source.includes('DECIDE-1'))?.type).toBe('Agent decision');
   expect(read().factory).toEqual([]);
@@ -270,7 +278,7 @@ test('INTEG-5 parsed schema options drive ranking and keep custom kinds', () => 
     { id: 'fix', label: 'Incorrect wording', kind: 'accept', detail: 'Fix the edge case.' },
     { id: 'defer', label: 'Later', kind: 'follow-up' },
   ] }] };
-  expect(run('check-ranking', { ...ranking, yellow: ranking.yellow.map(item => item === decision ? custom : item) }).ok).toBe(true);
+  expect(run('place-ranking', { ...ranking, yellow: ranking.yellow.map(item => item === decision ? custom : item) }).ok).toBe(true);
   const saved = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
   expect(saved.yellow.find(item => item.source.includes('DECIDE-1'))?.questions?.[0].options).toMatchObject([
     { id: 'keep', kind: 'accept', label: 'Keep the earlier decision' },
@@ -315,4 +323,85 @@ test('fallback merges overlapping required findings and decisions at the highest
   expect(placed.red[0].details).toContain(decision.summary);
   expect(placed.yellow).toEqual([]);
   expect(checkRanking(placed, required, undefined, true).ok).toBe(true);
+});
+
+function readPlaced(): Ranking {
+  return JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+}
+
+test('INTEG-3 placement saves a passing ranking with the author’s decision in orange', () => {
+  const ranking = ranked();
+  const [decision] = ranking.yellow.splice(0, 1);
+  ranking.orange.push(decision);
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  expect(saved.orange.find(item => item.source.includes('DECIDE-1'))).toEqual(decision);
+  expect(saved.factory).toEqual([]);
+  expect(run('prepare-page-review', {}).ok).toBe(true);
+  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  expect(page.orange.find(item => item.source.includes('DECIDE-1'))).toMatchObject({
+    title: decision.title, summary: decision.summary, questions: decision.questions,
+  });
+});
+
+test('INTEG-3 placement keeps a concern while mending its evidence, retest option and broken link', () => {
+  box.addBareOrigin();
+  const output = 'acceptance-commands/round-1/proof.txt';
+  writeRecordedOutput(box, `artifacts/${output}`, 'test passed\n', 'verify feature');
+  box.write('artifacts/acceptance-commands/round-1/manifest.json', JSON.stringify([
+    { title: 'Test result', shows: 'The check passed', excerpt: 'test passed', output: 'proof.txt' },
+  ]));
+  const ranking = ranked();
+  const [decision] = ranking.yellow.splice(0, 1);
+  const row = ranking.red.find(item => item.source.includes('CHECK-3')) as Item;
+  const questions = [standardQuestion('Risk')];
+  const merged = { ...row, title: 'An authored concern', summary: 'Authored summary', source: [...row.source, ...decision.source],
+    questions: [{ ...questions[0], options: [...questions[0].options, retest] }],
+    links: [{ label: 'Missing record', target: 'missing.txt' }], evidence: 'This is a sentence.' };
+  ranking.red = ranking.red.filter(item => item !== row).concat(merged);
+  ranking.orange.push({ ...merged, title: 'Unlinked optional finding', source: ['finding:unlinked'], links: [], evidence: '', basis: undefined });
+  ranking.keyEvidence = [{ file: output }];
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  expect(saved.red.find(item => item.title === merged.title)).toMatchObject({
+    type: 'Failure, Agent decision', summary: merged.summary, evidence: '', questions,
+    links: [...row.links, ...decision.links],
+  });
+  expect(saved.orange.some(item => item.source.includes('finding:unlinked'))).toBe(false);
+  const details = saved.factory.find(item => item.source.includes('factory:placed'))?.details;
+  expect(details).toContain('Cleared evidence for An authored concern because it names no recorded command evidence');
+  expect(details).toContain('Dropped a retest option from An authored concern because it lists no journeys');
+  expect(details).toContain('Removed broken or superseded links from An authored concern');
+  expect(details).toContain('Dropped Unlinked optional finding because the item had no link or source record to link to');
+  expect(details).not.toContain('Agent decision');
+});
+
+test('INTEG-3 placement raises a spec dispute and restores a failed row and a left-off finding', () => {
+  box.write(`${folder}/dispute-log.md`, '## DISPUTE-1: Policy\nStatus: spec-change\n**Spec edit:** Permit this choice.\n');
+  box.git('add', folder); box.commit('add dispute record');
+  const finding: Item = { type: 'New finding', title: 'Missing test', summary: 'Add coverage.',
+    links: [{ label: 'Test target', target: 'file.txt#L1' }], source: ['finding:missing'] };
+  box.write('artifacts/review/findings.json', JSON.stringify([{ round: 1, tier: 'orange', item: finding }]));
+  const ranking = ranked();
+  const dispute = ranking.orange.find(item => item.source.includes('DISPUTE-1')) as Item;
+  ranking.orange = ranking.orange.filter(item => !(item.source.includes('DISPUTE-1') || item.source.includes('finding:missing')));
+  ranking.yellow.push(dispute);
+  ranking.red = ranking.red.filter(item => !item.source.includes('CHECK-3'));
+  ranking.leftOff = [{ source: 'finding:missing', reason: 'Omitted by the ranker' }];
+  expect(run('place-ranking', ranking).ok).toBe(true);
+  const saved = readPlaced();
+  expect(saved.leftOff).toEqual([]);
+  expect(saved.red.flatMap(item => item.source)).toContain('CHECK-3');
+  expect(saved.orange.flatMap(item => item.source)).toContain('finding:missing');
+  const placedDispute = saved.orange.find(item => item.source.includes('DISPUTE-1'));
+  expect(placedDispute?.questions?.[0]?.options.map(option => option.id)).toEqual(['spec-edit', 'follow-up', 'drop']);
+  expect(saved.factory.find(item => item.source.includes('factory:placed'))?.details).toContain('Dropped invalid left-off entry finding:missing');
+});
+
+test('fallback limits key evidence to five valid picks and permits none', () => {
+  const media = Array.from({ length: 6 }, (_, number) => `evidence-${number}`);
+  const context = { media, commands: [], journeys: [], commits: [], dismissed: [] };
+  const ranking = { ...emptyRanking(), keyEvidence: ['absent', ...media].map(file => ({ file })) };
+  expect(placeRanking(ranking, [], context).keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
+  expect(placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context).keyEvidence).toEqual([]);
 });

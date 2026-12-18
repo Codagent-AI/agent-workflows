@@ -87,7 +87,7 @@ test('fallback keeps a factory observation and only its eligible stand-in source
   expect(placed.red[0].source).toEqual(finding.source);
   expect(placed.factory.slice(0, 2)).toEqual([
     { ...observation, type: 'Factory', source: ['factory:repeat'] },
-    { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'] },
+    { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'], links: dispute.links },
   ]);
   expect(placed.factory[2].details).not.toContain('from factory to red');
 });

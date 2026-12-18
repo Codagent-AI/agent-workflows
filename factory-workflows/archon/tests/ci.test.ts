@@ -348,7 +348,7 @@ describe('waitForCi', () => {
     expect(result.status).toBe('comments');
     expect(result.comments?.unresolvedThreads.map(item => item.id)).toEqual(['user', 'bot', 'null', 'missing', 'old']);
     expect(result.comments?.deferredThreads.map(item => item.id)).toEqual(['marked']);
-    expect(result.comments?.issueComments).toEqual([{ author: 'pr-author', body: 'Conversation' }]);
+    expect(result.comments?.issueComments).toEqual([{ author: 'pr-author', body: 'Conversation' }, { author: 'pr-author', body: marker.body }]);
     expect(result.comments?.informationalBotComments).toEqual([{ author: 'reviewbot', body: 'Bot summary' }]);
     const report = renderReport(result);
     expect(report).toContain('**pr-author** on `src/user.ts` line 7 (thread `user`): User finding');
@@ -478,9 +478,9 @@ describe('renderReport', () => {
       },
     });
     expect(text).toContain('### PR Comments\n- **bot[bot]** on `a.ts` line 4 (thread `open`): Unused');
-    expect(text).toContain('- **reviewer** (issue comment): Please update this.');
+    expect(text).toContain('### Informational Conversation Comments\n- **reviewer**: Please update this.');
     expect(text).toContain('### Deferred Threads\n- **bot[bot]** on `a.ts` (outdated) (thread `old`): Later');
-    expect(text).toContain('### Informational Bot Comments\n- **qodo[bot]**: Summary');
+    expect(text).toContain('- **qodo[bot]** (bot): Summary');
   });
 
   test('says when no checks are reported, and shows an error', () => {

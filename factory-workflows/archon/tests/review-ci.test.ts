@@ -8,8 +8,8 @@ const plan = '### INTEG-1: Integration\n### E2E-1: End to end\n';
 
 test('review CI reads only integration and end-to-end headings as plan definitions', () => {
   const otherText = 'See INTEG-2\n## INTEG-3: Wrong level\n### INTEG-4 without a colon\n### UNIT-1: Unit\n';
-  expect([...testPlanIds(otherText + plan.replaceAll('\n', '\r\n'))]).toEqual(['INTEG-1', 'E2E-1']);
-  expect(testPlanIds('').size).toBe(0);
+  expect([...testPlanIds(otherText + plan.replaceAll('\n', '\r\n')).ci]).toEqual(['INTEG-1', 'E2E-1']);
+  expect(testPlanIds('').ci.size).toBe(0);
 });
 
 describe('review CI inventory', () => {
@@ -52,6 +52,23 @@ describe('review CI inventory', () => {
     ]);
     expect(tiers()).toEqual(['list', 'list', 'list', 'list']);
     expect(required()[2].tests).toBe('Deferred');
+  });
+
+  test('INTEG-8 excludes live tests outside CI before other citations can supply credit', () => {
+    const testPlan = [
+      '### INTEG-1: Shared record', '- Live effects: Creates a record.',
+      '### INTEG-2: On push', '- Live effects: Creates another record.', '- **Live in CI:** Yes, on each push',
+      '### E2E-1: Local', '',
+    ].join('\n');
+    box.write('tests/on-head.test.ts', 'export {};');
+    setup([
+      '| CHECK-1 | Live | INTEG-1 | | not verified |',
+      '| CHECK-2 | Live with file | INTEG-1 | tests/on-head.test.ts | not verified |',
+      '| CHECK-3 | Live plus CI | INTEG-1 | E2E-1 | not verified |',
+      '| CHECK-4 | Live in CI | INTEG-2 | | not verified |',
+      '| CHECK-5 | Local | E2E-1 | | not verified |',
+    ], { testPlan });
+    expect(tiers()).toEqual(['red', 'red', 'red', 'list', 'list']);
   });
 
   test('rejects undefined IDs and partial tokens', () => {

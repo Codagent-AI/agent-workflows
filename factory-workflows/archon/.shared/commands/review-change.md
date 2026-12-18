@@ -123,3 +123,5 @@ Requested finding fixes, empty outside feedback:
 $INPUTS.requested
 
 Return JSON only: {"verdicts":[],"findings":[{"title":"...","file":"...","line":0,"severity":"high|medium|low","category":"quality|security|error-handling","problem":"...","fix":"..."}]}. Leave `verdicts` empty unless this feedback review has requested finding fixes. Use integer 0 when there is no line, an empty list when there is no defect, and only the enum values named by the output schema. This JSON output replaces any format the review prompts above give. Do not assign IDs or states; the workflow owns them.
+
+For a fixed finding, use `confirmed` or `rejected`. For a decline or a reply to a contest, use `accepted` or `contested`. Include the reason for your verdict.

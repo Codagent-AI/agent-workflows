@@ -1,3 +1,4 @@
+import { type LinkContext, resolveTarget } from './review-links.ts';
 import { factoryCode, factoryItem } from './review-factory.ts';
 import { TIERS, type Item, type Ranking, type RequiredItem } from './review-inventory.ts';
 import { questionsForRemainingSources } from './review-dispute-questions.ts';
@@ -28,18 +29,51 @@ const tags = (type: string) => type.split(',').map(tag => tag.trim()).filter(Boo
 const coveredRows = (source: string[], required: RequiredItem[]) => required.filter(row => row.item.source.every(code => source.includes(code)));
 const requiredTypes = (covered: RequiredItem[]) => covered.flatMap(row => tags(row.item.type));
 
+function fillRecordLinks(item: Item, covered: RequiredItem[]): Item['links'] {
+  const links = Array.isArray(item.links) ? [...item.links] : [];
+  const authored = links.length > 0;
+  const targets = new Set(links.map(link => link?.target));
+  for (const row of covered) {
+    // A stored finding's existing file links are editable evidence.
+    if (authored && row.item.type === 'New finding') continue;
+    for (const link of row.item.links) {
+      if (targets.has(link.target)) continue;
+      targets.add(link.target);
+      links.push(link);
+    }
+  }
+  return links;
+}
+
 export function fillItemFacts(item: Item, required: RequiredItem[], factory = false): Item {
   if (!Array.isArray(item?.source)) return item;
   const { source } = item;
   const covered = coveredRows(source, required);
   const types = [...(factory ? ['Factory'] : []), ...tags(decodeType(item.type)), ...requiredTypes(covered)];
   const late = covered.filter(row => row.item.type === 'Late commit');
-  const links = Array.isArray(item.links) && late.length > 0 ? [...new Map(
-    [...item.links, ...late.flatMap(row => row.item.links)].map(link => [link?.target, link]),
-  ).values()] : item.links;
+  const links = fillRecordLinks(item, covered);
   const { commits: _, ...authored } = item;
   const commits = late.flatMap(row => row.item.commits ?? []);
   return normalizeQuestions({ ...authored, links, type: [...new Set(types)].join(', '), ...(commits.length > 0 && { commits }) });
+}
+
+export function keepableLinks(item: Item, context: { links?: LinkContext }): Item['links'] {
+  return item.links.filter(link => !context.links || 'href' in resolveTarget(link.target, context.links));
+}
+
+export function repairItemLinks(item: Item, required: RequiredItem[], context: { links?: LinkContext }): Item['links'] {
+  const links = keepableLinks(item, context);
+  const surviving = { ...item, links };
+  const filled = fillRecordLinks(surviving, coveredRows(item.source, required));
+  return [...links, ...keepableLinks({ ...item, links: filled.slice(links.length) }, context)];
+}
+
+export function linksForRemainingSources(item: Item, source: string[], required: RequiredItem[]): Item['links'] {
+  const kept = coveredRows(source, required);
+  const removed = coveredRows(item.source, required).filter(row => !kept.includes(row));
+  const removedTargets = new Set(removed.flatMap(row => row.item.links.map(link => link.target)));
+  for (const row of kept) for (const link of row.item.links) removedTargets.delete(link.target);
+  return item.links.filter(link => !removedTargets.has(link.target));
 }
 
 export function mergeRankedItems(items: Item[]): Item {
@@ -75,7 +109,7 @@ export function unusedRankedSources(item: Item, used: Set<string>, required: Req
   const covered = coveredRows(source, required);
   const removedCommits = new Set(item.source.filter(code => !source.includes(code)).map(code => `commit:${code}`));
   const hasCommit = source.some(code => /^[a-f0-9]{40,64}$/i.test(code));
-  const links = item.links.filter(link => !removedCommits.has(link.target));
+  const links = linksForRemainingSources(item, source, required).filter(link => !removedCommits.has(link.target));
   const questions = questionsForRemainingSources(item, source, required).filter(validQuestion);
   return { ...item, source, type: remainingType(item, required, covered, hasCommit),
     links: links.length > 0 ? links : covered.flatMap(row => row.item.links),
@@ -134,17 +168,32 @@ function comparable(item: Item) {
   return JSON.stringify([title, summary, details || '', [...source].sort(), questions ?? [], journeys ?? [], links, evidence || '', unlinkedSources ?? []]);
 }
 
+const hasRetest = (item: Item) => Array.isArray(item.questions) && item.questions.some(question =>
+  Array.isArray(question?.options) && question.options.some(option => option?.id === 'retest'));
+
 function noteChanged(item: Item, fixed: Item) {
-  const changes = (['questions', 'journeys', 'links'] as const).flatMap(field => {
-    const before = item[field] ?? [];
-    const after = fixed[field] ?? [];
-    return JSON.stringify(before) === JSON.stringify(after) ? [] : [field];
-  });
-  return changes.length > 0? `Adjusted ${changes.join(', ')} for ${fixed.title}.` : `Changed ${fixed.title} to satisfy the ranking check.`;
+  const notes: string[] = [];
+  if (item.evidence && !fixed.evidence) notes.push(`Cleared evidence for ${fixed.title} because it names no recorded command evidence.`);
+  if (hasRetest(item) && !hasRetest(fixed) && !fixed.journeys?.length) {
+    notes.push(`Dropped a retest option from ${fixed.title} because it lists no journeys.`);
+  }
+  if (item.links?.some(link => link && !fixed.links.some(kept => kept.target === link.target))) {
+    notes.push(`Removed broken or superseded links from ${fixed.title}.`);
+  }
+  return [...notes, ...(['summary', 'details', 'questions', 'journeys', 'source'] as const)
+    .filter(field => JSON.stringify(item[field] ?? []) !== JSON.stringify(fixed[field] ?? []))
+    .map(field => `Adjusted ${field} for ${fixed.title} to satisfy its placement rules.`)];
 }
 
 const rows = (ranking: Ranking) => groups.flatMap(tier => (Array.isArray(ranking?.[tier]) ? ranking[tier] : [])
   .filter(item => Array.isArray(item?.source)).map(item => ({ tier, item })));
+
+function droppedNote(item: Item, placed: ReturnType<typeof rows>): string {
+  const merged = placed.find(row => item.source.some(code => row.item.source.includes(code)));
+  if (merged) return `Merged ${item.title} into ${merged.item.title} because they cover the same source.`;
+  const reason = item.links?.length ? 'the item or its sources could not be kept' : 'the item had no link or source record to link to';
+  return `Dropped ${item.title} because ${reason}.`;
+}
 
 function itemChanges(before: Ranking, after: Ranking): string[] {
   const original = rows(before);
@@ -156,10 +205,10 @@ function itemChanges(before: Ranking, after: Ranking): string[] {
     if (!match) return [`Placed ${item.title} in ${tier}.`];
     used.add(match.item);
     const notes = tier === match.tier ? [] : [`Moved ${item.title} from ${match.tier} to ${tier}.`];
-    if (comparable(item) !== comparable(match.item)) notes.push(noteChanged(match.item, item));
+    if (comparable(item) !== comparable(match.item)) notes.push(...noteChanged(match.item, item));
     return notes;
   });
-  changes.push(...original.filter(({ item }) => !used.has(item)).map(({ item }) => `Dropped ${item.title} after the ranking check.`));
+  changes.push(...original.filter(({ item }) => !used.has(item)).map(({ item }) => droppedNote(item, placed)));
   return changes;
 }
 

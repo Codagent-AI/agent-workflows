@@ -31,6 +31,11 @@ prompt, such as a `SKILL.md`, contains certain text.
 For each automated obligation, capture what it covers, the boundary or journey exercised, setup,
 stable assertions, constraints, and where it runs.
 
+For an integration or end-to-end test that changes an outside system, record `Live effects` with
+the effects and cleanup of one run, `Live runs` with the automated allowance for that test, and
+`Live in CI` with whether the plan authorizes CI runs (default no). Leave these fields out for a
+local test. Name the test's setup and opt-in execution command.
+
 ## Define the testing envelope
 
 Do not enumerate acceptance test cases. Acceptance is an exploratory pass: it exercises each
@@ -44,6 +49,7 @@ Record the envelope:
 - environments, sandboxes, and test accounts available;
 - credentials and secrets that exist, and where;
 - external effects that are authorized, their cost, and required cleanup;
+- one total live-run allowance for acceptance across all its rounds, separate from automated runs;
 - anything the pass must not touch, such as production data or irreversible operations;
 - substitutes permitted when a real dependency is unavailable.
 
@@ -62,7 +68,7 @@ concise user instructions, and the decision or observation required.
 ## Approve and write
 
 Present the proposed obligations, the envelope, meaningful omissions, and consequential testing
-choices. After user approval, write the plan and a coverage map containing only requirements or
+choices. Show each live test with the effect of one run and its allowed runs, and show acceptance’s total. After user approval, write the plan and a coverage map containing only requirements or
 journeys with an additional `INTEG-*`, `E2E-*`, or `HUMAN-*` obligation. Do not create tasks, write tests,
 execute tests, or invoke another lifecycle phase.
 
@@ -84,6 +90,7 @@ obligations.
 - Action: <operation>
 - Assertions: <stable observable results>
 - Execution: <test location or CI command/phase>
+<!-- For a live test only, also add Setup if needed, Live effects, Live runs, and Live in CI. -->
 
 ## End-to-End Tests
 
@@ -94,6 +101,7 @@ obligations.
 - Journey: <user/client actions>
 - Assertions: <stable observable results>
 - Execution: <test location or CI command/phase>
+<!-- For a live test only, also add Setup if needed, Live effects, Live runs, and Live in CI. -->
 
 ## Acceptance Testing Envelope
 

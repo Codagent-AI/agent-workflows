@@ -33,9 +33,9 @@ function checkInvalidState(status: FindingState, perform: (state: ReviewState) =
 }
 function checkInvalidActions(status: FindingState): void {
   const allowedFixer: Partial<Record<FindingState, string[]>> = { open: ['fixed', 'declined'], contested: ['fixed', 'replied'] };
-  const allowedReviewer: Partial<Record<FindingState, string[]>> = { fixed: ['confirmed', 'rejected'], declined: ['accepted', 'contested'], replied: ['accepted', 'contested'] };
+  const acceptsVerdicts = ['fixed', 'declined', 'replied'].includes(status);
   const actions = (['fixed', 'declined', 'replied'] as const).filter(action => !allowedFixer[status]?.includes(action));
-  const verdicts = (['confirmed', 'rejected', 'accepted', 'contested'] as const).filter(verdict => !allowedReviewer[status]?.includes(verdict));
+  const verdicts = (['confirmed', 'rejected', 'accepted', 'contested'] as const).filter(() => !acceptsVerdicts);
   for (const action of actions) checkInvalidState(status, state => act(state, action));
   for (const verdict of verdicts) checkInvalidState(status, state => judge(state, verdict));
 }

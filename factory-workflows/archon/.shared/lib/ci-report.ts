@@ -38,12 +38,12 @@ export function renderReport(result: CiResult): string {
   section('Blocking Reviews', result.blockingReviews.map(review => `- **${review.login}**: ${review.body}`));
   const comments = result.comments;
   if (comments) {
-    section('PR Comments', [
-      ...comments.unresolvedThreads.flatMap(threadLines),
-      ...comments.issueComments.map(comment => commentLine(comment, ' (issue comment)')),
-    ]);
+    section('PR Comments', comments.unresolvedThreads.flatMap(threadLines));
     section('Deferred Threads', comments.deferredThreads.flatMap(threadLines));
-    section('Informational Bot Comments', comments.informationalBotComments.map(comment => commentLine(comment)));
+    section('Informational Conversation Comments', [
+      ...comments.issueComments.map(comment => commentLine(comment)),
+      ...comments.informationalBotComments.map(comment => commentLine(comment, ' (bot)')),
+    ]);
   }
   section('Passing Checks', passing.map(plainCheckLine));
   section('Skipped Checks', skipped.map(plainCheckLine));

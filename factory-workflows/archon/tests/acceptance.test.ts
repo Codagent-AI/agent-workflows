@@ -6,7 +6,7 @@ import { gitNetwork } from '../.shared/lib/git-network.ts';
 import { refreshBase } from '../.shared/lib/review-revisions.ts';
 import { emptyRanking, inventory, stepFailures } from '../.shared/lib/review-inventory.ts';
 import { recordRetest } from '../.shared/lib/review-work.ts';
-import { endAcceptance, pushRecheck, unverifiedRows } from '../.shared/lib/finish-run.ts';
+import { endAcceptance, pushRecheck } from '../.shared/lib/finish-run.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 
@@ -173,10 +173,13 @@ describe('startRound (reset-round-evidence)', () => {
     converged();
     put(ARTIFACTS.findings, 'defect\n');
     put(ARTIFACTS.retestReason, 'repaired the test server\n');
+    put(ARTIFACTS.roundNumber, '1');
     startRound(evidence, '1', 3);
+    expect(read(ARTIFACTS.explorationRoundLog(1))).toBe('explored\n');
+    expect(box.exists(`evidence/${ARTIFACTS.explorationLog}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.roundStatus}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.handoff}`)).toBe(false);
-    for (const kept of [ARTIFACTS.explorationLog, ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
+    for (const kept of [ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
       expect(box.exists(`evidence/${kept}`)).toBe(true);
     }
   });
@@ -275,21 +278,17 @@ test('blocked acceptance records failure and a persistent stop marker for the lo
   expect(recorded.acceptance.ok).toBe(false);expect(recorded.acceptance.problems).toContain('D-01');
 });
 
-test('the recheck lists only the rows still not verified',()=>{
-  box.write('change/checklist.md','| ID | Behavior | Evidence | Status |\n| --- | --- | --- | --- |\n| I-1 | a | `a.log` | verified |\n| I-2 | b | unit only | not verified |\n| I-3 | c | `c.log` | failed |\n| I-4 | d | stale | `not verified` |\n');
-  expect(unverifiedRows(box.path('change'))).toEqual({rows:'I-2, I-4'});
-  expect(unverifiedRows(box.path('missing'))).toEqual({rows:''});
-});
 test('a repairable recheck push reports its failure and a strict one stops without recording an acceptance failure',()=>{
   box.addBareOrigin();
   box.write('file.txt', 'uncommitted');
   const dir=box.path('evidence');
-  expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('checklist recheck push:') });
-  expect(() => pushRecheck(dir, true)).toThrow('checklist recheck push:');
+  expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('branch after the acceptance rounds push:') });
+  expect(() => pushRecheck(dir, true)).toThrow('branch after the acceptance rounds push:');
   expect(box.exists('evidence/step-results.json')).toBe(false);
 });
 test('a recheck push reaches the remote branch',()=>{
   const bare=box.addBareOrigin();box.git('push','-q','--set-upstream','origin','HEAD');const head=box.commitFix();
+  expect(pushRecheck(box.path('evidence')).ok).toBe(true);
   expect(pushRecheck(box.path('evidence')).ok).toBe(true);
   expect(box.gitIn(box.dir,'--git-dir',bare,'rev-parse',`refs/heads/${box.git('branch','--show-current')}`)).toBe(head);
 });

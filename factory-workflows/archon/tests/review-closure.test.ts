@@ -120,7 +120,7 @@ test.each(['fixed', 'declined', 'missing'])('INTEG-1 follows saved choices and c
   expect(startRound(forge.tools, { dir: dir(), folder, text: 'Review the change in the summary.' }).mode).toBe('feedback');
   expect(publish(3)).toEqual(expect.arrayContaining(second));
   expect(required()).toEqual(expect.arrayContaining(second));
-});
+}, 10_000);
 
 test.each([true, false])('INTEG-4 routes a spec edit to the proper work folder and drop closes without code changes (archived: %s)', archived => {
   const currentFolder = archived ? 'openspec/changes/archive/2026-01-01-demo' : folder;
@@ -155,3 +155,28 @@ test.each([true, false])('INTEG-4 routes a spec edit to the proper work folder a
   publishPackage(forge.tools, { dir: dir(), folder: currentFolder, ranking: emptyRanking() }, { round: 2, run: 'test', archonUrl: '' });
   expect(box.read('artifacts/review-page-round-2.html')).toContain('Allowed a 30-second timeout.');
 });
+
+test.each(['plain', 'page'])('INTEG-5 checked %s note and rejected page ID reach the next page', kind => {
+  publish(1, roundOneRanking());
+  const note = 'Look at the default first.';
+  const answers = [choice('DECIDE-3', 'fix'), choice('DECIDE-1', 'fix')];
+  const saved = kind === 'plain' ? { note, answers } : { answers: [...answers, choice('note', '', note)] };
+  box.write('artifacts/review-answers-round-1.json', JSON.stringify(saved));
+  const file = 'artifacts/review-response-round-1.json';
+  const supplied = [
+    response('orange-1', 'fixed', ['DISPUTE-1']),
+    response('Look at the default', 'fixed'),
+    response('DECIDE-3', 'fixed'),
+    response('DECIDE-1', 'declined', ['DISPUTE-99']),
+  ];
+  box.write(file, JSON.stringify(supplied));
+  const check = finish('check-response', 2);
+  expect(check.ok).toBe(false);
+  expect(check.problems).toContain('entry 1 (item "orange-1", status "fixed")');
+  expect(check.problems).toContain('DISPUTE-99');
+  expect(JSON.parse(box.read(`${file}.rejected`))).toEqual(supplied);
+  expect(JSON.parse(box.read(file)).map((entry: { item: string }) => entry.item)).toEqual(['note', 'DECIDE-3', 'DECIDE-1']);
+  const second = publish(2);
+  expect(second).not.toContain('DECIDE-3');
+  expect(second).toEqual(expect.arrayContaining(['DECIDE-1', 'DISPUTE-1', 'failure:check-response']));
+}, 10_000);

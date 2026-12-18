@@ -72,7 +72,7 @@ Runner's change workflow ran define, then implement, verify, accept, archive and
 | Archive (script, `@lead` repairs) | Archive (script, `@implementor` repairs) | It runs whether or not acceptance converged. When it still fails after its repairs, the run keeps what it left and goes on. The Validator baseline step is gone. |
 | Mark PR ready (`@lead`) | Mark ready (script) | The pack, not an agent, owns the pull request's draft state. |
 | CI and review fixes (`@lead`) | CI and review fixes (`@implementor`) | Runs even after a failed archive. A failed final check becomes a High concern. A comment the fixer doesn't fix goes to the dispute log. Comments count whoever wrote them, except the run's own marked replies. |
-| (none) | Recheck unverified rows | New. Reruns, once, the checks of rows still not verified. |
+| (none) | Push after acceptance | Pushes after the rounds. Each fix reruns its affected checklist checks during that step. |
 | (none) | Decision and dispute logs, committed | New. Runner's lead took assumptions to you in accept. |
 | (none) | Review package and page | New. A fresh reviewer ranks what needs you, and a script writes the page. |
 | (none) | Wait for you, Merge | New. The run merges only when you choose Merge. Runner never merged. |

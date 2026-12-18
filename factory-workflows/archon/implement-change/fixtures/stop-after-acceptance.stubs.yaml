@@ -31,9 +31,9 @@ draft-pr__push-draft-branch: {"ok":true,"problems":""}
 draft-pr__publish-draft-pr: {"ok":true,"problems":""}
 draft-pr__verify-draft-pr: {"ok":true,"problems":"","pr_url":"https://github.com/example/greeter/pull/7"}
 acceptance__write-acceptance-status: {"ready":true,"status":"ACCEPTANCE_COMPLETE","message":"acceptance preparation complete"}
-acceptance__list-unverified: {"rows":"I-2"}
-acceptance__recheck-unverified: {"blocked":false,"reason":"","actions":[]}
-acceptance__push-recheck: {"ok":true,"problems":""}
+acceptance__push-recheck: {"ok":false,"problems":"Hook rejected the first push"}
+acceptance__repair-push-recheck: {"blocked":false,"reason":"","actions":[]}
+acceptance__recheck-push-recheck: {"ok":true,"problems":""}
 implementation__save-implementor-response: "saved"
 check-completion: {"complete":true,"judge":false,"iteration":1,"start":"1111111111111111111111111111111111111111"}
 check-completion-verdict: {"done":true,"verdict":"","remaining":"","iteration":1}
@@ -54,13 +54,13 @@ fixture:
     - acceptance-test
     - acceptance-gate
     - acceptance__write-acceptance-status
-    - acceptance__recheck-unverified
     - acceptance__push-recheck
+    - acceptance__repair-push-recheck
+    - acceptance__recheck-push-recheck
     - end-after-acceptance
     - end-run
   resolved-text-contains:
     audit__resolve-findings: "I-2: the fallback greeting has no test"
-    acceptance__recheck-unverified: I-2
   inputs:
     change_name: valid-change
     review_strategy: none

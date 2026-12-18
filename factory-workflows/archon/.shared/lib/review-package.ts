@@ -5,8 +5,7 @@ import { type KeyEvidence, retest, standardQuestion, validQuestion, withoutRevie
 import { factoryCode, factoryProblems, factoryType, representedFactoryType } from './review-factory.ts';
 import { liveLine, trimSummary, validLiveLine } from './review-list.ts';
 import { bindDisputeQuestions, choiceProblems } from './review-dispute-questions.ts';
-import { addPlacementCard, fillOwnedFacts, leftOffItem, mergeRankedItems, placementChanges, unusedRankedSources } from './review-ranking-fixes.ts';
-export { bindDisputeQuestions } from './review-dispute-questions.ts';
+import { addPlacementCard, fillOwnedFacts, keepableLinks, leftOffItem, linksForRemainingSources, mergeRankedItems, placementChanges, repairItemLinks, unusedRankedSources } from './review-ranking-fixes.ts';
 const TYPES = new Set(['Agent decision', 'Risk', 'Failure', 'Dispute', 'Late commit', 'Human check', 'New finding', 'Factory']);
 export function validItem(item: Item): boolean {
   return typeof item?.type === 'string' && item.type.split(',').every(type => TYPES.has(type.trim())) &&
@@ -102,6 +101,7 @@ function linkProblems(item: Item, context: RankingContext): string[] {
     return 'problem' in resolved ? [`${item.title}: ${resolved.problem}`] : [];
   });
 }
+export { bindDisputeQuestions };
 const linklessFinding = (item: Item) => Boolean(item.basis) && item.source.some(code => code.startsWith('finding:'));
 function failureProblems(item: Item, failures: Set<string>, used: Set<string>): string[] {
   const sources = item.source.filter(isStepFailure);
@@ -126,7 +126,6 @@ function overlappingSources(item: Item, seen: Set<string>): string[] {
   for (const code of sources) seen.add(code);
   return duplicates;
 }
-
 function itemProblems(ranking: Ranking, required: RequiredItem[], context: RankingContext, fallback: boolean): string[] {
   const problems: string[] = [];
   const sources = new Set<string>();
@@ -193,26 +192,30 @@ function repairedItem(item: Item, tier: Tier, context: RankingContext): Item {
   const normalized = context.review === false ? withoutReviewRound(shaped) : shaped;
   const journeys = (Array.isArray(normalized.journeys) ? normalized.journeys : []).filter(entry =>
     validJourney(entry) && context.journeys.includes(entry.code) && context.commits.includes(entry.commit));
-  const questions = normalized.questions.filter(question =>
-    journeys.length > 0 || question.options.every(option => option.id !== 'retest'));
-  const cleaned = { ...normalized, journeys, questions };
+  const questions = journeys.length > 0 ? normalized.questions : normalized.questions.map(question =>
+    ({ ...question, options: question.options.filter(option => option.id !== 'retest') })).filter(validQuestion);
+  const cleaned = { ...normalized, ...(item.journeys !== undefined && { journeys }),
+    ...(item.questions !== undefined && { questions }) };
   if (validQuestions(cleaned, tier, context.review)) return cleaned;
   const fallbackQuestion = standardQuestion(context.review === false ? item.type.replace('Late commit', '') : item.type);
   if (journeys.length > 0) fallbackQuestion.options.unshift(retest);
   return { ...cleaned, questions: [...questions, fallbackQuestion] };
 }
+export function keepableRankedItem(item: Item, links: Item['links']): boolean {
+  return validItem(item) && !factoryType(item) && (links.length > 0 || item.source.some(isStepFailure) || linklessFinding(item));
+}
 function repairCandidate(item: Item, tier: Tier, context: RankingContext, sources: {
   failures: Set<string>; used: Set<string>; required: RequiredItem[];
 }): Item | undefined {
-  if (!validItem(item) || factoryType(item) || item.source.some(code => context.dismissed.includes(code))) return;
+  if (!validItem(item) || item.source.some(code => context.dismissed.includes(code))) return;
   const candidate = unusedRankedSources(item, sources.used, sources.required);
   if (!candidate) return;
   const source = [...new Set(candidate.source.filter(code => !factoryCode(code) && (!isStepFailure(code) || sources.failures.has(code))))];
-  if (source.length === 0) return;
-  const links = candidate.links.filter(link => !context.links || 'href' in resolveTarget(link.target, context.links));
-  if (links.length === 0 && !source.some(isStepFailure) && !linklessFinding({ ...candidate, source })) return;
-  const evidence = context.commands.includes(candidate.evidence ?? '') ? candidate.evidence : '';
-  return repairedItem({ ...candidate, source, links, evidence }, tier, context);
+  const repaired = { ...candidate, source };
+  const links = repairItemLinks(repaired, sources.required, context);
+  if (!keepableRankedItem(repaired, links)) return;
+  const evidence = candidate.evidence && !context.commands.includes(candidate.evidence) ? '' : candidate.evidence;
+  return repairedItem({ ...repaired, links, evidence }, tier, context);
 }
 function mergeConcerns(placed: Ranking, candidate: Item, options: {
   tier: Tier; related: ReturnType<typeof entries>; context: RankingContext;
@@ -224,13 +227,11 @@ function mergeConcerns(placed: Ranking, candidate: Item, options: {
   const highest = concerns[0].tier;
   placed[highest].push(repairedItem(merged, highest, context));
 }
-
 function mergeFailureConcerns(placed: Ranking, candidate: Item, tier: Tier, context: RankingContext): void {
   const codes = candidate.source.filter(isStepFailure);
   const related = entries(placed).filter(({ item }) => codes.some(code => item.source.includes(code)));
   mergeConcerns(placed, candidate, { tier, related, context });
 }
-
 function placeCandidates(placed: Ranking, ranking: Ranking, required: RequiredItem[], context: RankingContext): void {
   const identities = new Set<string>();
   const used = new Set<string>();
@@ -258,7 +259,7 @@ function trimFactory(item: Item, grouped: RequiredItem[], required: RequiredItem
   const source = item.source.filter(code => factoryCode(code) || !partial.has(code));
   if (source.length === item.source.length) return item;
   const types = source.filter(code => !factoryCode(code)).map(code => representedFactoryType(code, required, resting));
-  return { ...item, source, type: [...new Set(['Factory', ...types.filter(Boolean)])].join(', ') };
+  return { ...item, source, links: linksForRemainingSources(item, source, required), type: [...new Set(['Factory', ...types.filter(Boolean)])].join(', ') };
 }
 function placeFactory(placed: Ranking, factory: Item[], required: RequiredItem[], context: RankingContext) {
   const grouped = required.filter(row => row.item.source.length > 1);
@@ -266,9 +267,8 @@ function placeFactory(placed: Ranking, factory: Item[], required: RequiredItem[]
   for (const candidate of factory) {
     if (!(validItem(candidate) && validCollections(candidate))) continue;
     const item = trimFactory(candidate, grouped, required, context.restingFactory ?? {});
-    if (factoryProblems(item, required, context.restingFactory).length > 0 ||
-        linkProblems(item, context).length > 0 || item.source.some(code => used.has(code))) continue;
-    placed.factory.push({ ...item, source: [...new Set(item.source)] });
+    if (factoryProblems(item, required, context.restingFactory).length > 0 || item.source.some(code => used.has(code))) continue;
+    placed.factory.push({ ...item, links: keepableLinks(item, context), source: [...new Set(item.source)] });
     for (const code of item.source) used.add(code);
   }
 }
@@ -288,7 +288,8 @@ export function placeRanking(input: Ranking, required: RequiredItem[], context =
     insertRequired(placed, { ...expected, item: { ...expected.item, links } }, context);
   }
   attachUnavailableSources(placed, required, context);
-  fillOwnedFacts(placed, required);
+  const linkableRequired = required.map(row => ({ ...row, item: { ...row.item, links: keepableLinks(row.item, context) } }));
+  fillOwnedFacts(placed, linkableRequired);
   bindDisputeQuestions(placed, required, true);
   for (const tier of [...TIERS, 'factory'] as const) placed[tier] = placed[tier].map(trimSummary);
   addPlacementCard(placed, placementChanges(ranking, placed));

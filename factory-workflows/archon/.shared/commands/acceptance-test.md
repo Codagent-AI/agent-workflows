@@ -22,7 +22,7 @@ Acceptance is exploratory. You decide what to exercise; nobody hands you a list 
 
 Round index 0 is the change's first acceptance pass. Apply the coverage floor below. Derive it from the specs when the change has specs, or from the proposal’s outcome and the test plan when it has none. Then explore beyond that floor where risk is highest. Seam sizing and the step ceiling bound only the exploration beyond the floor, never the floor itself. Record the floor items and your exploration budget and rationale before testing, list any floor item you could not exercise as a limitation with its reason, and name what else you deliberately did not exercise.
 
-In each acceptance round, read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and recheck what it names, regardless of other changes. In a later round, reproduce earlier findings and size exploration from these branch revisions. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. When the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
+In each acceptance round, read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and recheck what it names, regardless of other changes. In a later round, first read every `$ARTIFACTS_DIR/exploration-log-round-<n>.md` as history. Reproduce earlier findings and size exploration from these branch revisions. Write this round’s observations to `$ARTIFACTS_DIR/exploration-log.md`. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. When the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
 
 $INPUTS.scope_reason
 
@@ -66,6 +66,19 @@ implementation summary and any implementation session report; an evidence direct
 
 Carry `HUMAN-*` (or legacy human-only codes) obligations forward as human-review instructions. Never execute them or claim evidence for
 them.
+
+## Live runs
+
+Use the envelope's `Live runs` total across all acceptance rounds, including retests. It is
+separate from automated allowances. When the line is absent, follow the authorized effects as
+written if they allow outside changes. When outside changes are forbidden, make zero live runs.
+
+Read `$ARTIFACTS_DIR/live-runs.md` before each live action, including setup that changes an
+outside system. Count all lines with the `acceptance` share across rounds and resumes. Before
+starting, append a line such as `- acceptance round 2 | E2E-2 | acceptance`, naming the test
+whose effect you exercise or describing the action briefly when no test covers it. A retry
+counts again. Undoing the effects does not restore a run. Stop making live runs when the
+allowance is spent and name in the handoff what you could not try live.
 
 ## Scratch space
 

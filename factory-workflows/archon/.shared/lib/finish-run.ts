@@ -8,8 +8,6 @@ import { runCommand, sleep } from './exec.ts';
 import { defaultTools } from './forge.ts';
 import { archiveStep, verifyArchive, recordArchive } from './archive.ts';
 import { commitLogs, syncLogs } from './logs.ts';
-import { checklistPath } from './checklist.ts';
-import { evidenceRows } from './evidence.ts';
 import { acceptancePush, checkPush, markReady } from './pull-request.ts';
 import { blank, type CiResult } from './ci.ts';
 import { waitFinalize, finalCi, ciGate, recordFinalize, recordFinalizeCheck, finalizationBlocked, endCiCycle, postThreadDecisions, postingCheck } from './finalize.ts';
@@ -133,15 +131,12 @@ function rankingNode(input: FinishInputs, dir: string): unknown {
   const ranking = decodeRanking(input.result);
   const changes = stripCommitSources(ranking, context.commits);
   fillOwnedFacts(ranking, inv.required);
-  const placed = input.op === 'place-ranking' ? placeRanking(ranking, inv.required, context) : ranking;
-  const checked = checkRanking(placed, inv.required, context, placed !== ranking);
-  if (!checked.ok && input.op === 'place-ranking') throw new Error(checked.problems);
-  if (checked.ok) {
-    changes.push(...takePlacementCard(placed));
-    addPlacementCard(placed, changes);
-    writeJson(join(dir, 'review-attention.json'), settleRanking(placed, inv.required, context));
-  }
-  return checked;
+  const checked = checkRanking(ranking, inv.required, context);
+  const placed = checked.ok ? ranking : placeRanking(ranking, inv.required, context);
+  changes.push(...takePlacementCard(placed));
+  addPlacementCard(placed, changes);
+  writeJson(join(dir, 'review-attention.json'), settleRanking(placed, inv.required, context));
+  return pass();
 }
 
 function pageReviewNode(input: FinishInputs, dir: string): CheckResult {
@@ -160,15 +155,10 @@ function readyNode(input: FinishInputs, dir: string): CheckResult {
   const checked = markReady(defaultTools());
   recordFinalizeCheck(dir, input.step, checked); return checked;
 }
-/** The IDs of the checklist rows still marked not verified when the acceptance rounds end. */
-export function unverifiedRows(folder: string): { rows: string } {
-  const rows = evidenceRows(readText(checklistPath(folder))) ?? [];
-  return { rows: rows.filter(row => row.status === 'not verified').map(row => row.id).join(', ') };
-}
 /** The acceptance stop makes this push the top-level resume point. */
 export function pushRecheck(dir: string, strict = false, reason = ''): CheckResult {
   const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
-  return checkPush(acceptancePush(runCommand, 'checklist recheck', undefined, dir), strict || steps.acceptance?.push === true, reason);
+  return checkPush(acceptancePush(runCommand, 'branch after the acceptance rounds', undefined, dir), strict || steps.acceptance?.push === true, reason);
 }
 /** A run that stops after acceptance publishes no package; it succeeds when acceptance ended ready. */
 export function endedAfterAcceptance(dir: string): { succeeded: boolean } {
@@ -219,7 +209,6 @@ function dispatch(input: FinishInputs, dir: string): unknown {
   if (reviewRound !== undefined) return reviewRound;
   switch (input.op) {
     case 'end-after-acceptance': return pass();
-    case 'list-unverified': return unverifiedRows(input.folder);
     case 'push-recheck': return pushRecheck(dir, input.strict, input.blocked ? input.reason : '');
     case 'publish-review-package': return input.finish === false ? endedAfterAcceptance(dir) : publishNode(input, dir);
     case 'prepare-page-review':
@@ -239,7 +228,8 @@ function dispatch(input: FinishInputs, dir: string): unknown {
     case 'mark-ready': return readyNode(input, dir);
     case 'finalize-push':
     case 'push-round': return pushNode(input, dir);
-    default: return rankingNode(input, dir);
+    case 'place-ranking': return rankingNode(input, dir);
+    default: throw new Error(`Unknown finish operation: ${input.op}`);
   }
 }
 function recordRoundException(input: FinishInputs, dir: string, failure: CheckResult): void {

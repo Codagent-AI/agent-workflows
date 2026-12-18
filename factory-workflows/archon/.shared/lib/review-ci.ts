@@ -11,14 +11,32 @@ export function passedFinalizeChecks(exec: Exec, ci: Partial<CiResult>): boolean
   return Boolean(head && ci.headSha === head && ci.status === 'passed' && ci.hadChecks && ci.passedChecks?.length);
 }
 
-export function testPlanIds(plan: string): ReadonlySet<string> {
-  return new Set(Array.from(plan.matchAll(/^### ((?:INTEG|E2E)-\d+):/gm), ([, id]) => id));
+interface PlanIds { ci: Set<string>; liveOutsideCi: Set<string> }
+
+function planField(block: string, label: string): string {
+  const pattern = new RegExp(String.raw`^[ \t]*(?:[-*+]\s+)?(?:\*\*)?${label}(?:\*\*)?\s*:(?:\*\*)?[ \t]*(\w+)`, 'im');
+  return block.match(pattern)?.[1].toLowerCase() ?? '';
 }
 
-export function citesCiTest(exec: Exec, planIds: ReadonlySet<string>, evidence = '', howToVerify = ''): boolean {
+export function testPlanIds(plan: string): PlanIds {
+  const result: PlanIds = { ci: new Set(), liveOutsideCi: new Set() };
+  const blocks = plan.split(/(?=^#{1,3} )/m);
+  for (const block of blocks) {
+    const id = block.match(/^### ((?:INTEG|E2E)-\d+):/)?.[1];
+    if (!id) continue;
+    const effects = planField(block, 'Live effects');
+    const excluded = effects && effects !== 'none' && planField(block, 'Live in CI') !== 'yes';
+    (excluded ? result.liveOutsideCi : result.ci).add(id);
+  }
+  return result;
+}
+
+export function citesCiTest(exec: Exec, planIds: PlanIds, evidence = '', howToVerify = ''): boolean {
   const citations = [evidence, howToVerify];
+  const tokens = citations.flatMap(text => text.split(/[^\w-]+/));
+  if (tokens.some(token => planIds.liveOutsideCi.has(token))) return false;
   if (citations.some(text => /\b(?:outside CI|not run (?:by|in) CI|excluded from CI)\b/i.test(text))) return false;
-  if (citations.some(text => text.split(/[^\w-]+/).some(token => planIds.has(token)))) return true;
+  if (tokens.some(token => planIds.ci.has(token))) return true;
   const paths = citations.flatMap(text => text.match(/[\w./-]+\.[\w]+/g) ?? []);
   return paths.map(path => path.replace(/^\.\//, '')).some(path =>
     isTestPath(path) && output(exec, 'git', ['cat-file', '-t', `HEAD:${path}`]) === 'blob');

@@ -80,9 +80,9 @@ test('CI report keeps multiline comment content under its rendered entry', () =>
     '    Second line', '    Third line', '    Fourth line',
     '  - **reviewer**: First line', '    Second line', '    Third line', '    Fourth line',
   ]);
-  const conversation = lines.indexOf('- **contributor** (issue comment): First line');
+  const conversation = lines.indexOf('- **contributor**: First line');
   expect(lines.slice(conversation, conversation + 4)).toEqual([
-    '- **contributor** (issue comment): First line', '    Second line', '    Third line', '    Fourth line',
+    '- **contributor**: First line', '    Second line', '    Third line', '    Fourth line',
   ]);
 });
 

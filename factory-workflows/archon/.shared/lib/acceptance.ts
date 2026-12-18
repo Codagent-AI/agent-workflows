@@ -55,9 +55,9 @@ export interface Round {
 
 /**
  * Starts a round: the gate must judge only evidence written in this round, so the previous
- * round's status and handoff are cleared. exploration-log.md, acceptance-tested-revision.txt
- * and acceptance-findings.md remain as the tester's history and diff base, and
- * acceptance-retest-reason.txt remains for this round's tester.
+ * round's status and handoff are cleared. Advancing archives the prior exploration log,
+ * while a resume keeps the current log in place. The tested revision, findings and retest
+ * reason remain available to the tester.
  */
 export function startRound(evidenceDir: string, previousRound: string, rounds: number): Round {
   rmSync(join(evidenceDir, ARTIFACTS.roundStatus), { force: true });
@@ -65,6 +65,10 @@ export function startRound(evidenceDir: string, previousRound: string, rounds: n
   // The first iteration has no previous output; anything that is not a round number means none.
   const previous = previousRound.trim();
   const round = /^[0-9]+$/.test(previous) ? Number(previous) + 1 : 1;
+  const recorded = Number(readText(join(evidenceDir, ARTIFACTS.roundNumber)).trim() || '0');
+  const log = join(evidenceDir, ARTIFACTS.explorationLog);
+  const archive = join(evidenceDir, ARTIFACTS.explorationRoundLog(recorded));
+  if (round > recorded && existsSync(log) && !existsSync(archive)) renameSync(log, archive);
   return { round, last: round >= rounds };
 }
 
