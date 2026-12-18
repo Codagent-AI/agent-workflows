@@ -20,11 +20,19 @@ At the start of a round, the workflow SHALL clear the previous round's status an
 - **THEN** its index is `n + 1`, and `acceptance-round-status.txt` and `acceptance-handoff.md` are gone
 
 ### Requirement: A round keeps the earlier history
-At the start of a round, the workflow SHALL keep the exploration log, the tested revision, the findings and any retest reason.
+At the start of a round, the workflow SHALL keep the tested revision, the findings and any retest reason. It SHALL keep the previous round's exploration log as `exploration-log-round-<n>.md`, where `<n>` is that round's number, so the new round's tester writes a fresh `exploration-log.md`. A round that starts again after a resume SHALL move no log, so the current round's log and the kept logs stay as they were.
 
 #### Scenario: History files remain
 - **WHEN** a round starts after round 1
-- **THEN** `exploration-log.md`, `acceptance-tested-revision.txt`, `acceptance-findings.md` and `acceptance-retest-reason.txt` are still there
+- **THEN** `acceptance-tested-revision.txt`, `acceptance-findings.md` and `acceptance-retest-reason.txt` are still there, `exploration-log-round-1.md` holds round 1's exploration log, and there is no `exploration-log.md` until the new tester writes one
+
+#### Scenario: Round starts again after a resume
+- **WHEN** round 3 starts again after a resume and `exploration-log-round-2.md` already exists
+- **THEN** `exploration-log-round-2.md` is not overwritten
+
+#### Scenario: Earlier round wrote no log
+- **WHEN** round 1 wrote no exploration log, round 2's tester wrote `exploration-log.md`, and round 2 starts again after a resume
+- **THEN** `exploration-log.md` still holds round 2's log, and there is no `exploration-log-round-1.md`
 
 ### Requirement: Rounds are numbered from one and the last is marked
 The workflow SHALL number rounds from 1, everywhere a round is named: in agent prompts, in folder and file names, and on the page. A round is the last when its number reaches `acceptance_rounds`.
@@ -129,6 +137,10 @@ The gate SHALL report ready only when all of the following hold at the current `
 #### Scenario: Evidence is missing
 - **WHEN** the exploration log or the handoff is missing or empty
 - **THEN** the gate reports not ready and names the file
+
+#### Scenario: Only an earlier round's log
+- **WHEN** the current round's tester wrote no exploration log, and round 1's log is kept as `exploration-log-round-1.md`
+- **THEN** the gate reports not ready and names the exploration log
 
 #### Scenario: Head cannot be read
 - **WHEN** `git rev-parse` fails
@@ -256,29 +268,6 @@ The workflow SHALL end the rounds after a fix that left the tested revision as i
 #### Scenario: Worktree cannot be inspected
 - **WHEN** git fails while the workflow decides progress
 - **THEN** the step fails instead of counting the fix as progress
-
-### Requirement: Rows still not verified are rechecked after the rounds
-After the acceptance rounds end, before the run stops after acceptance or commits the logs, the workflow SHALL list the checklist rows still marked not verified. When there are any, the implementor SHALL rerun the checks those rows name, integration and end-to-end tests included, with a 10-minute limit per command, mark each row verified, failed or not verified with its reason, and commit only the checklist. The workflow SHALL then push the branch, whether or not the run stops after acceptance.
-
-#### Scenario: Rows are still not verified
-- **WHEN** checklist rows are marked not verified when the rounds end
-- **THEN** the implementor reruns their checks, saves the output as evidence and commits the updated checklist
-
-#### Scenario: Every row is settled
-- **WHEN** no checklist row is marked not verified when the rounds end
-- **THEN** no recheck runs
-
-#### Scenario: A rerun check fails
-- **WHEN** a rerun check fails
-- **THEN** its row is marked failed, no other file changes, and the row becomes a red item
-
-#### Scenario: Run stops after acceptance
-- **WHEN** `stop_after` is `acceptance` and the recheck committed the checklist
-- **THEN** the workflow pushes the branch, and a push that still fails after its repair fails the run
-
-#### Scenario: Run goes on after acceptance
-- **WHEN** the run goes on to finish and the recheck committed the checklist
-- **THEN** the workflow pushes the branch before it commits the logs
 
 ### Requirement: The tester records command evidence
 In each round, the tester SHALL record as command evidence, next to its screenshots, the commands it ran whose output shows a behavior it checked. The tester SHALL run each such command through the pack's recorder, which the workflow gives it, for the round's evidence folder, in its pass and in its handoff. The recorder SHALL run the command, save its full output in the round's evidence folder, and save beside it a record of the command, its exit status, the revision of the branch under test and a checksum of the output. The revision SHALL be the branch's wherever the command ran. The recorder MUST NOT overwrite an earlier output or record. Each entry SHALL give a title, its outcome, a verbatim excerpt of the output of at most 20 lines chosen to show the behavior, and the recorded output file, and MAY give labeled links. The command and the revision SHALL come from the record. Command evidence is optional: a round may record only screenshots, or neither.
@@ -459,3 +448,25 @@ An outcome that is empty or over 400 characters, and a link without a label, wit
 #### Scenario: Outcome too long
 - **WHEN** an entry's outcome is 900 characters long
 - **THEN** the page shows the entry with its title and command, without the outcome
+
+### Requirement: A later round's tester reads the earlier logs
+In a round after the first, the tester SHALL read each earlier round's exploration log as history before it explores.
+
+#### Scenario: Third round
+- **WHEN** the tester runs in round 3
+- **THEN** it reads `exploration-log-round-1.md` and `exploration-log-round-2.md` before it explores, and writes its own observations to `exploration-log.md`
+
+### Requirement: The branch is pushed when the rounds end
+After the acceptance rounds end, and before the run stops after acceptance or commits the logs, the workflow SHALL push the branch, so every commit the rounds made reaches the pull request. A push that still fails after its repair SHALL fail the run.
+
+#### Scenario: Nothing new to push
+- **WHEN** the rounds end and the pull request already has every commit
+- **THEN** the push changes nothing and the run goes on
+
+#### Scenario: Run stops after acceptance
+- **WHEN** `stop_after` is `acceptance` and the rounds end
+- **THEN** the workflow pushes the branch before the run ends
+
+#### Scenario: Push still fails
+- **WHEN** the push after the rounds fails, and fails again after its repair
+- **THEN** the run fails

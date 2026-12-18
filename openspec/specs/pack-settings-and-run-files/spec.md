@@ -153,7 +153,7 @@ When a check in the archive or in finalize still fails after its repair, or its 
 - **THEN** the run fails
 
 ### Requirement: Agents and scripts share named run files
-Agents and scripts SHALL share these files under the run's artifacts folder: `implementation-blocked.md`, `implementation-complete.md`, `decision-log.md`, `dispute-log.md`, `evidence/`, `planned-checklist.md`, `evidence-problems.txt`, `session-report.md`, the acceptance round files, `pr-title.txt`, `pr-body.md`, `pull-request.json`, `ci/round-<n>.md` and the review results under `review/`, plus the files of the steps this change adds.
+Agents and scripts SHALL share these files under the run's artifacts folder: `implementation-blocked.md`, `implementation-complete.md`, `decision-log.md`, `dispute-log.md`, `evidence/`, `planned-checklist.md`, `evidence-problems.txt`, `session-report.md`, `live-runs.md`, the acceptance round files, each earlier round's `exploration-log-round-<n>.md` included, `pr-title.txt`, `pr-body.md`, `pull-request.json`, `ci/round-<n>.md` and the review results under `review/`, plus the files of the steps this change adds.
 
 #### Scenario: Evidence problems are recorded
 - **WHEN** the evidence check fails
@@ -186,6 +186,10 @@ Agents and scripts SHALL share these files under the run's artifacts folder: `im
 #### Scenario: Page data for the page review
 - **WHEN** the page review starts in a round
 - **THEN** `review-page-data.json` holds the page data that round will publish, and the edits the review returns are its node's output
+
+#### Scenario: Live run is recorded
+- **WHEN** a step is about to run a live test
+- **THEN** `live-runs.md` gains a line naming the step, the test and the share the run counts against
 
 ### Requirement: Archon's address is a setting
 The `archon_url` setting SHALL give Archon's address for the review page links in the pull request description, and SHALL be empty by default. When it is empty, the description SHALL name the run instead of linking.
@@ -329,7 +333,7 @@ Every value other than `change_name` SHALL come from a pack setting with a defau
 - **THEN** the run is refused before any node runs
 
 ### Requirement: A run can stop after the acceptance rounds
-With `stop_after: acceptance`, the workflow SHALL end after the acceptance rounds and the recheck of the rows still not verified, without committing the logs, archiving the change, finalizing the pull request, publishing the review package or waiting for the reviewer, and its outcome SHALL be succeeded exactly when acceptance converged. With the default, `finish`, every step SHALL run.
+With `stop_after: acceptance`, the workflow SHALL end after the acceptance rounds and the push after them, without committing the logs, archiving the change, finalizing the pull request, publishing the review package or waiting for the reviewer, and its outcome SHALL be succeeded exactly when acceptance converged. With the default, `finish`, every step SHALL run.
 
 #### Scenario: Acceptance converges
 - **WHEN** a launch sets `stop_after: acceptance` and acceptance converges
