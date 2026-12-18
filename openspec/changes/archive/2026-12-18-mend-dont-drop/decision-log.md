@@ -131,3 +131,13 @@
 - Alternatives: Change the page-review timeout or path based solely on the cancellation, or launch another trial on the original allowance.
 - Rationale: The authorized trial used isolated paths, reached PR review, classified the top-level comment as informational, and accepted feedback. The read-only nested-run query in `acceptance-2-trial-status.log` shows successful response validation, finalize, ranking placement, and page preparation. The run was cancelled at 19:44:51 UTC while the second page's review was still running, about 105 seconds after it started. The first page's publish record predates the feedback, so it does not verify a second page. No base merge, environment change, or tracked change was needed in this fix round.
 - What breaks if wrong: A latent problem during page review, edit application, or publication could have survived the cancellation. Treating the cancellation as a defect would change the workflow without evidence, and another fresh trial would exceed the approved live allowance.
+
+## DECIDE-15: Keep required setup and cleanup within an admitted acceptance check
+
+- Step: Finalize review thread `PRRT_kwDOVpnmKM7GTEA2`.
+- Question: Does the allowance stop required teardown when a check uses the final available run?
+- Requirement: The approved live-test allowance requires the step to do the named setup, count its effects as part of the run, and undo it afterwards. Each retry counts as a new run.
+- Decision: Clarify the acceptance instructions so a check is recorded once before its first outside effect. That run includes its named setup and required cleanup. Keep separate charges for retries and independent exploratory actions. Leave the approved specification intact.
+- Alternatives: Charge setup and teardown separately or expand the allowance unit for all exploratory activity.
+- Rationale: Separate charges can consume the last run during setup or prevent authorized teardown after a failed check. Grouping independent exploratory actions could allow work beyond the approved envelope. The inspection is in `finalize-live-allowance-inspection.md`.
+- What breaks if wrong: Misclassifying a separate action as setup can undercount live usage. Required cleanup stays bounded by the approved plan and envelope.

@@ -73,12 +73,17 @@ Use the envelope's `Live runs` total across all acceptance rounds, including ret
 separate from automated allowances. When the line is absent, follow the authorized effects as
 written if they allow outside changes. When outside changes are forbidden, make zero live runs.
 
-Read `$ARTIFACTS_DIR/live-runs.md` before each live action, including setup that changes an
-outside system. Count all lines with the `acceptance` share across rounds and resumes. Before
-starting, append a line such as `- acceptance round 2 | E2E-2 | acceptance`, naming the test
-whose effect you exercise or describing the action briefly when no test covers it. A retry
-counts again. Undoing the effects does not restore a run. Stop making live runs when the
-allowance is spent and name in the handoff what you could not try live.
+Before starting a live check or an independent exploratory action that changes an outside
+system, read `$ARTIFACTS_DIR/live-runs.md` and count the `acceptance` lines across rounds and
+resumes. If the allowance permits the run, append a line such as
+`- acceptance round 2 | E2E-2 | acceptance` before its first outside effect, including setup.
+Name the test whose effect you exercise or describe the action briefly when no test covers it.
+
+For a check, that entry covers the named setup, the check, and its required teardown within
+the approved envelope. Finish the required cleanup for a started run even when the check
+fails or the allowance is exhausted. Cleanup takes no separate entry and does not restore a
+run. A retry or an independent exploratory action counts as a new run. Once the allowance
+is spent, start no new live runs and name in the handoff what you could not try live.
 
 ## Scratch space
 
