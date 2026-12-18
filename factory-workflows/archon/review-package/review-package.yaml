@@ -1,9 +1,9 @@
 name: codagent-review-package
 description: >-
   Building block of codagent-implement-change. Rank what the reviewer should
-  look at and check the ranking with one repair.
+  look at, then check and place the ranking before page review.
 
-# The reviewer ranks what the person should see. The workflow checks the ranking and allows one repair.
+# The reviewer ranks what the person should see. Placement checks the ranking, mends fields and adds required items.
 inputs:
   change_name: { required: true }
   change_folder: { required: true, description: The change folder record-archive returns. }
@@ -48,7 +48,7 @@ nodes:
       answers_file: $INPUTS.answers_file
       review_round: $INPUTS.round
       review: $INPUTS.review
-    output_format: &ranking
+    output_format:
       type: object
       properties:
         red:
@@ -97,6 +97,7 @@ nodes:
                   additionalProperties: false
               links: &item-links
                 type: array
+                description: Source links. Required record links are filled from records. Failed steps and factory items may have no links.
                 items:
                   type: object
                   properties:
@@ -104,7 +105,7 @@ nodes:
                     target: { type: string }
                   required: [label, target]
                   additionalProperties: false
-              evidence: { type: string }
+              evidence: { type: string, description: "One recorded command evidence file ID from review/evidence.json or an empty string." }
             required: [type, title, summary, details, source, questions, journeys, links, evidence]
             additionalProperties: false
         orange:
@@ -139,6 +140,7 @@ nodes:
             additionalProperties: false
         leftOff:
           type: array
+          description: Only agent decisions, with a reason for each omission.
           items:
             type: object
             properties:
@@ -149,10 +151,8 @@ nodes:
       required: [red, orange, yellow, factory, notTriedLive, evidence, keyEvidence, leftOff]
       additionalProperties: false
 
-  # Checks the ranking against the required items and saves it if it passes.
-  - id: check-ranking
+  - id: place-ranking
     depends_on: [rank-review]
-    trigger_rule: none_failed_min_one_success
     script: finish
     runtime: bun
     timeout: 1200000
@@ -160,62 +160,13 @@ nodes:
       change_name: $INPUTS.change_name
       change_folder: $INPUTS.change_folder
       result: $rank-review.output
-      step: check-ranking
-      review: $INPUTS.review
-      op: check-ranking
-    output_format: check
-
-  # Runs only when the ranking failed its check. The reviewer corrects it in the same session.
-  - id: repair-ranking
-    depends_on: [check-ranking]
-    trigger_rule: none_failed_min_one_success
-    when: "$check-ranking.output.ok == 'false'"
-    model: ['@reviewer', medium]
-    context: { resume: rank-review }
-    command: repair-ranking
-    with:
-      change_name: $INPUTS.change_name
-      change_dir: $INPUTS.change_folder
-      problems: $check-ranking.output.problems
-    output_format: *ranking
-
-  # Checks the repaired ranking.
-  - id: recheck-ranking
-    depends_on: [repair-ranking]
-    trigger_rule: none_failed_min_one_success
-    when: "$check-ranking.output.ok == 'false'"
-    script: finish
-    runtime: bun
-    timeout: 1200000
-    with:
-      change_name: $INPUTS.change_name
-      change_folder: $INPUTS.change_folder
-      result: $repair-ranking.output
-      step: recheck-ranking
-      review: $INPUTS.review
-      op: check-ranking
-    output_format: check
-
-  # Runs only when the repair still failed. Places the required items in the ranking itself so none
-  # is lost.
-  - id: place-ranking
-    depends_on: [recheck-ranking]
-    trigger_rule: none_failed_min_one_success
-    when: "$recheck-ranking.output.ok == 'false'"
-    script: finish
-    runtime: bun
-    timeout: 1200000
-    with:
-      change_name: $INPUTS.change_name
-      change_folder: $INPUTS.change_folder
-      result: $repair-ranking.output
       step: place-ranking
       review: $INPUTS.review
       op: place-ranking
     output_format: check
 
   - id: prepare-page-review
-    depends_on: [check-ranking, recheck-ranking, place-ranking]
+    depends_on: [place-ranking]
     trigger_rule: none_failed_min_one_success
     script: finish
     runtime: bun

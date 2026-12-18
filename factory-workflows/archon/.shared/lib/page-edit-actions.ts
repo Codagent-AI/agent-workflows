@@ -1,10 +1,10 @@
 import { findingSource } from './review-findings.ts';
-import { factoryCode, scriptFactory } from './review-factory.ts';
-import { emptyRanking, TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
-import { checkRanking, questionOptional, type RankingContext } from './review-package.ts';
+import { factoryCode, factoryProblems, scriptFactory } from './review-factory.ts';
+import { TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
+import { keepableRankedItem, questionOptional, validItemContent, type RankingContext } from './review-package.ts';
 import { validLiveLine } from './review-list.ts';
 import { standardQuestion } from './review-questions.ts';
-import { decodeType, fillItemFacts, leftOffItem } from './review-ranking-fixes.ts';
+import { decodeType, fillItemFacts, leftOffItem, repairItemLinks } from './review-ranking-fixes.ts';
 
 type Group = Tier | 'factory';
 interface LocatedItem { id: string; group: Group; item: Item }
@@ -30,7 +30,7 @@ export interface EditState {
 const groups = [...TIERS, 'factory'] as const;
 const isTier = (name: string): name is Tier => TIERS.some(value => value === name);
 const sameSources = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-const validSlug = (slug: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+const validSlug = (slug: string) => typeof slug === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 
 function synthesizedItem(original: Item, ranked: Item[]): boolean {
   if (original.source.some(scriptFactory)) return true;
@@ -93,29 +93,46 @@ function replacement(item: Item, fields?: Fields | null): Item {
     links: fields.links ?? item.links, questions: fields.questions ?? item.questions, evidence: fields.evidence ?? item.evidence };
 }
 
-// Check the candidate before replacing the original. Required tier floors are
-// enforced by placement after the batch, so a valid move can still be raised.
 function candidateProblem(state: EditState, group: Group, item: Item, needsFile = false): string | undefined {
-  const candidate = emptyRanking();
-  candidate[group].push(fillItemFacts(item, state.required, group === 'factory'));
-  const covered = state.required.filter(row => row.item.source.every(code => item.source.includes(code)));
-  const required = covered.map(row => ({ ...row, tier: 'any' as const }));
-  const checked = checkRanking(candidate, required, { ...state.context, allowEmptyEvidence: true });
-  if (!checked.ok) return checked.problems.replaceAll('\n', '; ');
-  return needsFile && !item.links.some(link => !link.target.includes(':')) ? 'new findings need a file link' : undefined;
+  const filled = fillItemFacts(item, state.required, group === 'factory');
+  if (!validItemContent(filled)) return 'item needs a title, summary and valid type';
+  if (group === 'factory') return factoryProblems(filled, state.required, state.context.restingFactory)[0];
+  const links = repairItemLinks(filled, state.required, state.context);
+  if (needsFile && !links.some(link => !link.target.includes(':'))) return 'new findings need a committed file link';
+  return keepableRankedItem(filled, links) ? undefined : 'item has no usable link or source record';
+}
+
+function factorySlug(state: EditState, title: string): string {
+  const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const prefix = normalized.slice(0, 61);
+  const boundary = prefix.length > 60 ? prefix.lastIndexOf('-') : -1;
+  const base = (boundary > 0 ? prefix.slice(0, boundary) : prefix.slice(0, 60)) || 'item';
+  let slug = base;
+  for (let index = 2; !unusedSource(state, `factory:${slug}`) || scriptFactory(`factory:${slug}`); index++) {
+    const suffix = `-${index}`;
+    slug = base.slice(0, 60 - suffix.length).replace(/-$/, '') + suffix;
+  }
+  return slug;
+}
+
+function addSource(state: EditState, edit: Edit, title: string): string {
+  if (edit.tier !== 'factory') return validSlug(edit.slug) ? `finding:${edit.slug}` : '';
+  const slug = validSlug(edit.slug) ? edit.slug : factorySlug(state, title);
+  return `factory:${slug}`;
 }
 
 function add(state: EditState, edit: Edit): string | undefined {
-  if (!(validSlug(edit.slug) && (edit.tier === 'factory' || isTier(edit.tier)))) return 'invalid slug or destination';
-  const code = `${edit.tier === 'factory' ? 'factory' : 'finding'}:${edit.slug}`;
+  const { tier, item: fields } = edit;
+  if (!(tier === 'factory' || isTier(tier))) return 'invalid destination';
+  if (!fields) return 'an added item needs content';
+  const code = addSource(state, edit, fields.title ?? '');
+  if (!code) return 'invalid slug';
   if (scriptFactory(code) || !unusedSource(state, code)) return 'reserved or duplicate source';
-  if (!edit.item) return 'an added item needs content';
-  const type = edit.tier === 'factory' ? 'Factory' : 'New finding';
-  const item = replacement({ type, title: '', summary: '', links: [], source: [code] }, edit.item);
-  const problem = candidateProblem(state, edit.tier, item, edit.tier !== 'factory');
+  const item = replacement({ type: tier === 'factory' ? 'Factory' : 'New finding', title: '', summary: '', links: [], source: [code] }, fields);
+  const problem = candidateProblem(state, tier, item, tier !== 'factory');
   if (problem) return problem;
-  state.ranking[edit.tier].push(item);
-  if (edit.tier !== 'factory') trackFindingEdit(state, item, 'content');
+  state.ranking[tier].push(item);
+  trackFindingEdit(state, item, 'content');
   return undefined;
 }
 
@@ -154,10 +171,22 @@ function restoreDecision(state: EditState, edit: Edit): string | undefined {
   return undefined;
 }
 
+function liveReplacement(edit: Edit, previous?: NotTriedLive): NotTriedLive {
+  const fallback = edit.action === 'replace' ? {
+    feature: edit.item?.title ?? previous?.feature,
+    tests: edit.item?.summary ?? previous?.tests,
+  } : {};
+  return {
+    feature: edit.feature || fallback.feature || '',
+    tests: edit.tests || fallback.tests || '',
+    source: previous?.source ?? [],
+  };
+}
+
 function editLive(state: EditState, edit: Edit): string | undefined {
   const previous = state.liveLines.get(edit.id);
-  const next = { feature: edit.feature, tests: edit.tests, source: previous?.source ?? [] };
-  if (edit.action === 'live' && !validLiveLine(next, state.context.checklist ?? [])) return 'invalid Not tried live line';
+  const next = liveReplacement(edit, previous);
+  if (edit.action !== 'remove' && !validLiveLine(next, state.context.checklist ?? [])) return 'invalid Not tried live line';
   if (!edit.id && edit.action === 'live') {
     state.ranking.notTriedLive.push(next);
     return undefined;
@@ -194,6 +223,7 @@ function applyEdit(state: EditState, edit: Edit): string | undefined {
   switch (edit.action) {
     case 'add': return add(state, edit);
     case 'live': return editLive(state, edit);
+    case 'replace': return edit.id.startsWith('live-') ? editLive(state, edit) : editItem(state, edit);
     case 'remove':
       if (!edit.reason?.trim()) return 'a removal needs a reason';
       return edit.id.startsWith('live-') ? editLive(state, edit) : editItem(state, edit);

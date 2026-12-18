@@ -178,8 +178,8 @@ The wait SHALL write `ci/round-<n>.md` with the status, the pull request, the he
 - **WHEN** an unresolved review thread is outdated
 - **THEN** the report lists it with its file, marked outdated, and with no line
 
-### Requirement: Unresolved threads and human comments are actionable feedback
-The wait SHALL count unresolved threads and human conversation comments as actionable feedback, including those from the pull request's author. The run's own replies, which end with the line `<!-- codagent-reply -->`, SHALL NOT count as feedback. An author is a bot only when the forge gives the author's `type` as `bot`.
+### Requirement: Unresolved threads are actionable feedback
+The wait SHALL count unresolved review threads as actionable feedback, including those whose latest comment is from the pull request's author. A top-level conversation comment SHALL be listed in the CI report as informational and SHALL NOT count as feedback, whoever wrote it. The run's own replies, which end with the line `<!-- codagent-reply -->`, SHALL NOT count as feedback. An author is a bot only when the forge gives the author's `type` as `bot`.
 
 #### Scenario: Thread answered by the author
 - **WHEN** the latest significant comment of an unresolved thread is from the pull request's author and does not end with the marker
@@ -187,7 +187,11 @@ The wait SHALL count unresolved threads and human conversation comments as actio
 
 #### Scenario: Author's top-level comment
 - **WHEN** a top-level comment is from the pull request's author and does not end with the marker
-- **THEN** it counts as feedback
+- **THEN** it is listed as informational and does not count as feedback
+
+#### Scenario: Request to a review bot
+- **WHEN** a person's top-level comment says only `@greptileai`
+- **THEN** it is listed as informational, starts no fix cycle, and does not fail finalize
 
 #### Scenario: Thread answered by the run
 - **WHEN** the latest significant comment of an unresolved thread ends with the marker
@@ -203,7 +207,7 @@ The wait SHALL count unresolved threads and human conversation comments as actio
 
 #### Scenario: Author of unknown kind
 - **WHEN** a top-level comment's author has no `type`
-- **THEN** it is judged as a person's comment and counts as feedback
+- **THEN** it is listed as informational and does not count as feedback
 
 ### Requirement: Agents write the pull request files and the workflow pushes
 Agents SHALL commit and write the pull request's title and description to files, and SHALL NOT push. Before the pull request opens or updates, the workflow's push SHALL push the branch, under the same rules as every push the workflow makes: the branch of the same name with its upstream set, no push from the base branch, retries for transient errors, failures left to a person, and one repair, in the pull request step's session, for any other failure.

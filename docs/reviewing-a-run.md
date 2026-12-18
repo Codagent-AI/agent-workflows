@@ -46,13 +46,13 @@ Every item that needs a person is a concern. The reviewer ranks each one into ex
 
 | Tier | Meaning | Examples |
 |---|---|---|
-| High (red) | Check before you merge. Always shown. | A spec behavior that failed. A behavior still not verified after the recheck. Acceptance, the archive or finalize failed. A decision that departs from the definition. |
+| High (red) | Check before you merge. Always shown. | A spec behavior that failed. A behavior still not verified without CI credit, including a live check whose allowance was used up. Acceptance, the archive or finalize failed. A decision that departs from the definition. |
 | Medium (orange) | Needs your judgment. | Commits made after acceptance. A dispute that needs a spec change, unless its gap should block the merge, which makes it High. A review finding still disputed or never fixed. An audit finding the implementor didn't fix. A pull request comment left unfixed that could change behavior. A decision that changes scope, weakens a guarantee, affects other callers or is costly to reverse. |
 | Low (yellow) | Probably fine. | A behavior a passing automated test verified, which acceptance didn't try. A new decision or dispute that repeats an item you already answered, shown with your earlier answer. Any other decision or dispute, such as a style comment left unfixed. |
 
 There is no white tier: what passed is not an item.
 
-A script finds each item the run's own files require, and rejects a ranking that leaves one out or puts it lower. A repeat of an item you already answered is required only at Low. Items that share a root cause become one item, in the highest tier any of them reaches.
+A script finds each item the run's own files require, places omissions, and raises items below their required tier. The Factory section records changes the script made to the ranking. A repeat of an item you already answered is required only at Low. Items that share a root cause become one item, in the highest tier any of them reaches.
 
 When a checklist row is `not verified` but names an automated test that a CI suite runs, and finalize passed CI, the row counts as verified by that test. Its item is Low, not High.
 
@@ -153,6 +153,8 @@ For feedback, pass your note as the `--text` value instead of `merge`. An answer
 Archon stores your answer, but the run goes on only on a host that is running. Use `archon serve`, or run `archon workflow wake`. The host also needs the forge and provider logins, and optionally `cloc`. The fork release binary provides Bun for the pack’s scripts. If the host runs the fork from source, put `bun` on `PATH`.
 
 The page sends only to an Archon server without web login, or with its web UI origin configured. If the page can't reach the wait, it says so. See [Troubleshooting](troubleshooting.md#a-review-page-answer-does-not-continue-the-run).
+
+To request work on the forge, use a review thread or a requested-changes review. Top-level conversation comments appear as information in the CI report.
 
 ## The two logs
 

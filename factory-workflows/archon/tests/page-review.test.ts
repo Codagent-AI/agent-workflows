@@ -240,7 +240,7 @@ test('page edits skip script-owned factory cards and findings without file links
   for (const card of cards) expect(results).toContain(`Skipped remove on ${card.id}: script factory items cannot be edited`);
   expect(results).toContain('invalid edit action');
   expect(results).toMatch(/missing links|file link/);
-  expect(results).toContain('empty item or unknown type');
+  expect(results).toContain('item needs a title, summary and valid type');
   expect(box.exists('artifacts/review/findings.json')).toBe(false);
 });
 
@@ -301,11 +301,10 @@ test('INTEG-1 skips invalid ranked and factory edits without replacing their ori
   const saved = read<Ranking>(rankingFile);
   expect(saved.orange.find(item => item.source.includes('risk:extra'))).toEqual(ranking.orange.find(item => item.source.includes('risk:extra')));
   expect(saved.yellow.find(item => item.source.includes('DECIDE-1'))).toEqual(ranking.yellow.find(item => item.source.includes('DECIDE-1')));
-  expect(saved.factory.filter(item => !item.source.includes('factory:placed'))).toEqual(ranking.factory);
+  expect(saved.factory.filter(item => !item.source.includes('factory:placed')).map(item => item.source[0])).toEqual(['factory:wrong-step', 'factory:invalid-0']);
   const card = present(saved.factory.find(item => item.source.includes('factory:placed')));
-  expect(card.details?.split('\n')).toHaveLength(edits.length);
-  expect(card.details).toContain('missing links for Extra risk');
-  expect(card.details).toContain('unresolved GitHub link target review/private.json');
+  expect(card.details).toContain('item has no usable link or source record');
+  expect(card.details).toContain('Removed broken or superseded links from First decision');
   expect(card.details).toContain('use one factory code, Factory first and no questions or journeys');
 });
 

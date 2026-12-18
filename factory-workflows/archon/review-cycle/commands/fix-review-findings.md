@@ -4,7 +4,7 @@ The attached list is initial context only; it can be stale in later rounds. At t
 
 $INPUTS.findings
 
-For each open finding, fix it and commit, or decline to fix it and explain why. For each contested decline, reply to the contest or fix it. Do not act on closed, disputed or handed-off findings. Commit fixes using the project's conventions with the `[review-fix]` prefix. Run only affected unit tests, with a three-minute timeout; save output under `$ARTIFACTS_DIR/evidence/`. For every checklist row whose code changed, rerun its check and update the evidence, or mark it `not verified`. Do not run a full suite, integration/end-to-end tests or Agent Validator. Preserve approved requirements; record an unresolved requirement decision as appropriate instead of changing the requirement.
+For each open finding, fix it and commit, or decline to fix it and explain why. For each contested decline, reply to the contest or fix it. Do not act on closed, disputed or handed-off findings. Commit fixes using the project's conventions with the `[review-fix]` prefix. Follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. Do not run Agent Validator. Preserve approved requirements; record an unresolved requirement decision as appropriate instead of changing the requirement.
 
 Do not write declines to the assumptions ledger: the workflow hands off the unresolved and accepted declines with both sides. If blocked, report the reason and any actions already taken; the workflow stops the fix rounds without failing the run.
 

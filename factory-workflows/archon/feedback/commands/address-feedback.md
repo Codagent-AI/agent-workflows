@@ -1,6 +1,6 @@
 Address review round $INPUTS.review_round in $INPUTS.change_dir. Read the previous page’s saved answer at $INPUTS.answers_file. If the pass mode is refused, the merge was refused and there is no feedback to apply. Preserve any prior work if the round is resumed.
 
-Each answer names the chosen option by ID, label and detail. The detail says what that option asked this round to do. Address each work choice, written note, Other answer, screenshot or command evidence comment, and plain-text note. Record an array in $ARTIFACTS_DIR/review-response-round-<answered round>.json with an entry for each request that asks for work and each filed follow-up. Use a source code from the item as the item field, or use the screenshot path, command evidence ref, or note for standalone comments and plain text. Give each entry a one-line note, the commit when one was made, and one of these statuses. The person reviewing reads the notes at the top of the next page, so write them in plain words without decision or dispute codes, and in the past tense as what you did, such as “Kept …” or “Fixed …”:
+Each answer names the chosen option by ID, label and detail. The detail says what that option asked this round to do. Address each work choice, written note, Other answer, screenshot or command evidence comment, and plain-text note. Record an array in $ARTIFACTS_DIR/review-response-round-<answered round>.json with an entry for each request that asks for work and each filed follow-up. Use a source code from the item as the item field, or use the screenshot path, command evidence ref, or the literal string `note` for a standalone written note or a plain-text answer. Give each entry a one-line note, the commit when one was made, and one of these statuses. The person reviewing reads the notes at the top of the next page, so write them in plain words without decision or dispute codes, and in the past tense as what you did, such as “Kept …” or “Fixed …”:
 
 - `fixed` when you completed the requested work.
 - `declined` when work remains, including when the reviewer chose to handle it personally.
@@ -11,6 +11,8 @@ Each answer names the chosen option by ID, label and detail. The detail says wha
 The workflow files a GitHub issue for each follow-up answer and records its link as the answer's issue. Name that issue in the note. A follow-up answer without an issue could not be filed; say so in the note.
 
 A Run a review round answer asks nothing of you here: this round's code review covers that commit after you finish. Record it as `no-change` with a note saying the commit went to this round's review.
+
+Follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. An explicit request for a live run in the saved review answer approves that run even after the ordinary allowance is used. Before setup, append a line such as `- feedback round 2 | E2E-2 | requested by the person` to `$ARTIFACTS_DIR/live-runs.md`.
 
 A response alone does not close a checklist row that still fails. Report yourself blocked if the remaining work cannot proceed.
 

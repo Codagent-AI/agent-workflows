@@ -29,7 +29,6 @@ draft-pr__push-draft-branch: {"ok":true,"problems":""}
 draft-pr__publish-draft-pr: {"ok":true,"problems":""}
 draft-pr__verify-draft-pr: {"ok":true,"problems":"","pr_url":"https://github.com/example/greeter/pull/7"}
 acceptance__write-acceptance-status: {"ready":true,"status":"ACCEPTANCE_COMPLETE","message":"acceptance preparation complete"}
-acceptance__list-unverified: {"rows":""}
 before-pr-review__prepare-review: {"needed":true,"start":"1111111111111111111111111111111111111111","end":"2222222222222222222222222222222222222222","files":"src/config.ts","findings":"","handed_off":""}
 before-pr-review__review-change: {"verdicts":[],"findings":[]}
 before-pr-review__record-review: {"settled":true,"findings":""}
@@ -50,14 +49,12 @@ finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"rep
 finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
 review-package__rank-review: {"red":[{"type":["Agent decision"],"title":"Related choices","summary":"Review the grouped decisions.","details":"","source":["DECIDE-1","DECIDE-2"],"questions":[{"prompt":"What should change?","options":[{"id":"fix","label":"Fix it","detail":"","kind":"work"},{"id":"keep","label":"Keep it","detail":"","kind":"accept"}]}],"journeys":[],"links":[],"evidence":""}],"orange":[{"type":["Agent decision"],"title":"Related choices","summary":"Review the grouped decisions.","details":"","source":["DECIDE-2","DECIDE-3"],"questions":[{"prompt":"What should change?","options":[{"id":"fix","label":"Fix it","detail":"","kind":"work"},{"id":"keep","label":"Keep it","detail":"","kind":"accept"}]}],"journeys":[],"links":[],"evidence":""}],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[{"type":["Factory"],"title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":""}],"notTriedLive":[],"leftOff":[]}
-review-package__check-ranking: {"ok":false,"problems":"duplicate ranked source DECIDE-2"}
+review-package__place-ranking: {"ok":true,"problems":""}
 start-round: {"round":1,"mode":"first","reason":"","change_folder":"openspec/changes/valid-change","archive_needed":true,"retest":false,"journeys":"[]","answers_file":"","review_head":"","work":false,"publish":true}
 review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[{"action":"replace","id":"yellow-1","tier":"","reason":"","item":{"type":null,"title":null,"summary":"The run repeated a test.","details":null,"questions":null,"links":null,"evidence":null},"slug":"","files":[],"feature":"","tests":""}]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-review-package__repair-ranking: {"red":[],"orange":[],"yellow":[{"type":["Agent decision"],"title":"Keep the default","summary":"Use the existing default.","details":"","source":["DECIDE-1"],"questions":[{"prompt":"What should the run do?","options":[{"id":"keep","kind":"accept","label":"Keep the default","detail":""},{"id":"fix","kind":"work","label":"Fix it in the next round","detail":""}]}],"journeys":[],"links":[],"evidence":""}],"evidence":"passed","keyEvidence":[],"factory":[{"type":["Factory"],"title":"Repeated review","summary":"The review ran twice.","details":"","source":["factory:repeat"],"questions":[],"journeys":[],"links":[],"evidence":""}],"notTriedLive":[],"leftOff":[]}
-review-package__recheck-ranking: {"ok":true,"problems":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
 acceptance__push-recheck: {"ok":true,"problems":""}
 checklist__done: ""
@@ -67,14 +64,11 @@ archive__begin: ""
 fixture:
   expect: paused
   reached:
-    - review-package__repair-ranking
-    - review-package__recheck-ranking
+    - review-package__place-ranking
     - review-package__prepare-page-review
     - review-package__review-page
     - review-package__apply-page-edits
     - publish-review-package
-  resolved-text-contains:
-    review-package__repair-ranking: duplicate ranked source DECIDE-2
   inputs:
     change_name: valid-change
     review_strategy: builtin

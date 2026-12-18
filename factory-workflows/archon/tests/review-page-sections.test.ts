@@ -1,4 +1,5 @@
 import { emptyRanking, laterCommits } from '../.shared/lib/review-inventory.ts';
+import { placeRanking } from '../.shared/lib/review-package.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { createSandbox, reviewPublisher, writeRecordedOutput } from './helpers.ts';
 import { expect, test } from 'bun:test';
@@ -144,6 +145,20 @@ test('INTEG-4 Not tried live follows key evidence and the full acceptance galler
   expect(gallery?.byTag('img')).toHaveLength(0);
   expect(gallery?.byTag('a')[0].href).toMatch(/^#evidence-/);
   expect(gallery?.byTag('pre').map(entry => entry.textContent)).toEqual([command.excerpt]);
+});
+
+test('a ranking with no valid pick has no key evidence section and keeps the full gallery', () => {
+  const shot = { kind: 'screenshot', file: 'shot.png', href: 'shot.png', title: 'Form capture', shows: 'Saved settings', round: 1 };
+  const command = { kind: 'command', file: 'run.txt', title: 'Command proof', shows: 'Passed check', round: 1, command: 'test', excerpt: 'passed' };
+  const ranking = placeRanking({ ...emptyRanking(), keyEvidence: [{ file: 'missing.png' }] }, [], {
+    media: [shot.file, command.file], commands: [command.file], journeys: [], commits: [], dismissed: [],
+  });
+  const main = render({ ...data, screenshots: [shot], commands: [command], keyEvidence: ranking.keyEvidence })('main');
+  expect(main.children.map(child => child.id)).not.toContain('key-evidence');
+  const gallery = main.children.find(child => child.id === 'acceptance-evidence');
+  expect(gallery?.textContent).toContain('All acceptance evidence (1 screenshot, 1 command)');
+  expect(gallery?.byTag('button').map(button => button.attributes.get('aria-label'))).toContain(`Enlarge ${shot.title}`);
+  expect(gallery?.byTag('pre').map(pre => pre.textContent)).toEqual([command.excerpt]);
 });
 
 test('INTEG-5 opens a concerned command and moves the viewer to a picked screenshot', () => {

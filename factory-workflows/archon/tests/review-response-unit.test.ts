@@ -60,3 +60,58 @@ test.each([true, false])('response validation uses archived committed log codes 
     box.dispose();
   }
 });
+
+test.each(['plain', 'page'])('INTEG-5 normalizes the %s note and retains good responses around rejected entries', kind => {
+  const box = createSandbox();
+  try {
+    const folder = 'openspec/changes/demo';
+    box.write(`${folder}/dispute-log.md`, '## DISPUTE-1: Real dispute\n');
+    box.git('add', folder); box.commit('write logs');
+    const note = 'Please check the long path.';
+    const entries = ['D-1', 'D-2', 'D-3'].map((code, index) => ({
+      type: 'Agent decision', title: `Decision ${index}`, summary: '', links: [], source: [code], questions: [standardQuestion('Risk')],
+    }));
+    box.write('artifacts/review/pages.json', '[{"round":1,"file":"page.html"}]');
+    box.write('artifacts/page.html', pageHtml({ orange: entries }));
+    const answers = entries.map(entry => answer(entry.source[0]));
+    box.write('artifacts/review-answers-round-1.json', JSON.stringify(kind === 'plain'
+      ? { note, answers } : { answers: [...answers, { ...answer('note'), note }] }));
+    const responses = [
+      { item: 'orange-1', status: 'fixed', logged: ['DISPUTE-1'] },
+      { item: ' Please check ', status: 'fixed' },
+      { item: 'D-1', status: 'fixed' },
+      { item: 'D-2', status: 'never' },
+      { item: 'D-3', status: 'fixed', logged: ['DISPUTE-99'] },
+    ];
+    saveResponses(box, responses);
+    const check = checkResponse(box.path('artifacts'), 2, false, { folder: box.path(folder), reason: '' });
+    expect(check.ok).toBe(false);
+    expect(check.problems).toContain('entry 1 (item "orange-1", status "fixed")');
+    expect(check.problems).toContain('entry 4 (item "D-2", status "never")');
+    expect(check.problems).toContain('DISPUTE-99');
+    expect(JSON.parse(box.read(`${responseFile}.rejected`))).toEqual(responses);
+    expect(JSON.parse(box.read(responseFile))).toEqual([
+      { item: 'note', status: 'fixed' }, responses[2], { ...responses[4], logged: [] },
+    ]);
+    expect(closedSources(box.path('artifacts'), entries)).toEqual(new Set(['D-1', 'D-3']));
+  } finally {
+    box.dispose();
+  }
+});
+
+test.each(['note text alone', 'page ID alone', 'note already answered'])('response note matching handles %s', kind => {
+  const box = createSandbox(false);
+  try {
+    const note = 'orange-1 needs attention.';
+    box.write('artifacts/review-answers-round-1.json', JSON.stringify({ note }));
+    const canonical = { item: 'note', status: 'fixed' };
+    const response = { item: kind === 'page ID alone' ? 'orange-1' : note, status: 'fixed' };
+    saveResponses(box, kind === 'note already answered' ? [canonical, response] : [response]);
+    const result = checkResponse(box.path('artifacts'), 2, false, { reason: '' });
+    expect(result.ok).toBe(kind === 'note text alone');
+    expect(box.exists(`${responseFile}.rejected`)).toBe(kind !== 'note text alone');
+    expect(JSON.parse(box.read(responseFile))).toEqual(kind === 'page ID alone' ? [] : [canonical]);
+  } finally {
+    box.dispose();
+  }
+});

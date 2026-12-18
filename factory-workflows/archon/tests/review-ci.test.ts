@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { testPlanIds } from '../.shared/lib/review-ci.ts';
+import { citesCiTest, testPlanIds } from '../.shared/lib/review-ci.ts';
 import { emptyRanking, inventory } from '../.shared/lib/review-inventory.ts';
 import { checkRanking } from '../.shared/lib/review-package.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
@@ -8,8 +8,43 @@ const plan = '### INTEG-1: Integration\n### E2E-1: End to end\n';
 
 test('review CI reads only integration and end-to-end headings as plan definitions', () => {
   const otherText = 'See INTEG-2\n## INTEG-3: Wrong level\n### INTEG-4 without a colon\n### UNIT-1: Unit\n';
-  expect([...testPlanIds(otherText + plan.replaceAll('\n', '\r\n'))]).toEqual(['INTEG-1', 'E2E-1']);
-  expect(testPlanIds('').size).toBe(0);
+  expect([...testPlanIds(otherText + plan.replaceAll('\n', '\r\n')).ci]).toEqual(['INTEG-1', 'E2E-1']);
+  expect(testPlanIds('').ci.size).toBe(0);
+});
+
+const committedBlob = () => ({ status: 0, stdout: 'blob\n', stderr: '' });
+
+test('review CI vetoes a file-only citation for a live test excluded from CI', () => {
+  const ids = testPlanIds([
+    '### INTEG-1: External publish', '- Execution: bun test ./tests/live/Publish.test.ts', '- Live effects: publishes a record',
+    '### E2E-1: Live in CI', '- Execution: bun test tests/live/ci.test.ts', '- Live effects: publishes a record', '- Live in CI: yes',
+    '### INTEG-2: Local test', '- Execution: bun test tests/local.test.ts',
+  ].join('\n'));
+  expect(citesCiTest(committedBlob, ids, 'Allowance spent. See tests/live/Publish.test.ts.')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'INTEG-2', 'Run ./tests/live/Publish.test.ts')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'Run tests/live/ci.test.ts')).toBe(true);
+  expect(citesCiTest(committedBlob, ids, 'Run tests/local.test.ts')).toBe(true);
+});
+
+test.each(['`', '~'])('review CI skips headings and fields inside %s fences', delimiter => {
+  const ids = testPlanIds([
+    '### E2E-1: Outside CI', `${delimiter.repeat(4)}sh`, '# start the server',
+    delimiter.repeat(3), '### E2E-99: Example', '- Live in CI: yes', delimiter.repeat(5),
+    '- Live effects: opens one record', '### INTEG-1: Local', '~~~', '- Live effects: example', '~~~',
+  ].join('\r\n'));
+  expect([...ids.ci]).toEqual(['INTEG-1']);
+  expect([...ids.liveOutsideCi]).toEqual(['E2E-1']);
+  expect(citesCiTest(committedBlob, ids, 'E2E-1')).toBe(false);
+});
+
+test('review CI vetoes a path named only in an excluded entry’s fenced commands', () => {
+  const ids = testPlanIds([
+    '### E2E-1: Outside CI', '- Execution:', '  ```sh', '# prepare the sandbox',
+    'bun test ./tests/live/publish.test.ts', '  ```', '- Live effects: creates one record',
+    '### E2E-2: Local', '- Execution:', '~~~sh', 'bun test tests/local.test.ts', '~~~',
+  ].join('\n'));
+  expect(citesCiTest(committedBlob, ids, 'Allowance spent for tests/live/publish.test.ts')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'tests/local.test.ts')).toBe(true);
 });
 
 describe('review CI inventory', () => {
@@ -52,6 +87,30 @@ describe('review CI inventory', () => {
     ]);
     expect(tiers()).toEqual(['list', 'list', 'list', 'list']);
     expect(required()[2].tests).toBe('Deferred');
+  });
+
+  test('INTEG-8 excludes live tests outside CI before other citations can supply credit', () => {
+    const testPlan = [
+      '### INTEG-1: Shared record', '- Live effects: Creates a record.',
+      '### INTEG-2: On push', '- Live effects: Creates another record.', '- **Live in CI:** Yes, on each push',
+      '### E2E-1: Local', '',
+    ].join('\n');
+    box.write('tests/on-head.test.ts', 'export {};');
+    setup([
+      '| CHECK-1 | Live | INTEG-1 | | not verified |',
+      '| CHECK-2 | Live with file | INTEG-1 | tests/on-head.test.ts | not verified |',
+      '| CHECK-3 | Live plus CI | INTEG-1 | E2E-1 | not verified |',
+      '| CHECK-4 | Live in CI | INTEG-2 | | not verified |',
+      '| CHECK-5 | Local | E2E-1 | | not verified |',
+    ], { testPlan });
+    expect(tiers()).toEqual(['red', 'red', 'red', 'list', 'list']);
+  });
+
+  test('INTEG-8 live effects can start with punctuation or appear on a following line', () => {
+    const effects = ['`gh issue create` opens one issue', '"Creates one record"', '(one record per run)', '\n  - Creates one record', 'None until it opens a record', 'None.'];
+    const testPlan = effects.map((value, index) => `### INTEG-${index + 1}: Example\n- **Live effects:** ${value}`).join('\n');
+    setup(effects.map((_, index) => `| CHECK-${index + 1} | Behavior | INTEG-${index + 1} | | not verified |`), { testPlan });
+    expect(tiers()).toEqual(['red', 'red', 'red', 'red', 'red', 'list']);
   });
 
   test('rejects undefined IDs and partial tokens', () => {

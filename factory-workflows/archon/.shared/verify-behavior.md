@@ -39,7 +39,27 @@ After building, add the columns Code, Evidence, and Status.
   say a behavior is left to acceptance testing.
 - Evidence can come from the one broader test run and from targeted runs of single tests; never
   rerun a whole suite only to refresh evidence.
-- After any change to code or files, rerun the check of every row that depends on them, each alone,
-  and update its Evidence, or set it to `not verified`. Evidence from before the change no longer
-  counts for those rows; rows that do not depend on the change keep theirs, and a test you added or
-  changed needs only its own run.
+- After any code or file change, rerun the check of every dependent row, one command per check,
+  using `timeout 600 <command>`. Update its Evidence and Status. If the check times out, mark
+  it `not verified` and name the timeout. If it fails, fix the cause and rerun it or mark it
+  `failed` and say what failed.
+- Do the setup named by that check's test-plan entry within its approved limits. Undo it
+  afterwards even when the check fails. If required setup needs a person, mark the row
+  `not verified` and name what is missing.
+- A test a CI suite runs can be left to CI. Mark the row `not verified` and name the CI coverage.
+  Avoid running a suite to refresh evidence. Unaffected rows keep their evidence.
+
+## Live checks
+
+A test-plan entry with live effects describes what a run changes, including setup and cleanup.
+Run a live test only when a step asks for it by name, and use the opt-in command from its Execution
+field. An entry without live lines is local. A live test is covered by CI only when the plan says
+`Live in CI: yes`.
+
+Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md`. Count its `automated` lines for
+this test against the entry's `Live runs`. If no run is left, skip the test and mark its row
+`not verified` with the exhausted allowance as the reason. Otherwise append one line before
+starting, for example `- review-fix | E2E-2 | automated`. Each retry takes another line and run.
+Cleaning up does not restore allowance. Keep the record through resumes and feedback rounds.
+The authorized CI runs are outside this record. When the person explicitly requests an extra run
+in a review-page answer, record that run with the share `requested by the person`.

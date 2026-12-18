@@ -80,11 +80,10 @@ export function classifyComments(threads: ForgeThread[], comments: ForgeComment[
     const list = isDeferred(replies) ? deferredThreads : unresolvedThreads;
     list.push({ id, outdated, file: path ?? '', line, ...asComment(replies[0]), replies: replies.slice(1).map(asComment) });
   }
-  const topLevel = comments.filter(comment => !isRunReply(comment.body));
-  const issueComments = topLevel.filter(comment => !isBot(comment.author)).map(asComment);
-  const informationalBotComments = topLevel.filter(comment => isBot(comment.author)).map(asComment);
+  const issueComments = comments.filter(comment => !isBot(comment.author)).map(asComment);
+  const informationalBotComments = comments.filter(comment => isBot(comment.author)).map(asComment);
   return {
-    hasComments: unresolvedThreads.length + issueComments.length > 0,
+    hasComments: unresolvedThreads.length > 0,
     unresolvedThreads,
     deferredThreads,
     issueComments,

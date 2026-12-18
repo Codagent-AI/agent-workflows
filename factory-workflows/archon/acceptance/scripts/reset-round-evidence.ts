@@ -18,5 +18,5 @@ const round = startRound(
   required(process.env.INPUTS_PREVIOUS_ROUND, 'previous_round'),
   Number(required(process.env.INPUTS_ROUNDS, 'rounds'))
 );
-writeText(join(dir, 'acceptance-round-number.txt'), String(round.round));
+writeText(join(dir, ARTIFACTS.roundNumber), String(round.round));
 process.stdout.write(`${JSON.stringify({ ...round, ...acceptanceChanges(runCommand, dir, round.round), record_command: recordCommand(dir, round.round) })}\n`);
