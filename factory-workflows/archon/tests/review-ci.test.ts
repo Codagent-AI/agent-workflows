@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { testPlanIds } from '../.shared/lib/review-ci.ts';
+import { citesCiTest, testPlanIds } from '../.shared/lib/review-ci.ts';
 import { emptyRanking, inventory } from '../.shared/lib/review-inventory.ts';
 import { checkRanking } from '../.shared/lib/review-package.ts';
 import { createSandbox, type Sandbox } from './helpers.ts';
@@ -10,6 +10,31 @@ test('review CI reads only integration and end-to-end headings as plan definitio
   const otherText = 'See INTEG-2\n## INTEG-3: Wrong level\n### INTEG-4 without a colon\n### UNIT-1: Unit\n';
   expect([...testPlanIds(otherText + plan.replaceAll('\n', '\r\n')).ci]).toEqual(['INTEG-1', 'E2E-1']);
   expect(testPlanIds('').ci.size).toBe(0);
+});
+
+const committedBlob = () => ({ status: 0, stdout: 'blob\n', stderr: '' });
+
+test('review CI vetoes a file-only citation for a live test excluded from CI', () => {
+  const ids = testPlanIds([
+    '### INTEG-1: External publish', '- Execution: bun test ./tests/live/Publish.test.ts', '- Live effects: publishes a record',
+    '### E2E-1: Live in CI', '- Execution: bun test tests/live/ci.test.ts', '- Live effects: publishes a record', '- Live in CI: yes',
+    '### INTEG-2: Local test', '- Execution: bun test tests/local.test.ts',
+  ].join('\n'));
+  expect(citesCiTest(committedBlob, ids, 'Allowance spent. See tests/live/Publish.test.ts.')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'INTEG-2', 'Run ./tests/live/Publish.test.ts')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'Run tests/live/ci.test.ts')).toBe(true);
+  expect(citesCiTest(committedBlob, ids, 'Run tests/local.test.ts')).toBe(true);
+});
+
+test.each(['`', '~'])('review CI skips headings and fields inside %s fences', delimiter => {
+  const ids = testPlanIds([
+    '### E2E-1: Outside CI', `${delimiter.repeat(4)}sh`, '# start the server',
+    delimiter.repeat(3), '### E2E-99: Example', '- Live in CI: yes', delimiter.repeat(5),
+    '- Live effects: opens one record', '### INTEG-1: Local', '~~~', '- Live effects: example', '~~~',
+  ].join('\r\n'));
+  expect([...ids.ci]).toEqual(['INTEG-1']);
+  expect([...ids.liveOutsideCi]).toEqual(['E2E-1']);
+  expect(citesCiTest(committedBlob, ids, 'E2E-1')).toBe(false);
 });
 
 describe('review CI inventory', () => {
