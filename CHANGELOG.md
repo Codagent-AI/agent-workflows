@@ -1,5 +1,20 @@
 # agent-workflows
 
+## 0.2.0
+
+This release needs the Codagent fork of Archon `0.19.0+codagent.1` or later, whose run commands changed. Before you update Archon, finish or abandon paused runs, and failed runs you mean to resume, as the fork's [release notes](https://github.com/Codagent-AI/Archon/releases/tag/v0.19.0%2Bcodagent.1) say. Then update the plugins and run `codagent:setup`, which finds the older Archon and offers the upgrade.
+
+### Minor Changes
+
+- [#111](https://github.com/Codagent-AI/agent-workflows/pull/111) After the approach review, `define` offers to start implementing the change on Archon in the same session, on a new branch or the current feature branch. **Write and stop** keeps the definition-only flow.
+- [#115](https://github.com/Codagent-AI/agent-workflows/pull/115) The proposal crosscheck asks whether the approach will achieve what the change is for and whether it is the simplest one that would, and a proposal's Why now states the outcome, its cause and why earlier attempts fell short.
+
+### Patch Changes
+
+- [#116](https://github.com/Codagent-AI/agent-workflows/pull/116) The review page carries items between rounds from saved answers and checked responses, so editing a decision or dispute log no longer brings an answered item back, and its options and evidence say more plainly what each choice does and what was shown.
+- [#125](https://github.com/Codagent-AI/agent-workflows/pull/125) Factory issues filed from the review page, which are public, leave out the run's repository, pull request and product, and link the pull request only for runs on agent-workflows itself.
+- [#126](https://github.com/Codagent-AI/agent-workflows/pull/126) The pack, the `implement-on-archon` skill and the docs use the fork's 0.19 command forms (`answer --ref`, and `resume`, `cancel` and `abandon` with `--run`), and setup's minimum Archon is `0.19.0+codagent.1`.
+
 ## 0.1.0
 
 The first preview release of Agent Workflows. You define a change with an agent. A software factory builds and tests it on your own machine, then hands back a pull request. You accept it from a review page: answer its questions, then send feedback for another round or merge.
