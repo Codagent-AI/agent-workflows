@@ -303,7 +303,7 @@ When the run will cut a new branch for a change and the skill is given a base, t
 - **THEN** the run's branch is cut from `origin/main`
 
 ### Requirement: The pull request target is passed to the run
-The skill SHALL pass the pull request target to Archon with `--base` whenever the person names or chooses one. When the run will cut a new branch from a base other than the default branch and the person named no target, the skill SHALL ask whether the pull request targets the base or the default branch, and SHALL launch nothing until the person answers. Before it launches with a target, the skill SHALL check that `origin` has the target branch, and SHALL launch nothing and say so when it does not. The launch report SHALL name the target when the skill passed one, and for an existing branch SHALL say that an open pull request keeps its base.
+The skill SHALL pass the pull request target to Archon with `--base` whenever the person names or chooses one. When the run will cut a new branch from a base other than the default branch and the person named no target, the skill SHALL ask whether the pull request targets the base or the default branch, and SHALL launch nothing until the person answers. Before it launches with a target, the skill SHALL check that `origin` has the target branch, and SHALL launch nothing and say so when it does not. The launch report SHALL name the target when the skill passed one.
 
 #### Scenario: New branch off an integration branch
 - **WHEN** the skill is given the new branch `add-dark-mode` and the base `integration`, which holds the change, and no target
@@ -320,6 +320,21 @@ The skill SHALL pass the pull request target to Archon with `--base` whenever th
 #### Scenario: Target not on origin
 - **WHEN** the person chooses the local branch `feature/x` as the target and `origin` has no `feature/x`
 - **THEN** the skill launches nothing and says the target is not on `origin`
+
+### Requirement: A reused branch gets a pull request target
+When the run reuses an existing branch, the skill SHALL look up the branch's open pull request. With one, the skill SHALL pass no `--base`, SHALL report that the pull request keeps its base, and SHALL ask before launching when the person named a different target. With none and no target named, the skill SHALL ask which branch the pull request targets and launch nothing until the person answers, except that a relaunch after a triage stop SHALL take the base the stopped run recorded, when it recorded one, and ask nothing.
+
+#### Scenario: Implement on this branch
+- **WHEN** a define hands off on `feature/x` with implement on this branch, `feature/x` has no open pull request, and no target was named
+- **THEN** the skill asks which branch the pull request targets before it launches
+
+#### Scenario: Branch with an open pull request
+- **WHEN** the reused branch has an open pull request against `main` and no target was named
+- **THEN** the skill launches without `--base`, and the launch report says the pull request keeps `main`
+
+#### Scenario: Relaunch after a triage stop
+- **WHEN** the person launches an issue again after a triage stop, names no target, the branch has no open pull request, and the stopped run recorded the base `integration`
+- **THEN** the skill launches with `--base integration` and asks nothing
 
 ### Requirement: A missing base is asked for
 When the run will cut a new branch for a change and no base is given, the skill SHALL ask the person which branch to start from, and SHALL look for the committed change only on the branch they name. It SHALL NOT search other branches for the change.

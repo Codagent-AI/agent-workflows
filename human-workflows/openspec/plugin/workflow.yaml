@@ -63,7 +63,7 @@ steps:
       Finish with the chosen path:
 
       - **Write and stop**: call `next_step` normally and report the result.
-      - **Implement on a new branch**: remember the original branch or detached commit. Use `git switch -c <new branch>` at the current commit. Once it succeeds, call `next_step` with `publish: false`. After a successful finish, use `git switch <original branch>` or `git switch --detach <original commit>` to return. Let Git restore the committed folder as it was there and preserve other work. After the switch succeeds, launch on the new branch with no base.
+      - **Implement on a new branch**: remember the original branch or detached commit. Use `git switch -c <new branch>` at the current commit. Once it succeeds, call `next_step` with `publish: false`. After a successful finish, use `git switch <original branch>` or `git switch --detach <original commit>` to return. Let Git restore the committed folder as it was there and preserve other work. After the switch succeeds, launch on the new branch with no base. When the original branch was the default branch, also name the default branch as the PR target.
       - **Implement on a new branch off this one**: stay on the current branch and call `next_step` with `publish: false`. After a successful finish, launch with the new branch name and the current branch as its base.
       - **Implement on this branch**: call `next_step` with `publish: false` on the current branch. After it succeeds, use `git switch --detach` at that commit and keep the files, index and other work. After detaching succeeds, launch with the original branch as the implementation branch and no base.
 

@@ -35,7 +35,7 @@ The pack SHALL open or update the pull request from the title and description fi
 When the branch has no open pull request, the workflow SHALL create one as a draft against the run's base branch, with the generated description as its body. The run's base branch is the `BASE_BRANCH` Archon resolved for the run, from `--base`, the item's landing branch or the repository's `worktree.baseBranch`, or, when Archon resolved none, the remote's default branch.
 
 #### Scenario: No pull request exists
-- **WHEN** the branch has no open pull request and the title file is not empty
+- **WHEN** the branch has no open pull request, the title file is not empty, and the run's base branch is the remote's default branch
 - **THEN** a draft pull request is created with the title, the default branch as base, and the description between the generated-body markers
 
 #### Scenario: Run launched with a base
