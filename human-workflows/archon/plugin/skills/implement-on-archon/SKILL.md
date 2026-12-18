@@ -17,11 +17,12 @@ Never print tokens or read credential files.
 - **Repository**: a local checkout of the target repo. Default: the repo of the current directory. Use its main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`) as the launch checkout.
 - **Implementation branch**. The user can name one. Otherwise use the change name, a repeatable issue branch, or a unique branch for a text request.
 - **Base branch**. The starting branch for a new implementation branch. Ask for it when a change needs a new branch and no base was supplied.
+- **PR target**. The branch the run's pull request targets. The user can name one. Ask for it when none was supplied and a new branch starts from a branch other than the default branch (preflight step 2), or an existing branch with no open pull request is reused (preflight step 9).
 - **Pack checkout** (optional): a local checkout or worktree of agent-workflows that the user explicitly wants to run, edits included.
 
-Choose the entrypoint from the target value. Read any explicit repository, implementation branch, base branch or pack checkout as separate inputs. A target starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses the maintenance entrypoint with that value as `target`. Treat every other single word as a change name. Start the change entrypoint only if the change is committed. Report a missing change and stop when it is absent.
+Choose the entrypoint from the target value. Read any explicit repository, implementation branch, base branch, PR target or pack checkout as separate inputs. A target starting with `http://` or `https://`, a full match for `#[0-9]+`, or other text containing a space uses the maintenance entrypoint with that value as `target`. Treat every other single word as a change name. Start the change entrypoint only if the change is committed. Report a missing change and stop when it is absent.
 
-For issue and text targets, skip the committed-change check in preflight step 2. Start new branches from the remote default branch, or use `--from <local-start-branch>` when the person names a starting branch.
+For issue and text targets, skip the committed-change check in preflight step 2. Without a named starting branch, omit `--from`: the new branch starts from origin's copy of the branch its pull request targets. Use `--from <local-start-branch>` when the person names a starting branch. When that starting branch is not the default branch and no PR target was named, ask for one as in preflight step 2. Check any PR target on origin as in preflight step 2.5.
 
 ## Pick the pack
 
@@ -46,10 +47,11 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
 2. For an approved change, resolve the implementation branch and start ref before looking for the definition:
    1. Start with the supplied implementation branch name, or the change name if none was supplied. If that branch exists under `refs/heads/`, use its head and omit `--from`. First ask whether to reuse it or choose another name if the name was chosen by default or if a base was supplied. Wait for the answer before checking the definition.
    2. For every candidate with no local branch, including supplied, default and replacement names, run `git -C <main> ls-remote --heads origin "refs/heads/<branch>"` before resolving the base. If origin has that branch, say so and ask for a different name. If the query fails, report the error and stop. Whenever the user chooses another name, repeat the local and origin checks as applicable and keep any base they supplied.
-   3. To cut a new branch, use the supplied base. If absent, ask which branch to start from, offering the default branch and the branch checked out in the user's repository (`git -C <Repository> branch --show-current`) when available. Wait for the answer. For a non-default base, use its local branch ref and pass `--from <base>`.
-   4. For the default branch as base, compare its local ref with the fetched origin ref using `git merge-base --is-ancestor`. If the local copy contains origin's copy, use the local ref and pass `--from <default>`. If origin's copy contains the local copy and is ahead, use the origin ref and omit `--from`. When they have diverged, ask which copy to use and wait for the answer. If only one ref exists, use it with the same argument rule. If neither exists, report the missing base and stop.
+   3. To cut a new branch, use the supplied base. If absent, ask which branch to start from, offering the default branch and the branch checked out in the user's repository (`git -C <Repository> branch --show-current`) when available. Wait for the answer. For a non-default base, use its local branch ref and pass `--from <base>`. When the base is not the default branch and no PR target was supplied, ask whether the pull request should target the base or the default branch, and wait for the answer.
+   4. For the default branch as base, compare its local ref with the fetched origin ref using `git merge-base --is-ancestor`. If the local copy contains origin's copy, use the local ref and pass `--from <default>`. If origin's copy contains the local copy and is ahead, use the origin ref and pass `--from origin/<default>`. When they have diverged, ask which copy to use and wait for the answer. If only one ref exists, use it with the same argument rule. If neither exists, report the missing base and stop.
+   5. For a PR target, run `git -C <main> ls-remote --heads origin "refs/heads/<target>"`. If origin lacks the branch, say so and ask the user to push it or choose another target; do not push it yourself. If the query fails, report the error and stop.
 
-   Check only the selected ref with `git -C <main> cat-file -e <ref>:openspec/changes/<name>/proposal.md`. If the file is absent, report that the change is not committed on the selected branch or base and stop. Use the same start ref for pack settings and launch. A new implementation branch carries any commits on its chosen base that have yet to reach the default branch, which is still the PR target.
+   Check only the selected ref with `git -C <main> cat-file -e <ref>:openspec/changes/<name>/proposal.md`. If the file is absent, report that the change is not committed on the selected branch or base and stop. Use the same start ref for pack settings and launch. A new implementation branch carries any commits on its chosen base that have yet to reach the PR target.
 3. Determine the item and default implementation branch.
    - For an approved change, use its name as the item and keep the implementation branch selected in step 2.
    - For an issue URL, call `archon forge resolve` with JSON `{"remote":"<issue-url>","web":true}`. Read `.result.value.repo` and `.result.value.subject` from the successful envelope. Require a resolved issue.
@@ -68,6 +70,10 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
    - Read the `aliases` mapping in `<main>/.archon/config.yaml` as it is on disk for both launch modes. Use the launch checkout passed with `--cwd`, including local edits, even when `--branch` reuses a worktree. A missing file supplies no project bindings.
    - If the alias command fails, its JSON is unreadable, or stderr contains `(could not read your per-user prefs`, stop and report the read failure unless the target config alone binds all four roles. Do not rely on partial results from a failed read.
    - After a successful read, a role can be supplied by either source. If any role is unbound, stop before launch, name it, give `archon ai alias set <role> <provider> <model> --effort <effort> --scope install` with its alias filled in, and point the user to `codagent:setup`.
+9. When the launch reuses an existing implementation branch, settle its PR target.
+   - Look up the branch's open pull request. Resolve the repository of the branch's configured remote (fall back to `origin`) as in step 3, then call `archon forge pr.view` with JSON `{"selector":{"kind":"head","repo":<resolved repo>,"headRepo":<resolved repo>,"head":"<branch>"}}` through `--data-file`. `.result.value` is `null` when there is none. Report a failed read and stop.
+   - An open pull request keeps its base, `.result.value.pr.base`: pass no `--base`. If the user named a different target, say so and ask whether to launch anyway or stop so they can retarget the pull request on the forge.
+   - With no open pull request and no target named, an issue relaunch after a triage stop passes the stopped run's recorded base, `metadata.dispatch.base_branch` in `archon workflow runs --item <item> --cwd <main> --json`, as `--base`, without asking. Otherwise, or when that run recorded none, ask which branch the pull request should target, offering the default branch, and wait for the answer. Check the target as in step 2.5.
 
 ## 2. Launch
 
@@ -82,6 +88,7 @@ archon workflow run codagent-implement-change \
   --cwd <main> \
   --branch <implementation branch> \
   [--from <start branch>] \
+  [--base <PR target>] \
   --workflow-source <checkout>/factory-workflows/archon \
   --input change_name=<name> \
   --item <name> --no-wait \
@@ -96,6 +103,7 @@ archon workflow run <owner>/codagent:implement-change \
   --cwd <main> \
   --branch <implementation branch> \
   [--from <start branch>] \
+  [--base <PR target>] \
   --input change_name=<name> \
   --item <name> --no-wait \
   --config <this skill's folder>/empty-config.yaml \
@@ -104,13 +112,14 @@ archon workflow run <owner>/codagent:implement-change \
 
 For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original target value as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
 
-- Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from the remote default branch. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other maintenance launches that selected a start branch and find the implementation branch already exists, ask whether to reuse it or pick another name.
+- Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from origin's copy of the branch the pull request targets. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other maintenance launches that selected a start branch and find the implementation branch already exists, ask whether to reuse it or pick another name.
+- Pass `--base <PR target>` whenever the user named or chose a PR target, or preflight step 9 took a recorded base, for a new or an existing branch. The pack opens the pull request against it. Without `--base`, the pull request targets the branch the repository's Archon config sets in `worktree.baseBranch`, else the default branch. `--base` sets only the target of a pull request the run opens: an open pull request for a reused branch keeps its base.
 - Pass the empty config next to this skill on every launch. Archon then reads the install's current role bindings instead of inheriting the item's last run config.
 - The worktree lands in `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`. The launch leaves the original checkout where preflight found it.
 - Read `runId`, `transcriptPath` and `logPath` from the JSON acknowledgement. If the launch is refused because the item is held, name the holding run and report the item as held. Other refusals are reported with their error.
 - A detached acknowledgement can arrive before Archon checks the item. For item-backed launches, re-read `archon workflow runs --item <item> --cwd <main> --json` and inspect the new run. If it was cancelled with `heldBehind.runId`, report that run as the holder and stop before starting the watch. If the follow-up read still showed a live run and the watch later returns cancelled, do the same check before reporting the run's outcome.
 
-For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the pack it uses, and the run ID. When the define handoff detached the user's checkout for this launch, tell them it is detached and to switch back to the implementation branch after the run. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
+For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the PR target when `--base` was passed or a reused branch's open pull request keeps its base, the pack it uses, and the run ID. When the define handoff detached the user's checkout for this launch, tell them it is detached and to switch back to the implementation branch after the run. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
 
 ## 3. Wait
 

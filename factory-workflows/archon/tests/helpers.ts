@@ -91,6 +91,7 @@ export class Sandbox {
   private readonly fakes = new Set<string>();
   private readonly originalCwd = process.cwd();
   private readonly originalPath = process.env.PATH;
+  private readonly originalBase = process.env.BASE_BRANCH;
 
   constructor(options: { git: boolean }) {
     this.dir = realpathSync(mkdtempSync(join(tmpdir(), 'archon-check-')));
@@ -107,13 +108,17 @@ export class Sandbox {
       this.commit('initial');
     }
     process.chdir(this.dir);
+    // A run's script nodes get BASE_BRANCH from Archon; a test sets it when it needs one.
+    delete process.env.BASE_BRANCH;
   }
 
-  /** Restores cwd and PATH and removes the temp directory. */
+  /** Restores cwd, PATH and BASE_BRANCH and removes the temp directory. */
   dispose(): void {
     process.chdir(this.originalCwd);
     if (this.originalPath === undefined) delete process.env.PATH;
     else process.env.PATH = this.originalPath;
+    if (this.originalBase === undefined) delete process.env.BASE_BRANCH;
+    else process.env.BASE_BRANCH = this.originalBase;
     rmSync(this.dir, { recursive: true, force: true });
     rmSync(this.binDir, { recursive: true, force: true });
   }

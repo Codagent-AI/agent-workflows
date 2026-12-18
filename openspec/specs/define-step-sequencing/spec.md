@@ -477,11 +477,11 @@ When the repository has no commit yet, has no `origin`, or the `implement-on-arc
 - **THEN** the agent does not ask how to proceed and finishes with write and stop
 
 ### Requirement: The agent launches the implementation
-After an implement choice, the agent SHALL run `implement-on-archon` in the same session without asking again: on the new branch from the default branch, or on the current branch after a detach, with no base; or on the new branch with the current branch as its base. When the launch stops, the agent SHALL say the change is defined, name the branch that holds it, and give the launch's reason.
+After an implement choice, the agent SHALL run `implement-on-archon` in the same session without asking again: on the new branch from the default branch, with no base and the default branch as its pull request target; on the current branch after a detach, with no base; or on the new branch with the current branch as its base. When the launch stops, the agent SHALL say the change is defined, name the branch that holds it, and give the launch's reason.
 
 #### Scenario: Launch after a new branch from main
 - **WHEN** the define finished on a new branch `add-dark-mode` from `main`
-- **THEN** the agent runs `implement-on-archon` for the change on `add-dark-mode` without another question
+- **THEN** the agent runs `implement-on-archon` for the change on `add-dark-mode`, with `main` as its pull request target, without another question
 
 #### Scenario: Launch off a feature branch
 - **WHEN** the define finished on `feature/x` with implement on a new branch off this one

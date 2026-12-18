@@ -26,6 +26,7 @@ Commit the change under `openspec/changes/<name>/`. The skill checks only the br
 
 - If you name an existing local implementation branch, the skill checks that branch. If you also give a base, it asks whether to use the existing branch or choose a new name.
 - For a new implementation branch, name a base, such as `starting from main`. If you omit the base, the skill asks which branch to use. If you choose the default branch, it uses whichever copy contains the other. It asks which copy to use when your local branch and origin have diverged.
+- For a repository that collects work on an integration branch, name a pull request target, such as `targeting release-2`. The target must be on origin. If you name none, the skill asks for one when a new branch starts from a branch other than the default branch, or when it reuses a branch with no open pull request. Otherwise the pull request targets the run's base branch: the default branch, unless the repository's `worktree.baseBranch` Archon setting or the item's landing branch names another. A reused branch's open pull request keeps its base.
 - If you leave out the implementation branch and a local branch already has the change's name, the skill asks whether to reuse it or choose another name. If only origin has that name, the skill asks for a different one.
 
 If the change is missing from the selected branch, the skill names that branch and stops. When you choose to implement at the end of a [define](defining-a-change.md), the define supplies the branch and any base needed for the launch.
@@ -76,9 +77,9 @@ you. There is no need to initialize an OpenSpec project.
 
 Each workflow has one required input. Everything else is a [pack setting](roles-and-settings.md#pack-settings).
 
-- Archon makes the worktree under `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`, cut from the remote default branch. Your checkout stays where it is. Add `--from <branch>` to start from another branch.
+- The run's base branch is the default branch, unless `--base <branch>`, the repository's `worktree.baseBranch` Archon setting, or the item's landing branch names another. A new pull request targets it.
+- Archon makes the worktree under `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`, cut from the run's base branch on the remote. Your checkout stays where it is. Add `--from <branch>` to start from another branch.
 - With `--no-worktree` the run works in the target checkout's current branch, which becomes the pull request's branch.
-- The pull request targets the default branch.
 
 ## What a run does
 
