@@ -47,6 +47,15 @@ test('review CI vetoes a path named only in an excluded entry’s fenced command
   expect(citesCiTest(committedBlob, ids, 'tests/local.test.ts')).toBe(true);
 });
 
+test('review CI keeps live fields in a subsection attached to the numbered entry', () => {
+  const ids = testPlanIds([
+    '### INTEG-1: Publish a record', '#### Execution', '- Live effects: publishes a record',
+    '### INTEG-2: Read locally',
+  ].join('\n'));
+  expect(citesCiTest(committedBlob, ids, 'INTEG-1 and INTEG-2')).toBe(false);
+  expect(citesCiTest(committedBlob, ids, 'INTEG-2')).toBe(true);
+});
+
 describe('review CI inventory', () => {
   const folder = 'openspec/changes/demo';
   let box: Sandbox;
@@ -111,6 +120,22 @@ describe('review CI inventory', () => {
     const testPlan = effects.map((value, index) => `### INTEG-${index + 1}: Example\n- **Live effects:** ${value}`).join('\n');
     setup(effects.map((_, index) => `| CHECK-${index + 1} | Behavior | INTEG-${index + 1} | | not verified |`), { testPlan });
     expect(tiers()).toEqual(['red', 'red', 'red', 'red', 'red', 'list']);
+  });
+
+  test('INTEG-8 honors explicit live settings under unnumbered headings', () => {
+    const testPlan = [
+      '## Maintenance checks',
+      '#### Publish a record', '- Execution: bun test ./tests/live/publish.test.ts', '- Live effects: publishes a record',
+      '### Read a record', '- Execution: bun test tests/read.test.ts', '- Live effects: publishes a record', '- **Live in CI:** Yes, on each push',
+      '### Validate locally', '- Execution: bun test tests/local.test.ts',
+    ].join('\n');
+    for (const path of ['tests/live/publish.test.ts', 'tests/read.test.ts', 'tests/local.test.ts']) box.write(path, 'export {};');
+    setup([
+      '| CHECK-1 | Outside CI | tests/live/publish.test.ts | Allowance spent | not verified |',
+      '| CHECK-2 | In CI | tests/read.test.ts | | not verified |',
+      '| CHECK-3 | Local | tests/local.test.ts | | not verified |',
+    ], { testPlan });
+    expect(tiers()).toEqual(['red', 'list', 'list']);
   });
 
   test('rejects undefined IDs and partial tokens', () => {

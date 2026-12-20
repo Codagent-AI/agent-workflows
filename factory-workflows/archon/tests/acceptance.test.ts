@@ -115,22 +115,23 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
 describe('finalize (acceptance-gate.sh action finalize)', () => {
   test('records completion and keeps the tester handoff', () => {
     const head = converged();
-    const result = finalize(box.exec, evidence, '3');
+    const result = finalize(box.exec, evidence);
     expect(result.status).toBe('ACCEPTANCE_COMPLETE');
     expect(result.message).toContain(head);
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_COMPLETE\n');
     expect(read(ARTIFACTS.handoff)).toBe('tester handoff\n');
   });
 
-  test('records failure with a short handoff', () => {
+  test('records the actual round count in the failure handoff', () => {
     const head = converged();
+    put(ARTIFACTS.roundNumber, '2');
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
-    expect(finalize(box.exec, evidence, '3').status).toBe('ACCEPTANCE_FAILED');
+    expect(finalize(box.exec, evidence).status).toBe('ACCEPTANCE_FAILED');
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
     expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     const handoff = read(ARTIFACTS.handoff);
     for (const want of [
-      "didn't end ready after 3 rounds",
+      "didn't end ready after 2 rounds",
       head,
       "round status is 'NOT_READY'",
       box.path('evidence/acceptance-findings.md'),
@@ -143,33 +144,35 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
 
   test('reruns keep the tester handoff', () => {
     converged();
+    put(ARTIFACTS.roundNumber, '1');
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
     for (let attempt = 0; attempt < 2; attempt++) {
-      finalize(box.exec, evidence, '3');
+      finalize(box.exec, evidence);
       expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
       expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     }
-    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
+    expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready after 1 round");
   });
 
   test('reports whether acceptance converged', () => {
     converged();
-    expect(finalize(box.exec, evidence, '3').ready).toBe(true);
+    expect(finalize(box.exec, evidence).ready).toBe(true);
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
-    expect(finalize(box.exec, evidence, '3').ready).toBe(false);
+    expect(finalize(box.exec, evidence).ready).toBe(false);
   });
 
   test('fails when what it wrote cannot be read back', () => {
     converged();
     // A write to /dev/null succeeds and leaves nothing to read.
     symlinkSync('/dev/null', box.path(`evidence/${ARTIFACTS.preparationStatus}`));
-    expect(() => finalize(box.exec, evidence, '3')).toThrow("acceptance preparation status is '', not 'ACCEPTANCE_COMPLETE'");
+    expect(() => finalize(box.exec, evidence)).toThrow("acceptance preparation status is '', not 'ACCEPTANCE_COMPLETE'");
   });
 
   test('writes a handoff when the tester wrote nothing', () => {
     // The evidence directory does not exist yet.
-    finalize(box.exec, evidence, '3');
+    finalize(box.exec, evidence);
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
+    expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready");
     expect(read(ARTIFACTS.handoff)).not.toContain('acceptance-handoff-tester.md');
     expect(box.exists('evidence/acceptance-handoff-tester.md')).toBe(false);
   });
@@ -301,14 +304,16 @@ test('a recheck push reaches the remote branch',()=>{
 });
 
 test.each([true, false])('acceptance preserves its final round count after a failed retest (push stopped: %s)', push => {
-  put('acceptance-round-number.txt', '3');
+  put(ARTIFACTS.roundNumber, '2');
   if (push) endAcceptance(evidence, 'push refused', true);
-  finalize(box.exec, evidence, '3');
-  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";
-  expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(3);
+  finalize(box.exec, evidence);
+  const line = push ? 'Acceptance stopped after round 2 because the push failed.' : "Acceptance didn't end ready after 2 rounds.";
+  expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(2);
   expect(stepFailures(evidence)[0].failLine).toBe(line);
-  put('acceptance-round-number.txt', '3');
+  put(ARTIFACTS.roundNumber, '3');
   recordRetest(evidence, 2, false, 'retest failed');
+  finalize(box.exec, evidence);
+  expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready after 2 rounds");
   expect(stepFailures(evidence)[0].failLine).toBe(line);
 });
 

@@ -141,3 +141,23 @@
 - Alternatives: Charge setup and teardown separately or expand the allowance unit for all exploratory activity.
 - Rationale: Separate charges can consume the last run during setup or prevent authorized teardown after a failed check. Grouping independent exploratory actions could allow work beyond the approved envelope. The inspection is in `finalize-live-allowance-inspection.md`.
 - What breaks if wrong: Misclassifying a separate action as setup can undercount live usage. Required cleanup stays bounded by the approved plan and envelope.
+
+## DECIDE-16: Apply live-test settings to unnumbered plan entries
+
+- Step: Review round 2, checklist feedback.
+- Question: How should CI credit identify a live test when a maintenance plan uses a descriptive heading without a test ID?
+- Requirement: A row naming a live test receives CI credit only when its plan entry explicitly permits CI to run it.
+- Decision: Apply explicit live metadata under unnumbered headings. Associate an unnumbered test with the paths its entry names. Keep headings inside fences nonstructural and keep numbered entries' subsections attached to their parent.
+- Alternatives: Require numbered entries for live settings, or grant credit for arbitrary heading text.
+- Rationale: The live fields already declare the restriction. A file reference associates the checklist row without expanding automatic test-ID credit. The unnumbered-plan and numbered-subsection regressions passed in `feedback-2-check-33.log`.
+- What breaks if wrong: A path named in an excluded live entry vetoes credit even if that file also contains a separate test that CI runs. An unnumbered entry with no identifiable file path cannot veto a file-only citation.
+
+## DECIDE-17: Prefer frozen acceptance count and omit an unknown count
+
+- Step: Review round 2, acceptance handoff feedback.
+- Question: Which count belongs in a failed acceptance handoff after an early stop, regeneration, or later retest?
+- Requirement: Report how many acceptance rounds ran. Keep the original acceptance outcome distinct from later review retests.
+- Decision: Use the round already recorded with the acceptance failure, or the latest acceptance round marker when the failure is first written. Omit a count when neither is available.
+- Alternatives: Use the configured ceiling, or use the current marker even after a retest has advanced it.
+- Rationale: The ceiling is a limit, and a later retest can change the marker. The early-stop, missing-count, rerun and retest cases passed in `feedback-2-acceptance-handoff.log`.
+- What breaks if wrong: A missing or incorrect failure record could hide the count or display a count from the wrong round. Neither case should be repaired by guessing from the ceiling.

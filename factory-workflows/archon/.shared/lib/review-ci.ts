@@ -25,16 +25,31 @@ function nextFence(fence: string, marker = '', trailing = ''): string {
 
 interface PlanBlock { prose: string[]; raw: string[] }
 
+const planHeading = /^ {0,3}(#{1,6})[ \t]+(\S.*)/;
+const testEntryId = /^((?:INTEG|E2E)-\d+):/;
+
+// A numbered entry can contain explanatory subheadings without losing its metadata.
+function nextTestHeadingDepth(line: string, currentDepth: number): number | undefined {
+  const heading = planHeading.exec(line);
+  if (!heading) return;
+  const [, level, title] = heading;
+  if (testEntryId.test(title)) return level.length;
+  return currentDepth === 0 || level.length <= currentDepth ? 0 : undefined;
+}
+
 function planBlocks(plan: string): PlanBlock[] {
   let fence = '';
+  let testHeadingDepth = 0;
   let block: PlanBlock = { prose: [], raw: [] };
   const blocks = [block];
   for (const line of plan.split(/\r?\n/)) {
     const [, marker, trailing] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
     if (!(fence || marker)) {
-      if (/^#{1,3} /.test(line)) {
+      const nextDepth = nextTestHeadingDepth(line, testHeadingDepth);
+      if (nextDepth !== undefined) {
         block = { prose: [], raw: [] };
         blocks.push(block);
+        testHeadingDepth = nextDepth;
       }
       block.prose.push(line);
     }
@@ -54,17 +69,21 @@ function liveTestOutsideCi(block: string): boolean {
   return effects !== undefined && !/^none[.]?$/.test(effects) && !/^yes\b/.test(planField(block, 'Live in CI') ?? '');
 }
 
+function indexPlanBlock(result: PlanIds, { prose, raw }: PlanBlock): void {
+  const block = prose.join('\n');
+  const heading = planHeading.exec(block);
+  if (!heading) return;
+  const [, level, title] = heading;
+  const id = testEntryId.exec(title)?.[1];
+  if (liveTestOutsideCi(block)) {
+    if (id) result.liveOutsideCi.add(id);
+    for (const path of testPaths(raw.join('\n'))) result.livePathsOutsideCi.add(path);
+  } else if (id && level === '###') result.ci.add(id);
+}
+
 export function testPlanIds(plan: string): PlanIds {
   const result: PlanIds = { ci: new Set(), liveOutsideCi: new Set(), livePathsOutsideCi: new Set() };
-  for (const { prose, raw } of planBlocks(plan)) {
-    const block = prose.join('\n');
-    const id = block.match(/^### ((?:INTEG|E2E)-\d+):/)?.[1];
-    if (!id) continue;
-    const excluded = liveTestOutsideCi(block);
-    (excluded ? result.liveOutsideCi : result.ci).add(id);
-    if (!excluded) continue;
-    for (const path of testPaths(raw.join('\n'))) result.livePathsOutsideCi.add(path);
-  }
+  for (const block of planBlocks(plan)) indexPlanBlock(result, block);
   return result;
 }
 
