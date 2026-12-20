@@ -122,10 +122,13 @@ describe('review CI inventory', () => {
     expect(tiers()).toEqual(['red', 'red', 'red', 'red', 'red', 'list']);
   });
 
-  test('INTEG-8 honors explicit live settings under unnumbered headings', () => {
+  test.each([false, true])('INTEG-8 honors explicit live settings under unnumbered headings (with subsections: %s)', subsections => {
     const testPlan = [
       '## Maintenance checks',
-      '#### Publish a record', '- Execution: bun test ./tests/live/publish.test.ts', '- Live effects: publishes a record',
+      '#### Publish a record',
+      ...(subsections ? ['##### Execution', '```sh', 'bun test ./tests/live/publish.test.ts', '```', '##### Allowance']
+        : ['- Execution: bun test ./tests/live/publish.test.ts']),
+      '- Live effects: publishes a record',
       '### Read a record', '- Execution: bun test tests/read.test.ts', '- Live effects: publishes a record', '- **Live in CI:** Yes, on each push',
       '### Validate locally', '- Execution: bun test tests/local.test.ts',
     ].join('\n');

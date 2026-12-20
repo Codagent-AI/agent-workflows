@@ -161,3 +161,13 @@
 - Alternatives: Use the configured ceiling, or use the current marker even after a retest has advanced it.
 - Rationale: The ceiling is a limit, and a later retest can change the marker. The early-stop, missing-count, rerun and retest cases passed in `feedback-2-acceptance-handoff.log`.
 - What breaks if wrong: A missing or incorrect failure record could hide the count or display a count from the wrong round. Neither case should be repaired by guessing from the ceiling.
+
+## DECIDE-18: Keep execution and allowance subsections with unnumbered tests
+
+- Step: Finalize review thread `PRRT_kwDOVpnmKM7GxQ2Q`.
+- Question: How should the parser distinguish explanatory subheadings from separate tests in a plan without IDs?
+- Requirement: Paths named by an explicitly excluded live test must receive no CI credit. Neighboring local and CI-approved tests retain their credit.
+- Decision: Keep nested execution, setup, teardown, cleanup, and allowance headings with the current unnumbered test. Use distinct test headings to start new entries and preserve the existing numbered-entry hierarchy.
+- Alternatives: Split at every heading, or fold every nested heading into its parent.
+- Rationale: Splitting disconnected the test path from its live settings, as reproduced in `fix-pr-live-subsections-reproduction.log`. Folding all descendants would mix tests under a group heading. The regression and other CI-inventory cases passed in `fix-pr-live-subsections-check-33.log`.
+- What breaks if wrong: A custom subsection title outside the recognized set may be treated as a separate entry, so a path and live setting split across unrecognized headings can still be disconnected.

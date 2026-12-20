@@ -24,32 +24,37 @@ function nextFence(fence: string, marker = '', trailing = ''): string {
 }
 
 interface PlanBlock { prose: string[]; raw: string[] }
+interface EntryHeading { depth: number; numbered: boolean }
 
 const planHeading = /^ {0,3}(#{1,6})[ \t]+(\S.*)/;
 const testEntryId = /^((?:INTEG|E2E)-\d+):/;
+const entryDetailHeading = /^(?:execution|setup|teardown|cleanup|(?:live(?:[ -]test)? )?allowance)(?:[ \t]+#+)?$/i;
 
-// A numbered entry can contain explanatory subheadings without losing its metadata.
-function nextTestHeadingDepth(line: string, currentDepth: number): number | undefined {
+function nextEntryHeading(line: string, current?: EntryHeading): EntryHeading | undefined {
   const heading = planHeading.exec(line);
   if (!heading) return;
   const [, level, title] = heading;
-  if (testEntryId.test(title)) return level.length;
-  return currentDepth === 0 || level.length <= currentDepth ? 0 : undefined;
+  const numbered = testEntryId.test(title);
+  const depth = level.length;
+  // Unnumbered plans also use nested headings for distinct tests in a group.
+  const detail = current?.numbered || entryDetailHeading.test(title.trim());
+  if (!numbered && current && depth > current.depth && detail) return;
+  return { depth, numbered };
 }
 
 function planBlocks(plan: string): PlanBlock[] {
   let fence = '';
-  let testHeadingDepth = 0;
+  let entry: EntryHeading | undefined;
   let block: PlanBlock = { prose: [], raw: [] };
   const blocks = [block];
   for (const line of plan.split(/\r?\n/)) {
     const [, marker, trailing] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
     if (!(fence || marker)) {
-      const nextDepth = nextTestHeadingDepth(line, testHeadingDepth);
-      if (nextDepth !== undefined) {
+      const heading = nextEntryHeading(line, entry);
+      if (heading) {
         block = { prose: [], raw: [] };
         blocks.push(block);
-        testHeadingDepth = nextDepth;
+        entry = heading;
       }
       block.prose.push(line);
     }
