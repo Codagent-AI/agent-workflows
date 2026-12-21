@@ -412,10 +412,18 @@ After the tester's pass in each acceptance round and each retest, the workflow S
 - **THEN** the retest's handoff receives that output's file and the problem
 
 ### Requirement: No push from the base branch
-A push SHALL fail, without pushing, when the current branch is the pull request's base branch, or, before the pull request exists, the remote's default branch.
+A push SHALL fail, without pushing, when the current branch is the pull request's base branch, or, before the pull request exists, the run's base branch (the `BASE_BRANCH` Archon resolved for the run) or the remote's default branch.
 
 #### Scenario: Run on the default branch
 - **WHEN** a push starts while the current branch is `main` and `main` is the remote's default branch
+- **THEN** nothing is pushed and the push fails, saying it will not push the base branch
+
+#### Scenario: Run on the default branch with another base
+- **WHEN** a push starts before the pull request exists, while the current branch is `main`, `main` is the remote's default branch, and the run was launched with `--base integration`
+- **THEN** nothing is pushed and the push fails, saying it will not push the base branch
+
+#### Scenario: Run on its base branch
+- **WHEN** a push starts before the pull request exists, while the current branch is `integration` and the run was launched with `--base integration`
 - **THEN** nothing is pushed and the push fails, saying it will not push the base branch
 
 ### Requirement: Each evidence entry states its outcome

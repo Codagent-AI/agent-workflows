@@ -43,6 +43,18 @@ test('INTEG-7 refuses the default branch or the recorded PR base', () => {
   expect(box.exec('git', ['ls-remote', '--exit-code', 'origin', 'refs/heads/feature']).status).toBe(2);
 });
 
+test("before the pull request exists, a push refuses the run's base branch and the default branch", () => {
+  process.env.BASE_BRANCH = 'feature';
+  expect(push()).toMatchObject({ ok: false, person: true, problems: expect.stringContaining("base branch 'feature'") });
+  process.env.BASE_BRANCH = 'integration';
+  box.git('checkout', '-qb', 'main');
+  expect(push()).toMatchObject({ ok: false, person: true, problems: expect.stringContaining("base branch 'main'") });
+  expect(remoteHead('main')).toBe(main);
+  box.git('checkout', 'feature');
+  expect(push().ok).toBe(true);
+  expect(remoteHead('feature')).toBe(main);
+});
+
 test('INTEG-7 refuses a remote with an unreadable default branch', () => {
   box.gitIn(origin, 'symbolic-ref', 'HEAD', 'refs/heads/missing');
   expect(push()).toMatchObject({ ok: false, person: true, problems: expect.stringContaining('could not read the default branch') });
