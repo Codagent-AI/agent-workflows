@@ -55,9 +55,9 @@ export interface Round {
 
 /**
  * Starts a round: the gate must judge only evidence written in this round, so the previous
- * round's status and handoff are cleared. exploration-log.md, acceptance-tested-revision.txt
- * and acceptance-findings.md remain as the tester's history and diff base, and
- * acceptance-retest-reason.txt remains for this round's tester.
+ * round's status and handoff are cleared. Advancing archives the prior exploration log,
+ * while a resume keeps the current log in place. The tested revision, findings and retest
+ * reason remain available to the tester.
  */
 export function startRound(evidenceDir: string, previousRound: string, rounds: number): Round {
   rmSync(join(evidenceDir, ARTIFACTS.roundStatus), { force: true });
@@ -65,6 +65,10 @@ export function startRound(evidenceDir: string, previousRound: string, rounds: n
   // The first iteration has no previous output; anything that is not a round number means none.
   const previous = previousRound.trim();
   const round = /^[0-9]+$/.test(previous) ? Number(previous) + 1 : 1;
+  const recorded = Number(readText(join(evidenceDir, ARTIFACTS.roundNumber)).trim() || '0');
+  const log = join(evidenceDir, ARTIFACTS.explorationLog);
+  const archive = join(evidenceDir, ARTIFACTS.explorationRoundLog(recorded));
+  if (round > recorded && existsSync(log) && !existsSync(archive)) renameSync(log, archive);
   return { round, last: round >= rounds };
 }
 
@@ -111,7 +115,7 @@ export function checkProgress(exec: Exec, evidenceDir: string, fix: boolean): Pr
   return { progressed, push: progressed };
 }
 
-const GENERATED_HEADING = "# Acceptance didn't end ready after";
+const GENERATED_HEADING = "# Acceptance didn't end ready";
 
 export interface Finalized {
   /** Whether acceptance converged: the run's verdict. */
@@ -129,9 +133,18 @@ function readBack(evidenceDir: string, expected: Finalized['status']): void {
   if (problems.length > 0) throw new Error(problems.join('\n'));
 }
 
+function recordedRound(dir: string): number | undefined {
+  const index = readText(join(dir, ARTIFACTS.roundNumber)).trim();
+  return /^[1-9]\d*$/.test(index) ? Number(index) : undefined;
+}
+
+function failedHandoffHeading(round: number | undefined): string {
+  if (round === undefined) return GENERATED_HEADING;
+  return `${GENERATED_HEADING} after ${round} ${round === 1 ? 'round' : 'rounds'}`;
+}
+
 export function recordAcceptanceFailure(dir: string, problems: string, push = false): void {
-  const index = readText(join(dir, 'acceptance-round-number.txt')).trim();
-  const round = /^\d+$/.test(index) ? Number(index) : undefined;
+  const round = recordedRound(dir);
   recordStep(dir, 'acceptance', { ok: false, round, push, problems, remaining: 'Review the acceptance failure before merging.' });
 }
 
@@ -140,7 +153,7 @@ export function recordAcceptanceFailure(dir: string, problems: string, push = fa
  * acceptance-handoff.md, keeping any tester-written handoff as acceptance-handoff-tester.md.
  * Reads both files back and throws when either is wrong. Safe to rerun.
  */
-export function finalize(exec: Exec, evidenceDir: string, rounds: string): Finalized {
+export function finalize(exec: Exec, evidenceDir: string): Finalized {
   const reasons = convergenceReasons(exec, evidenceDir);
   const { acceptance } = readJson<Record<string, StepResult>>(join(evidenceDir, 'step-results.json'), {});
   if (nonEmptyFile(join(evidenceDir, 'acceptance-stop.txt'))) reasons.push('Acceptance ended on a blocked fix or failed push; see step-results.json');
@@ -165,8 +178,9 @@ export function finalize(exec: Exec, evidenceDir: string, rounds: string): Final
   }
   if (!acceptance) recordAcceptanceFailure(evidenceDir, reasons.join('\n'));
   const reasonLines = reasons.map(reason => `- ${reason}\n`).join('');
+  const round = acceptance?.round ?? recordedRound(evidenceDir);
   const lines = [
-    `${GENERATED_HEADING} ${rounds || 'the allowed'} rounds\n`,
+    `${failedHandoffHeading(round)}\n`,
     `Local HEAD: ${current ?? 'unknown'}\n`,
     `Reasons:\n\n${reasonLines}`,
     `Open findings: ${join(evidenceDir, ARTIFACTS.findings)}`,

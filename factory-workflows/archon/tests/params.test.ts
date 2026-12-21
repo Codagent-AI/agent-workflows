@@ -337,11 +337,12 @@ describe('merged workflow contracts', () => {
       expect(members.length).toBeGreaterThan(1);
       for (const member of members) expect([member.id, outputSchema(member)]).toEqual([member.id, outputSchema(start)]);
     }
-    expect(sessionNodes.filter(member => member.node.model && root(member) === session('implementor-checklist'))).toHaveLength(29);
+    expect(sessionNodes.filter(member => member.node.model && root(member) === session('implementor-checklist'))).toHaveLength(28);
   });
 
   test('post-round push gates both finish routes and feedback log sync precedes the finalize push', () => {
     // A node that depends on an include waits on the block's last nodes, which `done` joins here.
+    expect(node('push-recheck', 'acceptance').node.depends_on).toEqual(['write-acceptance-status']);
     expect(node('done', 'acceptance').node.depends_on).toEqual(['push-recheck', 'recheck-push-recheck']);
     const parent = nodes.filter(entry => entry.via === undefined);
     for (const id of ['end-after-acceptance', 'review-rounds']) expect(packNode(parent, id).node.depends_on).toEqual(['acceptance']);
@@ -350,12 +351,12 @@ describe('merged workflow contracts', () => {
     expect(node('finalize').node.depends_on).toContain('sync-logs');
     expect(node('finalize-push').node.depends_on).toBeUndefined();
     expect(node('record-finalize').node.depends_on).toContain('finalize-push');
-    expect(schema('rank-review')).toEqual(schema('repair-ranking'));
     expect(schema('rank-review')).toMatchObject({ required: ['red', 'orange', 'yellow', 'factory', 'notTriedLive', 'evidence', 'keyEvidence', 'leftOff'] });
   });
 
   test('INTEG-9 wires the fresh review and its edits after every ranking exit', () => {
-    expect(node('prepare-page-review').node.depends_on).toEqual(['check-ranking', 'recheck-ranking', 'place-ranking']);
+    expect(node('place-ranking').node).toMatchObject({ depends_on: ['rank-review'], with: { result: '$rank-review.output' } });
+    expect(node('prepare-page-review').node.depends_on).toEqual(['place-ranking']);
     expect(node('review-page').node).toMatchObject({ model: ['@lead', 'large'], context: 'fresh', mutates_checkout: false,
       depends_on: ['prepare-page-review'], retry: { max_attempts: 1, on_error: 'schema_unmet' } });
     expect(schema('review-page')).toMatchObject({ required: ['edits'], properties: { edits: { type: 'array' } } });
@@ -376,7 +377,6 @@ describe('merged workflow contracts', () => {
     expect(rank).toMatchObject({ properties: { red: { items: { required: expect.arrayContaining(['summary', 'details']) } },
       factory: { type: 'array' }, notTriedLive: { type: 'array' } } });
     expect(rank).not.toHaveProperty('properties.red.items.properties.detail');
-    expect(rank).toEqual(schema('repair-ranking'));
     const removed = ['prepare-reader', 'read-review', 'flag-items', 'rewrite-items', 'apply-rewrite'];
     expect(nodes.map(entry => entry.id).some(id => removed.includes(id))).toBe(false);
     expect(node('acceptance-test').node.with?.own_changes).toEqual('$reset-round-evidence.output.own_changes');

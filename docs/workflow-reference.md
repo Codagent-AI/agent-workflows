@@ -42,10 +42,10 @@ Every check is a TypeScript script run by bun. The agents read two shared docume
 | Code review | `@reviewer`, `@implementor` | Reviews the changed code and fixes, declines or replies, in up to three fix rounds. |
 | Open draft pull request | `@implementor`, script | The implementor writes the title and description in a fresh session. A script pushes and opens the draft. |
 | Acceptance rounds | `@tester`, `@implementor` | A fresh tester tries the change as a user. The implementor fixes. Each fix is reviewed before it is pushed. |
-| Recheck unverified rows | `@implementor` | Reruns, once, the checks of rows still `not verified`. |
+| Push after acceptance | Script, `@implementor` repairs | Pushes the branch even when the run stops after acceptance. |
 | Commit logs, archive | Script, `@implementor` repairs | Commits both logs, validates the OpenSpec change and archives it into the specs. |
-| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and fixes CI failures and review comments in up to three cycles. With code review on, each cycle's fix is reviewed before its push. |
-| Rank and publish | `@reviewer`, script | Ranks what needs you, checks the ranking, and writes the review page. |
+| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and addresses CI failures, unresolved review threads and requested-changes reviews in up to three cycles. With code review on, each cycle's fix is reviewed before its push. |
+| Rank and publish | `@reviewer`, script, `@lead` | Ranks what needs you, checks and places the ranking, reviews the page, and publishes it. |
 | Wait for you | Archon wait | Pauses until you answer. |
 | Review round | Script, `@implementor`, `@reviewer`, `@tester` | On Send feedback: files follow-up issues, merges in the base branch, addresses each answer, reviews, pushes, retests, finalizes, and publishes the next page. |
 | Merge | Script | On Merge, merges the pull request at the reviewed head. |
@@ -59,7 +59,8 @@ Every agent step is followed by script checks. The first asks whether the agent 
 - A failed check goes to one agent repair, then the same check runs again in strict mode and fails the run if the problem remains.
 - The evidence checks allow two repairs, and the definition check three. A loop that runs out of repairs fails the run.
 - A repair that can't proceed without a person returns `blocked`. The run then fails with `REPAIR_BLOCKED: <reason>`.
-- After the acceptance rounds, a check that still fails no longer fails the run. It becomes a High concern on the review page and the run goes on.
+- The push after acceptance fails the run if its repair does not succeed. Reportable archive and finalize failures go to the review page.
+- Ranking placement fills required omissions and mends fields in the submitted ranking. The page's lead review runs after placement.
 
 ### Completion loop
 

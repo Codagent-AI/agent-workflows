@@ -50,7 +50,7 @@ finalize__final-ci: {"status":"passed","had_checks":true,"head_moved":false,"rep
 finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
 review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
-review-package__check-ranking: {"ok":true,"problems":""}
+review-package__place-ranking: {"ok":true,"problems":""}
 review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}

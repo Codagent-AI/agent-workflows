@@ -112,16 +112,27 @@ function reviewerState(finding: Finding, verdict: Verdict['verdict']): FindingSt
   };
   return transitions[finding.state]?.[verdict];
 }
+const verdictByState: Partial<Record<FindingState, Partial<Record<Verdict['verdict'], Verdict['verdict']>>>> = {
+  fixed: { accepted: 'confirmed', contested: 'rejected' },
+  declined: { confirmed: 'accepted', rejected: 'contested' },
+  replied: { confirmed: 'accepted', rejected: 'contested' },
+};
+function verdictNote(returned: Verdict, applied: Verdict['verdict']): string {
+  return applied === returned.verdict ? returned.reason : `${returned.reason} (Reviewer returned ${returned.verdict}.)`;
+}
+
 export function applyVerdicts(state: ReviewState, verdicts: Verdict[]): void {
   const cycle = currentCycle(state);
   for (const verdict of verdicts) {
     const finding = target(state, verdict.id);
-    const next = finding && reviewerState(finding, verdict.verdict);
+    const action = verdictByState[finding?.state ?? 'open']?.[verdict.verdict] ?? verdict.verdict;
+    const next = finding && reviewerState(finding, action);
     if (!(finding && next)) { ignore(state, verdict); continue; }
-    finding.accepted_decline = verdict.verdict === 'accepted';
+    finding.accepted_decline = action === 'accepted';
     finding.state = next;
-    if (verdict.verdict === 'contested') finding.contested = true;
-    finding.history.push({ round: cycle.turn, actor: 'reviewer', action: verdict.verdict, note: verdict.reason });
+    if (action === 'contested') finding.contested = true;
+    const note = verdictNote(verdict, action);
+    finding.history.push({ round: cycle.turn, actor: 'reviewer', action, note });
   }
 }
 const location = (f: Finding): string => `${f.file}:${String(f.line)}, ${f.severity} ${f.category}`;

@@ -72,9 +72,10 @@ test('fallback drops types that belong only to removed checklist and dispute sou
 
 test('fallback keeps a new concern when its only type belonged to a removed source', () => {
   const source = ['REVIEW-2'];
-  const mixed = { ...decision, title: 'An unlogged concern', source: [...decision.source, ...source] };
+  const link = { label: 'Unlogged finding', target: 'file.ts#L4' };
+  const mixed = { ...decision, title: 'An unlogged concern', source: [...decision.source, ...source], links: [...decision.links, link] };
   const placed = placeRanking({ ...emptyRanking(), red: [decision], orange: [mixed] }, required);
-  expect(placed.orange[0]).toMatchObject({ title: mixed.title, source, type: 'New finding' });
+  expect(placed.orange[0]).toMatchObject({ title: mixed.title, source, type: 'New finding', links: [link] });
 });
 
 test('fallback keeps a factory observation and only its eligible stand-in sources', () => {
@@ -87,7 +88,7 @@ test('fallback keeps a factory observation and only its eligible stand-in source
   expect(placed.red[0].source).toEqual(finding.source);
   expect(placed.factory.slice(0, 2)).toEqual([
     { ...observation, type: 'Factory', source: ['factory:repeat'] },
-    { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'] },
+    { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'], links: dispute.links },
   ]);
   expect(placed.factory[2].details).not.toContain('from factory to red');
 });
@@ -230,4 +231,22 @@ test('a merge outside the page marks the page merged after a plain reply', () =>
   } finally {
     box.dispose();
   }
+});
+
+test('placement describes why it drops factory observations, dismissed items and left-off entries', () => {
+  const question = { ...factoryItem('factory:question', 'Question card', 'Factory issue.', ''),
+    questions: [standardQuestion('Risk')] };
+  const ineligible = { ...factoryItem('factory:source', 'Source card', 'Factory issue.', ''),
+    source: ['factory:source', 'CHECK-9'] };
+  const dismissed = { ...decision, title: 'Settled concern', source: ['D-7'], links: [] };
+  const ranking = { ...emptyRanking(), red: [dismissed], factory: [question, ineligible],
+    leftOff: [{ source: 'D-1', reason: '' }, { source: 'CHECK-9', reason: 'Skip' }] };
+  const placed = placeRanking(ranking, required, { ...rankingContext, dismissed: ['D-7'] });
+  const notes = placed.factory.at(-1)?.details;
+  expect(notes).toContain('Dropped Question card because Invalid factory item Question card');
+  expect(notes).toContain('Dropped Source card because Invalid factory source CHECK-9');
+  expect(notes).toContain('Dropped Settled concern because source D-7 was already settled');
+  expect(notes).toContain('D-1 because it gives no reason');
+  expect(notes).toContain('CHECK-9 because only an open agent decision can be left off');
+  expect(notes).not.toContain('no usable link');
 });

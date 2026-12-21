@@ -37,6 +37,7 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 ## Implement
 
 - **Checklist.** `checklist.md` in the change folder. One `CHECK-n` row for each spec behavior, with how it is verified, the evidence, and a status of `verified`, `failed` or `not verified`.
+- **Live allowance.** The approved number of outside-changing test runs per automated test and the separate total for acceptance.
 - **Repair.** One agent attempt to fix a failed check, followed by a recheck.
 - **Completion loop.** After implement, a script checks that the change is complete. When it isn't, a fresh tester session judges why.
 - **Audit.** A fresh reviewer's inspection of the work against the definition.

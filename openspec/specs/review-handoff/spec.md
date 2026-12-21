@@ -236,7 +236,7 @@ The workflow SHALL add an item of type Failure for each failed acceptance, retes
 - **THEN** the item is yellow
 
 #### Scenario: Failed acceptance placed by the publisher
-- **WHEN** the repaired ranking still has no item for a failed acceptance
+- **WHEN** the ranking has no item for a failed acceptance
 - **THEN** the publisher places the acceptance item in red
 
 #### Scenario: Acceptance push failed
@@ -274,7 +274,7 @@ The workflow SHALL add an item of type Failure for each failed acceptance, retes
 - **THEN** the run fails, and the round writes no page
 
 ### Requirement: A script checks the ranking
-A script SHALL build its own list of required items from files the ranking agent does not write, and SHALL reject a ranking that leaves one out or ranks it lower than its tier:
+A script SHALL build its own list of required items from files the ranking agent does not write. It SHALL place each required item the ranking leaves out, or ranks lower than its tier, in that tier itself, keeping every valid item the ranking agent gave. No agent SHALL be asked to repair the ranking. The required tiers are:
 - the checklist's failed rows, its unverified rows that no test counts for, and each failed step other than acceptance, a follow-up issue and the description must be red;
 - a follow-up issue that could not be filed and a failed description update must be at least orange;
 - a failed acceptance must be an item, at any tier, or be covered by a factory item;
@@ -294,11 +294,11 @@ A decision-log or dispute-log entry SHALL be open until the reviewer's answers c
 
 #### Scenario: Ranking leaves out a required item
 - **WHEN** the ranking omits a failed checklist row
-- **THEN** the check rejects it, naming the row, and the ranking agent repairs the ranking once
+- **THEN** the script places the row's item in red, a factory item names it, and no agent is asked to repair the ranking
 
 #### Scenario: Ranking leaves out an open decision
 - **WHEN** the ranking has no item for an open decision-log entry and gives no reason for leaving it off
-- **THEN** the check rejects it, naming the entry
+- **THEN** the script places the entry's item in yellow, and a factory item names it
 
 #### Scenario: Decision left off with a reason
 - **WHEN** the ranking has no item for an open decision-log entry and gives a reason for leaving it off
@@ -306,7 +306,7 @@ A decision-log or dispute-log entry SHALL be open until the reviewer's answers c
 
 #### Scenario: Ranking leaves out a pull request comment dispute
 - **WHEN** the ranking has no item for an open pull request comment dispute
-- **THEN** the check rejects it, naming the entry
+- **THEN** the script places the entry's item in yellow, and a factory item names it
 
 #### Scenario: Decision settled in an earlier round
 - **WHEN** the reviewer kept a decision's item as it is in round 1
@@ -329,8 +329,8 @@ A decision-log or dispute-log entry SHALL be open until the reviewer's answers c
 - **THEN** only the fixed dispute is settled, and the declined one is still required in the next round
 
 #### Scenario: Ranking is still wrong after its repair
-- **WHEN** the repaired ranking still fails the check
-- **THEN** the script keeps every valid item the ranking agent gave, places each missing or underranked required item in its tier itself, and the package is written
+- **WHEN** the ranking leaves out one required item and underranks another
+- **THEN** no repair runs: the script keeps every valid item the ranking agent gave, places the missing item and raises the underranked one to its tier, and the package is written
 
 #### Scenario: Ranking agent's judgment
 - **WHEN** the ranking agent puts a required item above its minimum, such as an open decision in orange
@@ -493,11 +493,11 @@ When the script places items itself, it SHALL write each one plainly: a title fr
 - **THEN** the item's question offers making that edit
 
 #### Scenario: Yellow question that asks no work
-- **WHEN** the repaired ranking still has a yellow item whose only question offers keeping it or leaving it
+- **WHEN** the ranking has a yellow item whose only question offers keeping it or leaving it
 - **THEN** the script removes the question, and the item has none
 
 #### Scenario: Some picks invalid
-- **WHEN** the repaired ranking still names two real screenshots and one that does not exist
+- **WHEN** the ranking names two real screenshots and one that does not exist
 - **THEN** the page's key evidence shows the two real screenshots
 
 #### Scenario: No valid pick
@@ -600,7 +600,7 @@ A factory item MAY list as its source an open decision, an open dispute or a fai
 - **THEN** the check rejects the ranking, naming the row
 
 ### Requirement: A script writes factory items for bad evidence and a placed ranking
-A script SHALL write a factory item when acceptance evidence cannot be shown, listing each bad or duplicate screenshot, command or journey record and why. The page SHALL leave out each bad record and each duplicate after the first. A script SHALL also write a factory item when it changes the ranking after the check or after the page review's edits, naming each item it moved, added or changed and what it did, and each edit it skipped or undid. A fix that only adds a missing tag SHALL make no factory item.
+A script SHALL write a factory item when acceptance evidence cannot be shown, listing each bad or duplicate screenshot, command or journey record and why. The page SHALL leave out each bad record and each duplicate after the first. A script SHALL also write a factory item when it changes what the ranking agent or the page review wrote, naming each item it placed, moved, merged or dropped, each field it cleared or dropped and why, and each edit or part of an edit it skipped or undid. Filling a fact a script owns, such as a missing type tag or a required item's link, SHALL make no factory item.
 
 #### Scenario: Two records name one output file
 - **WHEN** two command evidence records in a round name the same output file
@@ -608,12 +608,20 @@ A script SHALL write a factory item when acceptance evidence cannot be shown, li
 - **AND** a factory item lists the second record and why it is not shown, and no failed step is written for it
 
 #### Scenario: Ranking placed by the script
-- **WHEN** the repaired ranking still fails its check and the script places a missing decision in yellow
+- **WHEN** the ranking leaves out a decision and the script places it in yellow
 - **THEN** a factory item names that decision and says the script placed it in yellow
+
+#### Scenario: Evidence field cleared
+- **WHEN** the script clears an item's evidence field because it held a sentence instead of a recorded command evidence ID
+- **THEN** a factory item names the item and says its evidence was cleared and why
 
 #### Scenario: Only a tag added
 - **WHEN** the script's only fix is adding a missing type tag to an item
 - **THEN** no factory item is written for it
+
+#### Scenario: Only facts filled
+- **WHEN** the script's only changes are adding a missing type tag to one item and filling a required item's link
+- **THEN** no factory item is written for them
 
 #### Scenario: Edit skipped
 - **WHEN** the script skips a page review edit that removes a failure
@@ -632,7 +640,7 @@ The ranking SHALL list, under "Not tried live", each feature that acceptance nev
 - **THEN** the check rejects the ranking, naming the row
 
 #### Scenario: Fallback adds the row
-- **WHEN** the repaired ranking still leaves out such a row
+- **WHEN** the ranking leaves out such a row
 - **THEN** the script adds the row's behavior to the list
 
 ### Requirement: A gap is a concern only by area
@@ -662,11 +670,11 @@ Each item SHALL have a title, a summary of about 400 characters saying what is w
 - **THEN** the check rejects the ranking, naming the item
 
 #### Scenario: Fallback trims a summary
-- **WHEN** the repaired ranking still has a 700-character summary
+- **WHEN** the ranking has a 700-character summary
 - **THEN** the item's summary keeps its sentences up to 400 characters, and the rest starts its details
 
 ### Requirement: The page review checks each page before it is published
-After the ranking's check, repair and placing, a fresh agent on the `@lead` role SHALL review the page's content before the page is published. It SHALL review every page, feedback rounds included, whether or not the run's code review is on. It SHALL read the assembled page data, the run's records, including its artifacts folder and its run log, which records each agent's messages and tool calls, and the list of files the pull request changes. It MUST NOT edit the checkout.
+After the ranking's check and placing, a fresh agent on the `@lead` role SHALL review the page's content before the page is published. It SHALL review every page, feedback rounds included, whether or not the run's code review is on. It SHALL read the assembled page data, the run's records, including its artifacts folder and its run log, which records each agent's messages and tool calls, and the list of files the pull request changes. It MUST NOT edit the checkout.
 
 #### Scenario: First page of a run
 - **WHEN** the ranking of a run's first page passes its check and placing
@@ -742,7 +750,7 @@ The page review SHALL trace each factory item the ranker wrote, and each run beh
 - **THEN** the page review does not trace it
 
 ### Requirement: The page review returns edits that a script applies
-The page review SHALL return its fixes as a list of edits, each naming by its id the item it changes: remove an item, move it to another tier, change the fields it names among its title, summary, details, options and links while keeping the rest, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
+The page review SHALL return its fixes as a list of edits, each naming by its id the item it changes: remove an item, move it to another tier, change the fields it names among its title, summary, details, options and links while keeping the rest, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines; a replacement that names a "Not tried live" line SHALL change that line, keeping the part the edit does not give. A factory item added without a slug SHALL get one made from its title. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
 
 #### Scenario: Edits applied
 - **WHEN** the page review returns an edit moving an item from orange to yellow and an edit changing another item's summary
@@ -760,12 +768,20 @@ The page review SHALL return its fixes as a list of edits, each naming by its id
 - **WHEN** the edits leave a required item out
 - **THEN** the placing puts it back in its tier
 
+#### Scenario: Replacement of a "Not tried live" line
+- **WHEN** the page review returns a replacement naming a "Not tried live" line, with corrected text
+- **THEN** the published page shows the corrected line
+
+#### Scenario: Factory item added without a slug
+- **WHEN** the page review adds a factory item with a title and no slug
+- **THEN** the published page shows the factory item, with a source made from its title
+
 #### Scenario: No edits
 - **WHEN** the page review finds nothing to fix
 - **THEN** the page is published as the ranking was placed
 
 ### Requirement: The script limits what an edit can do
-The script SHALL NOT apply an edit that removes a failure or an open dispute, or that removes a decision without giving a reason. An edit that names an item the ranking does not have, or that the script cannot apply, SHALL be skipped. An edit SHALL NOT be skipped for a fact a script fills, such as an item's type, a commit link or a size. When an edit leaves an item below its required tier, the placing SHALL raise it. A removed decision SHALL count as left off, with the edit's reason. An edit SHALL NOT move a ranked item into factory.
+The script SHALL NOT apply an edit that removes a failure or an open dispute, or that removes a decision without giving a reason. An edit that names an item the ranking does not have SHALL be skipped. An edit SHALL also be skipped, leaving the item as it was, when the placement could not keep the item the edit leaves at all: an item with no title or summary, a promoted item with no type, a new finding with no link to a committed file, a factory item that breaks a factory rule, or an item with no link and no record to link to. Any other part of an edit that breaks a ranking rule SHALL NOT stop the rest of the edit: the script SHALL apply the edit, and the placement SHALL mend or drop that part. An edit SHALL NOT be skipped for a fact a script fills, such as an item's type, a commit link or a size. When an edit leaves an item below its required tier, the placing SHALL raise it. A removed decision SHALL count as left off, with the edit's reason. An edit SHALL NOT move a ranked item into factory.
 
 #### Scenario: Edit removes a failure
 - **WHEN** an edit removes the item for a failed finalize
@@ -786,6 +802,22 @@ The script SHALL NOT apply an edit that removes a failure or an open dispute, or
 #### Scenario: Correction without a type
 - **WHEN** an edit corrects a false sentence in a Late commit item's details and gives no type and no `Tests:` sentence
 - **THEN** the script applies it, and the published item shows the correction with its type and size
+
+#### Scenario: Replacement without a required type
+- **WHEN** an edit replaces an item that lists a decision source, and its new type leaves out Agent decision
+- **THEN** the published item shows the edit's text, with Agent decision added to its type
+
+#### Scenario: Correction with a broken question
+- **WHEN** an edit corrects an item's text and replaces its two spec-change dispute questions with one question covering both
+- **THEN** the published item shows the corrected text, and the placement gives it one question per dispute again, which a factory item notes
+
+#### Scenario: Replacement that empties the summary
+- **WHEN** a replacement gives an item an empty summary
+- **THEN** the edit is skipped, the item keeps its summary, and a factory item names the edit
+
+#### Scenario: Question added to a factory item
+- **WHEN** a replacement gives a factory item a question
+- **THEN** the edit is skipped, and the factory item stays as it was
 
 ### Requirement: A failed page review script leaves the page as placed
 When the page review's own preparation or the applying of its edits fails, the page SHALL be published from the ranking as it was placed, with a factory item saying that the page was not reviewed, or that its edits were not applied, and why. The run SHALL go on. An error in assembling the page's content, which publish also needs, SHALL fail the publish, as it does today.
@@ -853,7 +885,7 @@ The standard options SHALL come from the workflow, each with its own id and a fi
 - **THEN** the page shows the workflow's wording, and the option asks for work
 
 ### Requirement: Scripts fill the facts they own
-After the ranking and again after the page review's edits, a script SHALL set on each item the facts it owns: the type of each record the item covers, its sources, each late commit's link and size from git, and the standard options. The check SHALL NOT reject an item for a missing or different fact that a script fills, and SHALL NOT look in an item's text for a size or a `Tests:` sentence.
+After the ranking and again after the page review's edits, a script SHALL set on each item the facts it owns: the type of each record the item covers, its sources, the link of each required record the item covers when the item lacks it, each late commit's link and size from git, and the standard options. The check SHALL NOT reject an item for a missing or different fact that a script fills, and SHALL NOT look in an item's text for a size or a `Tests:` sentence.
 
 #### Scenario: Late commit without its size
 - **WHEN** the ranking writes a Late commit item whose details give no size and no `Tests:` sentence
@@ -866,3 +898,56 @@ After the ranking and again after the page review's edits, a script SHALL set on
 #### Scenario: Type left out
 - **WHEN** the ranking merges a failed behavior and a dispute into one item and types it only Failure
 - **THEN** the page shows the item's type as `Failure, Dispute`
+
+#### Scenario: Required record's link left out
+- **WHEN** the ranking writes an item that covers a checklist row and has no link to the row
+- **THEN** the check accepts it, the page links the item to the row, and no factory item names the link
+
+### Requirement: The placement mends a field that breaks a rule
+When an item the ranking agent or the page review wrote has a field that breaks a ranking rule, and the fix is clear, the placement SHALL fix or drop that field and keep the rest of the item. It SHALL clear an evidence field that names no recorded command evidence, drop a retest option from an item with no journeys, drop a left-off entry that is not an agent decision, and fill a missing or broken link from the records of the item's sources.
+
+#### Scenario: Evidence that is not an ID
+- **WHEN** an item's evidence field holds a sentence or several IDs
+- **THEN** the item is placed with its evidence cleared, and keeps its title, summary, links and questions
+
+#### Scenario: Retest with no journeys
+- **WHEN** an item that lists no journeys offers a retest option
+- **THEN** the item is placed without that option, and keeps its other options
+
+#### Scenario: Left-off entry for a review finding
+- **WHEN** the ranking leaves off a review finding with a reason
+- **THEN** the left-off entry is dropped, and the finding is placed in its required tier
+
+#### Scenario: Item with no links
+- **WHEN** an item covering a checklist row and a decision has no links
+- **THEN** the item is placed with links to the row's evidence and the decision's log entry
+
+#### Scenario: Nothing to mend from
+- **WHEN** a new finding has no links and no source with a record to link to
+- **THEN** the item is dropped, and a factory item names it and says why
+
+### Requirement: A live test gets CI credit only when CI runs it
+A checklist row that is not verified and names a test whose plan entry marks it live SHALL count as verified by CI only when that entry says CI runs the test. Naming the test's file, or another test, as well SHALL NOT change that.
+
+#### Scenario: Live test outside CI
+- **WHEN** a checklist row is not verified, names a live test whose plan entry does not say CI runs it, and finalize passed CI
+- **THEN** the row's item is red
+
+#### Scenario: Live test file named too
+- **WHEN** such a row also names the live test's committed file
+- **THEN** the row's item is still red
+
+#### Scenario: Live test and a CI test named
+- **WHEN** such a row names a live test whose plan entry does not say CI runs it, and also names a test CI runs
+- **THEN** the row's item is still red
+
+#### Scenario: Live test CI runs
+- **WHEN** a checklist row is not verified, names a live test whose plan entry says CI runs it, and finalize passed CI
+- **THEN** the row counts as verified by that test
+
+### Requirement: The ranking reads every round's exploration log
+The ranking agent SHALL read the exploration log of each acceptance round, not only the last.
+
+#### Scenario: Problem seen in round 1
+- **WHEN** round 1's tester logged a problem in a live trial, and round 3's log does not mention it
+- **THEN** the ranking agent reads it in `exploration-log-round-1.md` and can rank it

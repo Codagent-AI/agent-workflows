@@ -102,7 +102,7 @@ The first node after `validate-inputs` runs `archon forge check` for the remote 
 
 Maintenance also checks the issue host for `workitem.view`, `workitem.comments` and, for URLs, `resolve:subject`. Plain text uses only the delivery forge.
 
-CI reads all review threads and conversation comments through the forge. Only actors with `type: bot` are bots. Human comments, including the PR author's, count as feedback, and the pack excludes marked run replies. The tester can use the read-only command supplied by the CI wait to refresh conversation comments. Agents still push with `git`. The pack uses Archon's forge for all pull request operations.
+CI reads all review threads and conversation comments through the forge. Only actors with `type: bot` are bots. Unresolved review threads and requested-changes reviews count as feedback. Top-level conversation comments, including the PR author's, are informational. The pack defers threads answered by a marked run reply. The tester can use the read-only command supplied by the CI wait to refresh conversation comments. Agents still push with `git`. The pack uses Archon's forge for all pull request operations.
 
 ## What a run writes
 
@@ -135,7 +135,8 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `planned-checklist.md`, `evidence-problems.txt` | scripts | The planned checklist, and the evidence check's problem list. |
 | `nodes/audit.md` | Archon | The reviewer's inspection audit findings. |
 | `session-report.md` | implementor | The implementor's session report, which the acceptance tester reads. |
-| `exploration-log.md`, `acceptance-findings.md`, `acceptance-tested-revision.txt` | tester | Each round's exploration and findings, and the revision it tested. |
+| `exploration-log.md`, `exploration-log-round-<n>.md`, `acceptance-findings.md`, `acceptance-tested-revision.txt` | tester, round reset | Current and retained exploration logs, and the findings and tested revision. |
+| `live-runs.md` | implementor, tester | The step, test or action, and allowance share for each recorded live run, including retries. |
 | `acceptance-round-status.txt`, `acceptance-handoff.md` | tester | The round's verdict, and the handoff for the human reviewer, written in full every round. |
 | `acceptance-preparation-status.txt`, `acceptance-handoff-tester.md` | write-acceptance-status script | The final status. When acceptance did not converge, the script writes a short `acceptance-handoff.md` and keeps the tester's as `acceptance-handoff-tester.md`. |
 | `acceptance-retest-reason.txt` | implementor | Why a fix that changed nothing still needs a retest. |

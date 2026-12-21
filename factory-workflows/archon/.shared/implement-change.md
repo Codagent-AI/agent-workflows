@@ -14,6 +14,10 @@ may use sub-agents if they would help, but you are not required to.
 - Keep tests fast. Prefer unit and component tests, and write integration or end-to-end tests only
   where the test plan or checklist calls for them. In those, share expensive setup, such as a
   production build, a server, or a browser, across a file's cases instead of repeating it per test.
+- Keep live tests opt-in and invoke them only by name when asked. Use a separate command or explicit
+  opt-in so the ordinary suite, hooks and CI skip them, with the plan's explicit `Live in CI: yes`
+  exception for CI. Follow `$PACK_DIR/.shared/verify-behavior.md` for setup, evidence and allowance
+  accounting before each live run, including retries.
 - Write automated tests for code only, never for prompts. Do not write a test that checks whether a
   prompt, such as a `SKILL.md`, contains certain text.
 

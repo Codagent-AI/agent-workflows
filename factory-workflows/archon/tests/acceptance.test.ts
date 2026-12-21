@@ -6,7 +6,7 @@ import { gitNetwork } from '../.shared/lib/git-network.ts';
 import { refreshBase } from '../.shared/lib/review-revisions.ts';
 import { emptyRanking, inventory, stepFailures } from '../.shared/lib/review-inventory.ts';
 import { recordRetest } from '../.shared/lib/review-work.ts';
-import { endAcceptance, pushRecheck, unverifiedRows } from '../.shared/lib/finish-run.ts';
+import { endAcceptance, pushRecheck } from '../.shared/lib/finish-run.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 
@@ -55,7 +55,6 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
   const failing: [string, () => void, string][] = [
     ['tester reported not ready', () => put(ARTIFACTS.roundStatus, 'NOT_READY\n'), "round status is 'NOT_READY'"],
     ['tester recorded no status', () => remove(ARTIFACTS.roundStatus), 'recorded no round status'],
-    ['head moved after testing', () => void box.commitFix(), "not 'READY"],
     ['exploration log missing', () => remove(ARTIFACTS.explorationLog), 'exploration-log.md is missing or empty'],
     [
       'tester did not record the tested revision',
@@ -78,6 +77,14 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
     const gate = checkGate(box.exec, evidence, false);
     expect(gate.ready).toBe(false);
     expect(gate.reasons).toContain(`- ${reasons[0]}`);
+  });
+
+  test('names the reported revision and current HEAD when acceptance status is stale', () => {
+    const reported = converged();
+    const current = box.commitFix();
+    const gate = checkGate(box.exec, evidence, false);
+    expect(gate.ready).toBe(false);
+    expect(gate.reasons).toContain(`'READY ${reported}', not 'READY ${current}'`);
   });
 
   test('an empty handoff file does not count', () => {
@@ -108,22 +115,23 @@ describe('convergence gate (acceptance-gate.sh action check)', () => {
 describe('finalize (acceptance-gate.sh action finalize)', () => {
   test('records completion and keeps the tester handoff', () => {
     const head = converged();
-    const result = finalize(box.exec, evidence, '3');
+    const result = finalize(box.exec, evidence);
     expect(result.status).toBe('ACCEPTANCE_COMPLETE');
     expect(result.message).toContain(head);
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_COMPLETE\n');
     expect(read(ARTIFACTS.handoff)).toBe('tester handoff\n');
   });
 
-  test('records failure with a short handoff', () => {
+  test('records the actual round count in the failure handoff', () => {
     const head = converged();
+    put(ARTIFACTS.roundNumber, '2');
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
-    expect(finalize(box.exec, evidence, '3').status).toBe('ACCEPTANCE_FAILED');
+    expect(finalize(box.exec, evidence).status).toBe('ACCEPTANCE_FAILED');
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
     expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     const handoff = read(ARTIFACTS.handoff);
     for (const want of [
-      "didn't end ready after 3 rounds",
+      "didn't end ready after 2 rounds",
       head,
       "round status is 'NOT_READY'",
       box.path('evidence/acceptance-findings.md'),
@@ -136,33 +144,35 @@ describe('finalize (acceptance-gate.sh action finalize)', () => {
 
   test('reruns keep the tester handoff', () => {
     converged();
+    put(ARTIFACTS.roundNumber, '1');
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
     for (let attempt = 0; attempt < 2; attempt++) {
-      finalize(box.exec, evidence, '3');
+      finalize(box.exec, evidence);
       expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
       expect(read(ARTIFACTS.testerHandoff)).toBe('tester handoff\n');
     }
-    expect(read(ARTIFACTS.handoff)).toContain("didn't end ready after 3 rounds");
+    expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready after 1 round");
   });
 
   test('reports whether acceptance converged', () => {
     converged();
-    expect(finalize(box.exec, evidence, '3').ready).toBe(true);
+    expect(finalize(box.exec, evidence).ready).toBe(true);
     put(ARTIFACTS.roundStatus, 'NOT_READY\n');
-    expect(finalize(box.exec, evidence, '3').ready).toBe(false);
+    expect(finalize(box.exec, evidence).ready).toBe(false);
   });
 
   test('fails when what it wrote cannot be read back', () => {
     converged();
     // A write to /dev/null succeeds and leaves nothing to read.
     symlinkSync('/dev/null', box.path(`evidence/${ARTIFACTS.preparationStatus}`));
-    expect(() => finalize(box.exec, evidence, '3')).toThrow("acceptance preparation status is '', not 'ACCEPTANCE_COMPLETE'");
+    expect(() => finalize(box.exec, evidence)).toThrow("acceptance preparation status is '', not 'ACCEPTANCE_COMPLETE'");
   });
 
   test('writes a handoff when the tester wrote nothing', () => {
     // The evidence directory does not exist yet.
-    finalize(box.exec, evidence, '3');
+    finalize(box.exec, evidence);
     expect(read(ARTIFACTS.preparationStatus)).toBe('ACCEPTANCE_FAILED\n');
+    expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready");
     expect(read(ARTIFACTS.handoff)).not.toContain('acceptance-handoff-tester.md');
     expect(box.exists('evidence/acceptance-handoff-tester.md')).toBe(false);
   });
@@ -173,10 +183,13 @@ describe('startRound (reset-round-evidence)', () => {
     converged();
     put(ARTIFACTS.findings, 'defect\n');
     put(ARTIFACTS.retestReason, 'repaired the test server\n');
+    put(ARTIFACTS.roundNumber, '1');
     startRound(evidence, '1', 3);
+    expect(read(ARTIFACTS.explorationRoundLog(1))).toBe('explored\n');
+    expect(box.exists(`evidence/${ARTIFACTS.explorationLog}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.roundStatus}`)).toBe(false);
     expect(box.exists(`evidence/${ARTIFACTS.handoff}`)).toBe(false);
-    for (const kept of [ARTIFACTS.explorationLog, ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
+    for (const kept of [ARTIFACTS.testedRevision, ARTIFACTS.findings, ARTIFACTS.retestReason]) {
       expect(box.exists(`evidence/${kept}`)).toBe(true);
     }
   });
@@ -275,34 +288,32 @@ test('blocked acceptance records failure and a persistent stop marker for the lo
   expect(recorded.acceptance.ok).toBe(false);expect(recorded.acceptance.problems).toContain('D-01');
 });
 
-test('the recheck lists only the rows still not verified',()=>{
-  box.write('change/checklist.md','| ID | Behavior | Evidence | Status |\n| --- | --- | --- | --- |\n| I-1 | a | `a.log` | verified |\n| I-2 | b | unit only | not verified |\n| I-3 | c | `c.log` | failed |\n| I-4 | d | stale | `not verified` |\n');
-  expect(unverifiedRows(box.path('change'))).toEqual({rows:'I-2, I-4'});
-  expect(unverifiedRows(box.path('missing'))).toEqual({rows:''});
-});
 test('a repairable recheck push reports its failure and a strict one stops without recording an acceptance failure',()=>{
   box.addBareOrigin();
   box.write('file.txt', 'uncommitted');
   const dir=box.path('evidence');
-  expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('checklist recheck push:') });
-  expect(() => pushRecheck(dir, true)).toThrow('checklist recheck push:');
+  expect(pushRecheck(dir)).toMatchObject({ ok: false, problems: expect.stringContaining('branch after the acceptance rounds push:') });
+  expect(() => pushRecheck(dir, true)).toThrow('branch after the acceptance rounds push:');
   expect(box.exists('evidence/step-results.json')).toBe(false);
 });
 test('a recheck push reaches the remote branch',()=>{
   const bare=box.addBareOrigin();box.git('push','-q','--set-upstream','origin','HEAD');const head=box.commitFix();
   expect(pushRecheck(box.path('evidence')).ok).toBe(true);
+  expect(pushRecheck(box.path('evidence')).ok).toBe(true);
   expect(box.gitIn(box.dir,'--git-dir',bare,'rev-parse',`refs/heads/${box.git('branch','--show-current')}`)).toBe(head);
 });
 
 test.each([true, false])('acceptance preserves its final round count after a failed retest (push stopped: %s)', push => {
-  put('acceptance-round-number.txt', '3');
+  put(ARTIFACTS.roundNumber, '2');
   if (push) endAcceptance(evidence, 'push refused', true);
-  finalize(box.exec, evidence, '3');
-  const line = push ? 'Acceptance stopped after round 3 because the push failed.' : "Acceptance didn't end ready after 3 rounds.";
-  expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(3);
+  finalize(box.exec, evidence);
+  const line = push ? 'Acceptance stopped after round 2 because the push failed.' : "Acceptance didn't end ready after 2 rounds.";
+  expect(JSON.parse(box.read('evidence/step-results.json')).acceptance.round).toBe(2);
   expect(stepFailures(evidence)[0].failLine).toBe(line);
-  put('acceptance-round-number.txt', '3');
+  put(ARTIFACTS.roundNumber, '3');
   recordRetest(evidence, 2, false, 'retest failed');
+  finalize(box.exec, evidence);
+  expect(read(ARTIFACTS.handoff).split('\n')[0]).toBe("# Acceptance didn't end ready after 2 rounds");
   expect(stepFailures(evidence)[0].failLine).toBe(line);
 });
 

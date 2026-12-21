@@ -296,8 +296,6 @@ nodes:
     depends_on: [acceptance-rounds]
     script: write-acceptance-status
     runtime: bun
-    with:
-      rounds: $INPUTS.rounds
     output_format:
       type: object
       properties:
@@ -307,40 +305,9 @@ nodes:
       required: [ready, status, message]
       additionalProperties: false
 
-  # Lists the checklist rows still not verified. Runs before the stop point, so a run that stops
-  # after acceptance gets the recheck too.
-  - id: list-unverified
-    depends_on: [write-acceptance-status]
-    script: finish
-    runtime: bun
-    with:
-      change_name: $INPUTS.change_name
-      change_folder: $INPUTS.change_dir
-      step: list-unverified
-      op: list-unverified
-    output_format:
-      type: object
-      properties:
-        rows: { type: string }
-      required: [rows]
-      additionalProperties: false
-
-  # Runs only when rows remain: the implementor reruns the checks for those rows.
-  - id: recheck-unverified
-    depends_on: [list-unverified]
-    when: "$list-unverified.output.rows != ''"
-    model: ['@implementor', large]
-    context: { resume: $INPUTS.implementor }
-    command: recheck-unverified
-    with:
-      change_name: $INPUTS.change_name
-      change_dir: $INPUTS.change_dir
-      rows: $list-unverified.output.rows
-    output_format: implementor-result
-
-  # Pushes the recheck's commit, if there is one.
+  # Pushes any commits the acceptance rounds made.
   - id: push-recheck
-    depends_on: [list-unverified, recheck-unverified]
+    depends_on: [write-acceptance-status]
     trigger_rule: none_failed_min_one_success
     script: finish
     runtime: bun
@@ -359,7 +326,7 @@ nodes:
     command: repair-push
     with:
       change_name: $INPUTS.change_name
-      pushed: the checklist recheck
+      pushed: the branch after the acceptance rounds
       problems: $push-recheck.output.problems
     output_format: implementor-result
 
