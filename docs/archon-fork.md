@@ -22,9 +22,6 @@ The pack runs on the [Codagent-AI fork of Archon](https://github.com/Codagent-AI
 - **Answers from the review page.** The review page sends your feedback or your merge to the run's wait. While the run is paused at a wait that names a page, the fork serves that page with access to the run's attention and answer addresses, and to no others. HTML in the run's files that no wait names gets no such access. A browser keeps the access a page loaded with, so a tab opened during a wait that named it can still answer a later wait of the same run. The pack declares those pages with `wait.pages`. Upstream Archon's wait schema rejects that field at load time. This builds on the previous change.
   - Fork pull request: [Let an attention wait name the pages that may answer it](https://github.com/Codagent-AI/Archon/pull/8).
   - Upstream: nothing matching. The same design issue is related.
-- **Script steps on a release binary's own Bun.** A compiled Archon binary runs the pack's bun script steps on the Bun built into it, so bun doesn't have to be on `PATH`. Upstream Archon starts the `bun` it finds on `PATH`, and a pack can't change that: a script step names only its runtime. The pack needs this change for anyone who installs a release binary, because setup doesn't install bun. Running the fork from source, as Setup describes, needs bun anyway.
-  - Fork pull request: [feat: run script steps on the binary's own bun](https://github.com/Codagent-AI/Archon/pull/12).
-  - Upstream: proposed in [A compiled binary runs bun script steps on its own Bun](https://github.com/coleam00/Archon/pull/7391), for the issue [A release binary needs Bun on PATH to run bun script steps](https://github.com/coleam00/Archon/issues/7390). The maintainer agreed with the approach and started a full review. All the changes from the first round of review are in, and it waits for another look.
 
 ## Other changes
 
