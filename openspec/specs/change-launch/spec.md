@@ -162,7 +162,7 @@ When the person points the `implement-on-archon` skill in `human-workflows/archo
 - **THEN** the skill names the folder, says it holds no pack, and launches nothing
 
 ### Requirement: Development in agent-workflows itself uses its own pack
-When the person points at no checkout and the project the skill works in holds the pack folder `factory-workflows/archon`, as agent-workflows and its forks do, the skill SHALL launch the pack from that project, as it is on disk, on its current branch, with uncommitted edits.
+When the person points at no checkout and the project the skill works in holds the pack folder `factory-workflows/archon`, as agent-workflows and its forks do, the skill SHALL launch the pack from that project, as it is on disk apart from files git ignores, on its current branch, with uncommitted edits.
 
 #### Scenario: A change to agent-workflows on a branch
 - **WHEN** the person implements a change from a checkout of agent-workflows that is on a branch with edits to the pack
