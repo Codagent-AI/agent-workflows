@@ -6,7 +6,7 @@ TBD - created by archiving change align-pack-with-archon. Update Purpose after a
 ## Requirements
 
 ### Requirement: Every run starts on the change's item
-The `implement-on-archon` skill in `human-workflows/archon/` SHALL start each run with the change name as its Archon item, and with `--no-wait`, so that Archon refuses the start instead of queuing it while the item is held.
+The `implement-on-archon` skill in `human-workflows/archon/` SHALL start each run with the change name as its Archon item, and with `--no-queue`, so that Archon refuses the start instead of queuing it while the item is held.
 
 #### Scenario: Launch
 - **WHEN** the skill launches a run for a change
@@ -169,7 +169,7 @@ When the person points at no checkout and the project the skill works in holds t
 - **THEN** the run uses that branch's pack with the edits, even when the pack is also installed
 
 ### Requirement: End users get the installed pack
-When neither rule above applies and the pack is installed from `Codagent-AI/agent-workflows/factory-workflows/archon`, with the owner in any case, the skill SHALL launch the installed entry workflow by the name Archon lists for it, with no `--workflow-source`. An install from any other location SHALL NOT be used.
+When neither rule above applies and the pack is installed from `Codagent-AI/agent-workflows/factory-workflows/archon`, with the owner in any case, the skill SHALL launch the installed entry workflow by the name Archon lists for it, with `workflow run` and no source folder. An install from any other location SHALL NOT be used.
 
 #### Scenario: An end user's project
 - **WHEN** an end user with the pack installed launches a committed change in their own project

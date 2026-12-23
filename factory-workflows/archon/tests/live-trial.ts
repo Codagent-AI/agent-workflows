@@ -80,12 +80,15 @@ function start(launch: Launch): void {
   const maintenance = launch.target !== undefined;
   const workflow = maintenance ? 'codagent-implement-maintenance' : 'codagent-implement-change';
   const item = maintenance ? `target=${launch.target}` : `change_name=${launch.change}`;
+  const added = JSON.parse(output([...archon, 'project', 'add', '--path', clone, '--json'])) as { project?: { id?: string } };
+  if (!added.project?.id) {
+    throw new Error(`archon did not return a project for ${clone}`);
+  }
   const ack = JSON.parse(
     output([
       ...archon,
-      ...['workflow', 'run', workflow, '--cwd', clone, '--branch', launch.branch],
-      ...['--workflow-source', pack, '--input', item, ...inputs, ...from],
-      ...['--detach', '--json'],
+      ...['workflow', 'try', '--workflow', workflow, '--project', added.project.id, '--cwd', clone],
+      ...['--source', pack, '--branch', launch.branch, '--input', item, ...inputs, ...from, '--json'],
     ]),
   ) as { runId?: string };
   if (!ack.runId) {

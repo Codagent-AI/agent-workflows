@@ -64,7 +64,7 @@ interface RunTrace {
 
 function dryRun(archon: string[], repo: string, env: NodeJS.ProcessEnv, args: string[]) {
   const [program = '', ...prefix] = archon;
-  return spawnSync(program, [...prefix, 'workflow', 'run', ...args, '--dry-run', '--json'], { cwd: repo, env, encoding: 'utf8' });
+  return spawnSync(program, [...prefix, 'workflow', 'dry-run', ...args, '--json'], { cwd: repo, env, encoding: 'utf8' });
 }
 
 function checkInvalidEnums(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
