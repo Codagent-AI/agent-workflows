@@ -151,7 +151,7 @@ For a target that named an issue, the skill SHALL follow the run to its review p
 - **THEN** the skill gives the latest page of the newest run on the issue's item
 
 ### Requirement: A checkout the person points to is used
-When the person points the `implement-on-archon` skill in `human-workflows/archon/` at a checkout of agent-workflows, the skill SHALL launch the pack from that checkout's `factory-workflows/archon` folder, as it is on disk. When that checkout has no pack folder, the skill SHALL stop and say so, and SHALL NOT launch from any other source.
+When the person points the `implement-on-archon` skill in `human-workflows/archon/` at a checkout of agent-workflows, the skill SHALL launch the pack from that checkout's `factory-workflows/archon` folder, as it is on disk apart from files git ignores. When that checkout has no pack folder, the skill SHALL stop and say so, and SHALL NOT launch from any other source.
 
 #### Scenario: A worktree with a pack fix
 - **WHEN** the person points the skill at a worktree of agent-workflows that holds an uncommitted pack fix
