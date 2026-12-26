@@ -67,14 +67,18 @@ The time limits for other checks do not apply to live tests. Give the test the t
 including cleanup after failure. Start a test that may take more than ten minutes detached with
 output in a log and a timeout that leaves time for cleanup.
 
-Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md`. Count its `automated` lines for
-this test against the entry's `Live runs`, excluding lines ending in `no outside effect`. If no run
-is left, skip the test and mark its row `not verified` with the reason. Otherwise append a line
-before starting, for example `- implement | E2E-2 | automated`. Each retry takes another line.
+Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md` and record the attempt:
+
+- For an ordinary automated run, count the test's `automated` lines against its `Live runs`, excluding
+  lines ending in `no outside effect`. If no run is left, skip the test and mark its row
+  `not verified` with the reason. Otherwise append a line such as `- implement | E2E-2 | automated`.
+- An explicit request in a review-page answer approves that run even after the ordinary allowance
+  is used. Append a line with the share `requested by the person` before starting.
+
+Each retry takes another line.
 After an attempt ends, append ` | no outside effect` to your own line immediately if you are
 certain it changed nothing outside, including setup. Leave the line unmarked if the attempt was
 interrupted or its effect is uncertain; it still counts. Cleaning up does not restore allowance.
-Retry a failed attempt only after a change that could make it pass, and check the allowance again.
-Keep the record through resumes and feedback rounds. Authorized CI runs are outside this record.
-Record an extra run expressly requested in a review-page answer with the share
-`requested by the person`.
+Retry a failed attempt only after a change that could make it pass, and check the applicable
+allowance or approval again. Keep the record through resumes and feedback rounds. Authorized CI
+runs are outside this record.

@@ -1005,12 +1005,14 @@ The ranking agent SHALL read the exploration log of each acceptance round, not o
 - **THEN** the ranking agent reads it in `exploration-log-round-1.md` and can rank it
 
 ### Requirement: A factory problem is reported only when it had a cost
-The ranking and the page review SHALL write a factory item only for a factory mistake that, by the time the page is written:
+Ranking and page review SHALL report a factory mistake only if, by the time the page is written, it:
 - lost an agent's work, or left a needed check undone;
 - put something false on the page, in the pull request or in a committed record;
 - gave the person an extra decision;
 - spent a whole round or pass that could not have helped when it started; or
 - changed something outside the run, against the plan or unexplained.
+
+Eligible open-dispute and failed-acceptance stand-ins need no cost.
 
 #### Scenario: Mistake put right later
 - **WHEN** acceptance's CI report counted skipped tests as passed, and finalize later ran those tests and they passed
