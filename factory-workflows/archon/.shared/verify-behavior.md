@@ -72,8 +72,12 @@ Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md` and record t
 - For an ordinary automated run, count the test's `automated` lines against its `Live runs`, excluding
   lines ending in `no outside effect`. If no run is left, skip the test and mark its row
   `not verified` with the reason. Otherwise append a line such as `- implement | E2E-2 | automated`.
-- An explicit request in a review-page answer approves that run even after the ordinary allowance
-  is used. Append a line with the share `requested by the person` before starting.
+- An explicit request in a review-page answer approves one run even after the ordinary allowance
+  is used. Before starting, check for a `requested by the person` line for that test and feedback
+  round. If any such line lacks the `no outside effect` marker, the request is spent. Skip a retry or
+  rerun on that request, including after a resume. If the row still lacks passing evidence, record
+  the failure or why the check remains unverified. If the request is still available, append
+  a line with the share `requested by the person` before starting.
 
 Each retry takes another line.
 After an attempt ends, append ` | no outside effect` to your own line immediately if you are

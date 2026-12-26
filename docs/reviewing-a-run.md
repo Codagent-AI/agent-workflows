@@ -54,7 +54,7 @@ There is no white tier: what passed is not an item.
 
 A script finds each item the run's own files require, places omissions, and raises items below their required tier. The Factory section reports dropped items that the page could not otherwise show and page review edits the script skipped. A repeat of an item you already answered is required only at Low. Items that share a root cause become one item, in the highest tier any of them reaches.
 
-When a `not verified` row names an automated test that passed in finalize CI, the review page gives the row CI credit and ranks its item Low. If the row also names a live test whose plan entry does not say `Live in CI: yes`, the row receives no CI credit and stays High.
+When a `not verified` row names a test covered by CI and finalize CI passed at the current head, the review page gives the row CI credit. The row can appear at Low or on the “Not tried live” list. The page uses the suite result and the test citation to award credit. If the row also names a live test whose plan entry does not say `Live in CI: yes`, the row receives no CI credit and stays High.
 
 Each concern has a type tag:
 
