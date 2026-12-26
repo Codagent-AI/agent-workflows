@@ -2992,7 +2992,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve4.call(this, root, ref);
+      let _sch = resolve5.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -3019,7 +3019,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve4(root, ref) {
+    function resolve5(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3883,7 +3883,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve4(baseURI, relativeURI, options) {
+    function resolve5(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -4274,7 +4274,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve4,
+      resolve: resolve5,
       resolveComponent,
       equal,
       serialize,
@@ -19668,7 +19668,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve4) {
+function isRecursive(inst, stack, resolve5) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -19678,7 +19678,7 @@ function isRecursive(inst, stack, resolve4) {
   let result = NONE;
   const check3 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve4);
+      const answer = isRecursive(child, stack, resolve5);
       if (answer > result)
         result = answer;
     }
@@ -19689,7 +19689,7 @@ function isRecursive(inst, stack, resolve4) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve4) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -19753,7 +19753,7 @@ function isRecursive(inst, stack, resolve4) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve4 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -35942,12 +35942,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve4) => {
+    return new Promise((resolve5) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve4();
+        resolve5();
       } else {
-        this._stdout.once("drain", resolve4);
+        this._stdout.once("drain", resolve5);
       }
     });
   }
@@ -35970,14 +35970,14 @@ function spawnPiped(command, args, options) {
   });
 }
 function run(command, args, options) {
-  return new Promise((resolve4) => {
+  return new Promise((resolve5) => {
     let stdout = "";
     let stderr = "";
     let settled = false;
     const finish = (result) => {
       if (!settled) {
         settled = true;
-        resolve4(result);
+        resolve5(result);
       }
     };
     let child;
@@ -36087,7 +36087,7 @@ function logEvent(context, root, event, fields = {}) {
 }
 
 // src/server.ts
-import { resolve as resolve3 } from "node:path";
+import { resolve as resolve4 } from "node:path";
 
 // node_modules/zod/v3/helpers/util.js
 var util;
@@ -42063,7 +42063,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
+        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -42080,7 +42080,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve4, reject) => {
+    return new Promise((resolve5, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -42158,7 +42158,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve4(parseResult.data);
+            resolve5(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -42420,12 +42420,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve4, reject) => {
+    return new Promise((resolve5, reject) => {
       if (signal2.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve4, interval);
+      const timeoutId = setTimeout(resolve5, interval);
       signal2.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -43565,7 +43565,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve4) => setTimeout(resolve4, pollInterval));
+      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -44182,10 +44182,13 @@ function acpxCommand(choice, folder, prompt) {
   }
   return { command: "acpx", args, prompt };
 }
-function childEnv(env) {
+function childEnv(env, executable) {
   const clean = { ...env, [CHILD_ENV_VAR]: "1" };
   for (const name of SESSION_ENV_VARS) {
     delete clean[name];
+  }
+  if (executable) {
+    clean[executable.variable] = executable.path;
   }
   return clean;
 }
@@ -44260,11 +44263,14 @@ function reserveLogDir(context, root, initialId) {
     }
   }
 }
-function prepareChild(dir, root, prompt, choice) {
+function prepareChild(dir, root, prompt, { entry, executable }) {
   mkdirSync2(dir, { mode: 448 });
-  const command = acpxCommand(choice, root, prompt);
+  const command = acpxCommand(entry, root, prompt);
+  if (executable) {
+    command.executable = executable;
+  }
   writeFileSync(join2(dir, "prompt.txt"), prompt, { mode: 384 });
-  const shown = JSON.stringify({ command: command.command, args: command.args, prompt: "on stdin, see prompt.txt" }, null, 2);
+  const shown = JSON.stringify({ ...command, prompt: "on stdin, see prompt.txt" }, null, 2);
   writeFileSync(join2(dir, "command.json"), shown, { mode: 384 });
   return command;
 }
@@ -44284,7 +44290,7 @@ function spawnLogged(command, dir, root, env) {
   try {
     const child = spawn2(command.command, command.args, {
       cwd: root,
-      env: childEnv(env),
+      env: childEnv(env, command.executable),
       stdio: ["pipe", stdoutFd, stderrFd],
       detached: true
     });
@@ -44628,10 +44634,10 @@ async function missingForSteps(root, changeName, steps, env) {
 var import_yaml2 = __toESM(require_dist2(), 1);
 import { accessSync, constants, existsSync as existsSync3, readFileSync as readFileSync2, statSync as statSync2 } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join as join5 } from "node:path";
+import { delimiter, join as join5, resolve as resolve2 } from "node:path";
 var CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
 var DEFAULT_EFFORT = "high";
-var LOCAL_CLIS = /* @__PURE__ */ new Set(["claude", "codex", "agy"]);
+var executableVariables = /* @__PURE__ */ new Map([["claude", "CLAUDE_CODE_EXECUTABLE"], ["codex", "CODEX_PATH"]]);
 var CROSSCHECK_KEY = "`human-workflows.crosscheck`";
 var SETUP_HINT = [
   "Install the codagent plugin and run its setup skill, then try again.",
@@ -44684,25 +44690,37 @@ function readConfig(env) {
   const checked = check2(configSchema, doc);
   return "problem" in checked ? invalid(path, checked.problem) : { ok: true, path, crosscheck: checked.value["human-workflows"].crosscheck };
 }
-function onPath(command, env) {
+function findOnPath(command, env) {
   for (const dir of (env.PATH ?? "").split(delimiter)) {
     if (dir === "") {
       continue;
     }
-    const candidate = join5(dir, command);
+    const candidate = resolve2(dir, command);
     try {
       if (statSync2(candidate).isFile()) {
         accessSync(candidate, constants.X_OK);
-        return true;
+        return candidate;
       }
     } catch {
     }
   }
-  return false;
+  return void 0;
+}
+function onPath(command, env) {
+  return findOnPath(command, env) !== void 0;
+}
+function reviewerChoice(entry, env) {
+  const variable = executableVariables.get(entry.cli);
+  if (variable === void 0) {
+    return entry.cli === "agy" && !onPath(entry.cli, env) ? void 0 : { entry };
+  }
+  const override = env[variable];
+  const path = override?.trim() ? override : findOnPath(entry.cli, env);
+  return path === void 0 ? void 0 : { entry, executable: { variable, path } };
 }
 function chooseCrosscheck(entries, lead, env) {
-  const available = entries.filter(({ cli }) => !LOCAL_CLIS.has(cli) || onPath(cli, env));
-  const others = available.filter(({ cli }) => cli !== lead);
+  const available = entries.map((entry) => reviewerChoice(entry, env)).filter((choice) => choice !== void 0);
+  const others = available.filter(({ entry }) => entry.cli !== lead);
   return others.length > 0 ? others : available;
 }
 function resolveCrosscheck(lead, env) {
@@ -44907,7 +44925,7 @@ var Reviewer = class {
     this.dir = dir;
     this.context = context;
     this.startedAt = context.now();
-    this.done = this.run(launch.root, launch.prompt);
+    this.done = this.run(launch);
   }
   entry;
   dir;
@@ -44923,8 +44941,8 @@ var Reviewer = class {
   killTimer;
   killAt = Infinity;
   finishCleanup;
-  async run(root, prompt) {
-    this.exit = await this.launch(root, prompt);
+  async run(launch) {
+    this.exit = await this.launch(launch);
     this.endedAt = this.context.now();
     await this.waitForCleanup();
     try {
@@ -44942,10 +44960,10 @@ var Reviewer = class {
     } catch {
     }
   }
-  launch(root, prompt) {
-    return new Promise((resolve4) => {
+  launch({ root, prompt, executable }) {
+    return new Promise((resolve5) => {
       try {
-        const command = prepareChild(this.dir, root, prompt, this.entry);
+        const command = prepareChild(this.dir, root, prompt, { entry: this.entry, executable });
         const { child, closeLogs } = spawnLogged(command, this.dir, root, this.context.env);
         this.child = child;
         let exit;
@@ -44954,10 +44972,10 @@ var Reviewer = class {
         });
         child.once("close", (code, closedSignal) => {
           closeLogs();
-          resolve4(exit ?? { code, signal: closedSignal });
+          resolve5(exit ?? { code, signal: closedSignal });
         });
       } catch (error62) {
-        resolve4({ code: null, launchError: `Could not start acpx: ${String(error62)}` });
+        resolve5({ code: null, launchError: `Could not start acpx: ${String(error62)}` });
       }
     });
   }
@@ -44997,8 +45015,8 @@ var Reviewer = class {
   }
   waitForCleanup() {
     if ([...this.groups].some((group) => signal(-group, 0))) {
-      return new Promise((resolve4) => {
-        this.finishCleanup = resolve4;
+      return new Promise((resolve5) => {
+        this.finishCleanup = resolve5;
       });
     }
     clearTimeout(this.killTimer);
@@ -45908,13 +45926,13 @@ var HAS_WELLFORMED = !!"".isWellFormed;
 
 // src/trustpaths.ts
 import { lstatSync, readFileSync as readFileSync5, realpathSync as realpathSync3, statSync as statSync3 } from "node:fs";
-import { basename as basename2, dirname as dirname3, join as join9, resolve as resolve2 } from "node:path";
+import { basename as basename2, dirname as dirname3, join as join9, resolve as resolve3 } from "node:path";
 var MAX_GIT_FILE_BYTES = 64 * 1024;
 function realOrSelf(path) {
   try {
     return realpathSync3(path);
   } catch {
-    return resolve2(path);
+    return resolve3(path);
   }
 }
 function isRepoMarker(dir) {
@@ -45945,7 +45963,7 @@ function linkedGitDir(checkout) {
   if (target === "") {
     return null;
   }
-  const gitDir = realpathSync3(resolve2(checkout, target));
+  const gitDir = realpathSync3(resolve3(checkout, target));
   return basename2(dirname3(gitDir)) === "worktrees" ? gitDir : null;
 }
 function registersWorktree(gitDir, checkout, common) {
@@ -45954,7 +45972,7 @@ function registersWorktree(gitDir, checkout, common) {
   if (back === null || recorded === null) {
     return false;
   }
-  return realpathSync3(dirname3(resolve2(gitDir, back))) === realpathSync3(checkout) && realpathSync3(resolve2(gitDir, recorded)) === common;
+  return realpathSync3(dirname3(resolve3(gitDir, back))) === realpathSync3(checkout) && realpathSync3(resolve3(gitDir, recorded)) === common;
 }
 function mainCheckoutOf(checkout) {
   try {
@@ -46403,8 +46421,8 @@ var CrosscheckManager = class {
     if (unavailable) {
       return errorText("crosscheck_not_configured", unavailable);
     }
-    const entries = resolveCrosscheck(lead, this.context.env);
-    return typeof entries === "string" ? errorText("crosscheck_not_configured", entries) : { ...found, entries, lead };
+    const choices = resolveCrosscheck(lead, this.context.env);
+    return typeof choices === "string" ? errorText("crosscheck_not_configured", choices) : { ...found, choices, lead };
   }
   untrusted(root, lead) {
     const trust = checkFolderTrust(root, lead, this.context.env);
@@ -46433,8 +46451,8 @@ var CrosscheckManager = class {
   }
   launch(plan, { id, dir }, prompt, before) {
     const startedAt = this.context.now();
-    const reviewers = plan.entries.map(
-      (entry, index) => new Reviewer(entry, join12(dir, `${index + 1}-${entry.cli}`), this.context, { root: plan.root, prompt })
+    const reviewers = plan.choices.map(
+      ({ entry, executable }, index) => new Reviewer(entry, join12(dir, `${index + 1}-${entry.cli}`), this.context, { root: plan.root, prompt, executable })
     );
     const call = { id, startedAt, status: "running", reviewers, done: Promise.resolve() };
     this.active = call;
@@ -46490,7 +46508,7 @@ var CrosscheckManager = class {
     if (call.status === "running") {
       let timer;
       try {
-        await Promise.race([call.done, new Promise((resolve4) => timer = setTimeout(resolve4, this.context.waitMs))]);
+        await Promise.race([call.done, new Promise((resolve5) => timer = setTimeout(resolve5, this.context.waitMs))]);
       } finally {
         clearTimeout(timer);
       }
@@ -47054,7 +47072,7 @@ function registerCrosscheck({ server: server2, context, calls: calls2 }) {
     },
     async ({ prompt, change_name, folder }, extra) => guarded(() => {
       const sessionCwd = sessionCwdFromMeta(extra._meta);
-      const fallback = resolve3(context.cwd) === resolve3(context.pluginRoot) ? null : context.cwd;
+      const fallback = resolve4(context.cwd) === resolve4(context.pluginRoot) ? null : context.cwd;
       return calls2.start(prompt, sessionCwd ?? fallback, change_name, folder);
     })
   );

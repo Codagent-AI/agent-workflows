@@ -101,7 +101,10 @@ const update = (sessionUpdate, content) => event({
 });
 const chunk = (text) => update("agent_message_chunk", { type: "text", text });
 function answer() {
-  const code = options.code ?? 0;
+  const executable = process.env[agent === "claude" ? "CLAUDE_CODE_EXECUTABLE" : "CODEX_PATH"];
+  const missing = options.checkExecutable && !fs.existsSync(executable ?? "");
+  const error = missing ? "CLI file not found: " + executable : options.error;
+  const code = missing ? 1 : options.code ?? 0;
   event({ id: 4, method: "session/prompt", params: { sessionId: "session" } });
   if (options.beforeTool) {
     chunk("before the tool");
@@ -110,8 +113,8 @@ function answer() {
   chunk(options.length ? "a".repeat(options.length) : options.answer ?? agent + " review");
   if (options.trailingUpdate) update("tool_call_update");
   if (options.trailingCall) update("tool_call");
-  if (options.error) {
-    event({ id: 4, error: { message: "adapter error", data: { details: options.error } } });
+  if (error) {
+    event({ id: 4, error: { message: "adapter error", data: { details: error } } });
     fs.writeSync(2, "adapter stderr\n");
   } else if (options.stop !== null) {
     event({ id: 4, result: { stopReason: options.stop ?? "end_turn" } });

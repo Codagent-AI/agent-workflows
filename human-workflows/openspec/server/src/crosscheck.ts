@@ -5,7 +5,7 @@ import { type Cli, detectLead } from "./acpx.js";
 import { type Crosscheck, errorText, reviewerEffortApplied, settledStatus, snapshotOf } from "./call.js";
 import { newCrosscheckId, reserveLogDir } from "./callchild.js";
 import { isValidChangeName } from "./checks.js";
-import { type CrosscheckChoice, resolveCrosscheck } from "./config.js";
+import { type ReviewerChoice, resolveCrosscheck } from "./config.js";
 import { type Context, logEvent, RepoError, repoRoot } from "./context.js";
 import type { ToolText } from "./finish.js";
 import { Gate } from "./gate.js";
@@ -53,7 +53,7 @@ interface FoundFolder {
 }
 
 interface StartPlan extends FoundFolder {
-  entries: CrosscheckChoice[];
+  choices: ReviewerChoice[];
   lead: Cli | undefined;
 }
 
@@ -183,8 +183,8 @@ export class CrosscheckManager {
     if (unavailable) {
       return errorText("crosscheck_not_configured", unavailable);
     }
-    const entries = resolveCrosscheck(lead, this.context.env);
-    return typeof entries === "string" ? errorText("crosscheck_not_configured", entries) : { ...found, entries, lead };
+    const choices = resolveCrosscheck(lead, this.context.env);
+    return typeof choices === "string" ? errorText("crosscheck_not_configured", choices) : { ...found, choices, lead };
   }
 
   private untrusted(root: string, lead: Cli | undefined): ToolText | undefined {
@@ -221,8 +221,8 @@ export class CrosscheckManager {
     before: TreeSnapshot | undefined,
   ): Crosscheck {
     const startedAt = this.context.now();
-    const reviewers = plan.entries.map((entry, index) =>
-      new Reviewer(entry, join(dir, `${index + 1}-${entry.cli}`), this.context, { root: plan.root, prompt }),
+    const reviewers = plan.choices.map(({ entry, executable }, index) =>
+      new Reviewer(entry, join(dir, `${index + 1}-${entry.cli}`), this.context, { root: plan.root, prompt, executable }),
     );
     const call: Crosscheck = { id, startedAt, status: "running", reviewers, done: Promise.resolve() };
     this.active = call;

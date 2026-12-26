@@ -13,7 +13,7 @@ import { defaultLogBase, repoLogDir } from "../src/context.js";
 import { signal } from "../src/reviewer.js";
 import { checkFolderTrust, claudeRecordPath, codexRecordPath } from "../src/trust.js";
 import { compareTrees, snapshotTree } from "../src/worktree.js";
-import { CHANGE, fakeCall, fakeLog, type Fixture, makeContext, makeFixture, PLUGIN_ROOT, session, writeTrust } from "./helpers.js";
+import { CHANGE, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, PLUGIN_ROOT, session, writeTrust } from "./helpers.js";
 
 type TextResult = { content: Array<{ type: string; text?: string }>; isError?: boolean };
 
@@ -76,28 +76,41 @@ test("E2E-1: the committed server exposes the four tools and runs, polls and can
   }
 });
 
-test("E2E-1: Codex sandboxCwd resolves the launch folder outside a repository", async () => {
+test("E2E-1: Codex sandboxCwd and CLI overrides reach the shipped server", async (t) => {
   const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true }));
   const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".codex-mcp.json"), "utf8"));
-  const hostEnv = { ACPX_CLAUDE_INCLUDE_USER_SETTINGS: "1" };
-  const forwarded = Object.fromEntries(Object.entries(hostEnv).filter(([name]) => manifest.mcpServers.define.env_vars.includes(name)));
-  const client = await connect(fixture, "codex-mcp-client", PLUGIN_ROOT, forwarded);
+  const hostEnv = {
+    ACPX_CLAUDE_INCLUDE_USER_SETTINGS: "1",
+    CLAUDE_CODE_EXECUTABLE: join(fixture.dir, "alternate-claude"),
+    CODEX_PATH: join(fixture.dir, "alternate-codex"),
+  };
   const metadata = { "codex/sandbox-state-meta": { sandboxCwd: pathToFileURL(fixture.dir).href } };
-  try {
-    const missing = await client.callTool({ name: "crosscheck", arguments: { prompt: "Missing metadata." } });
-    assert.equal((missing as TextResult).isError, true);
-    assert.equal(JSON.parse(text(missing)).error.code, "session_folder_unavailable");
-    const review = JSON.parse(text(await client.callTool({ name: "crosscheck", arguments: { prompt: "Review." }, _meta: metadata })));
-    const final = review.status === "running" ? await poll(client, review.crosscheck_id) : review;
-    assert.equal(final.status, "succeeded");
-    assert.equal(final.working_tree, "unknown");
-    assert.equal(final.reviewers[0].cli, "claude");
-    const child = fakeCall(fixture, "acpx");
-    assert.equal(child.cwd, fixture.dir);
-    assert.equal(child.env?.ACPX_CLAUDE_INCLUDE_USER_SETTINGS, "1");
-    assert.equal(child.args[child.args.indexOf("--cwd") + 1], fixture.dir);
-  } finally {
-    await client.close();
+  for (const [agent, variable] of [["claude", "CLAUDE_CODE_EXECUTABLE"], ["codex", "CODEX_PATH"]] as const) {
+    const forwarded = Object.fromEntries(Object.entries(hostEnv).filter(([name]) =>
+      manifest.mcpServers.define.env_vars.includes(name) && (agent === "claude" || name !== "CLAUDE_CODE_EXECUTABLE"),
+    ));
+    const PATH = agent === "claude" ? fixture.env.PATH : pathWithout(fixture, ["claude"]);
+    const offset = fakeLog(fixture).length;
+    const client = await connect(fixture, "codex-mcp-client", PLUGIN_ROOT, { ...forwarded, PATH: PATH ?? "" });
+    try {
+      const missing = await client.callTool({ name: "crosscheck", arguments: { prompt: "Missing metadata." } });
+      assert.equal((missing as TextResult).isError, true);
+      assert.equal(JSON.parse(text(missing)).error.code, "session_folder_unavailable");
+      const review = JSON.parse(text(await client.callTool({ name: "crosscheck", arguments: { prompt: "Review." }, _meta: metadata })));
+      const final = review.status === "running" ? await poll(client, review.crosscheck_id) : review;
+      assert.equal(final.status, "succeeded");
+      assert.equal(final.working_tree, "unknown");
+      assert.equal(final.reviewers[0].cli, agent);
+      const child = fakeLog(fixture).slice(offset).find(({ bin }) => bin === "acpx");
+      assert.ok(child);
+      assert.equal(child.cwd, fixture.dir);
+      assert.equal(child.env?.ACPX_CLAUDE_INCLUDE_USER_SETTINGS, "1");
+      assert.equal(child.env?.[variable], hostEnv[variable]);
+      assert.equal(child.args[child.args.indexOf("--cwd") + 1], fixture.dir);
+    } finally {
+      await client.close();
+    }
   }
 });
 
