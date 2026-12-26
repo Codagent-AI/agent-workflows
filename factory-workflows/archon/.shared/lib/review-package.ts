@@ -4,7 +4,7 @@ import { retest, standardQuestion, validQuestion, withoutReviewRound } from './r
 import { factoryCode, factoryProblems, factoryType, representedFactoryType } from './review-factory.ts';
 import { liveLine, trimSummary, validLiveLine } from './review-list.ts';
 import { bindDisputeQuestions } from './review-dispute-questions.ts';
-import { addPlacementCard, fillOwnedFacts, keepableLinks, leftOffItem, linksForRemainingSources, mergeRankedItems, placementChanges, repairItemLinks, unusedRankedSources } from './review-ranking-fixes.ts';
+import { addPlacementCard, fillOwnedFacts, keepableLinks, leftOffItem, linksForRemainingSources, mergeRankedItems, reportedDrops, repairItemLinks, unusedRankedSources } from './review-ranking-fixes.ts';
 import { checkRanking, coveredByFactory, coveredByList, covers, emptyContext, entries, isStepFailure, leftOffContains, linklessFinding, type RankingContext, validCollections, validItemContent, validJourney, validPick, validQuestions } from './review-ranking-check.ts';
 
 export { checkRanking, isStepFailure, questionOptional, validItem, validItemContent, type RankingContext } from './review-ranking-check.ts';
@@ -144,7 +144,7 @@ export function placeRanking(input: Ranking, required: RequiredItem[], context =
   fillOwnedFacts(placed, linkableRequired);
   bindDisputeQuestions(placed, required, true);
   for (const tier of [...TIERS, 'factory'] as const) placed[tier] = placed[tier].map(trimSummary);
-  addPlacementCard(placed, placementChanges(ranking, placed, { drops, required }));
+  addPlacementCard(placed, reportedDrops(placed, drops, context.dismissed));
   const checked = checkRanking(placed, required, context, true);
   if (!checked.ok) throw new Error(`deterministic ranking failed: ${checked.problems}`);
   return placed;

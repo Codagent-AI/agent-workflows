@@ -34,7 +34,7 @@ In this order:
 3. **Key evidence.** Up to five screenshots or command outputs the ranking picked, with the tester’s title, outcome and links to any results it recorded. Older entries use their recorded note. Open a command entry to see its command and excerpt of up to 20 lines. The full output stays in the run. A line of JSON wider than 100 characters shows indented, one field to a line, when only its spacing changes. Other long lines, and the command, wrap instead of scrolling sideways. A quote taller than its box scrolls down inside it.
 4. **All acceptance evidence,** grouped by acceptance round. Each screenshot opens in a viewer that fits the width, and zooms with buttons, ctrl and the scroll wheel, or a pinch. Fit returns it to the width.
 5. **Concerns.** High, then Medium, then Low, numbered across the page.
-6. **Factory problems.** Mistakes the factory itself made, when there are any. Check "File issue" to report one in `Codagent-AI/agent-workflows`, which is public. The issue holds the item's title and text, your note and the run's ID. Unless the run is in `agent-workflows` itself, the workflow doesn't add the repository's name or pull request. Read the text before you file it.
+6. **Factory problems.** Factory mistakes appear when they cost lost work or a needed check, left a false statement on the page, PR or committed record, gave you an extra decision, wasted a whole round or pass, or caused an unapproved or unexplained outside change. Factory items can also cover run-only disputes or failed acceptance. Check "File issue" to report one in `Codagent-AI/agent-workflows`, which is public. The issue holds the item's title and text, your note and the run's ID. Unless the run is in `agent-workflows` itself, the workflow doesn't add the repository's name or pull request. Read the text before you file it.
 
 A contents list sits beside the page. Every link that leaves the page goes to GitHub: the pull request, a committed file and line range at the page's head, a log, or a commit. Nothing links to the machine that ran the run.
 
@@ -52,9 +52,9 @@ Every item that needs a person is a concern. The reviewer ranks each one into ex
 
 There is no white tier: what passed is not an item.
 
-A script finds each item the run's own files require, places omissions, and raises items below their required tier. The Factory section records changes the script made to the ranking. A repeat of an item you already answered is required only at Low. Items that share a root cause become one item, in the highest tier any of them reaches.
+A script finds each item the run's own files require, places omissions, and raises items below their required tier. The Factory section reports dropped items that the page could not otherwise show and page review edits the script skipped. A repeat of an item you already answered is required only at Low. Items that share a root cause become one item, in the highest tier any of them reaches.
 
-When a checklist row is `not verified` but names an automated test that a CI suite runs, and finalize passed CI, the row counts as verified by that test. Its item is Low, not High.
+When a `not verified` row names a test covered by CI and finalize CI passed at the current head, the review page gives the row CI credit. The row can appear at Low or on the “Not tried live” list. The page uses the suite result and the test citation to award credit. If the row also names a live test whose plan entry does not say `Live in CI: yes`, the row receives no CI credit and stays High.
 
 Each concern has a type tag:
 

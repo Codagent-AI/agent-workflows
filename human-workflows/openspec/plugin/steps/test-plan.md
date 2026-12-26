@@ -44,6 +44,8 @@ specs themselves, and sizes further exploration to what actually changed. A pre-
 tells it to re-walk the happy path. The plan's job is to say
 what that pass is allowed to do, not what it must check.
 
+Assign automated suites, linters and the project’s validator to implementation or CI, including any requested final-code run, and keep them out of acceptance.
+
 Record the envelope:
 
 - environments, sandboxes, and test accounts available;

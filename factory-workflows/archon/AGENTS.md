@@ -40,13 +40,14 @@ review-package/                    codagent-review-package: ranking and the revi
 .shared/lib/                       TypeScript modules the scripts share
 .shared/implement-change.md        how the implementor works and tests
 .shared/verify-behavior.md         how the checklist is written and evidenced
+.shared/factory-problems.md        which factory problems reach the review page
 tests/                               bun tests for .shared/lib, run-fixtures.ts and live-trial.ts
 tests/data/changes/                  sample change definitions the fixtures use
 PROVENANCE.md                        where the workflows came from
 package.json, biome.json, .jscpd.json, tsconfig.json  lint tools for development; the pack does not use them
 ```
 
-Every check is a TypeScript script node run by bun. Agents read the two `.shared/*.md` documents through `$PACK_DIR`.
+Every check is a TypeScript script node run by bun. Agents read the three `.shared/*.md` documents through `$PACK_DIR`.
 
 ## Rules
 
@@ -136,10 +137,10 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `nodes/audit.md` | Archon | The reviewer's inspection audit findings. |
 | `session-report.md` | implementor | The implementor's session report, which the acceptance tester reads. |
 | `exploration-log.md`, `exploration-log-round-<n>.md`, `acceptance-findings.md`, `acceptance-tested-revision.txt` | tester, round reset | Current and retained exploration logs, and the findings and tested revision. |
-| `live-runs.md` | implementor, tester | The step, test or action, and allowance share for each recorded live run, including retries. |
+| `live-runs.md` | implementor, tester | The step, test or action, and allowance share for each recorded live run, including retries. Lines ending in `no outside effect` record attempts that use no allowance. |
 | `acceptance-round-status.txt`, `acceptance-handoff.md` | tester | The round's verdict, and the handoff for the human reviewer, written in full every round. |
 | `acceptance-preparation-status.txt`, `acceptance-handoff-tester.md` | write-acceptance-status script | The final status. When acceptance did not converge, the script writes a short `acceptance-handoff.md` and keeps the tester's as `acceptance-handoff-tester.md`. |
-| `acceptance-retest-reason.txt` | implementor | Why a fix that changed nothing still needs a retest. |
+| `acceptance-retest-reason.txt` | implementor | Retests the next acceptance round can run. Retests that need another live run or the person’s decision go to the decision log. |
 | `pr-title.txt` | open-draft-pr | The pull request title, used only when the pull request does not exist yet. |
 | `pr-body.md` | open-draft-pr | The pull request description, without markers. The publish-draft-pr script adds the markers and puts it in the body. |
 | `pull-request.json` | check-draft-pr script | The branch's open pull request as last checked: url, number, base, draft state and head revision. The tester compares its head with local HEAD. |
