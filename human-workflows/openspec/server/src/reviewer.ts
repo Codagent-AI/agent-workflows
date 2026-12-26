@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { prepareChild, spawnLogged } from "./callchild.js";
-import type { CrosscheckChoice } from "./config.js";
+import type { CrosscheckChoice, ReviewerExecutable } from "./config.js";
 import type { Context } from "./context.js";
 import { type Exit, type Outcome, readReview, reviewOutcome } from "./reviewoutcome.js";
 
@@ -59,6 +59,12 @@ export function signal(pid: number, value: NodeJS.Signals | 0): boolean {
   }
 }
 
+interface ReviewerLaunch {
+  root: string;
+  prompt: string;
+  executable?: ReviewerExecutable | undefined;
+}
+
 export class Reviewer {
   readonly startedAt: Date;
   readonly done: Promise<void>;
@@ -76,14 +82,14 @@ export class Reviewer {
     readonly entry: CrosscheckChoice,
     readonly dir: string,
     private readonly context: Context,
-    launch: { root: string; prompt: string },
+    launch: ReviewerLaunch,
   ) {
     this.startedAt = context.now();
-    this.done = this.run(launch.root, launch.prompt);
+    this.done = this.run(launch);
   }
 
-  private async run(root: string, prompt: string): Promise<void> {
-    this.exit = await this.launch(root, prompt);
+  private async run(launch: ReviewerLaunch): Promise<void> {
+    this.exit = await this.launch(launch);
     this.endedAt = this.context.now();
     await this.waitForCleanup();
     try {
@@ -104,10 +110,10 @@ export class Reviewer {
     }
   }
 
-  private launch(root: string, prompt: string): Promise<Exit> {
+  private launch({ root, prompt, executable }: ReviewerLaunch): Promise<Exit> {
     return new Promise((resolve) => {
       try {
-        const command = prepareChild(this.dir, root, prompt, this.entry);
+        const command = prepareChild(this.dir, root, prompt, { entry: this.entry, executable });
         const { child, closeLogs } = spawnLogged(command, this.dir, root, this.context.env);
         this.child = child;
         let exit: Exit | undefined;

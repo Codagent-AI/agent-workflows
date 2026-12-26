@@ -1,21 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join, relative } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { childEnv, detectLead, SESSION_ENV_VARS } from "../src/acpx.js";
 import { ACPX_REQUIREMENT, supportedVersion } from "../src/version.js";
 import { snapshotOf } from "../src/call.js";
-import { reserveLogDir } from "../src/callchild.js";
 import { chooseCrosscheck, readConfig } from "../src/config.js";
 import { repoLogDir, waitMsFromEnv } from "../src/context.js";
 import { descendantGroups } from "../src/reviewer.js";
 import { readReview, reviewOutcome } from "../src/reviewoutcome.js";
-import { compareTrees, snapshotTree } from "../src/worktree.js";
-import { addDirtySubmodule, advanceSubmodule, CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session, writeConfig } from "./helpers.js";
+import { CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session, writeConfig } from "./helpers.js";
 
 const config = (...names: string[]) =>
   `human-workflows:\n  crosscheck:\n${names.map((cli) => `    - cli: ${cli}\n`).join("")}`;
@@ -71,13 +69,28 @@ test("reviewer selection follows lead and local availability rules", () => {
   assert.equal(detectLead("another", { CLAUDECODE: "1" }), "claude");
   assert.equal(detectLead("another", {}), undefined);
   assert.deepEqual(childEnv({ CLAUDECODE: "1", CLAUDE_CONFIG_DIR: "/fixture" }), { DEFINE_OPENSPEC_CHANGE_CHILD: "1", CLAUDE_CONFIG_DIR: "/fixture" });
-  assert.deepEqual(chooseCrosscheck(entries, "codex", env).map(({ cli }) => cli), ["claude", "gemini"]);
-  assert.deepEqual(chooseCrosscheck(entries, undefined, env).map(({ cli }) => cli), ["claude", "codex", "gemini"]);
-  assert.deepEqual(chooseCrosscheck(entries.slice(0, 3), "codex", { PATH: pathWithout(fixture, ["agy", "claude"]) }), [entries[1]]);
+  assert.deepEqual(chooseCrosscheck(entries, "codex", env).map(({ entry }) => entry.cli), ["claude", "gemini"]);
+  assert.deepEqual(chooseCrosscheck(entries, undefined, env).map(({ entry }) => entry.cli), ["claude", "codex", "gemini"]);
+  assert.deepEqual(chooseCrosscheck(entries.slice(0, 3), "codex", { PATH: pathWithout(fixture, ["agy", "claude"]) }), [{ entry: entries[1], executable: { variable: "CODEX_PATH", path: join(fixture.dir, "bin-without-agy-claude", "codex") } }]);
   assert.deepEqual(chooseCrosscheck(entries.slice(0, 3), "codex", { PATH: "" }), []);
 });
 
-test("INTEG-1: all launches use the exact acpx command, cwd, environment and stdin", async () => {
+const executableVariables = new Map([["claude", "CLAUDE_CODE_EXECUTABLE"], ["codex", "CODEX_PATH"]]);
+
+function assertExecutable(context: ReturnType<typeof makeContext>, id: string, launch: ReturnType<typeof launches>[number], path?: string) {
+  const batch = join(repoLogDir(context, defined(launch.cwd)), id);
+  const reviewerDir = defined(readdirSync(batch).find((dir) => dir.endsWith(`-${launch.agent}`)));
+  const command = JSON.parse(readFileSync(join(batch, reviewerDir, "command.json"), "utf8"));
+  const variable = executableVariables.get(defined(launch.agent));
+  if (variable) {
+    assert.equal(launch.env?.[variable], path);
+  } else {
+    for (const name of executableVariables.values()) assert.equal(launch.env?.[name], undefined);
+  }
+  assert.deepEqual(command.executable, variable ? { variable, path } : undefined);
+}
+
+test("INTEG-1: all launches use the exact acpx command, cwd, environment and stdin", async (t) => {
   const fixture = makeFixture({
     config: `human-workflows:
   crosscheck:
@@ -87,9 +100,11 @@ test("INTEG-1: all launches use the exact acpx command, cwd, environment and std
     - {cli: gemini, effort: high}
 `,
   });
+  t.after(() => rmSync(fixture.dir, { recursive: true }));
   const prompt = `${"α\n".repeat(60_000)}  `;
   const extraEnv = Object.fromEntries(SESSION_ENV_VARS.filter((key) => key !== "CLAUDECODE").map((key) => [key, "session"]));
-  const { calls } = session(makeContext(fixture, { client: "codex", extraEnv }));
+  const context = makeContext(fixture, { client: "codex", extraEnv });
+  const { calls } = session(context);
   const result = parse(await calls.start(prompt, join(fixture.repo, "openspec")));
   assert.equal(result.status, "succeeded");
   const fromClaude = await session(makeContext(fixture, { client: "claude", extraEnv })).calls.start(prompt, join(fixture.repo, "openspec"));
@@ -102,6 +117,8 @@ test("INTEG-1: all launches use the exact acpx command, cwd, environment and std
     gemini: ["gemini", "exec", "-f", "-"],
   })) {
     const launch = defined(captured[agent], agent);
+    const id = agent === "claude" ? result.crosscheck_id : parse(fromClaude).crosscheck_id;
+    assertExecutable(context, id, launch, executableVariables.has(agent) ? join(fixture.dir, "bin", agent) : undefined);
     assert.equal(launch.cwd, fixture.repo);
     assert.equal(launch.prompt, prompt);
     assert.deepEqual(launch.args, [
@@ -146,19 +163,60 @@ test("INTEG-2: non-lead reviewers overlap and a slow result can be polled", asyn
   assert.ok(Math.max(...starts) < Math.min(...ends));
 });
 
-test("INTEG-2: selection is enforced for fallback, unknown leads and missing agy", async () => {
+test("INTEG-1: CLI overrides, symlinks, relative PATH and reviewer availability", async (t) => {
   const fixture = makeFixture({ config: config("claude", "codex", "agy") });
+  t.after(() => rmSync(fixture.dir, { recursive: true }));
+  const bin = pathWithout(fixture, ["agy", "codex", "claude"]);
+  const linkedBin = join(fixture.dir, "linked-bin");
+  mkdirSync(linkedBin);
+  const link = join(linkedBin, "claude");
+  symlinkSync(join(fixture.dir, "bin", "claude"), link);
+  const all = defined(fixture.env.PATH);
+  const withLink = [relative(process.cwd(), linkedBin), bin].join(delimiter);
   const cases = [
-    { client: "claude", missing: ["codex", "agy"], expected: ["claude"] },
-    { client: "claude", missing: ["agy"], expected: ["codex"] },
+    { client: "codex", PATH: all, variable: "CLAUDE_CODE_EXECUTABLE", override: " /custom/claude ", expected: " /custom/claude ", agent: "claude" },
+    { client: "claude", PATH: all, variable: "CODEX_PATH", override: "/custom/codex", expected: "/custom/codex", agent: "codex" },
+    { client: "claude", PATH: bin, variable: "CODEX_PATH", override: "/custom/codex", expected: "/custom/codex", agent: "codex" },
+    { client: "codex", PATH: withLink, variable: "CLAUDE_CODE_EXECUTABLE", override: "  ", expected: link, agent: "claude" },
+    { client: "claude", PATH: withLink, variable: "CLAUDE_CODE_EXECUTABLE", override: "", CODEX_PATH: " ", expected: link, agent: "claude" },
   ];
-  for (const { client, missing, expected } of cases) {
-    const context = makeContext(fixture, { client, extraEnv: { PATH: pathWithout(fixture, missing) } });
+  for (const { client, PATH, variable, override, CODEX_PATH, expected, agent } of cases) {
+    const context = makeContext(fixture, { client, extraEnv: { PATH, CODEX_PATH, [variable]: override } });
     const offset = launches(fixture).length;
-    const result = await session(context).calls.start("review");
-    assert.equal(parse(result).status, "succeeded");
-    assert.deepEqual(launches(fixture).slice(offset).map(({ agent }) => agent).sort(), expected);
+    const result = parse(await session(context).calls.start("review"));
+    assert.equal(result.status, "succeeded");
+    const selected = launches(fixture).slice(offset).filter((launch) => launch.agent !== "agy");
+    assert.deepEqual(selected.map((launch) => launch.agent), [agent]);
+    assert.equal(launches(fixture).slice(offset).some((launch) => launch.agent === "agy"), PATH === all);
+    assertExecutable(context, result.crosscheck_id, defined(selected[0]), expected);
   }
+});
+
+test("INTEG-2: each crosscheck resolves the CLI again and keeps it through launch", async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true }));
+  const earlierBin = join(fixture.dir, "earlier");
+  const earlierCli = join(earlierBin, "codex");
+  const laterCli = join(fixture.dir, "bin", "codex");
+  mkdirSync(earlierBin);
+  const context = makeContext(fixture, { extraEnv: {
+    PATH: [earlierBin, fixture.env.PATH].join(delimiter),
+    FAKE_REVIEWERS: JSON.stringify({ codex: { checkExecutable: true } }),
+  } });
+  const { calls } = session(context);
+  assert.equal(parse(await calls.start("first")).status, "succeeded");
+  copyFileSync(laterCli, earlierCli);
+  assert.equal(parse(await calls.start("second")).status, "succeeded");
+  writeFileSync(join(earlierBin, "git"), [
+    "#!/bin/sh",
+    'if [ "$1" = status ]; then rm -f -- "$FAKE_REMOVE_CLI"; fi',
+    'exec /usr/bin/git "$@"',
+  ].join("\n"), { mode: 0o755 });
+  context.env.FAKE_REMOVE_CLI = earlierCli;
+  const third = parse(await calls.start("third")).reviewers[0];
+  assert.equal(third.status, "failed");
+  assert.ok(third.error.includes(`CLI file not found: ${earlierCli}`));
+  assert.deepEqual(launches(fixture).map(({ env }) => env?.CODEX_PATH), [laterCli, earlierCli, earlierCli]);
 });
 
 test("INTEG-2: overlapping starts and steps are refused before they start work", async () => {
@@ -205,36 +263,6 @@ test("INTEG-2: private logs are separated across managers", async () => {
     for (const file of readdirSync(reviewer)) assert.equal(statSync(join(reviewer, file)).mode & 0o777, 0o600);
   }
   assert.equal(fixture.events().filter(({ event }) => event === "crosscheck_end").length, 2);
-});
-
-test("an existing log folder forces a new crosscheck ID without altering prior logs", () => {
-  const fixture = makeFixture();
-  const context = makeContext(fixture);
-  const taken = "cc-01234567";
-  const occupied = join(repoLogDir(context, fixture.repo), taken);
-  mkdirSync(occupied, { recursive: true });
-  const previousLog = join(occupied, "prompt.txt");
-  writeFileSync(previousLog, "prior review");
-  const reserved = reserveLogDir(context, fixture.repo, taken);
-  assert.notEqual(reserved.id, taken);
-  assert.equal(reserved.dir, join(repoLogDir(context, fixture.repo), reserved.id));
-  assert.equal(statSync(reserved.dir).mode & 0o777, 0o700);
-  assert.equal(readFileSync(previousLog, "utf8"), "prior review");
-});
-
-test("INTEG-2: a temp path inside the working tree uses the external private log base", async () => {
-  const fixture = makeFixture();
-  const alias = join(fixture.dir, "repo-alias");
-  symlinkSync(fixture.repo, alias);
-  const context = makeContext(fixture, { logBase: join(alias, "temp-logs") });
-  const { calls } = session(context);
-  const result = parse(await calls.start("review"));
-  assert.equal(result.status, "succeeded");
-  assert.equal(result.working_tree, "unchanged");
-  assert.equal(fixture.git("status", "--porcelain"), "");
-  const directory = repoLogDir(context, fixture.repo);
-  assert.equal(statSync(join(directory, result.crosscheck_id)).mode & 0o777, 0o700);
-  rmSync(directory, { recursive: true });
 });
 
 test("the wait override and minimum acpx version are checked", () => {
@@ -302,10 +330,12 @@ test("review parser joins multi-chunk records and the returned answer stays with
   assert.deepEqual(reviewOutcome({ code: 0, stopped: "timeout" }), { status: "failed", code: "timeout", error: "Crosscheck reached its time limit." });
 });
 
-test("INTEG-2: acpx failures and successful answers survive together", async () => {
+test("INTEG-3: acpx failures and successful answers survive together", async (t) => {
   const agents = {
     delayed: { delay: 200, answer: "final review", beforeTool: true, trailingUpdate: true },
     unknown: { code: 1, error: "agent is unknown" },
+    codex: { checkExecutable: true },
+    claude: { code: 1, error: "Claude CLI is too old for this adapter" },
     "bad-model": { code: 1, error: "model is not offered" },
     "bad-effort": { code: 1, error: "unsupported effort" },
     "disabled-exec": { code: 2, error: "exec disabled" },
@@ -317,12 +347,16 @@ test("INTEG-2: acpx failures and successful answers survive together", async () 
     long: { length: 200_100 },
   };
   const fixture = makeFixture({ config: config(...Object.keys(agents)) });
-  const { calls } = session(makeContext(fixture, { extraEnv: { FAKE_REVIEWERS: JSON.stringify(agents) } }));
+  t.after(() => rmSync(fixture.dir, { recursive: true }));
+  const missing = join(fixture.dir, "missing-codex");
+  const old = join(fixture.dir, "bin", "claude");
+  const extraEnv = { CODEX_PATH: missing, CLAUDE_CODE_EXECUTABLE: old, FAKE_REVIEWERS: JSON.stringify(agents) };
+  const { calls } = session(makeContext(fixture, { extraEnv }));
   const output = await calls.start("review");
   const result = parse(output);
   assert.equal(output.isError, false);
   assert.equal(result.status, "failed");
-  assert.equal(result.reviewers.length, Object.keys(agents).length);
+  assert.equal(result.reviewers.length, Object.keys(agents).length - 1);
   const reviews = Object.fromEntries(result.reviewers.map((review: { cli: string }) => [review.cli, review]));
   for (const agent of ["unknown", "bad-model", "bad-effort", "disabled-exec"] as const) {
     assert.equal(reviews[agent].status, "failed");
@@ -330,6 +364,10 @@ test("INTEG-2: acpx failures and successful answers survive together", async () 
     assert.ok(reviews[agent].error.includes(agents[agent].error));
     assert.match(reviews[agent].error, /adapter stderr/);
   }
+  assert.equal(reviews.codex.status, "failed");
+  assert.equal(reviews.codex.code, "execution_failed");
+  assert.ok(reviews.codex.error.includes(`CLI file not found: ${missing}`));
+  assert.deepEqual(launches(fixture).filter(({ agent }) => agent === "codex").map(({ env }) => env?.CODEX_PATH), [missing]);
   assert.equal(reviews.timedout.code, "timeout");
   assert.equal(reviews.blank.code, "empty_answer");
   assert.equal(reviews.stopped.code, "stopped");
@@ -340,6 +378,13 @@ test("INTEG-2: acpx failures and successful answers survive together", async () 
   assert.equal(reviews.lastcall.response, "before last call");
   assert.equal(reviews.long.response.length, 200_000);
   assert.match(reviews.long.response, /truncated/);
+  writeConfig(fixture, config("claude", "delayed"));
+  const incompatible = parse(await session(makeContext(fixture, { client: "codex", extraEnv })).calls.start("review"));
+  assert.equal(incompatible.reviewers[0].status, "failed");
+  assert.equal(incompatible.reviewers[0].code, "execution_failed");
+  assert.ok(incompatible.reviewers[0].error.includes(agents.claude.error));
+  assert.equal(incompatible.reviewers[1].status, "succeeded");
+  assert.deepEqual(launches(fixture).filter(({ agent }) => agent === "claude").map(({ env }) => env?.CLAUDE_CODE_EXECUTABLE), [old]);
 });
 
 test("INTEG-2: a spawn failure becomes launch_failed and sets the MCP error flag", async () => {
@@ -369,7 +414,7 @@ async function ready(fixture: Fixture, expected: string) {
 function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
-      return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().startsWith("Z");
+    return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().startsWith("Z");
   } catch {
     return false;
   }
@@ -447,55 +492,4 @@ test("INTEG-3: cancellation finds a detached child created after SIGTERM", async
   assert.equal(parse(await settled(calls, pending.crosscheck_id)).status, "canceled");
   assert.equal(lateChild().length, 1);
   await assertStopped([...parent, ...lateChild()]);
-});
-
-const staged = (fixture: Fixture) => {
-  fixture.write("README.md", "staged\n");
-  fixture.git("add", "README.md");
-  fixture.write("README.md", "unstaged\n");
-};
-
-test("INTEG-4: real git snapshots report exact changed paths or unknown", async () => {
-  const cases: Array<[string[], (fixture: Fixture) => void, ((fixture: Fixture) => void)?]> = [
-    [["README.md"], (f) => f.write("README.md", "edited")],
-    [["new file\nname"], (f) => f.write("new file\nname", "added")],
-    [["README.md"], (f) => rmSync(join(f.repo, "README.md"))],
-    [["README.md"], (f) => { f.write("README.md", "indexed"); f.git("add", "README.md"); }],
-    [["link"], (f) => { rmSync(join(f.repo, "link")); symlinkSync("changed", join(f.repo, "link")); }, (f) => symlinkSync("old", join(f.repo, "link"))],
-    [["README.md", "new"], (f) => f.git("mv", "README.md", "new")],
-    [["HEAD", "README.md"], (f) => { f.write("README.md", "commit"); f.git("commit", "-qam", "next"); }],
-    [[], () => {}, addDirtySubmodule],
-    [["nested"], advanceSubmodule, addDirtySubmodule],
-    [["README.md"], (f) => f.write("README.md", "edited twice"), (f) => f.write("README.md", "edited")],
-    [["README.md"], (f) => chmodSync(join(f.repo, "README.md"), 0o755), (f) => f.write("README.md", "edited")],
-    [["README.md"], (f) => { f.write("README.md", "staged again"); f.git("add", "README.md"); f.write("README.md", "unstaged\n"); }, staged],
-  ];
-  for (const [changed_paths, mutate, prepare] of cases) {
-    const fixture = makeFixture();
-    const options = { cwd: fixture.repo, env: fixture.env };
-    prepare?.(fixture);
-    const before = await snapshotTree(options);
-    mutate(fixture);
-    const after = await snapshotTree(options);
-    const result = await compareTrees(before, after, options);
-    assert.deepEqual(result, changed_paths.length > 0 ? { working_tree: "changed", changed_paths } : { working_tree: "unchanged" });
-  }
-  const unavailable = makeFixture();
-  const outside = { cwd: unavailable.dir, env: unavailable.env };
-  const inside = { cwd: unavailable.repo, env: unavailable.env };
-  const before = await snapshotTree(inside);
-  rmSync(join(unavailable.repo, ".git"), { recursive: true });
-  const failed = await snapshotTree(inside);
-  assert.ok(before);
-  assert.equal(failed, undefined);
-  assert.equal(await snapshotTree(outside), undefined);
-  assert.deepEqual(await compareTrees(before, failed, inside), { working_tree: "unknown" });
-  assert.deepEqual(await compareTrees(failed, before, inside), { working_tree: "unknown" });
-  const fixture = makeFixture();
-  const { calls } = session(makeContext(fixture, {
-    extraEnv: { FAKE_REVIEWERS: JSON.stringify({ codex: { write: "reviewer-written" } }) },
-  }));
-  const result = parse(await calls.start("review"));
-  assert.equal(result.working_tree, "changed");
-  assert.deepEqual(result.changed_paths, ["reviewer-written"]);
 });

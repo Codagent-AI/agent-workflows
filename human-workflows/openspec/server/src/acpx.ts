@@ -1,4 +1,4 @@
-import type { CrosscheckChoice } from "./config.js";
+import type { CrosscheckChoice, ReviewerExecutable } from "./config.js";
 
 export type Cli = "claude" | "codex";
 
@@ -58,6 +58,7 @@ export interface ChildCommand {
   command: string;
   args: string[];
   prompt: string;
+  executable?: ReviewerExecutable;
 }
 
 export function acpxCommand(choice: CrosscheckChoice, folder: string, prompt: string): ChildCommand {
@@ -73,10 +74,13 @@ export function acpxCommand(choice: CrosscheckChoice, folder: string, prompt: st
   return { command: "acpx", args, prompt };
 }
 
-export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function childEnv(env: NodeJS.ProcessEnv, executable?: ReviewerExecutable): NodeJS.ProcessEnv {
   const clean: NodeJS.ProcessEnv = { ...env, [CHILD_ENV_VAR]: "1" };
   for (const name of SESSION_ENV_VARS) {
     delete clean[name];
+  }
+  if (executable) {
+    clean[executable.variable] = executable.path;
   }
   return clean;
 }

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { reserveLogDir } from "../src/callchild.js";
+import { repoLogDir } from "../src/context.js";
 import { STATE_FILE } from "../src/state.js";
-import { CHANGE, defined, driveToApproachReview, fakeLog, makeContext, makeFixture, pathWithout, session } from "./helpers.js";
+import { compareTrees, snapshotTree } from "../src/worktree.js";
+import { addDirtySubmodule, advanceSubmodule, CHANGE, defined, driveToApproachReview, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
 const STRICT_ARGS = ["validate", "--type", "change", CHANGE, "--strict", "--no-interactive"];
@@ -295,4 +298,85 @@ test("the push runs with git terminal prompts off", async () => {
   await driveToApproachReview(next, fixture);
   await next({ change_name: CHANGE });
   assert.equal(readFileSync(seen, "utf8"), "0");
+});
+
+const staged = (fixture: Fixture) => {
+  fixture.write("README.md", "staged\n");
+  fixture.git("add", "README.md");
+  fixture.write("README.md", "unstaged\n");
+};
+
+test("INTEG-4: real git snapshots report exact changed paths or unknown", async () => {
+  const cases: Array<[string[], (fixture: Fixture) => void, ((fixture: Fixture) => void)?]> = [
+    [["README.md"], (f) => f.write("README.md", "edited")],
+    [["new file\nname"], (f) => f.write("new file\nname", "added")],
+    [["README.md"], (f) => rmSync(join(f.repo, "README.md"))],
+    [["README.md"], (f) => { f.write("README.md", "indexed"); f.git("add", "README.md"); }],
+    [["link"], (f) => { rmSync(join(f.repo, "link")); symlinkSync("changed", join(f.repo, "link")); }, (f) => symlinkSync("old", join(f.repo, "link"))],
+    [["README.md", "new"], (f) => f.git("mv", "README.md", "new")],
+    [["HEAD", "README.md"], (f) => { f.write("README.md", "commit"); f.git("commit", "-qam", "next"); }],
+    [[], () => {}, addDirtySubmodule],
+    [["nested"], advanceSubmodule, addDirtySubmodule],
+    [["README.md"], (f) => f.write("README.md", "edited twice"), (f) => f.write("README.md", "edited")],
+    [["README.md"], (f) => chmodSync(join(f.repo, "README.md"), 0o755), (f) => f.write("README.md", "edited")],
+    [["README.md"], (f) => { f.write("README.md", "staged again"); f.git("add", "README.md"); f.write("README.md", "unstaged\n"); }, staged],
+  ];
+  for (const [changed_paths, mutate, prepare] of cases) {
+    const fixture = makeFixture();
+    const options = { cwd: fixture.repo, env: fixture.env };
+    prepare?.(fixture);
+    const before = await snapshotTree(options);
+    mutate(fixture);
+    const after = await snapshotTree(options);
+    const result = await compareTrees(before, after, options);
+    assert.deepEqual(result, changed_paths.length > 0 ? { working_tree: "changed", changed_paths } : { working_tree: "unchanged" });
+  }
+  const unavailable = makeFixture();
+  const outside = { cwd: unavailable.dir, env: unavailable.env };
+  const inside = { cwd: unavailable.repo, env: unavailable.env };
+  const before = await snapshotTree(inside);
+  rmSync(join(unavailable.repo, ".git"), { recursive: true });
+  const failed = await snapshotTree(inside);
+  assert.ok(before);
+  assert.equal(failed, undefined);
+  assert.equal(await snapshotTree(outside), undefined);
+  assert.deepEqual(await compareTrees(before, failed, inside), { working_tree: "unknown" });
+  assert.deepEqual(await compareTrees(failed, before, inside), { working_tree: "unknown" });
+  const fixture = makeFixture();
+  const { calls } = session(makeContext(fixture, {
+    extraEnv: { FAKE_REVIEWERS: JSON.stringify({ codex: { write: "reviewer-written" } }) },
+  }));
+  const result = JSON.parse((await calls.start("review")).text);
+  assert.equal(result.working_tree, "changed");
+  assert.deepEqual(result.changed_paths, ["reviewer-written"]);
+});
+
+test("an existing log folder forces a new crosscheck ID without altering prior logs", () => {
+  const fixture = makeFixture();
+  const context = makeContext(fixture);
+  const taken = "cc-01234567";
+  const occupied = join(repoLogDir(context, fixture.repo), taken);
+  mkdirSync(occupied, { recursive: true });
+  const previousLog = join(occupied, "prompt.txt");
+  writeFileSync(previousLog, "prior review");
+  const reserved = reserveLogDir(context, fixture.repo, taken);
+  assert.notEqual(reserved.id, taken);
+  assert.equal(reserved.dir, join(repoLogDir(context, fixture.repo), reserved.id));
+  assert.equal(statSync(reserved.dir).mode & 0o777, 0o700);
+  assert.equal(readFileSync(previousLog, "utf8"), "prior review");
+});
+
+test("INTEG-2: a temp path inside the working tree uses the external private log base", async () => {
+  const fixture = makeFixture();
+  const alias = join(fixture.dir, "repo-alias");
+  symlinkSync(fixture.repo, alias);
+  const context = makeContext(fixture, { logBase: join(alias, "temp-logs") });
+  const { calls } = session(context);
+  const result = JSON.parse((await calls.start("review")).text);
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.working_tree, "unchanged");
+  assert.equal(fixture.git("status", "--porcelain"), "");
+  const directory = repoLogDir(context, fixture.repo);
+  assert.equal(statSync(join(directory, result.crosscheck_id)).mode & 0o777, 0o700);
+  rmSync(directory, { recursive: true });
 });

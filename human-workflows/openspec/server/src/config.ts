@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 import { parse } from "yaml";
 import { z } from "zod";
@@ -10,13 +10,24 @@ import { check } from "./schema.js";
 
 export const CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
 export const DEFAULT_EFFORT = "high";
-const LOCAL_CLIS = new Set(["claude", "codex", "agy"]);
+const executableVariables = new Map([["claude", "CLAUDE_CODE_EXECUTABLE"], ["codex", "CODEX_PATH"]]);
 
 export interface CrosscheckChoice {
   cli: string;
   model?: string;
   effort: string;
 }
+
+export interface ReviewerExecutable {
+  variable: string;
+  path: string;
+}
+
+export interface ReviewerChoice {
+  entry: CrosscheckChoice;
+  executable?: ReviewerExecutable | undefined;
+}
+
 const CROSSCHECK_KEY = "`human-workflows.crosscheck`";
 
 export const SETUP_HINT = [
@@ -100,23 +111,37 @@ export function readConfig(env: NodeJS.ProcessEnv): ConfigResult {
   return "problem" in checked ? invalid(path, checked.problem) : { ok: true, path, crosscheck: checked.value["human-workflows"].crosscheck };
 }
 
-/** True when `command` is an executable file on the PATH in `env`. */
-export function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
+/** The first executable on PATH, with any symlink name preserved. */
+function findOnPath(command: string, env: NodeJS.ProcessEnv): string | undefined {
   for (const dir of (env.PATH ?? "").split(delimiter)) {
     if (dir === "") {
       continue;
     }
-    const candidate = join(dir, command);
+    const candidate = resolve(dir, command);
     try {
       if (statSync(candidate).isFile()) {
         accessSync(candidate, constants.X_OK);
-        return true;
+        return candidate;
       }
     } catch {
       // not here
     }
   }
-  return false;
+  return undefined;
+}
+
+export function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
+  return findOnPath(command, env) !== undefined;
+}
+
+function reviewerChoice(entry: CrosscheckChoice, env: NodeJS.ProcessEnv): ReviewerChoice | undefined {
+  const variable = executableVariables.get(entry.cli);
+  if (variable === undefined) {
+    return entry.cli === "agy" && !onPath(entry.cli, env) ? undefined : { entry };
+  }
+  const override = env[variable];
+  const path = override?.trim() ? override : findOnPath(entry.cli, env);
+  return path === undefined ? undefined : { entry, executable: { variable, path } };
 }
 
 /** All available reviewers on other CLIs, falling back to the lead's own entry. */
@@ -124,13 +149,13 @@ export function chooseCrosscheck(
   entries: CrosscheckChoice[],
   lead: Cli | undefined,
   env: NodeJS.ProcessEnv,
-): CrosscheckChoice[] {
-  const available = entries.filter(({ cli }) => !LOCAL_CLIS.has(cli) || onPath(cli, env));
-  const others = available.filter(({ cli }) => cli !== lead);
+): ReviewerChoice[] {
+  const available = entries.map((entry) => reviewerChoice(entry, env)).filter((choice) => choice !== undefined);
+  const others = available.filter(({ entry }) => entry.cli !== lead);
   return others.length > 0 ? others : available;
 }
 
-export function resolveCrosscheck(lead: Cli | undefined, env: NodeJS.ProcessEnv): CrosscheckChoice[] | string {
+export function resolveCrosscheck(lead: Cli | undefined, env: NodeJS.ProcessEnv): ReviewerChoice[] | string {
   const config = readConfig(env);
   if (!config.ok) {
     return `${config.message} ${SETUP_HINT}`;

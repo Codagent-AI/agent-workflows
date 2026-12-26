@@ -20,7 +20,9 @@ Reviewers come from `~/.agent-workflows/config.yaml`. See [Roles and settings](r
 - Every configured reviewer on a CLI other than your session's CLI runs, all at the same time.
 - If no reviewer is on another CLI, your own CLI's entry runs, in a separate session.
 
-An entry for `claude`, `codex` or `agy` is available when that CLI is on `PATH`. An entry for any other agent counts as available. If acpx can't start it, that reviewer fails with acpx's message and the others still finish.
+Claude and Codex reviewers use the first `claude` or `codex` on the server's `PATH` when the crosscheck starts. Update the installed CLI to get its new models. Set `CLAUDE_CODE_EXECUTABLE` for Claude or `CODEX_PATH` for Codex to choose a different executable.
+
+A Claude or Codex entry is available when its CLI is on `PATH` or its override is non-blank. An `agy` entry is available when `agy` is on `PATH`. An entry for any other agent counts as available. If acpx can't start a reviewer, it fails with acpx's message and the others still finish.
 
 A crosscheck is `succeeded` only when every reviewer answered. If one fails, the crosscheck is `failed`, and the result still holds the failure and the other reviewers' answers.
 
@@ -91,7 +93,7 @@ When a crosscheck names a define, the define's state file records it: the step, 
 
 ## Limits and cautions
 
-- The plugin honors a trusted repository's `.acpxrc.json`, as it does your own `~/.acpx/config.json`. Trust only repositories you have reviewed. See [Folder trust](#folder-trust).
+- The plugin honors a trusted repository's `.acpxrc.json`, as it does your own `~/.acpx/config.json`. If either config replaces the `claude` or `codex` command, that command decides which CLI runs. Trust only repositories you have reviewed. See [Folder trust](#folder-trust).
 - acpx is alpha. Its Claude and Codex adapters download through `npx` the first time they run, so the first crosscheck is slower and needs network access.
 - A reviewer's model must be one the agent offers. Otherwise that reviewer fails with acpx's message.
 - Codex passes the plugin's server only some of your environment variables. A new agent's credential variables must be added to the plugin's `.codex-mcp.json`. See [Troubleshooting](troubleshooting.md#codex).

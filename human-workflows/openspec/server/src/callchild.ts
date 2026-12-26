@@ -4,7 +4,7 @@ import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { acpxCommand, type ChildCommand, childEnv } from "./acpx.js";
-import type { CrosscheckChoice } from "./config.js";
+import type { ReviewerChoice } from "./config.js";
 import { type Context, privateLogDir } from "./context.js";
 
 export function newCrosscheckId(): string {
@@ -28,11 +28,14 @@ export function reserveLogDir(context: Context, root: string, initialId: string)
   }
 }
 
-export function prepareChild(dir: string, root: string, prompt: string, choice: CrosscheckChoice): ChildCommand {
+export function prepareChild(dir: string, root: string, prompt: string, { entry, executable }: ReviewerChoice): ChildCommand {
   mkdirSync(dir, { mode: 0o700 });
-  const command = acpxCommand(choice, root, prompt);
+  const command = acpxCommand(entry, root, prompt);
+  if (executable) {
+    command.executable = executable;
+  }
   writeFileSync(join(dir, "prompt.txt"), prompt, { mode: 0o600 });
-  const shown = JSON.stringify({ command: command.command, args: command.args, prompt: "on stdin, see prompt.txt" }, null, 2);
+  const shown = JSON.stringify({ ...command, prompt: "on stdin, see prompt.txt" }, null, 2);
   writeFileSync(join(dir, "command.json"), shown, { mode: 0o600 });
   return command;
 }
@@ -63,7 +66,7 @@ export function spawnLogged(command: ChildCommand, dir: string, root: string, en
   try {
     const child = spawn(command.command, command.args, {
       cwd: root,
-      env: childEnv(env),
+      env: childEnv(env, command.executable),
       stdio: ["pipe", stdoutFd, stderrFd],
       detached: true,
     });

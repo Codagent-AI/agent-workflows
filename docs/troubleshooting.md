@@ -47,6 +47,10 @@ The result names each failed reviewer and its error. Common causes:
 - The first run of a Claude or Codex reviewer downloads its adapter through `npx`. It needs network access and can take a while.
 - The crosscheck ran past 60 minutes. The reviewer shows `timeout`.
 
+Claude and Codex reviewers need compatible CLI and adapter versions. If the adapter says the CLI is too old, update the CLI. If the CLI is newer than the adapter can handle, update acpx first. It may request a newer adapter.
+
+If updating acpx doesn't help, install the latest adapter in the same global npm prefix as acpx. Use `@agentclientprotocol/claude-agent-acp@latest` for Claude or `@agentclientprotocol/codex-acp@latest` for Codex. For acpx installed by setup in `~/.local`, run `npm_config_prefix="$HOME/.local" npm install -g <package>`. acpx searches the `node_modules` directories above its own files for installed adapters. It keeps using an installed adapter across acpx updates until you update or remove the adapter.
+
 ### A reviewer changed a file
 
 The result's `working_tree` is `changed` and lists the paths. Only the prompt stops a reviewer from writing. Look at the diff, and restore what you don't want. An uncommitted file the reviewer overwrote can't be recovered by the plugin.
@@ -57,11 +61,11 @@ Codex differs from Claude Code in three ways:
 
 - Codex doesn't expand a plugin-root variable in a plugin's server config, so the plugin has its own `.codex-mcp.json`, which starts the server in the plugin folder.
 - The server needs your session's folder. Claude Code sets it once. On Codex the server reads it on every call, from the call's metadata.
-- Codex passes the server only a few variables, such as `HOME` and `PATH`. The plugin forwards the ones it needs: acpx and its adapters' credentials and settings, the `gh` and git variables, and `DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS`. If a reviewer for a new agent can't sign in under Codex, its credential variables aren't on that list.
+- Codex passes the server only a few variables, such as `HOME` and `PATH`. The plugin forwards the ones it needs: acpx and its adapters' credentials and settings, the reviewer CLI overrides `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH`, the `gh` and git variables, and `DEFINE_OPENSPEC_CHANGE_WAIT_SECONDS`. If a reviewer for a new agent can't sign in under Codex, its credential variables aren't on that list.
 
 ### Logs
 
-The plugin writes private logs under `$TMPDIR/define-openspec-change-<uid>/`, outside your repository. Each crosscheck keeps each reviewer's prompt, acpx command, output and answer there. The same folder holds `events.jsonl`, which gets one JSON line for each event of a define.
+The plugin writes private logs under `$TMPDIR/define-openspec-change-<uid>/`, outside your repository. Each crosscheck keeps each reviewer's prompt, acpx command, output and answer there. A Claude or Codex reviewer's `command.json` also records the CLI path given to its launcher. The same folder holds `events.jsonl`, which gets one JSON line for each event of a define.
 
 ## Implementing
 
