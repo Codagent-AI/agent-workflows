@@ -315,14 +315,13 @@ test.each([
   ['questions object', { questions: {} }],
   ['null question', { questions: [null] }],
   ['invalid option detail', { questions: [{ prompt: 'Choose', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix', detail: {} }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }] }],
-])('malformed ranking collections are reported and repaired (%s)', (_shape, malformed) => {
+])('malformed ranking collections are rejected and quietly repaired (%s)', (_shape, malformed) => {
   const item = { type: 'Risk', title: 'Coverage', summary: 'Missing check', links: [{ label: 'Source', target: 'file.txt' }], source: ['CHECK-1'] };
   const raw = { ...emptyRanking(), red: [{ ...item, ...malformed }] } as unknown as ReturnType<typeof emptyRanking>;
   expect(checkRanking(raw, []).problems).toContain('invalid questions or journeys');
   const repaired = placeRanking(raw, []);
-  expect(repaired.factory.map(entry => entry.source)).toEqual([['factory:placed']]);
-  expect(checkRanking(repaired, []).problems).toContain('Script-owned factory code');
-  expect(checkRanking(repaired, [], undefined, true)).toMatchObject({ ok: true, problems: '' });
+  expect(repaired.factory).toEqual([]);
+  expect(checkRanking(repaired, [])).toMatchObject({ ok: true, problems: '' });
   expect(repaired.red[0].source).toEqual(item.source);
   expect(repaired.red[0].questions?.[0].options.some(option => option.id === 'fix')).toBe(true);
 });

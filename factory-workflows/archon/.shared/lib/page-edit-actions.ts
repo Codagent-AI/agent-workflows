@@ -2,6 +2,7 @@ import { findingSource } from './review-findings.ts';
 import { factoryCode, factoryProblems, scriptFactory } from './review-factory.ts';
 import { TIERS, type Item, type NotTriedLive, type Ranking, type RequiredItem, type Tier } from './review-inventory.ts';
 import { keepableRankedItem, questionOptional, validItemContent, type RankingContext } from './review-package.ts';
+import { covers, coveredByList } from './review-ranking-check.ts';
 import { validLiveLine } from './review-list.ts';
 import { standardQuestion } from './review-questions.ts';
 import { decodeType, fillItemFacts, leftOffItem, repairItemLinks } from './review-ranking-fixes.ts';
@@ -75,10 +76,19 @@ function unusedSource(state: EditState, source: string) {
   return groups.every(group => state.ranking[group].every(item => !item.source.includes(source)));
 }
 
+function losesRequiredCoverage(state: EditState, removed: Item | NotTriedLive): boolean {
+  const items = groups.flatMap(group => state.ranking[group]).filter(item => item !== removed);
+  const remaining = { ...state.ranking, notTriedLive: state.ranking.notTriedLive.filter(line => line !== removed) };
+  return state.required.some(row => row.item.type !== 'Agent decision' && ('type' in removed || row.tier === 'list') &&
+    row.item.source.every(source => removed.source.includes(source)) &&
+    !items.some(item => covers(item, row)) && !coveredByList(remaining, row));
+}
+
 function removeItem(state: EditState, edit: Edit, current: LocatedItem): string | undefined {
   const { source } = current.item;
   const openDispute = state.required.some(row => row.item.type === 'Dispute' && row.item.source.some(code => source.includes(code)));
   if (current.item.type.split(',').some(type => type.trim() === 'Failure') || source.some(code => code.startsWith('failure:')) || openDispute) return 'failures and open disputes must stay';
+  if (losesRequiredCoverage(state, current.item)) return 'no other item or line covers a required source';
   for (const code of source.filter(candidate => /^(?:D|DECIDE)-\d+$/.test(candidate))) {
     state.ranking.leftOff?.push({ source: code, reason: edit.reason });
   }
@@ -195,6 +205,7 @@ function editLive(state: EditState, edit: Edit): string | undefined {
   const index = state.ranking.notTriedLive.indexOf(previous);
   if (index < 0) return 'live line is no longer present';
   if (edit.action === 'remove') {
+    if (losesRequiredCoverage(state, previous)) return 'no other item or line covers a required source';
     state.ranking.notTriedLive.splice(index, 1);
     state.liveLines.delete(edit.id);
     return undefined;
@@ -231,19 +242,19 @@ function applyEdit(state: EditState, edit: Edit): string | undefined {
   }
 }
 
-function pickEvidence(state: EditState, files: string[]): string[] {
-  const unique = [...new Set(files)];
-  const known = unique.filter(file => state.context.media.includes(file));
-  const unknown = unique.filter(file => !state.context.media.includes(file));
-  if (unique.length > 0 && known.length === 0) return [`Skipped pick-evidence: unknown files ${unknown.join(', ')}.`];
+function pickEvidence(state: EditState, files: string[]): void {
+  const known = [...new Set(files)].filter(file => state.context.media.includes(file));
+  if (files.length > 0 && known.length === 0) return;
   state.ranking.keyEvidence = known.slice(0, 5).map(file => ({ file }));
   state.allowEmptyEvidence = files.length === 0;
-  return unknown.length > 0 ? [`Skipped unknown files in pick-evidence: ${unknown.join(', ')}.`] : [];
 }
 
 export function applyEdits(state: EditState, edits: Edit[]): string[] {
   return edits.flatMap((edit, index) => {
-    if (edit.action === 'pick-evidence') return pickEvidence(state, edit.files).map(note => `${note} (edit ${index + 1})`);
+    if (edit.action === 'pick-evidence') {
+      pickEvidence(state, edit.files);
+      return [];
+    }
     const reason = applyEdit(state, edit);
     return reason ? [`Skipped ${edit.action} on ${edit.id || edit.slug || 'page'}: ${reason}. (edit ${index + 1})`] : [];
   });

@@ -14,7 +14,7 @@ may use sub-agents if they would help, but you are not required to.
 - Keep tests fast. Prefer unit and component tests, and write integration or end-to-end tests only
   where the test plan or checklist calls for them. In those, share expensive setup, such as a
   production build, a server, or a browser, across a file's cases instead of repeating it per test.
-- Keep live tests opt-in and invoke them only by name when asked. Use a separate command or explicit
+- Keep live tests opt-in and invoke them by name as directed in `verify-behavior.md`. Use a separate command or explicit
   opt-in so the ordinary suite, hooks and CI skip them, with the plan's explicit `Live in CI: yes`
   exception for CI. Follow `$PACK_DIR/.shared/verify-behavior.md` for setup, evidence and allowance
   accounting before each live run, including retries.
@@ -30,11 +30,12 @@ specs alone. If multiple reasonable results remain, write the question and optio
 
 ## Running tests
 
-Use three tiers, each kept inside its time limit with a timeout (for example
+Use three tiers for local checks, each kept inside its time limit with a timeout (for example
 `timeout 180 <command>`). The limits are defaults the user may change. A tool call may stop after
 10 minutes, so start any run that may take longer detached, with its output going to a log file,
 then wait for it and read the log. Never restart a run only because a call timed out, and reuse a result when
-nothing relevant has changed since it ran.
+nothing relevant has changed since it ran. Live tests follow the timing and cleanup rules in
+`verify-behavior.md`.
 
 1. Unit tests your change affects: run these while you work, as often as you need, within 3
    minutes. If a run times out, run a smaller set.

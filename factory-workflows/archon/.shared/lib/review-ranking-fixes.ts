@@ -147,7 +147,6 @@ function stripItemSources(item: Item, commits: string[], changes: string[]): Ite
     changes.push(`Dropped ${item.title} because no listed sources remained.`);
     return [];
   }
-  changes.push(`Removed unlisted commit sources from ${item.title}.`);
   return [{ ...item, source }];
 }
 
@@ -168,105 +167,17 @@ export function takePlacementCard(ranking: Ranking): string[] {
 
 export function addPlacementCard(ranking: Ranking, changes: string[]) {
   if (changes.length === 0) return;
-  ranking.factory.push(factoryItem(placedCode, 'The script adjusted the review items',
-    'The script corrected or placed items before publishing.', [...new Set(changes)].join('\n')));
+  ranking.factory.push(factoryItem(placedCode, 'The script left out review items or edits',
+    'Some review items or page edits could not be shown or applied.', [...new Set(changes)].join('\n')));
 }
 
-function comparable(item: Item) {
-  const { title, summary, details, source, questions, journeys, links, evidence, unlinkedSources } = item;
-  return JSON.stringify([title, summary, details || '', [...source].sort(), questions ?? [], journeys ?? [], links, evidence || '', unlinkedSources ?? []]);
-}
-
-const hasRetest = (item: Item) => Array.isArray(item.questions) && item.questions.some(question =>
-  Array.isArray(question?.options) && question.options.some(option => option?.id === 'retest'));
-
-function linkNotes(item: Item, fixed: Item): string[] {
-  const notes: string[] = [];
-  if (item.links.some(link => !fixed.links.some(kept => kept.target === link?.target))) {
-    notes.push(`Removed broken or superseded links from ${fixed.title}.`);
-  }
-  if (item.links.some(link => !validLink(link) && fixed.links.some(kept => kept.target === link?.target))) {
-    notes.push(`Filled a missing link label for ${fixed.title}.`);
-  }
-  return notes;
-}
-
-function noteChanged(item: Item, fixed: Item) {
-  const notes = linkNotes(item, fixed);
-  if (item.evidence && !fixed.evidence) notes.push(`Cleared evidence for ${fixed.title} because it names no recorded command evidence.`);
-  if (hasRetest(item) && !hasRetest(fixed) && !fixed.journeys?.length) {
-    notes.push(`Dropped a retest option from ${fixed.title} because it lists no journeys.`);
-  }
-  return [...notes, ...fieldNotes(item, fixed)];
-}
-
-function questionNote(fixed: Item): string {
-  const reason = fixed.questions?.some(question => question.source)
-    ? 'each spec-change dispute needs a separate question with its allowed choices'
-    : 'questions need valid choices supported by the remaining sources and journeys';
-  return `Adjusted questions for ${fixed.title} because ${reason}.`;
-}
-
-function fieldNotes(item: Item, fixed: Item): string[] {
-  const title = fixed.title;
-  const changed = (field: keyof Item) => JSON.stringify(item[field] ?? []) !== JSON.stringify(fixed[field] ?? []);
-  const notes = [];
-  if (changed('summary') && item.summary.length > 400) notes.push(`Moved overflow from the summary of ${title} into its details.`);
-  if (changed('questions')) notes.push(questionNote(fixed));
-  if (changed('journeys')) notes.push(`Adjusted journeys for ${title} because unrecorded journeys and journeys from detached commits cannot be retested.`);
-  if (changed('source')) {
-    const removed = item.source.filter(code => !fixed.source.includes(code));
-    notes.push(removed.length > 0 ? `Removed overlapping or ineligible sources from ${title}: ${removed.join(', ')}.`
-      : `Updated sources for ${title} to combine related records or remove duplicate entries.`);
-  }
-  return notes;
-}
-
-const rows = (ranking: Ranking) => groups.flatMap(tier => (Array.isArray(ranking?.[tier]) ? ranking[tier] : [])
-  .filter(item => Array.isArray(item?.source)).map(item => ({ tier, item })));
-
-function mergedNote(item: Item, placed: ReturnType<typeof rows>): string {
-  const merged = placed.find(row => item.source.some(code => row.item.source.includes(code)));
-  if (!merged) return `Dropped ${item.title} because none of its sources remained in the placed ranking.`;
-  return `Merged ${item.title} into ${merged.item.title} because they cover the same source.`;
-}
-
-function itemChanges(before: Ranking, after: Ranking, drops: Map<Item, string>): string[] {
-  const original = rows(before);
-  const placed = rows(after);
-  const used = new Set<Item>();
-  const changes = placed.flatMap(({ tier, item }) => {
-    const match = original.find(row => !(used.has(row.item) || drops.has(row.item)) && row.item.source.some(code =>
-      item.source.includes(code) && (tier === 'factory' || row.tier === 'factory' ? factoryCode(code) : true)));
-    if (!match) return [`Placed ${item.title} in ${tier}.`];
-    used.add(match.item);
-    const notes = tier === match.tier ? [] : [`Moved ${item.title} from ${match.tier} to ${tier}.`];
-    if (comparable(item) !== comparable(match.item)) notes.push(...noteChanged(match.item, item));
-    return notes;
+export function reportedDrops(placed: Ranking, drops: Map<Item, string>, dismissed: string[]): string[] {
+  const covered = new Set([...dismissed, ...groups.flatMap(tier => placed[tier].flatMap(item => item.source)),
+    ...placed.notTriedLive.flatMap(line => line.source)]);
+  return [...drops].flatMap(([item, reason]) => {
+    const sources = Array.isArray(item?.source) ? item.source : [];
+    const missingFactoryCode = tags(decodeType(item?.type)).includes('Factory') && !sources.some(factoryCode);
+    if (!missingFactoryCode && sources.length > 0 && sources.every(source => covered.has(source))) return [];
+    return [`Dropped ${item?.title || 'an untitled item'} because ${reason}.`];
   });
-  for (const [item, reason] of drops) changes.push(`Dropped ${item?.title || 'an untitled item'} because ${reason}.`);
-  changes.push(...original.filter(({ item }) => !(used.has(item) || drops.has(item))).map(({ item }) => mergedNote(item, placed)));
-  return changes;
-}
-
-const array = <T>(value: T[] | undefined): T[] => Array.isArray(value) ? value : [];
-
-function leftOffReason(entry: NonNullable<Ranking['leftOff']>[number], required: RequiredItem[]): string {
-  const source = entry?.source || '(missing source)';
-  const decision = required.some(row => row.item.type === 'Agent decision' && row.item.source.includes(source));
-  const reason = decision ? 'it gives no reason for omitting the decision' : 'only an open agent decision can be left off';
-  return `Dropped invalid left-off entry ${source} because ${reason}.`;
-}
-
-export function placementChanges(before: Ranking, after: Ranking, options: { drops: Map<Item, string>; required: RequiredItem[] }): string[] {
-  const evidence = new Set(array(after.keyEvidence).map(pick => pick.file));
-  return [
-    ...itemChanges(before, after, options.drops),
-    ...array(before.leftOff).filter(entry => !after.leftOff?.includes(entry))
-      .map(entry => leftOffReason(entry, options.required)),
-    ...array(before.keyEvidence).filter(pick => !evidence.has(pick?.file))
-      .map(pick => `Dropped invalid key evidence pick ${pick?.file ?? '(missing file)'}.`),
-    ...array(before.notTriedLive).filter(line => !after.notTriedLive.includes(line))
-      .map(line => `Dropped invalid Not tried live entry ${line?.feature ?? '(missing feature)'}.`),
-  ];
 }

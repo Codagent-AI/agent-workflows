@@ -75,15 +75,18 @@ written if they allow outside changes. When outside changes are forbidden, make 
 
 Before starting a live check or an independent exploratory action that changes an outside
 system, read `$ARTIFACTS_DIR/live-runs.md` and count the `acceptance` lines across rounds and
-resumes. If the allowance permits the run, append a line such as
-`- acceptance round 2 | E2E-2 | acceptance` before its first outside effect, including setup.
+resumes, excluding lines ending in `no outside effect`. If the allowance permits the run, append a
+line such as `- acceptance round 2 | E2E-2 | acceptance` before setup or any outside effect.
 Name the test whose effect you exercise or describe the action briefly when no test covers it.
 
 For a check, that entry covers the named setup, the check, and its required teardown within
 the approved envelope. Finish the required cleanup for a started run even when the check
 fails or the allowance is exhausted. Cleanup takes no separate entry and does not restore a
-run. A retry or an independent exploratory action counts as a new run. Once the allowance
-is spent, start no new live runs and name in the handoff what you could not try live.
+run. After an attempt ends, append ` | no outside effect` to your own line immediately if you
+are certain it changed nothing outside, including setup. Leave the line unmarked when interrupted
+or uncertain. Log each retry or independent action separately, and repeat a failed attempt only
+after a change that could make it pass. Once the allowance is spent, start no new live runs and
+name in the handoff what you could not try live.
 
 ## Scratch space
 
@@ -298,7 +301,7 @@ Use the round scope above. Read the prior exploration log as history and reprodu
 
 - Do not fix defects, modify tracked source or approved artifacts, commit, push, or alter PR metadata.
   Disposable setup and build outputs are fine; outside the worktree, put them under the scratch folder.
-- Do not run automated suites, linters, or the Validator. Setup and builds needed to use the product are fine.
+- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine.
 - Do not change approved requirements, scope, or design to make something pass.
 - Do not obtain human acceptance, mark the PR ready, merge, archive, or release.
 - Do not fuzz or build an exhaustive edge-case matrix. Exploration is targeted by risk, not by volume.

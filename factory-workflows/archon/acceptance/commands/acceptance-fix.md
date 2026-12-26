@@ -10,7 +10,9 @@ When fixing an implementation defect found by acceptance testing, add unit regre
 
 If a tracked file changes, follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. Save the output of each test run or reproduction under `$ARTIFACTS_DIR/evidence/` and name the file in any `decision-log.md` entry that reports its result. $INPUTS.artifact_validation_instruction Do not run Agent Validator, directly or through any skill, and do not push: the workflow pushes in the steps after this one. Commit all related changes following the project's commit message conventions with the `[acceptance-fix]` prefix, and leave no tracked change uncommitted.
 
-If you merge the base branch, inspect what it brought in, fix what the change now needs, and write the features those commits could affect to `$ARTIFACTS_DIR/acceptance-retest-reason.txt`. Also use that file when retesting is needed without a product change, such as after repairing the test environment.
+If you merge the base branch, inspect what it brought in and fix what the change now needs. Name the affected features the next round can retest in `$ARTIFACTS_DIR/acceptance-retest-reason.txt`. Use the same file when a runnable retest is needed without a product change, such as after repairing the test environment.
+
+Before writing any retest note, compare the `acceptance` lines in `$ARTIFACTS_DIR/live-runs.md` from all rounds and resumes with the approved acceptance envelope's `Live runs`. Exclude lines ending in `no outside effect`. If the envelope gives no total, follow its authorized effects as written. Name only retests that the next round can run within the remaining allowance and existing permissions, including after a base merge. For each retest that needs an unavailable live run, a decision or permission, record what was not tested and what the person can choose in `$ARTIFACTS_DIR/decision-log.md`. Leave it out of the retest note and make no tracked change solely to record it. If no retest can run, write no retest note.
 
 
 
