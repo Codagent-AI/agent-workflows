@@ -7,7 +7,7 @@ description: How to launch an implementation on Archon, what a run does stage by
 
 # Implementing a change
 
-Once a change is defined and committed, the factory builds it. Archon runs the pack's `codagent-implement-change` workflow, and your agents do the work in its steps. The workflow builds the change on its own branch in an isolated worktree, checks it, tests it as a user would, archives it, and opens a pull request. It never merges unless you choose Merge on the review page.
+Once a change is defined and committed, the factory builds it. Archon runs the pack's `codagent-implement-change` workflow, and your agents do the work in its steps. The workflow builds the change on its own branch in an isolated worktree, checks it, tests it as a user would, archives it, and opens a pull request. It never merges unless you choose Merge.
 
 Set up Archon first. See [Setup](setup.md).
 
@@ -36,7 +36,7 @@ The skill then:
 1. Checks the setup: that the role aliases resolve, that no other run is about to compete for your machine, and who holds the implementation branch.
 2. Launches the run, on a branch named after the change unless you name another.
 3. Waits in the background without using the model, and tells you when the run stops.
-4. When the run waits for you, gives you the review page's address.
+4. When the run waits for you, gives you the review page's address and stops following. Tell the agent after you submit on the page, or use `review-run` to review and answer in conversation.
 5. When a run fails, finds the cause. It fixes what is safe, such as an expired login you re-run yourself or a transient error, and resumes the run, at most twice for the same cause. For anything else it reports.
 
 It never merges the pull request, never pushes to the implementation branch, and never abandons a run or removes a worktree without your say.

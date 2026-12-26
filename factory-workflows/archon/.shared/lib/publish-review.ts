@@ -98,8 +98,10 @@ export function publishPackage(tools: Tools, source: PackageSource,
     data = buildPageData(source, links, content);
     newPage.state = stateLine(stepFailures(dir), data.red.length, blocked);
   }
-  const html = renderPage(data, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title });
+  const published = finalPageData(data, links, newPage, { ...options, mergeAllowed: blocked.length === 0, base: view.pr.base, title: view.title });
   saveJourneys(dir, options.round, [...data.red, ...data.orange, ...data.yellow]);
+  const html = pageHtml(published);
+  writeJson(join(dir, `review-page-round-${options.round}.json`), { ...published, leftOff: source.ranking.leftOff ?? [], blocked });
   writeText(join(dir, newPage.file), html);
   writeText(join(dir, 'review-page.html'), html);
   writeJson(pagesPath(dir), entries);
@@ -131,17 +133,17 @@ function blockedSteps(dir: string) {
   const steps = readJson<Record<string, StepResult>>(join(dir, 'step-results.json'), {});
   return ['archive', 'finalize'].filter(step => !steps[step]?.ok);
 }
-function renderPage(data: ReturnType<typeof buildPageData>, links: LinkContext, newPage: PageEntry,
+function finalPageData(data: ReturnType<typeof buildPageData>, links: LinkContext, newPage: PageEntry,
   options: PublishOptions & { title: string; base: string; mergeAllowed: boolean }) {
   const { dir, head, exec } = links;
   const remote = remoteOf(exec);
   const size = changeSize(exec, `${remote.ok ? remote.value.name : 'origin'}/${options.base}`);
-  return pageHtml({ title: options.title, repository: newPage.ref.repo.path, pullRequest: newPage.ref.number,
+  return { title: options.title, repository: newPage.ref.repo.path, pullRequest: newPage.ref.number,
     pullRequestUrl: `${links.base}/pull/${newPage.ref.number}`, forgeBase: links.base,
     round: options.round, head, run: options.run,
     logs: { decisions: logUrl(links, 'decision'), disputes: logUrl(links, 'dispute') },
     acceptedHead: readText(join(dir, 'review/accepted-head.txt')).trim(), merge: options.mergeAllowed,
-    size, ...data });
+    size, ...data };
 }
 
 function saveJourneys(dir: string, round: number, items: Pick<Item, 'journeys' | 'source'>[]): void {

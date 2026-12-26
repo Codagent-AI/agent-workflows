@@ -473,7 +473,7 @@ test('ranked step failures keep their details and fallback supplies a plain link
   expect(acceptance.summary).toContain(ranked.summary);
   expect(acceptance.failLine).toContain('because the push failed');
   const finalize = data.red.find((entry: Item) => entry.source.includes('failure:finalize'));
-  expect(finalize).toMatchObject({ links: [], failLine: 'Finalize did not pass.', questions: [standardQuestion('Failure')] });
+  expect(finalize).toMatchObject({ links: [], failLine: 'Finalize did not pass.', questions: [{ ...standardQuestion('Failure'), answerItem: 'failure:finalize' }] });
   expect(finalize.summary).not.toContain(failedStep.problems);
   expect(forge.body).toContain('2 red items');
 });
