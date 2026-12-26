@@ -190,6 +190,20 @@ async function completeStep(
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`,
     };
   }
+  if (step === "specs") {
+    const declaration = specsDeclaration(root, name, state.mode);
+    if ("problem" in declaration) {
+      return refuse(declaration.problem);
+    }
+    if (declaration.skipSpecs) {
+      return advanceOrFinish(context, root, state, { step, publish });
+    }
+  }
+  const refusal = await stepArtifactRefusal(context, root, name, step);
+  return refusal ?? advanceOrFinish(context, root, state, { step, publish });
+}
+
+async function stepArtifactRefusal(context: Context, root: string, name: string, step: StepId): Promise<ToolText | undefined> {
   const missing = await missingForSteps(root, name, [step], context.env);
   if (missing.length > 0) {
     return refuse(
@@ -205,7 +219,6 @@ ${tail(output(result), 4000)}
 Fix these issues, then call next_step again.`);
     }
   }
-  return advanceOrFinish(context, root, state, { step, publish });
 }
 
 async function advanceOrFinish(context: Context, root: string, state: DefineState, { step, publish }: { step: StepId; publish: boolean | undefined }): Promise<ToolText> {
