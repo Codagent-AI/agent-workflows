@@ -56,19 +56,19 @@ nodes:
           items: &ranked-item
             type: object
             properties:
-              type: &item-types
+              type:
                 type: array
                 minItems: 1
-                items: { type: string, enum: [Risk, Failure, Agent decision, Dispute, Late commit, Human check, New finding, Factory] }
+                items: &item-type { type: string, enum: [Risk, Failure, Agent decision, Dispute, Late commit, Human check, New finding, Factory] }
               title: { type: string }
               summary: { type: string }
               details: { type: string }
               source:
                 type: array
                 items: { type: string }
-              questions: &questions
+              questions:
                 type: array
-                items:
+                items: &question
                   type: object
                   properties:
                     prompt: { type: string }
@@ -95,10 +95,10 @@ nodes:
                     commit: { type: string }
                   required: [code, title, commit]
                   additionalProperties: false
-              links: &item-links
+              links:
                 type: array
                 description: Source links. Required record links are filled from records. Failed steps and factory items may have no links.
-                items:
+                items: &item-link
                   type: object
                   properties:
                     label: { type: string }
@@ -200,15 +200,13 @@ nodes:
               item:
                 type: object
                 properties:
-                  type:
-                    anyOf: [*item-types, { type: 'null' }]
+                  # A list or null as one type list: Archon refuses a list inside anyOf for Codex.
+                  type: { type: [array, 'null'], minItems: 1, items: *item-type }
                   title: { type: [string, 'null'] }
                   summary: { type: [string, 'null'] }
                   details: { type: [string, 'null'] }
-                  questions:
-                    anyOf: [*questions, { type: 'null' }]
-                  links:
-                    anyOf: [*item-links, { type: 'null' }]
+                  questions: { type: [array, 'null'], items: *question }
+                  links: { type: [array, 'null'], items: *item-link }
                   evidence: { type: [string, 'null'] }
                 required: [type, title, summary, details, questions, links, evidence]
                 additionalProperties: false

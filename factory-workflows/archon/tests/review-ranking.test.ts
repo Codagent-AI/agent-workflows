@@ -269,7 +269,7 @@ test('INTEG-5 parsed schema options drive ranking and keep custom kinds', () => 
   } } } } });
   expect(fields).not.toHaveProperty('repeats');
   expect(outputSchema(editor)).toMatchObject({ properties: { edits: { items: { properties: { item: { properties: {
-    title: { type: ['string', 'null'] }, questions: { anyOf: expect.arrayContaining([{ type: 'null' }]) },
+    title: { type: ['string', 'null'] }, questions: { type: ['array', 'null'] },
   } } } } } } });
 
   const ranking = ranked();
