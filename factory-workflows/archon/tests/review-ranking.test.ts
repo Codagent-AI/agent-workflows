@@ -406,8 +406,25 @@ test('fallback limits key evidence to five valid picks and permits none', () => 
   const media = Array.from({ length: 6 }, (_, number) => `evidence-${number}`);
   const context = { media, commands: [], journeys: [], commits: [], dismissed: [] };
   const ranking = { ...emptyRanking(), keyEvidence: ['absent', ...media].map(file => ({ file })) };
-  expect(placeRanking(ranking, [], context).keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
-  expect(placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context).keyEvidence).toEqual([]);
+  const placed = placeRanking(ranking, [], context);
+  expect(placed.keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
+  expect(placed.factory).toEqual([]);
+  const allInvalid = placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context);
+  expect(allInvalid.keyEvidence).toEqual([]);
+  expect(allInvalid.factory).toEqual([]);
+});
+
+test('placement quietly drops invalid Not tried live lines', () => {
+  const valid = { feature: 'Covered feature', tests: 'CI test', source: ['CHECK-1'] };
+  const ranking = { ...emptyRanking(), notTriedLive: [
+    valid, { ...valid, tests: '' }, { ...valid, source: ['DECIDE-1'] },
+  ] };
+  const { required, context } = inventory(input());
+  const list = required.filter(row => row.tier === 'list');
+  expect(checkRanking(ranking, list, context).ok).toBe(false);
+  const placed = placeRanking(ranking, list, context);
+  expect(placed.notTriedLive).toEqual([valid]);
+  expect(placed.factory).toEqual([]);
 });
 
 test('INTEG-3 placement creates source links for a linkless merged concern and replaces an unusable retest question', () => {

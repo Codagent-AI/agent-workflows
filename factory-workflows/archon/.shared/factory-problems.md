@@ -2,7 +2,8 @@
 
 The factory is the pack's workflows, commands and scripts, and the Archon engine that runs them.
 A review bot, CI service, forge, model provider and the repository's own instructions are outside
-the factory.
+the factory. Exclude events caused by those outside parties from Factory items, even when those
+events have a listed cost. Report qualifying mistakes the factory itself made in response.
 
 Use the run's records to identify what happened and what it cost by the time the page is written.
 Report a factory mistake when at least one of these remains true:
