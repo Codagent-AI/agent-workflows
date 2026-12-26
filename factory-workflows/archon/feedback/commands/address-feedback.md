@@ -12,7 +12,7 @@ The workflow files a GitHub issue for each follow-up answer and records its link
 
 A Run a review round answer asks nothing of you here: this round's code review covers that commit after you finish. Record it as `no-change` with a note saying the commit went to this round's review.
 
-Follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. An explicit request for a live run in the saved review answer approves that run even after the ordinary allowance is used. Before setup, append a line such as `- feedback round 2 | E2E-2 | requested by the person` to `$ARTIFACTS_DIR/live-runs.md`.
+Follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. An explicit request for a live run in the saved review answer approves one run even after the ordinary allowance is used. Check whether the request is still available as the shared guide describes. If it is, record the run before setup with a line such as `- feedback round 2 | E2E-2 | requested by the person` to `$ARTIFACTS_DIR/live-runs.md`.
 
 A response alone does not close a checklist row that still fails. Report yourself blocked if the remaining work cannot proceed.
 

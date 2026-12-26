@@ -90,7 +90,7 @@ test('fallback keeps a factory observation and only its eligible stand-in source
     { ...observation, type: 'Factory', source: ['factory:repeat'] },
     { ...second, type: 'Factory, Dispute', source: ['factory:mixed', 'DISPUTE-1'], links: dispute.links },
   ]);
-  expect(placed.factory[2].details).not.toContain('from factory to red');
+  expect(placed.factory).toHaveLength(2);
 });
 
 test('fallback keeps git size separate from a trimmed late-commit summary', () => {
@@ -233,7 +233,7 @@ test('a merge outside the page marks the page merged after a plain reply', () =>
   }
 });
 
-test('placement describes why it drops factory observations, dismissed items and left-off entries', () => {
+test('placement describes dropped factory observations and quietly drops settled items and invalid omissions', () => {
   const question = { ...factoryItem('factory:question', 'Question card', 'Factory issue.', ''),
     questions: [standardQuestion('Risk')] };
   const ineligible = { ...factoryItem('factory:source', 'Source card', 'Factory issue.', ''),
@@ -243,10 +243,34 @@ test('placement describes why it drops factory observations, dismissed items and
     leftOff: [{ source: 'D-1', reason: '' }, { source: 'CHECK-9', reason: 'Skip' }] };
   const placed = placeRanking(ranking, required, { ...rankingContext, dismissed: ['D-7'] });
   const notes = placed.factory.at(-1)?.details;
-  expect(notes).toContain('Dropped Question card because Invalid factory item Question card');
-  expect(notes).toContain('Dropped Source card because Invalid factory source CHECK-9');
-  expect(notes).toContain('Dropped Settled concern because source D-7 was already settled');
-  expect(notes).toContain('D-1 because it gives no reason');
-  expect(notes).toContain('CHECK-9 because only an open agent decision can be left off');
-  expect(notes).not.toContain('no usable link');
+  expect(notes?.split('\n')).toEqual([
+    expect.stringContaining('Dropped Question card because Invalid factory item'),
+    expect.stringContaining('Dropped Source card because Invalid factory source CHECK-9'),
+  ]);
+  expect(placed.leftOff).toEqual([]);
+  expect(placed.red).toEqual([]);
+});
+
+test('placement reports drops only when a source or a factory problem is absent', () => {
+  const covered = { ...decision, title: 'Duplicate' };
+  const restored = { ...decision, title: '', source: ['D-2'] };
+  const needed: RequiredItem[] = [...required, { tier: 'yellow', item: { ...restored, title: 'Restored decision' } }];
+  const settled = { ...decision, title: 'Settled only', source: ['D-7'] };
+  const partiallySettled = { ...settled, title: 'Missing finding', source: ['D-7', 'finding:missing'] };
+  const noSource = { ...decision, title: 'No source', source: [] };
+  const noCode = { ...misplaced('factory:discarded', []), title: 'No factory code', source: ['D-1'] };
+  const duplicateStandIn = { ...misplaced('factory:repeat', ['D-1']), title: 'Duplicated stand-in source' };
+  const live = { ...covered, title: '', source: ['CHECK-1'] };
+  const ranking = { ...emptyRanking(), yellow: [decision, covered, restored, settled, partiallySettled, noSource, live],
+    factory: [noCode, duplicateStandIn], notTriedLive: [{ feature: 'Live feature', tests: 'CI test', source: ['CHECK-1'] }] };
+  const placed = placeRanking(ranking, needed, { ...rankingContext, dismissed: ['D-7'], checklist: ['CHECK-1'] });
+  expect(placed.yellow.map(item => item.title)).toEqual(['A decision', 'Restored decision']);
+  expect(placed.notTriedLive).toEqual(ranking.notTriedLive);
+  expect(placed.factory.map(item => item.source)).toEqual([['factory:placed']]);
+  expect(placed.factory[0].details?.split('\n')).toEqual([
+    expect.stringContaining('Dropped Missing finding because source D-7 was already settled'),
+    expect.stringContaining('Dropped No source because'),
+    expect.stringContaining('Dropped No factory code because'),
+    expect.stringContaining('Dropped Duplicated stand-in source because source D-1 is already covered'),
+  ]);
 });

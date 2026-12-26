@@ -25,7 +25,7 @@ This page lists what the pack's workflows contain. For how to launch and follow 
 
 Launch either entry workflow. The building blocks run inside the entry workflows.
 
-Every check is a TypeScript script run by bun. The agents read two shared documents from the pack: how the implementor works and tests, and how the checklist is written and evidenced.
+Every check is a TypeScript script run by bun. The pack has three shared documents covering implementation and testing, checklist evidence and which factory problems reach the review page.
 
 ## Steps and roles
 
@@ -106,7 +106,7 @@ If the gate says not ready and a fix is possible, the implementor fixes and the 
 | Finalize CI wait | At least 3 minutes and up to 15, in each of up to three cycles |
 | CI poll | Every 30 seconds |
 
-A fix that changed nothing and wrote no retest reason ends the rounds as not converged. A blocked fix also ends them, and the run goes on. A push that still fails after its repair ends them too. The push after the rounds then retries, and the run fails if that push fails as well.
+A fix that changed nothing and wrote no retest reason ends the rounds as not converged. When the only retest left needs another live run or the person’s permission or decision, the fix records the choice in the decision log and leaves the retest note unwritten. A blocked fix also ends them, and the run goes on. A push that still fails after its repair ends them too. The push after the rounds then retries, and the run fails if that push fails as well.
 
 ## Run outcomes
 

@@ -91,7 +91,9 @@ test('INTEG-1 factory stand-ins satisfy required sources and invalid factory sha
   ];
   expect(run('check-ranking', ranking).ok).toBe(true);
   expect(run('check-ranking', { ...ranking, factory: [factory('Factory', 'factory:wasted-round', 'DECIDE-1'), ranking.factory[1]] }).ok).toBe(true);
+  const lateCommit = box.commitFix();
   const invalid: [Item, string][] = [
+    [factory('Factory, Late commit', 'factory:wasted-round', lateCommit), lateCommit],
     [factory('Factory, Risk', 'factory:wasted-round', 'CHECK-1'), 'CHECK-1'],
     [factory('Factory, Failure', 'factory:wasted-round'), 'Unrepresented factory type Failure'],
     [factory('Factory, Agent decision, Failure', 'factory:wasted-round', 'DECIDE-1'), 'Unrepresented factory type Failure'],
@@ -129,16 +131,15 @@ test('INTEG-1 checks optional questions and fixes missing rows, overlong summari
   expect(placed.yellow[1].source).toEqual(['failure:acceptance']);
   expect(placed.orange.some(item => item.source.includes(issue.source[0]) && item.questions?.[0].options[0].id === 'fix')).toBe(true);
   expect(placed.notTriedLive).toEqual([{ feature: 'Covered feature', tests: 'tests/feature.test.ts', source: ['CHECK-1'] }]);
-  expect(placed.factory[0]).toMatchObject({ type: 'Factory', source: ['factory:placed'], questions: [] });
-  expect(placed.factory[0].details).toContain(decision.title);
+  expect(placed.factory).toEqual([]);
 });
 
-test('INTEG-1 publication without saved ranking places acceptance red and records fallback diagnostics', () => {
+test('INTEG-1 publication without saved ranking places acceptance red quietly', () => {
   box.write('artifacts/step-results.json', JSON.stringify({ acceptance: failed, finalize: failed }));
   const placed = rankingForPublication(input());
   expect(placed.red.flatMap(item => item.source)).toContain('failure:acceptance');
   expect(placed.red.flatMap(item => item.source)).toContain('failure:finalize');
-  expect(placed.factory[0].source).toEqual(['factory:placed']);
+  expect(placed.factory).toEqual([]);
 });
 
 test('INTEG-1 the late commit exception applies only with review off and no journeys or other sources', () => {
@@ -213,9 +214,10 @@ test('INTEG-4 strips covered commit sources, keeps late ones and accepts a new f
   expect(saved.orange.map(item => item.source)).toContainEqual([late]);
   expect(saved.orange.map(item => item.source)).toContainEqual(['finding:new']);
   expect(saved.yellow.some(item => item.title === 'Reviewed commit')).toBe(false);
+  expect(saved.factory.at(-1)?.details).toBe('Dropped Reviewed commit because no listed sources remained.');
 });
 
-test('INTEG-4 checks left-off reasons and adds a placement card only for substantive fixes', () => {
+test('INTEG-4 checks left-off reasons and raises required tiers quietly', () => {
   const ranking = ranked();
   const decision = ranking.yellow.find(item => item.source.includes('DECIDE-1'));
   if (!decision) throw new Error('Expected an open decision');
@@ -242,9 +244,9 @@ test('INTEG-4 checks left-off reasons and adds a placement card only for substan
   expect(run('place-ranking', ranking).ok).toBe(true);
   const repaired = read();
   expect(repaired.leftOff).toEqual([]);
-  expect(repaired.factory[0].details).toContain('yellow to red');
-  expect(repaired.factory[0].details).toContain('Placed Choice in yellow');
-  expect(repaired.factory[0].details).toContain('DISPUTE-1');
+  expect(repaired.red.flatMap(item => item.source)).toContain(failedRow.source[0]);
+  expect(repaired.yellow.flatMap(item => item.source)).toContain('DECIDE-1');
+  expect(repaired.factory).toEqual([]);
 });
 
 test.each(['factory:page-review', 'factory:archive-links'])('INTEG-4 rejects a ranker-owned %s', code => {
@@ -371,11 +373,7 @@ test('INTEG-3 placement keeps a concern while mending its evidence, retest optio
   });
   expect(saved.orange.some(item => item.source.includes('finding:unlinked'))).toBe(false);
   const details = saved.factory.find(item => item.source.includes('factory:placed'))?.details;
-  expect(details).toContain('Cleared evidence for An authored concern because it names no recorded command evidence');
-  expect(details).toContain('Dropped a retest option from An authored concern because it lists no journeys');
-  expect(details).toContain('Removed broken or superseded links from An authored concern');
-  expect(details).toContain('Dropped Unlinked optional finding because the item had no usable link or source record to link to');
-  expect(details).not.toContain('Agent decision');
+  expect(details).toBe('Dropped Unlinked optional finding because the item had no usable link or source record to link to.');
   expect(run('prepare-page-review', {}).ok).toBe(true);
   const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
   expect(page.red.find(item => item.title === merged.title)).toMatchObject({ summary: merged.summary, questions });
@@ -401,15 +399,32 @@ test('INTEG-3 placement raises a spec dispute and restores a failed row and a le
   expect(saved.orange.flatMap(item => item.source)).toContain('finding:missing');
   const placedDispute = saved.orange.find(item => item.source.includes('DISPUTE-1'));
   expect(placedDispute?.questions?.[0]?.options.map(option => option.id)).toEqual(['spec-edit', 'follow-up', 'drop']);
-  expect(saved.factory.find(item => item.source.includes('factory:placed'))?.details).toContain('Dropped invalid left-off entry finding:missing');
+  expect(saved.factory).toEqual([]);
 });
 
 test('fallback limits key evidence to five valid picks and permits none', () => {
   const media = Array.from({ length: 6 }, (_, number) => `evidence-${number}`);
   const context = { media, commands: [], journeys: [], commits: [], dismissed: [] };
   const ranking = { ...emptyRanking(), keyEvidence: ['absent', ...media].map(file => ({ file })) };
-  expect(placeRanking(ranking, [], context).keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
-  expect(placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context).keyEvidence).toEqual([]);
+  const placed = placeRanking(ranking, [], context);
+  expect(placed.keyEvidence?.map(pick => pick.file)).toEqual(media.slice(0, 5));
+  expect(placed.factory).toEqual([]);
+  const allInvalid = placeRanking({ ...ranking, keyEvidence: [{ file: 'absent' }] }, [], context);
+  expect(allInvalid.keyEvidence).toEqual([]);
+  expect(allInvalid.factory).toEqual([]);
+});
+
+test('placement quietly drops invalid Not tried live lines', () => {
+  const valid = { feature: 'Covered feature', tests: 'CI test', source: ['CHECK-1'] };
+  const ranking = { ...emptyRanking(), notTriedLive: [
+    valid, { ...valid, tests: '' }, { ...valid, source: ['DECIDE-1'] },
+  ] };
+  const { required, context } = inventory(input());
+  const list = required.filter(row => row.tier === 'list');
+  expect(checkRanking(ranking, list, context).ok).toBe(false);
+  const placed = placeRanking(ranking, list, context);
+  expect(placed.notTriedLive).toEqual([valid]);
+  expect(placed.factory).toEqual([]);
 });
 
 test('INTEG-3 placement creates source links for a linkless merged concern and replaces an unusable retest question', () => {
@@ -431,7 +446,7 @@ test('INTEG-3 placement creates source links for a linkless merged concern and r
   expect(saved.red.find(item => item.title === merged.title)).toMatchObject({
     summary: merged.summary, evidence: '', links: [...row.links, ...decision.links], questions: [standardQuestion('Risk')],
   });
-  expect(saved.factory.at(-1)?.details).toContain('Dropped a retest option from Authored overlap because it lists no journeys');
+  expect(saved.factory).toEqual([]);
 });
 
 test('INTEG-3 placement keeps a concern whose valid target has an empty link label', () => {
@@ -443,7 +458,7 @@ test('INTEG-3 placement keeps a concern whose valid target has an empty link lab
   expect(saved.orange.find(item => item.source.includes('risk:authored'))).toMatchObject({
     title: 'Authored risk with a link', summary: 'Explain the impact.', links: [{ label: 'Source', target: 'file.txt#L1' }],
   });
-  expect(saved.factory.at(-1)?.details).toContain('Filled a missing link label for Authored risk with a link');
+  expect(saved.factory).toEqual([]);
 });
 
 test('INTEG-3 placement terminates when the only required decision link cannot be recovered', () => {
@@ -457,7 +472,7 @@ test('INTEG-3 placement terminates when the only required decision link cannot b
   expect(box.exists('artifacts/review-attention.json')).toBe(false);
 });
 
-test('placement merges two reports of one finalize failure and records the merge', () => {
+test('placement quietly merges two reports of one finalize failure', () => {
   box.write('artifacts/step-results.json', JSON.stringify({ finalize: failed }));
   const ranking = ranked();
   const final = ranking.red.find(item => item.source.includes('failure:finalize')) as Item;
@@ -468,7 +483,7 @@ test('placement merges two reports of one finalize failure and records the merge
   expect(all).toHaveLength(1);
   expect(saved.red).toContainEqual(all[0]);
   expect(all[0].details).toContain('The same check failed after the push.');
-  expect(saved.factory.at(-1)?.details).toContain(`Merged CI symptom into ${final.title}`);
+  expect(saved.factory).toEqual([]);
   expect(run('prepare-page-review', {}).ok).toBe(true);
   const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
   expect([...page.red, ...page.orange].filter(item => item.source.includes('failure:finalize'))).toHaveLength(1);

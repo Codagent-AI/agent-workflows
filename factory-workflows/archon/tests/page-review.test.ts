@@ -139,7 +139,7 @@ test('INTEG-1 applies ordered edits, rechecks required sources and writes one fi
   expect(saved.factory.find(item => item.source.includes('factory:extra'))).toMatchObject({ type: 'Factory', questions: [] });
   const cards = saved.factory.filter(item => item.source.includes('factory:placed'));
   expect(cards).toHaveLength(1);
-  for (const note of ['Earlier placement note', 'yellow to red', 'unknown item', 'open disputes', 'needs a reason', 'Skipped unknown files in pick-evidence: missing.txt']) expect(cards[0].details).toContain(note);
+  for (const note of ['Earlier placement note', 'unknown item', 'open disputes', 'needs a reason']) expect(cards[0].details).toContain(note);
   expect(box.exists('artifacts/review/prints-round-1.json')).toBe(false);
   expect(read<object[]>('artifacts/review/findings.json')).toHaveLength(2);
 });
@@ -304,7 +304,7 @@ test('INTEG-1 skips invalid ranked and factory edits without replacing their ori
   expect(saved.factory.filter(item => !item.source.includes('factory:placed')).map(item => item.source[0])).toEqual(['factory:wrong-step', 'factory:invalid-0']);
   const card = present(saved.factory.find(item => item.source.includes('factory:placed')));
   expect(card.details).toContain('item has no usable link or source record');
-  expect(card.details).toContain('Removed broken or superseded links from First decision');
+  expect(card.details).not.toContain(decision.id);
   expect(card.details).toContain('use one factory code, Factory first and no questions or journeys');
 });
 
@@ -314,7 +314,7 @@ test('INTEG-1 retains valid picks when every requested file is unknown', () => {
   expect(finish('apply-page-edits', { edits: [{ action: 'pick-evidence', files: ['unknown-a.txt', 'unknown-b.txt'] }] }).ok).toBe(true);
   const saved = read<Ranking>(rankingFile);
   expect(saved.keyEvidence).toEqual([{ file: command }]);
-  expect(saved.factory.find(item => item.source.includes('factory:placed'))?.details).toContain('Skipped pick-evidence: unknown files unknown-a.txt, unknown-b.txt');
+  expect(saved.factory.flatMap(item => item.source)).not.toContain('factory:placed');
 });
 
 test('INTEG-1 retains source and journey through a replacement followed by a text-preserving move', () => {

@@ -34,13 +34,16 @@ After building, add the columns Code, Evidence, and Status.
 - Put the evidence file names, in backticks, in the Evidence column. Status holds exactly one of
   `verified`, `failed`, or `not verified`, and nothing else. For `failed`, Evidence says what
   fails; for `not verified`, it says why you could not run the check.
-- Never mark a behavior verified unless you ran its check.
+- Mark a row `verified` only when every check it names has passed for the current code and the
+  row cites each check's saved output. Use `failed` or `not verified` as appropriate and name the
+  specific failed or missing check. A local pass does not credit a pending or exhausted live check.
 - Mention no acceptance (`JOURNEY-` or legacy `AT-`) or human-only (`HUMAN-` or legacy `HT-`) test ID anywhere in the checklist, not even to
   say a behavior is left to acceptance testing.
 - Evidence can come from the one broader test run and from targeted runs of single tests; never
   rerun a whole suite only to refresh evidence.
 - After any code or file change, rerun the check of every dependent row, one command per check,
-  using `timeout 600 <command>`. Update its Evidence and Status. If the check times out, mark
+  using `timeout 600 <command>` for local checks. Follow Live checks below for live time limits.
+  Update its Evidence and Status. If the check times out, mark
   it `not verified` and name the timeout. If it fails, fix the cause and rerun it or mark it
   `failed` and say what failed.
 - Do the setup named by that check's test-plan entry within its approved limits. Undo it
@@ -52,14 +55,34 @@ After building, add the columns Code, Evidence, and Status.
 ## Live checks
 
 A test-plan entry with live effects describes what a run changes, including setup and cleanup.
-Run a live test only when a step asks for it by name, and use the opt-in command from its Execution
-field. An entry without live lines is local. A live test is covered by CI only when the plan says
-`Live in CI: yes`.
+Use the opt-in command from its Execution field and invoke the test by name. An entry without live
+lines is local. A live test is covered by CI only when the plan says `Live in CI: yes`.
 
-Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md`. Count its `automated` lines for
-this test against the entry's `Live runs`. If no run is left, skip the test and mark its row
-`not verified` with the exhausted allowance as the reason. Otherwise append one line before
-starting, for example `- review-fix | E2E-2 | automated`. Each retry takes another line and run.
-Cleaning up does not restore allowance. Keep the record through resumes and feedback rounds.
-The authorized CI runs are outside this record. When the person explicitly requests an extra run
-in a review-page answer, record that run with the share `requested by the person`.
+The implement step runs each planned live test named by a checklist row when the work is ready.
+Continue implementation uses the same late schedule, skipping a passing test unless the step's own
+change affects it. Other steps run a live test only when their own change affects a row that names
+it, to complete a row whose live test never ran, or when the person requests the run.
+
+The time limits for other checks do not apply to live tests. Give the test the time it needs,
+including cleanup after failure. Start a test that may take more than ten minutes detached with
+output in a log and a timeout that leaves time for cleanup.
+
+Before setup or any live effect, read `$ARTIFACTS_DIR/live-runs.md` and record the attempt:
+
+- For an ordinary automated run, count the test's `automated` lines against its `Live runs`, excluding
+  lines ending in `no outside effect`. If no run is left, skip the test and mark its row
+  `not verified` with the reason. Otherwise append a line such as `- implement | E2E-2 | automated`.
+- An explicit request in a review-page answer approves one run even after the ordinary allowance
+  is used. Before starting, check for a `requested by the person` line for that test and feedback
+  round. If any such line lacks the `no outside effect` marker, the request is spent. Skip a retry or
+  rerun on that request, including after a resume. If the row still lacks passing evidence, record
+  the failure or why the check remains unverified. If the request is still available, append
+  a line with the share `requested by the person` before starting.
+
+Each retry takes another line.
+After an attempt ends, append ` | no outside effect` to your own line immediately if you are
+certain it changed nothing outside, including setup. Leave the line unmarked if the attempt was
+interrupted or its effect is uncertain; it still counts. Cleaning up does not restore allowance.
+Retry a failed attempt only after a change that could make it pass, and check the applicable
+allowance or approval again. Keep the record through resumes and feedback rounds. Authorized CI
+runs are outside this record.
