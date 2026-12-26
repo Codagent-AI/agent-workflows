@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { closedSources } from '../.shared/lib/review-closure.ts';
 import { pageAnswerItems } from '../.shared/lib/review-page-data.ts';
 import { factoryItem } from '../.shared/lib/review-factory.ts';
-import { emptyRanking, type Item } from '../.shared/lib/review-inventory.ts';
+import { emptyRanking, inventory, type Item, type Ranking, TIERS } from '../.shared/lib/review-inventory.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
+import { placeRanking } from '../.shared/lib/review-package.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
 import { createSandbox, reply, reviewPublisher, rule, type Sandbox, writeRecordedOutput } from './helpers.ts';
 import { render } from './review-dom.ts';
@@ -158,7 +158,7 @@ const required = [pick('DECIDE-1'), pick('DECIDE-2'), pick('DECIDE-3', 'accept-d
 const wait = { message: 'Review round 1: answer the page', pauseId: 'pause-1', nodeId: 'review' };
 const ready = { status: 'paused', metadata: { wait } };
 
-function publishFixture(round = 1, blocked?: 'archive' | 'finalize', placement = ranking) {
+function publishFixture(round = 1, blocked?: 'archive' | 'finalize', placement: Ranking = ranking) {
   const steps = { archive, finalize: archive, ...(blocked && { [blocked]: { ok: false, problems: 'retry needed' } }) };
   box.write('artifacts/step-results.json', JSON.stringify(steps));
   publishPackage(forge.tools, { dir: box.path('artifacts'), folder, ranking: placement }, { round, run: 'run', archonUrl: '' });
@@ -245,7 +245,28 @@ test('computes question, standalone and factory answer codes with source fallbac
   expect(pageAnswerItems({ source: ['DECIDE-1', factory.source[0]] }, 'factory').answerItem).toBe(factory.source[0]);
 });
 
+function seedReviewRecords() {
+  box.write(`${folder}/checklist.md`, '| ID | Status |\n|---|---|\n');
+  const logs = TIERS.flatMap(tier => ranking[tier].flatMap(entry => entry.source.map(code => `## ${code}: ${entry.title}\n`)));
+  box.write(`${folder}/decision-log.md`, logs.join('\n'));
+  box.git('add', folder);
+  box.write('artifacts/review/accepted-head.txt', box.commit('record the review sources'));
+}
+
+function checkNextPage() {
+  const dir = box.path('artifacts');
+  const { required: open, context } = inventory({ exec: box.exec, dir, changeFolder: folder });
+  const accepted = ['DECIDE-3', 'DECIDE-5', 'DECIDE-6', 'DECIDE-7'];
+  expect(context.dismissed).toEqual(expect.arrayContaining(accepted));
+  publishFixture(2, undefined, placeRanking(ranking, open, context));
+  const next = JSON.parse(box.read(publishedPath(2)));
+  const visible = [...TIERS, 'factory'].flatMap(tier => next[tier].flatMap((entry: Item) => entry.source));
+  for (const code of accepted) expect(visible).not.toContain(code);
+  expect(visible).toContain('DECIDE-1');
+}
+
 test('INTEG-1 sends feedback with matching page codes, defaults, notes and acceptance-round comments', async () => {
+  seedReviewRecords();
   addEvidence();
   publishFixture();
   fakeSender();
@@ -284,10 +305,7 @@ test('INTEG-1 sends feedback with matching page codes, defaults, notes and accep
   const recorded = JSON.parse(box.read(saved));
   expect(codes(recorded.answers)).toEqual(codes(payload.answers));
   expect(recorded.answers).toContainEqual(expect.objectContaining({ item: 'DECIDE-1', label: 'Change it' }));
-  const closed = closedSources(box.path('artifacts'), ranking.yellow);
-  expect([...closed]).toEqual(['DECIDE-6', 'DECIDE-7']);
-  publishFixture(2, undefined, { ...ranking, yellow: ranking.yellow.filter(entry => !closed.has(entry.source[0])) });
-  expect(JSON.parse(box.read(publishedPath(2))).yellow).toEqual([]);
+  checkNextPage();
 });
 
 test('INTEG-1 checks without sending and sends only issue choices and their notes on merge', () => {
