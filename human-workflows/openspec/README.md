@@ -1,6 +1,6 @@
 # define-openspec-change
 
-A Claude Code and Codex plugin that defines an OpenSpec change with you, in your own session. It takes the change through five steps: proposal, specs, design, test-plan, and approach-review. A batch of independent reviewers, run through acpx, checks the proposal and the finished approach. At the end the plugin validates the change and commits its documents.
+A Claude Code and Codex plugin that defines an OpenSpec change in your own session. It takes the change through five steps: proposal, specs, design, test-plan, and approach-review. A batch of independent reviewers, run through acpx, checks the proposal and the finished approach. At the end the plugin validates the change and commits its documents.
 
 ## Requirements
 
@@ -27,16 +27,18 @@ codex plugin add define-openspec-change@agent-workflows
 
 ## Use
 
-Ask the agent to define a new OpenSpec change, or start the skill directly.
+Use `define` to approve each step yourself. For a behavior change you want the agent to take through definition and implementation, describe the change or start `quick-define` directly.
 
-| CLI | Start or resume a define |
-|---|---|
-| Claude Code | `/define-openspec-change:define [change-name] [what you want]` |
-| Codex | `$define [change-name] [what you want]` |
+| Mode | Claude Code | Codex |
+|---|---|---|
+| Interactive | `/define-openspec-change:define [change-name] [what you want]` | `$define [change-name] [what you want]` |
+| Quick | `/define-openspec-change:quick-define [change-name] [what you want]` | `$quick-define [change-name] [what you want]` |
 
-The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name.
+The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. It keeps its original mode.
 
-At the end of the approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
+Quick mode runs both reviews and uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
+
+In interactive mode, at the end of approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
 
 The define uses the local `origin/HEAD` when present. If the remote default branch changed, a stale `origin/HEAD` can cause **Write and stop** to push the new default branch. Refresh that ref with `git remote set-head origin --auto` before finishing.
 

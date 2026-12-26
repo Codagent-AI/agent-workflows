@@ -9,6 +9,7 @@ import type { Context } from "./context.js";
 import { CrosscheckManager } from "./crosscheck.js";
 import { nextStep } from "./define.js";
 import type { ToolText } from "./finish.js";
+import { defineModes } from "./modes.js";
 import { CODEX_SANDBOX_META_CAPABILITY, sessionCwdFromMeta } from "./session.js";
 
 export const SERVER_NAME = "define";
@@ -59,7 +60,7 @@ function registerNextStep({ server, context, calls, cwdFor }: ToolDeps): void {
         "or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when " +
         "the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says " +
         "what is missing. After the last step it validates the change and commits its documents. Pass publish: false on that call " +
-        "to skip pushing and opening a pull request. Carry out every result it returns.",
+        "to skip pushing and opening a pull request in interactive mode. Quick mode always commits locally. Carry out every result it returns.",
       inputSchema: {
         change_name: z
           .string()
@@ -69,6 +70,7 @@ function registerNextStep({ server, context, calls, cwdFor }: ToolDeps): void {
           .boolean()
           .optional()
           .describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
+        mode: z.enum(defineModes).optional().describe("Mode for a new define. Defaults to interactive. A resume keeps its saved mode."),
         publish: z.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step."),
       },
       // The last call commits and can push the branch and open a pull request.

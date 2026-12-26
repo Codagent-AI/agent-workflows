@@ -7,9 +7,15 @@ detailed architecture belongs in `design.md`.
 
 ### 1. Understand and research
 
+{{#interactive}}
 Use `define-openspec-change:ask-questions` when the problem, audience, desired outcome, success criteria, constraints,
 or scope boundaries are unclear. Do not draft from a rough idea when an answer would materially change
 the proposal.
+{{/interactive}}
+{{#quick}}
+Read the conversation and inspect the repository before asking. If the desired outcome remains unclear,
+ask only what is needed to write the proposal and ask before drafting it. If the outcome is clear, write without questions.
+{{/quick}}
 
 Ground the evaluation in available evidence:
 
@@ -20,6 +26,7 @@ Ground the evaluation in available evidence:
 
 ### 2. Evaluate
 
+{{#interactive}}
 If the change has no behavior to specify, tell the user that define cannot carry it. Do not set
 `skip_specs` or invent a requirement. Stop this define.
 
@@ -27,28 +34,54 @@ Assess the problem's significance, alternatives to building, opportunity cost, m
 fit with the existing system. Give a direct verdict: **go**, **go with caveats**, or **no-go**, with the
 reasons and any condition that would change it. A no-go produces no proposal unless the user decides to
 proceed after discussing the trade-offs.
+{{/interactive}}
+{{#quick}}
+If the change has no behavior to specify, set `skip_specs: true` in the change folder's `.openspec.yaml`.
+Write the proposal, then continue through both crosschecks, design, and the test plan. Do not invent a requirement.
+
+Assess significance, alternatives, cost, maintenance burden, and fit. Continue if you doubt the change's value
+and no quick-mode stop case applies, and carry that doubt to the summary.
+{{/quick}}
 
 ### 3. Establish the high-level approach
 
+{{#interactive}}
 For a viable idea, identify the minimum useful scope, affected capabilities, architecture fit, major
 technical decisions, and material risks. When real alternatives exist, recommend one and explain the
 important trade-off; ask the user only when the choice changes product scope or direction. Decide
 low-risk implementation defaults from repository context.
+{{/interactive}}
+{{#quick}}
+Identify the minimum useful scope, affected capabilities, architecture fit, major trade-offs, and material risks.
+Decide ordinary scope and defaults using the repository context and the shared quick rules.
+{{/quick}}
 
 Keep this intentionally lighter than design. Use a diagram or comparison only when it clarifies an
 important relationship or decision.
 
+{{#interactive}}
 ### 4. Approve and write
 
 Present the recommendation, scope, and approach for user approval before writing. Include any
 consequential assumptions or defaults you selected so the user can correct them.
+{{/interactive}}
+{{#quick}}
+### 4. Write
+
+Write the proposal directly and record consequential assumptions and defaults.
+{{/quick}}
 
 In `## Why`, state the outcome the change must achieve, in terms the user would judge it by. When the
 change fixes a problem, name the cause it addresses. When earlier changes aimed at the same goal, say
 what they did and why they fell short.
 
+{{#interactive}}
 Write the approved proposal to `proposal.md` in the change folder using OpenSpec's template. After
 Capabilities and before Impact, add these sections:
+{{/interactive}}
+{{#quick}}
+Use OpenSpec's template for `proposal.md`. After Capabilities and before Impact, add these sections:
+{{/quick}}
 
 - `## High-Level Approach` describes which parts of the system change, how they fit together, and
   the key decisions. Leave implementation details for design.

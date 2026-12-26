@@ -1,14 +1,21 @@
+{{#interactive}}
 Turn the proposal's capabilities into testable behavioral requirements through collaborative
 discovery. Specifications define observable behavior, not architecture or implementation.
 
 Do not write a capability's spec until you have presented its new details and the user has approved
 them.
+{{/interactive}}
+{{#quick}}
+Turn the proposal's capabilities into testable behavioral requirements using repository context.
+Specifications define observable behavior, not architecture or implementation.
+{{/quick}}
 
 ## Process
 
 1. Read the proposal and related existing specifications. Use the proposal's capability names to
    determine the new or modified spec files. For modified capabilities, locate the current requirement
    blocks before drafting the delta.
+{{#interactive}}
 2. Work through capabilities one at a time. Use `define-openspec-change:ask-questions` to resolve material behavior,
    boundaries, errors, and edge cases. Ask only questions that affect observable behavior or scope,
    recommend a default when useful, and do not use a generic approval question as discovery.
@@ -27,6 +34,11 @@ them.
      asks for the full version, show it and revise the spec file to match their feedback.
 4. After approval, write the spec file. Continue until each proposal capability
    has a corresponding spec.
+{{/interactive}}
+{{#quick}}
+2. Work through capabilities one at a time. Decide behavior, boundaries, errors, and edge cases from the
+   proposal and repository context. Write the spec files directly and continue until each capability has a spec.
+{{/quick}}
 
 If behavior depends on an unresolved architectural choice, specify as much as is currently knowable and
 add `<!-- deferred-to-design: <reason> -->` to the affected scenario. The design phase will complete or

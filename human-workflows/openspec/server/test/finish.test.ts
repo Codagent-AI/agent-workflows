@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { reserveLogDir } from "../src/callchild.js";
+import { specsDeclaration } from "../src/checks.js";
 import { repoLogDir } from "../src/context.js";
 import { STATE_FILE } from "../src/state.js";
 import { compareTrees, snapshotTree } from "../src/worktree.js";
-import { addDirtySubmodule, advanceSubmodule, CHANGE, defined, driveToApproachReview, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session } from "./helpers.js";
+import { addDirtySubmodule, advanceSubmodule, CHANGE, defined, driveToApproachReview, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session, writeArtifacts } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
 const STRICT_ARGS = ["validate", "--type", "change", CHANGE, "--strict", "--no-interactive"];
@@ -379,4 +380,92 @@ test("INTEG-2: a temp path inside the working tree uses the external private log
   const directory = repoLogDir(context, fixture.repo);
   assert.equal(statSync(join(directory, result.crosscheck_id)).mode & 0o777, 0o700);
   rmSync(directory, { recursive: true });
+});
+
+test("INTEG-2: quick no-specs defines skip specs and still validate and require other artifacts at finish", async () => {
+  const fixture = makeFixture({ remote: true, branch: "feat/refactor" });
+  const { next } = session(makeContext(fixture));
+  await next({ change_name: CHANGE, start: true, mode: "quick" });
+  fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: true\n");
+  const artifacts = ["proposal.md", "design.md", "test-plan.md"];
+  const head = fixture.git("rev-parse", "HEAD");
+  let step = "design";
+  for (const artifact of artifacts) {
+    for (const content of [undefined, ""]) {
+      if (content !== undefined) {
+        fixture.write(`${DIR}/${artifact}`, content);
+      }
+      const refusal = await next();
+      assert.equal(refusal.isError, true);
+      assert.ok(refusal.text.includes(`${DIR}/${artifact}`));
+    }
+    fixture.write(`${DIR}/${artifact}`, `Fixture for ${artifact}\n`);
+    assert.ok((await next()).text.startsWith(`Continuing to step "${step}"`));
+    step = artifact === "proposal.md" ? "test-plan" : "approach-review";
+  }
+
+  for (const artifact of artifacts) {
+    rmSync(join(fixture.repo, DIR, artifact));
+    const refused = await next({ publish: false });
+    assert.equal(refused.isError, true);
+    assert.ok(refused.text.includes(`${DIR}/${artifact}`));
+    assert.equal(fixture.git("rev-parse", "HEAD"), head);
+    fixture.write(`${DIR}/${artifact}`, "Restored fixture\n");
+  }
+  const finished = await next({ publish: false });
+  assert.equal(finished.isError, undefined, finished.text);
+  assert.deepEqual(validationCalls(fixture), Array(4).fill(STRICT_ARGS));
+  assert.deepEqual(committedFiles(fixture), [STATE_FILE, ".openspec.yaml", ...artifacts].sort().map((file) => `${DIR}/${file}`));
+  assert.equal(JSON.parse(fixture.git("show", `HEAD:${DIR}/${STATE_FILE}`)).steps.specs, undefined);
+});
+
+test("INTEG-2: interactive defines still require a non-empty capability spec with skip_specs set", async () => {
+  const fixture = makeFixture();
+  const { next } = session(makeContext(fixture));
+  await next({ change_name: CHANGE, start: true, mode: "interactive" });
+  fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: true\n");
+  writeArtifacts(fixture, CHANGE, "proposal");
+  assert.match((await next()).text, /^Continuing to step "specs"/);
+  for (const empty of [false, true]) {
+    if (empty) {
+      fixture.write(`${DIR}/specs/example/spec.md`, "");
+    }
+    const result = await next();
+    assert.equal(result.isError, true);
+    assert.ok(result.text.includes(`${DIR}/specs/<capability>/spec.md`));
+  }
+  assert.equal(JSON.parse(fixture.read(`${DIR}/${STATE_FILE}`)).current_step, "specs");
+});
+
+test("quick proposal completion refuses invalid YAML without advancing", async () => {
+  const fixture = makeFixture();
+  const { next } = session(makeContext(fixture));
+  await next({ change_name: CHANGE, start: true, mode: "quick" });
+  writeArtifacts(fixture, CHANGE, "proposal");
+  fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: [\n");
+  const state = fixture.read(`${DIR}/${STATE_FILE}`);
+  const result = await next();
+  assert.equal(result.isError, true);
+  assert.ok(result.text.includes(`${DIR}/.openspec.yaml`));
+  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), state);
+});
+
+test("quick finish keeps the commit local even when publish is requested", async () => {
+  const fixture = makeFixture({ remote: true, branch: "feat/refactor" });
+  const { next } = session(makeContext(fixture));
+  await driveToApproachReview((args) => next({ ...args, mode: "quick" }), fixture);
+  const finished = await next({ publish: true });
+  assert.equal(finished.isError, undefined, finished.text);
+  assert.ok(committedFiles(fixture).includes(`${DIR}/proposal.md`));
+  assert.equal(fixture.git("ls-remote", "origin", "refs/heads/feat/refactor"), "");
+  assert.equal(fakeLog(fixture).some(({ bin }) => bin === "gh"), false);
+});
+
+test("quick declaration skips specs only for an explicit YAML boolean true", () => {
+  const fixture = makeFixture();
+  assert.deepEqual(specsDeclaration(fixture.repo, CHANGE, "quick"), { skipSpecs: false });
+  for (const content of ["schema: spec-driven", "skip_specs: false", 'skip_specs: "true"', "skip_specs: true"]) {
+    fixture.write(`${DIR}/.openspec.yaml`, content);
+    assert.deepEqual(specsDeclaration(fixture.repo, CHANGE, "quick"), { skipSpecs: content === "skip_specs: true" });
+  }
 });

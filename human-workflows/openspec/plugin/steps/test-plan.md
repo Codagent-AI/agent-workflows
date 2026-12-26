@@ -3,9 +3,15 @@ plan records important automated integration and end-to-end obligations, the env
 exploratory acceptance pass runs under, and exceptional human-only checks. Specifications and
 implementation-time decisions remain the source of unit-test requirements.
 
+{{#interactive}}
 Do not write the plan until the user approves the proposed coverage. Use `define-openspec-change:ask-questions` for
 consequential choices involving environments, external effects, cost, credentials, fidelity,
 substitutes, or genuinely human-only judgment.
+{{/interactive}}
+{{#quick}}
+Write the plan directly using the shared quick decision rules. Decide coverage, environments, fidelity, and substitutes
+within the live-run limits below.
+{{/quick}}
 
 ## Plan coverage by risk
 
@@ -61,18 +67,35 @@ These inform exploration without prescribing it.
 Default human-only testing to `None.` Add an `HUMAN-*` only for judgment or authority unavailable to an
 agent with the product and tools—for example subjective preference, legal approval, physical
 perception, unavailable personal credentials, or an irreversible act only the user may perform.
+{{#interactive}}
 If a test needs only the user's permission, such as spending on live agents or creating a throwaway
 repository, ask for it while writing the plan. When the user agrees, write in the envelope that the
-acceptance pass may do it, and the pass does it. It is not an `HUMAN-*`. Visual and interactive UI
-testing belongs to the exploratory pass. For each `HUMAN-*`, state why an agent cannot perform it, what prior testing must establish,
+acceptance pass may do it, and the pass does it. It is not an `HUMAN-*`.
+{{/interactive}}
+{{#quick}}
+Rely on local automated tests. Allow no live runs in automated steps or acceptance unless the person
+explicitly asked for one. Allow only as many runs as the requested test needs and record its effects,
+cleanup, and allowances. If local checks cannot show a behavior and no live test was requested, say
+what is left untested in both the plan and the final summary.
+{{/quick}}
+Visual and interactive UI testing belongs to the exploratory pass. For each `HUMAN-*`, state why an agent cannot perform it, what prior testing must establish,
 concise user instructions, and the decision or observation required.
 
+{{#interactive}}
 ## Approve and write
 
 Present the proposed obligations, the envelope, meaningful omissions, and consequential testing
 choices. Show each live test with the effect of one run and its allowed runs, and show acceptance’s total. After user approval, write the plan and a coverage map containing only requirements or
 journeys with an additional `INTEG-*`, `E2E-*`, or `HUMAN-*` obligation. Do not create tasks, write tests,
 execute tests, or invoke another lifecycle phase.
+{{/interactive}}
+{{#quick}}
+## Write the plan
+
+Write the proposed coverage and envelope in `test-plan.md`. Include a coverage map containing only requirements or
+journeys with an additional `INTEG-*`, `E2E-*`, or `HUMAN-*` obligation. Do not create tasks, write tests, execute tests,
+or invoke another lifecycle phase from this step.
+{{/quick}}
 
 ## Artifact template
 

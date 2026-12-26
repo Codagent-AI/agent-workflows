@@ -3879,7 +3879,7 @@ var require_fast_uri = __commonJS({
         normalizeString(uri, options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse6(serialize(uri, options), options);
+        parse7(serialize(uri, options), options);
       }
       return uri;
     }
@@ -3922,8 +3922,8 @@ var require_fast_uri = __commonJS({
     function resolveComponent(base, relative2, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse6(serialize(base, options), options);
-        relative2 = parse6(serialize(relative2, options), options);
+        base = parse7(serialize(base, options), options);
+        relative2 = parse7(serialize(relative2, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative2.scheme) {
@@ -4241,7 +4241,7 @@ var require_fast_uri = __commonJS({
       }
       return { parsed, malformedAuthorityOrPort, malformedPercentEncoding, malformedSchemeSpecific, malformedHost, malformedScheme };
     }
-    function parse6(uri, opts) {
+    function parse7(uri, opts) {
       return parseWithStatus(uri, opts).parsed;
     }
     function normalizeString(uri, opts) {
@@ -4278,7 +4278,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse6
+      parse: parse7
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -14493,7 +14493,7 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse6(src, reviver, options) {
+    function parse7(src, reviver, options) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
@@ -14534,7 +14534,7 @@ var require_public_api = __commonJS({
         return value.toString(options);
       return new Document.Document(value, _replacer, options).toString(options);
     }
-    exports.parse = parse6;
+    exports.parse = parse7;
     exports.parseAllDocuments = parseAllDocuments;
     exports.parseDocument = parseDocument;
     exports.stringify = stringify2;
@@ -16459,18 +16459,18 @@ var validateAsync = async (schema, value, _ctx) => {
   return result.issues.length === 0;
 };
 var _encode = (_Err) => {
-  const parse6 = _parse(_Err);
+  const parse7 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
     const ctx = _ctx ? { ..._ctx, direction: "backward" } : { direction: "backward" };
-    return parse6(schema, value, ctx, finalizeParams(fn, _params));
+    return parse7(schema, value, ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
 var encode = /* @__PURE__ */ _encode($ZodRealError);
 var _decode = (_Err) => {
-  const parse6 = _parse(_Err);
+  const parse7 = _parse(_Err);
   const fn = (schema, value, _ctx, _params) => {
-    return parse6(schema, value, _ctx, finalizeParams(fn, _params));
+    return parse7(schema, value, _ctx, finalizeParams(fn, _params));
   };
   return fn;
 };
@@ -17965,7 +17965,7 @@ function capSize(inst, size) {
   if (!caps.length)
     return;
   const cap = Math.min(...caps.map((c) => c[0]));
-  const parse6 = inst._zod.parse;
+  const parse7 = inst._zod.parse;
   inst._zod.parse = (payload, ctx) => {
     const n = size(payload.value);
     if (n > cap && !ctx?.skipChecks && ctx?.direction !== "backward") {
@@ -17979,7 +17979,7 @@ function capSize(inst, size) {
         }
       }
     }
-    return parse6(payload, ctx);
+    return parse7(payload, ctx);
   };
 }
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
@@ -44305,13 +44305,56 @@ function spawnLogged(command, dir, root, env) {
 }
 
 // src/checks.ts
-import { existsSync as existsSync2, readdirSync as readdirSync2, statSync } from "node:fs";
+var import_yaml2 = __toESM(require_dist2(), 1);
+import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, statSync } from "node:fs";
 import { join as join4 } from "node:path";
 
 // src/steps.ts
 var import_yaml = __toESM(require_dist2(), 1);
 import { existsSync, readdirSync, readFileSync, realpathSync as realpathSync2 } from "node:fs";
 import { dirname as dirname2, join as join3 } from "node:path";
+
+// src/modes.ts
+var defineModes = ["interactive", "quick"];
+var markerPattern = /\{\{([#/])\s*([^{}]*?)\s*\}\}/;
+function sectionFor(line, marker, open2) {
+  const [literal2, delimiter2, mode] = marker;
+  if (line.trim() !== literal2 || literal2 !== `{{${delimiter2}${mode}}}`) {
+    throw new Error(`mode marker ${literal2} must be on its own line and use the exact marker syntax`);
+  }
+  if (mode !== "interactive" && mode !== "quick") {
+    throw new Error(`unknown mode in marker ${literal2}`);
+  }
+  if (delimiter2 === "/" && open2 === mode) {
+    return void 0;
+  }
+  if (delimiter2 === "/") {
+    throw new Error(`unexpected closing marker ${literal2}; expected ${open2 ? `{{/${open2}}}` : "an opening marker"}`);
+  }
+  if (open2 !== void 0) {
+    throw new Error(`nested mode section ${literal2} inside ${open2}`);
+  }
+  return mode;
+}
+function textForMode(source, mode) {
+  if (!markerPattern.test(source)) {
+    return source;
+  }
+  const lines = [];
+  let open2;
+  for (const line of source.split(/\r?\n/)) {
+    const marker = markerPattern.exec(line);
+    if (marker) {
+      open2 = sectionFor(line, marker, open2);
+    } else if (open2 === void 0 || open2 === mode) {
+      lines.push(line);
+    }
+  }
+  if (open2 !== void 0) {
+    throw new Error(`unclosed ${open2} mode section`);
+  }
+  return lines.join("\n").replace(/\n(?:[^\S\n]*\n)+/g, "\n\n");
+}
 
 // src/schema.ts
 function locate(path) {
@@ -44342,8 +44385,18 @@ function inlineFile(placeholder) {
   return placeholder.match(inlinePattern)?.[1];
 }
 var required2 = (what) => external_exports.string({ error: `needs ${what}` }).refine((value) => value.trim() !== "", { error: `needs ${what}` });
+function promptPlaceholders(prompt) {
+  return defineModes.flatMap((mode) => textForMode(prompt, mode).match(placeholderPattern) ?? []);
+}
 var promptSchema = required2("a prompt").superRefine((prompt, context) => {
-  const unknown3 = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === void 0);
+  let placeholders;
+  try {
+    placeholders = promptPlaceholders(prompt);
+  } catch (error62) {
+    context.addIssue({ code: "custom", message: error62.message });
+    return;
+  }
+  const unknown3 = placeholders.find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === void 0);
   if (unknown3 !== void 0) {
     context.addIssue({ code: "custom", message: `has an unknown placeholder ${unknown3}` });
   }
@@ -44430,7 +44483,7 @@ function readPluginFile(pluginRoot2, folder, file2) {
 }
 function loadInlineText(workflow2, pluginRoot2) {
   const prompts = [...workflow2.steps.map((step) => step.prompt), workflow2.sharedPrompts.everyStep ?? ""];
-  const placeholders = new Set(prompts.flatMap((prompt) => prompt.match(placeholderPattern) ?? []));
+  const placeholders = new Set(prompts.flatMap(promptPlaceholders));
   for (const placeholder of placeholders) {
     const file2 = inlineFile(placeholder);
     if (file2 === void 0) {
@@ -44454,7 +44507,9 @@ function loadStepFiles(workflow2, pluginRoot2) {
   }
   for (const file2 of files) {
     try {
-      workflow2.stepFiles.set(stepOf(file2), readPluginFile(pluginRoot2, STEPS_FOLDER, file2));
+      const text = readPluginFile(pluginRoot2, STEPS_FOLDER, file2);
+      textForMode(text, "interactive");
+      workflow2.stepFiles.set(stepOf(file2), text);
     } catch (error62) {
       throw new WorkflowError(`cannot load ${STEPS_FOLDER}/${file2}: ${error62.message}`);
     }
@@ -44478,8 +44533,8 @@ function nextStepId(workflow2, step) {
 function changeDirFor(changeName) {
   return `openspec/changes/${changeName}`;
 }
-function stepBody(workflow2, step, changeName) {
-  const fill = (text) => text.trim().replace(
+function stepBody(workflow2, step, changeName, defineMode) {
+  const fill = (text) => textForMode(text, defineMode).trim().replace(
     placeholderPattern,
     (placeholder) => placeholder === "{{change_name}}" ? changeName : workflow2.inlineText.get(placeholder) ?? placeholder
   );
@@ -44490,13 +44545,13 @@ function stepBody(workflow2, step, changeName) {
     stepFile === void 0 ? void 0 : `Follow this process:
 
 <step_file>
-${stepFile.trim()}
+${textForMode(stepFile, defineMode).trim()}
 </step_file>`,
     workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
   ].filter((part) => part !== void 0).join("\n\n");
 }
 function renderStep(input2) {
-  const { workflow: workflow2, changeName, step, mode } = input2;
+  const { workflow: workflow2, changeName, step, mode, defineMode = "interactive" } = input2;
   const position = `(step ${stepNumber(workflow2, step)} of ${workflow2.steps.length})`;
   const changeDir = changeDirFor(changeName);
   const parts = [];
@@ -44519,18 +44574,35 @@ function renderStep(input2) {
       }
       break;
   }
+  if (mode !== "continue") {
+    parts.push(`Define mode: ${defineMode}.`);
+  }
   parts.push("Before doing anything else, announce that you are starting this step.");
-  parts.push(stepBody(workflow2, step, changeName));
+  parts.push(stepBody(workflow2, step, changeName, defineMode));
   if (input2.guidance) {
     parts.push(input2.guidance);
   }
-  const call = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
+  const call = `When this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
   const completion = nextStepId(workflow2, step) ? "Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete." : "This is the last step. The call validates the change and commits its documents. Pass publish: false if the step calls for skipping publication. Then carry out the rest of the step in this conversation.";
   parts.push(`${call} ${completion}`);
   return parts.join("\n\n");
 }
 
 // src/checks.ts
+function specsDeclaration(root, name, mode) {
+  if (mode !== "quick") {
+    return { skipSpecs: false };
+  }
+  const path = join4(root, changeDirFor(name), ".openspec.yaml");
+  try {
+    const declaration = (0, import_yaml2.parse)(readFileSync2(path, "utf8"));
+    return {
+      skipSpecs: typeof declaration === "object" && declaration !== null && "skip_specs" in declaration && declaration.skip_specs === true
+    };
+  } catch (error62) {
+    return error62.code === "ENOENT" ? { skipSpecs: false } : { problem: `Could not read ${path}: ${error62.message}` };
+  }
+}
 function isValidChangeName(name) {
   return /^[a-z0-9][a-z0-9-]*$/.test(name);
 }
@@ -44590,8 +44662,8 @@ function needsStrictValidation(step) {
   return STEP_ARTIFACTS[step]?.strictValidation === true;
 }
 async function validateStrict(root, name, env) {
-  const args = ["validate", "--type", "change", name, "--strict"];
-  const result = await run("openspec", [...args, "--no-interactive"], { cwd: root, env });
+  const args = ["validate", "--type", "change", name, "--strict", "--no-interactive"];
+  const result = await run("openspec", args, { cwd: root, env });
   return { result, command: `openspec ${args.join(" ")}` };
 }
 function artifactFiles(root, changeName) {
@@ -44631,8 +44703,8 @@ async function missingForSteps(root, changeName, steps, env) {
 }
 
 // src/config.ts
-var import_yaml2 = __toESM(require_dist2(), 1);
-import { accessSync, constants, existsSync as existsSync3, readFileSync as readFileSync2, statSync as statSync2 } from "node:fs";
+var import_yaml3 = __toESM(require_dist2(), 1);
+import { accessSync, constants, existsSync as existsSync3, readFileSync as readFileSync3, statSync as statSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join as join5, resolve as resolve2 } from "node:path";
 var CONFIG_DISPLAY_PATH = "~/.agent-workflows/config.yaml";
@@ -44683,7 +44755,7 @@ function readConfig(env) {
   }
   let doc;
   try {
-    doc = (0, import_yaml2.parse)(readFileSync2(path, "utf8"));
+    doc = (0, import_yaml3.parse)(readFileSync3(path, "utf8"));
   } catch (error62) {
     return invalid(path, error62.message);
   }
@@ -44758,7 +44830,7 @@ import { writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join7 } from "node:path";
 
 // src/reviewoutcome.ts
-import { createReadStream, readFileSync as readFileSync3 } from "node:fs";
+import { createReadStream, readFileSync as readFileSync4 } from "node:fs";
 import { join as join6 } from "node:path";
 var MAX_ANSWER = 2e5;
 var TRUNCATION_NOTE = "\n[Answer truncated at 200,000 characters.]";
@@ -44841,7 +44913,7 @@ async function readReview(dir) {
       events.add(event);
     }
   }
-  return events.output(tail(readFileSync3(join6(dir, "stderr.txt"), "utf8")));
+  return events.output(tail(readFileSync4(join6(dir, "stderr.txt"), "utf8")));
 }
 function failed(code, message, detail) {
   return { status: "failed", code, error: detail ? `${message}
@@ -45026,7 +45098,7 @@ var Reviewer = class {
 };
 
 // src/state.ts
-import { existsSync as existsSync4, readdirSync as readdirSync3, readFileSync as readFileSync4, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync4, readdirSync as readdirSync3, readFileSync as readFileSync5, renameSync, writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join8 } from "node:path";
 var STATE_FILE = ".define-openspec-change.json";
 var StateError = class extends Error {
@@ -45034,13 +45106,14 @@ var StateError = class extends Error {
 function statePath(root, changeName) {
   return join8(root, changeDirFor(changeName), STATE_FILE);
 }
-function newState(workflow2, changeName, at, lead) {
+function newState(workflow2, changeName, { at, lead, mode = "interactive" }) {
   const first = firstStepId(workflow2);
   return {
     schema: 1,
     workflow: workflow2.name,
     change_name: changeName,
     change_dir: changeDirFor(changeName),
+    mode,
     status: "in_progress",
     current_step: first,
     steps: { [first]: { started_at: at } },
@@ -45091,6 +45164,7 @@ function stateSchema(workflow2, changeName) {
     change_name: external_exports.literal(changeName),
     // The finish step commits this folder, so a saved state cannot point it anywhere else.
     change_dir: external_exports.literal(changeDirFor(changeName)),
+    mode: external_exports.enum(defineModes).optional(),
     status: external_exports.enum(["in_progress", "complete"]),
     current_step: step.nullable(),
     steps: external_exports.record(step, times),
@@ -45112,7 +45186,7 @@ function readState(workflow2, root, changeName) {
   }
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync4(path, "utf8"));
+    parsed = JSON.parse(readFileSync5(path, "utf8"));
   } catch (error62) {
     throw new StateError(`${path} is not valid JSON: ${error62.message}`);
   }
@@ -45124,7 +45198,7 @@ function readState(workflow2, root, changeName) {
 }
 function readStateText(root, changeName) {
   const path = statePath(root, changeName);
-  return existsSync4(path) ? readFileSync4(path, "utf8") : void 0;
+  return existsSync4(path) ? readFileSync5(path, "utf8") : void 0;
 }
 function writeStateText(root, changeName, text) {
   const path = statePath(root, changeName);
@@ -45162,7 +45236,7 @@ function completedSteps(workflow2, state) {
 }
 
 // src/trust.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import { join as join10 } from "node:path";
 
@@ -45845,7 +45919,7 @@ function validateTablePeek(ctx, peek, ptr) {
   if (peek === null || ctx.uk === 2)
     TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
 }
-function parse5(toml, options = {}) {
+function parse6(toml, options = {}) {
   let ctx = {
     s: toml,
     p: 0,
@@ -45925,7 +45999,7 @@ function parse5(toml, options = {}) {
 var HAS_WELLFORMED = !!"".isWellFormed;
 
 // src/trustpaths.ts
-import { lstatSync, readFileSync as readFileSync5, realpathSync as realpathSync3, statSync as statSync3 } from "node:fs";
+import { lstatSync, readFileSync as readFileSync6, realpathSync as realpathSync3, statSync as statSync3 } from "node:fs";
 import { basename as basename2, dirname as dirname3, join as join9, resolve as resolve3 } from "node:path";
 var MAX_GIT_FILE_BYTES = 64 * 1024;
 function realOrSelf(path) {
@@ -45955,7 +46029,7 @@ function gitRootOf(folder) {
 }
 function readSmall(path) {
   const info = lstatSync(path);
-  return info.isFile() && info.size <= MAX_GIT_FILE_BYTES ? readFileSync5(path, "utf8").trim() : null;
+  return info.isFile() && info.size <= MAX_GIT_FILE_BYTES ? readFileSync6(path, "utf8").trim() : null;
 }
 function linkedGitDir(checkout) {
   const pointer = readSmall(join9(checkout, ".git"));
@@ -46004,16 +46078,16 @@ function claudeRecordPath(env) {
 function codexRecordPath(env) {
   return join10(env.CODEX_HOME || join10(home(env), ".codex"), "config.toml");
 }
-function readRecord(path, parse6) {
+function readRecord(path, parse7) {
   let text;
   try {
-    text = readFileSync6(path, "utf8");
+    text = readFileSync7(path, "utf8");
   } catch (error62) {
     throw new RecordError(error62.code === "ENOENT" ? "it does not exist" : "it cannot be read");
   }
   let doc;
   try {
-    doc = parse6(text);
+    doc = parse7(text);
   } catch {
     throw new RecordError("it is not valid");
   }
@@ -46070,7 +46144,7 @@ var RULES = {
   },
   codex: {
     path: codexRecordPath,
-    parse: (text) => parse5(text),
+    parse: (text) => parse6(text),
     withholdingRank: ({ trust_level }) => {
       if (trust_level === "trusted") return 0;
       return trust_level === void 0 ? 1 : 2;
@@ -46116,7 +46190,7 @@ function checkFolderTrust(folder, lead, env) {
 // src/worktree.ts
 import { isUtf8 } from "node:buffer";
 import { createHash as createHash2 } from "node:crypto";
-import { lstatSync as lstatSync2, readFileSync as readFileSync7, readlinkSync } from "node:fs";
+import { lstatSync as lstatSync2, readFileSync as readFileSync8, readlinkSync } from "node:fs";
 import { join as join11 } from "node:path";
 function statusPaths(output3) {
   const fields = output3.split("\0");
@@ -46163,7 +46237,7 @@ async function fileFingerprint(path, index, options) {
   if (stat.isSymbolicLink()) {
     hash2.update(readlinkSync(path, { encoding: "buffer" }));
   } else if (stat.isFile()) {
-    hash2.update(readFileSync7(path));
+    hash2.update(readFileSync8(path));
   } else if (stat.isDirectory() && index && /(?:^|\n)160000 /.test(index)) {
     hash2.update(await submoduleHead(path, options));
   }
@@ -46612,8 +46686,13 @@ function prBody(state, root) {
 }
 async function validationRefusal(context, root, state) {
   const name = state.change_name;
+  const declaration = specsDeclaration(root, name, state.mode);
+  if ("problem" in declaration) {
+    return { text: `Refused: ${declaration.problem}`, isError: true };
+  }
+  const steps = stepIds(context.workflow).filter((step) => step !== "specs" || !declaration.skipSpecs);
   const { result: validation, command } = await validateStrict(root, name, context.env);
-  const lacking = await missingForSteps(root, name, stepIds(context.workflow), context.env);
+  const lacking = await missingForSteps(root, name, steps, context.env);
   if (validation.code === 0 && lacking.length === 0) {
     return void 0;
   }
@@ -46625,7 +46704,7 @@ async function validationRefusal(context, root, state) {
   if (lacking.length > 0) {
     lines.push("", "Missing artifacts:", ...lacking.map((failure2) => `- ${failure2}`));
   }
-  lines.push("", "Fix these with the user, then call next_step again.");
+  lines.push("", "Fix these issues, then call next_step again.");
   return { text: lines.join("\n"), isError: true };
 }
 async function commitChange(context, root, state, git) {
@@ -46733,9 +46812,9 @@ async function finishDefine(context, root, state, publish = true) {
   ];
   const branchResult = await git("symbolic-ref", "--quiet", "--short", "HEAD");
   const branch = branchResult.code === 0 ? branchResult.stdout.trim() : void 0;
-  if (!publish) {
+  if (!publish || state.mode === "quick") {
     const location = branch === void 0 ? `at commit ${sha}` : `on ${branch}`;
-    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of the user's choice from this step.");
+    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of this step.");
     logEvent(context, root, "finished", { change: name, sha, branch, outcome: "unpublished" });
     return { text: lines.join("\n") };
   }
@@ -46888,9 +46967,9 @@ async function stepIn(context, calls2, root, args) {
     return completeStep(context, root, loaded.state, { name, publish: args.publish });
   }
   const unavailable = await calls2.openspec.refusal(root, context.env) ?? await calls2.acpx.refusal(root, context.env);
-  return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
+  return unavailable ? refuse(unavailable) : startDefine(context, root, loaded.state, { name, mode: args.mode });
 }
-async function startDefine(context, root, name, state) {
+async function startDefine(context, root, state, { name, mode }) {
   const leadCli = detectLead(context.clientName(), context.env);
   const crosscheck = resolveCrosscheck(leadCli, context.env);
   if (typeof crosscheck === "string") {
@@ -46898,14 +46977,14 @@ async function startDefine(context, root, name, state) {
   }
   const lead = leadCli ?? "unknown";
   if (!state) {
-    return createDefine(context, root, name, lead);
+    return createDefine(context, root, name, { lead, mode });
   }
   if (state.status === "complete" || state.current_step === null) {
     return refuse(`OpenSpec change "${name}" was already defined (completed ${state.completed_at}). There is nothing left to do.`);
   }
   return resumeDefine(context, root, state, lead);
 }
-async function createDefine(context, root, name, lead) {
+async function createDefine(context, root, name, start) {
   const absoluteDir = join13(root, changeDirFor(name));
   if (existsSync5(absoluteDir)) {
     return refuse(
@@ -46917,9 +46996,9 @@ async function createDefine(context, root, name, lead) {
     return refuse(`openspec new change ${name} failed: ${output2(created)}`);
   }
   const at = context.now().toISOString();
-  writeState(root, newState(context.workflow, name, at, lead), at);
+  writeState(root, newState(context.workflow, name, { ...start, at }), at);
   const step = firstStepId(context.workflow);
-  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", completed: [] });
+  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", defineMode: start.mode, completed: [] });
 }
 async function resumeDefine(context, root, state, lead) {
   const step = state.current_step;
@@ -46930,6 +47009,7 @@ async function resumeDefine(context, root, state, lead) {
     changeName: state.change_name,
     step,
     mode: "resume",
+    defineMode: state.mode,
     completed: completedSteps(context.workflow, state)
   });
   if (result.isError) {
@@ -46968,10 +47048,22 @@ async function completeStep(context, root, state, { name, publish }) {
       return refuse(`${command}:
 ${tail(output2(result), 4e3)}
 
-Fix these with the user, then call next_step again.`);
+Fix these issues, then call next_step again.`);
     }
   }
-  const following = nextStepId(context.workflow, step);
+  return advanceOrFinish(context, root, state, { step, publish });
+}
+async function advanceOrFinish(context, root, state, { step, publish }) {
+  let following = nextStepId(context.workflow, step);
+  if (step === "proposal" && following === "specs") {
+    const declaration = specsDeclaration(root, state.change_name, state.mode);
+    if ("problem" in declaration) {
+      return refuse(declaration.problem);
+    }
+    if (declaration.skipSpecs) {
+      following = nextStepId(context.workflow, following);
+    }
+  }
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function advance(context, root, state, move) {
@@ -46979,6 +47071,7 @@ async function advance(context, root, state, move) {
     changeName: state.change_name,
     step: move.to,
     mode: "continue",
+    defineMode: state.mode,
     completed: []
   });
   if (result.isError) {
@@ -47045,10 +47138,11 @@ function registerNextStep({ server: server2, context, calls: calls2, cwdFor }) {
     "next_step",
     {
       title: "Next define step",
-      description: "Runs the define-openspec-change workflow for an OpenSpec change. Call it with change_name and start: true to begin a define or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says what is missing. After the last step it validates the change and commits its documents. Pass publish: false on that call to skip pushing and opening a pull request. Carry out every result it returns.",
+      description: "Runs the define-openspec-change workflow for an OpenSpec change. Call it with change_name and start: true to begin a define or pick up one in progress; it returns the current step's instructions without advancing. Call it again without start when the current step is complete: it checks the step's artifact and returns the next step's instructions, or refuses and says what is missing. After the last step it validates the change and commits its documents. Pass publish: false on that call to skip pushing and opening a pull request in interactive mode. Quick mode always commits locally. Carry out every result it returns.",
       inputSchema: {
         change_name: external_exports.string().optional().describe("The OpenSpec change name (lowercase letters, digits, hyphens). May be left out when exactly one define is in progress."),
         start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
+        mode: external_exports.enum(defineModes).optional().describe("Mode for a new define. Defaults to interactive. A resume keeps its saved mode."),
         publish: external_exports.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step.")
       },
       // The last call commits and can push the branch and open a pull request.

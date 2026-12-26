@@ -1,8 +1,29 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { parse } from "yaml";
+
+import type { DefineMode } from "./modes.js";
 import { output, run } from "./proc.js";
 import { changeDirFor, type StepId } from "./steps.js";
+
+/** Only quick defines can opt out of specifications. */
+export function specsDeclaration(root: string, name: string, mode: DefineMode | undefined): { skipSpecs: boolean } | { problem: string } {
+  if (mode !== "quick") {
+    return { skipSpecs: false };
+  }
+  const path = join(root, changeDirFor(name), ".openspec.yaml");
+  try {
+    const declaration: unknown = parse(readFileSync(path, "utf8"));
+    return {
+      skipSpecs: typeof declaration === "object" && declaration !== null && "skip_specs" in declaration && declaration.skip_specs === true,
+    };
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT"
+      ? { skipSpecs: false }
+      : { problem: `Could not read ${path}: ${(error as Error).message}` };
+  }
+}
 
 /** The change name rule: lowercase letters, digits, and hyphens, not starting with a hyphen. */
 export function isValidChangeName(name: string): boolean {
@@ -80,7 +101,6 @@ function fileArtifact(relative: string, openspecArtifact?: string): StepArtifact
 /**
  * The one list of what each step writes, keyed by the step ids in workflow.yaml and in the order the
  * steps run. Each step's check, the finish check, and the pull request's file list all come from it.
- * A test pins the step ids.
  */
 const STEP_ARTIFACTS: Readonly<Record<string, StepArtifact>> = {
   proposal: fileArtifact("proposal.md", "proposal"),
@@ -104,8 +124,8 @@ export function needsStrictValidation(step: StepId): boolean {
 }
 
 export async function validateStrict(root: string, name: string, env: NodeJS.ProcessEnv) {
-  const args = ["validate", "--type", "change", name, "--strict"];
-  const result = await run("openspec", [...args, "--no-interactive"], { cwd: root, env });
+  const args = ["validate", "--type", "change", name, "--strict", "--no-interactive"];
+  const result = await run("openspec", args, { cwd: root, env });
   return { result, command: `openspec ${args.join(" ")}` };
 }
 

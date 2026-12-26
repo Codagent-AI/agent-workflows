@@ -54,7 +54,7 @@ test("E2E-1: the committed server exposes the four tools and runs, polls and can
     assert.equal(client.getServerVersion()?.version, manifest.version);
     assert.equal(tools.get("next_step")?.annotations?.destructiveHint, true);
     const nextStepSchema = tools.get("next_step")?.inputSchema;
-    assert.deepEqual(Object.keys(nextStepSchema?.properties ?? {}).sort(), ["change_name", "publish", "start"]);
+    assert.deepEqual(Object.keys(nextStepSchema?.properties ?? {}).sort(), ["change_name", "mode", "publish", "start"]);
     assert.equal((nextStepSchema?.properties?.publish as { type?: string } | undefined)?.type, "boolean");
     assert.ok(!nextStepSchema?.required?.includes("publish"));
     assert.equal(tools.get("get_crosscheck")?.annotations?.readOnlyHint, true);
@@ -114,7 +114,7 @@ test("E2E-1: Codex sandboxCwd and CLI overrides reach the shipped server", async
   }
 });
 
-test("E2E-1: the bundle returns fetched guidance over stdio from CLAUDE_PROJECT_DIR", async () => {
+test("E2E-1: the shipped server starts a quick define and returns fetched guidance over stdio", async () => {
   const fixture = makeFixture();
   const client = await connect(fixture, "claude-code", fixture.dir, {
     CLAUDE_PROJECT_DIR: fixture.repo,
@@ -123,10 +123,14 @@ test("E2E-1: the bundle returns fetched guidance over stdio from CLAUDE_PROJECT_
     }),
   });
   try {
-    const started = await client.callTool({ name: "next_step", arguments: { change_name: CHANGE, start: true } });
+    assert.ok((await client.listTools()).tools.some(({ name }) => name === "next_step"));
+    const started = await client.callTool({ name: "next_step", arguments: { change_name: CHANGE, start: true, mode: "quick" } });
     assert.equal((started as TextResult).isError, undefined);
     assert.match(text(started), /<openspec_guidance[^>]*>\n<instruction>\nstdio instruction marker\n<\/instruction>\n<template>\nstdio template marker\n<\/template>\n<\/openspec_guidance>/);
-    assert.equal(JSON.parse(fixture.read(`openspec/changes/${CHANGE}/.define-openspec-change.json`)).current_step, "proposal");
+    assert.doesNotMatch(text(started), /\{\{[#/](?:quick|interactive)\}\}/);
+    const state = JSON.parse(fixture.read(`openspec/changes/${CHANGE}/.define-openspec-change.json`));
+    assert.equal(state.mode, "quick");
+    assert.equal(state.current_step, "proposal");
   } finally {
     await client.close();
   }
