@@ -50,6 +50,9 @@ if (args[0] === "--version") {
   fs.writeFileSync(path.join(dir(args[2]), ".openspec.yaml"), "schema: spec-driven\\n");
   console.log("Created change '" + args[2] + "'");
 } else if (args[0] === "status") {
+  if (process.env.FAKE_OPENSPEC_STATUS_FAIL) {
+    console.error(process.env.FAKE_OPENSPEC_STATUS_FAIL); process.exit(1);
+  }
   const name = args[args.indexOf("--change") + 1];
   const d = dir(name);
   if (!fs.existsSync(d)) { console.error("no change " + name); process.exit(1); }

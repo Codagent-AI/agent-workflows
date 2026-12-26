@@ -47036,17 +47036,24 @@ async function completeStep(context, root, state, { name, publish }) {
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`
     };
   }
-  if (step === "specs") {
-    const declaration = specsDeclaration(root, name, state.mode);
-    if ("problem" in declaration) {
-      return refuse(declaration.problem);
-    }
-    if (declaration.skipSpecs) {
-      return advanceOrFinish(context, root, state, { step, publish });
-    }
+  return checkAndAdvance(context, root, state, { step, publish });
+}
+async function checkAndAdvance(context, root, state, { step, publish }) {
+  let following = nextStepId(context.workflow, step);
+  const canDeclareNoSpecs = step === "specs" || step === "proposal" && following === "specs";
+  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
+  if ("problem" in declaration) {
+    return refuse(declaration.problem);
   }
-  const refusal = await stepArtifactRefusal(context, root, name, step);
-  return refusal ?? advanceOrFinish(context, root, state, { step, publish });
+  const skipCurrent = step === "specs" && declaration.skipSpecs;
+  const refusal = skipCurrent ? void 0 : await stepArtifactRefusal(context, root, state.change_name, step);
+  if (refusal) {
+    return refusal;
+  }
+  if (following === "specs" && declaration.skipSpecs) {
+    following = nextStepId(context.workflow, following);
+  }
+  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function stepArtifactRefusal(context, root, name, step) {
   const missing = await missingForSteps(root, name, [step], context.env);
@@ -47064,19 +47071,6 @@ ${tail(output2(result), 4e3)}
 Fix these issues, then call next_step again.`);
     }
   }
-}
-async function advanceOrFinish(context, root, state, { step, publish }) {
-  let following = nextStepId(context.workflow, step);
-  if (step === "proposal" && following === "specs") {
-    const declaration = specsDeclaration(root, state.change_name, state.mode);
-    if ("problem" in declaration) {
-      return refuse(declaration.problem);
-    }
-    if (declaration.skipSpecs) {
-      following = nextStepId(context.workflow, following);
-    }
-  }
-  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function advance(context, root, state, move) {
   const result = await stepWithGuidance(context, root, {

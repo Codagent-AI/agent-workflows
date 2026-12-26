@@ -46,3 +46,23 @@ test("INTEG-2: a quick define can declare no specs from the specs step", async (
   ]);
   assert.equal(JSON.parse(fixture.git("show", `HEAD:${state}`)).status, "complete");
 });
+
+test("quick proposal completion names invalid YAML before checking OpenSpec artifact status", async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+  const { next } = session(makeContext(fixture, { extraEnv: { FAKE_OPENSPEC_STATUS_FAIL: "Invalid YAML in metadata file" } }));
+  const dir = `openspec/changes/${CHANGE}`;
+  const declaration = `${dir}/.openspec.yaml`;
+  const state = `${dir}/${STATE_FILE}`;
+
+  assert.equal((await next({ change_name: CHANGE, start: true, mode: "quick" })).isError, undefined);
+  writeArtifacts(fixture, CHANGE, "proposal");
+  fixture.write(declaration, "schema: [\n");
+  const before = fixture.read(state);
+  const refusal = await next();
+
+  assert.equal(refusal.isError, true);
+  assert.ok(refusal.text.includes(declaration), refusal.text);
+  assert.equal(fixture.read(state), before);
+  assert.equal(fakeLog(fixture).some(({ bin, args }) => bin === "openspec" && args[0] === "status"), false);
+});

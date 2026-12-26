@@ -114,10 +114,12 @@ test("E2E-1: Codex sandboxCwd and CLI overrides reach the shipped server", async
   }
 });
 
-test("E2E-1: the shipped server starts a quick define and returns fetched guidance over stdio", async () => {
+test("E2E-1: the shipped server starts a quick define and returns fetched guidance over stdio", async (t) => {
   const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
   const client = await connect(fixture, "claude-code", fixture.dir, {
     CLAUDE_PROJECT_DIR: fixture.repo,
+    FAKE_OPENSPEC_STATUS_FAIL: "Invalid YAML in metadata file",
     FAKE_OPENSPEC_INSTRUCTIONS: JSON.stringify({
       proposal: { instruction: "stdio instruction marker", template: "stdio template marker" },
     }),
@@ -128,9 +130,20 @@ test("E2E-1: the shipped server starts a quick define and returns fetched guidan
     assert.equal((started as TextResult).isError, undefined);
     assert.match(text(started), /<openspec_guidance[^>]*>\n<instruction>\nstdio instruction marker\n<\/instruction>\n<template>\nstdio template marker\n<\/template>\n<\/openspec_guidance>/);
     assert.doesNotMatch(text(started), /\{\{[#/](?:quick|interactive)\}\}/);
-    const state = JSON.parse(fixture.read(`openspec/changes/${CHANGE}/.define-openspec-change.json`));
+    const dir = `openspec/changes/${CHANGE}`;
+    const statePath = `${dir}/.define-openspec-change.json`;
+    const before = fixture.read(statePath);
+    const state = JSON.parse(before);
     assert.equal(state.mode, "quick");
     assert.equal(state.current_step, "proposal");
+
+    fixture.write(`${dir}/proposal.md`, "## Why\n\nFixture.\n");
+    const declaration = `${dir}/.openspec.yaml`;
+    fixture.write(declaration, "schema: [\n");
+    const refused = await client.callTool({ name: "next_step", arguments: { change_name: CHANGE } });
+    assert.equal((refused as TextResult).isError, true);
+    assert.ok(text(refused).includes(declaration), text(refused));
+    assert.equal(fixture.read(statePath), before);
   } finally {
     await client.close();
   }

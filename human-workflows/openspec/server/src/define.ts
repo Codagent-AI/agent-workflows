@@ -190,17 +190,25 @@ async function completeStep(
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`,
     };
   }
-  if (step === "specs") {
-    const declaration = specsDeclaration(root, name, state.mode);
-    if ("problem" in declaration) {
-      return refuse(declaration.problem);
-    }
-    if (declaration.skipSpecs) {
-      return advanceOrFinish(context, root, state, { step, publish });
-    }
+  return checkAndAdvance(context, root, state, { step, publish });
+}
+
+async function checkAndAdvance(context: Context, root: string, state: DefineState, { step, publish }: { step: StepId; publish: boolean | undefined }): Promise<ToolText> {
+  let following = nextStepId(context.workflow, step);
+  const canDeclareNoSpecs = step === "specs" || (step === "proposal" && following === "specs");
+  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
+  if ("problem" in declaration) {
+    return refuse(declaration.problem);
   }
-  const refusal = await stepArtifactRefusal(context, root, name, step);
-  return refusal ?? advanceOrFinish(context, root, state, { step, publish });
+  const skipCurrent = step === "specs" && declaration.skipSpecs;
+  const refusal = skipCurrent ? undefined : await stepArtifactRefusal(context, root, state.change_name, step);
+  if (refusal) {
+    return refusal;
+  }
+  if (following === "specs" && declaration.skipSpecs) {
+    following = nextStepId(context.workflow, following);
+  }
+  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 
 async function stepArtifactRefusal(context: Context, root: string, name: string, step: StepId): Promise<ToolText | undefined> {
@@ -219,20 +227,6 @@ ${tail(output(result), 4000)}
 Fix these issues, then call next_step again.`);
     }
   }
-}
-
-async function advanceOrFinish(context: Context, root: string, state: DefineState, { step, publish }: { step: StepId; publish: boolean | undefined }): Promise<ToolText> {
-  let following = nextStepId(context.workflow, step);
-  if (step === "proposal" && following === "specs") {
-    const declaration = specsDeclaration(root, state.change_name, state.mode);
-    if ("problem" in declaration) {
-      return refuse(declaration.problem);
-    }
-    if (declaration.skipSpecs) {
-      following = nextStepId(context.workflow, following);
-    }
-  }
-  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 
 async function advance(context: Context, root: string, state: DefineState, move: { from: StepId; to: StepId }): Promise<ToolText> {

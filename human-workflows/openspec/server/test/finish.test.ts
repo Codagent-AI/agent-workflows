@@ -466,19 +466,6 @@ for (const [mode, skipSpecs] of [["interactive", false], ["interactive", true], 
   });
 }
 
-test("quick proposal completion refuses invalid YAML without advancing", async () => {
-  const fixture = makeFixture();
-  const { next } = session(makeContext(fixture));
-  await next({ change_name: CHANGE, start: true, mode: "quick" });
-  writeArtifacts(fixture, CHANGE, "proposal");
-  fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: [\n");
-  const state = fixture.read(`${DIR}/${STATE_FILE}`);
-  const result = await next();
-  assert.equal(result.isError, true);
-  assert.ok(result.text.includes(`${DIR}/.openspec.yaml`));
-  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), state);
-});
-
 test("quick finish keeps the commit local even when publish is requested", async () => {
   const fixture = makeFixture({ remote: true, branch: "feat/refactor" });
   const { next } = session(makeContext(fixture));
