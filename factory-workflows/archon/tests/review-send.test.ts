@@ -328,6 +328,39 @@ test('INTEG-1 checks without sending and sends only issue choices and their note
   expect(bodies.some(body => body.includes(issue.note))).toBe(true);
 });
 
+test('INTEG-1 merge matches the page for omitted Low choices and honors explicit overrides', async () => {
+  const deferFirst = { ...mainQuestion, options: [mainQuestion.options[1], mainQuestion.options[0]] };
+  const workFirst = { ...mainQuestion, options: [mainQuestion.options[2], mainQuestion.options[0]] };
+  const deferred = { ...concern('DECIDE-10', [deferFirst]), title: 'Deferred rollout' };
+  publishFixture(1, undefined, { ...emptyRanking(), yellow: [deferred, concern('DECIDE-11', [workFirst])] });
+  fakeSender();
+
+  const input = { round: 1, action: 'merge', choices: [] };
+  const expected = { ...pick('DECIDE-10', 'defer'), note: '' };
+  const preview = invoke(input, true);
+  expect(preview.exitCode).toBe(0);
+  expect(JSON.parse(preview.stdout.toString()).answers).toEqual([expected]);
+  const override = invoke({ ...input, choices: [pick('DECIDE-10')] }, true);
+  expect(override.exitCode).toBe(0);
+  expect(JSON.parse(override.stdout.toString()).answers).toBeUndefined();
+  expect(submitted()).toEqual([]);
+
+  const pageData = JSON.parse(/id="page-data">([^<]*)/.exec(box.read('artifacts/review-page.html'))?.[1] ?? '{}');
+  const page = render(pageData);
+  page('#send-actions').find('merge')?.onclick?.();
+  await Bun.sleep(0);
+  const fromPage = JSON.parse(page('#send-status').byTag('textarea')[0].value.split('\n')[0]);
+  expect(fromPage.answers).toMatchObject([expected]);
+
+  expect(invoke(input).exitCode).toBe(0);
+  const text = sentPayload();
+  expect(JSON.parse(text)).toEqual(JSON.parse(preview.stdout.toString()));
+  expect(start(text).mode).toBe('merged');
+  const filings = requests().filter(entry => entry.op === 'workitem.create');
+  expect(filings).toHaveLength(1);
+  expect(filings[0].request).toMatchObject({ title: deferred.title });
+});
+
 function assertRefused(input: object, ...reasons: string[]) {
   const result = invoke(input);
   expect(result.exitCode).not.toBe(0);

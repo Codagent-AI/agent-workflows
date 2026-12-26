@@ -104,7 +104,7 @@ $page[0] as $round
 | if ($problems | length) > 0 then $problems | refuse else . end
 | {action, round: $round.round, head: $round.head} as $header
 | if .action == "merge" then
-    [$choices[] | select(files_issue) | answer_choice] as $filing
+    [$complete[] | select(files_issue) | answer_choice] as $filing
     | $header + if ($filing | length) > 0 then {answers: $filing} else {} end
   else
     (INDEX($comments[]; .file) | map_values(.comment)) as $by_file
