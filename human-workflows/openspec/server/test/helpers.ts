@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
@@ -202,6 +203,14 @@ function readEvents(base: string): Array<Record<string, unknown>> {
         .filter(Boolean)
         .map((line) => JSON.parse(line) as Record<string, unknown>),
     );
+}
+
+/** Config and acpx refusals promise usable recovery commands for either CLI. */
+export function assertCodagentSetupHint(message: string): void {
+  assert.match(message, /\/plugin install codagent --marketplace Codagent-AI\/agent-workflows/);
+  assert.match(message, /codex plugin add codagent@agent-workflows/);
+  assert.match(message, /\/codagent:setup/);
+  assert.match(message, /\$codagent:setup/);
 }
 
 /** Narrows a possibly undefined value, failing the test with a clear message instead of a non-null assertion. */

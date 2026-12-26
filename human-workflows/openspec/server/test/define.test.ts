@@ -8,6 +8,7 @@ import { newState, STATE_FILE } from "../src/state.js";
 import { loadWorkflow, parseWorkflow, renderStep, stepIds, WorkflowError } from "../src/steps.js";
 import { ACPX_REQUIREMENT, probeRefusal } from "../src/version.js";
 import {
+  assertCodagentSetupHint,
   CHANGE,
   DEFAULT_CONFIG,
   fakeLog,
@@ -374,12 +375,14 @@ test("config refusals identify the cause and Codagent setup without starting a d
     const start = await next({ start: true, change_name: CHANGE });
     assert.equal(start.isError, true);
     assert.match(start.text, cause);
+    assertCodagentSetupHint(start.text);
     assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
     const crosscheck = await calls.start("review");
     assert.equal(crosscheck.isError, true);
     const { code, message } = JSON.parse(crosscheck.text).error;
     assert.equal(code, "crosscheck_not_configured");
     assert.match(message, cause);
+    assertCodagentSetupHint(message);
   }
   assert.deepEqual(fakeLog(fixture).map(({ bin, args }) => [bin, args]), [["openspec", ["--version"]]]);
 });
@@ -399,12 +402,14 @@ test("INTEG-6: installing supported acpx mid-session unblocks both entry points 
     } else {
       assert.equal(start.isError, true);
       assert.match(start.text, /requires acpx 0\.23/);
-        assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
+      assertCodagentSetupHint(start.text);
+      assert.equal(existsSync(join(fixture.repo, "openspec", "changes", CHANGE)), false);
       assert.equal(review.isError, true);
       const { code, message } = JSON.parse(review.text).error;
       assert.equal(code, "crosscheck_not_configured");
       assert.match(message, /requires acpx 0\.23/);
-        assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
+      assertCodagentSetupHint(message);
+      assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "acpx").length, 0);
     }
   }
   assert.equal(fakeLog(fixture).filter(({ bin }) => bin === "version").length, 3);

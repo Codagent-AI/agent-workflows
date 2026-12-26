@@ -389,8 +389,7 @@ test("INTEG-2: quick no-specs defines skip specs and still validate and require 
   fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: true\n");
   const artifacts = ["proposal.md", "design.md", "test-plan.md"];
   const head = fixture.git("rev-parse", "HEAD");
-  let step = "design";
-  for (const artifact of artifacts) {
+  for (const [artifact, step] of [["proposal.md", "design"], ["design.md", "test-plan"], ["test-plan.md", "approach-review"]]) {
     for (const content of [undefined, ""]) {
       if (content !== undefined) {
         fixture.write(`${DIR}/${artifact}`, content);
@@ -401,7 +400,6 @@ test("INTEG-2: quick no-specs defines skip specs and still validate and require 
     }
     fixture.write(`${DIR}/${artifact}`, `Fixture for ${artifact}\n`);
     assert.ok((await next()).text.startsWith(`Continuing to step "${step}"`));
-    step = artifact === "proposal.md" ? "test-plan" : "approach-review";
   }
 
   for (const artifact of artifacts) {
@@ -412,6 +410,16 @@ test("INTEG-2: quick no-specs defines skip specs and still validate and require 
     assert.equal(fixture.git("rev-parse", "HEAD"), head);
     fixture.write(`${DIR}/${artifact}`, "Restored fixture\n");
   }
+  const declaration = `${DIR}/.openspec.yaml`;
+  const state = fixture.read(`${DIR}/${STATE_FILE}`);
+  fixture.write(declaration, "skip_specs: [\n");
+  const unreadable = await next({ publish: false });
+  assert.equal(unreadable.isError, true);
+  assert.ok(unreadable.text.includes(declaration));
+  assert.equal(fixture.git("rev-parse", "HEAD"), head);
+  assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), state);
+  fixture.write(declaration, "skip_specs: true\n");
+
   const finished = await next({ publish: false });
   assert.equal(finished.isError, undefined, finished.text);
   assert.deepEqual(validationCalls(fixture), Array(4).fill(STRICT_ARGS));
@@ -436,6 +444,27 @@ test("INTEG-2: interactive defines still require a non-empty capability spec wit
   }
   assert.equal(JSON.parse(fixture.read(`${DIR}/${STATE_FILE}`)).current_step, "specs");
 });
+
+for (const [mode, skipSpecs] of [["interactive", false], ["interactive", true], ["quick", false]] as const) {
+  test(`finish refuses a removed or empty spec in ${mode} mode (skip_specs: ${skipSpecs})`, async () => {
+    const fixture = makeFixture();
+    const { next } = session(makeContext(fixture));
+    await driveToApproachReview((args) => next({ ...args, mode }), fixture);
+    fixture.write(`${DIR}/.openspec.yaml`, `skip_specs: ${skipSpecs}\n`);
+    const head = fixture.git("rev-parse", "HEAD");
+    const state = fixture.read(`${DIR}/${STATE_FILE}`);
+    const spec = `${DIR}/specs/reading-time/spec.md`;
+    rmSync(join(fixture.repo, spec));
+    for (const empty of [false, true]) {
+      if (empty) fixture.write(spec, "");
+      const result = await next({ publish: false });
+      assert.equal(result.isError, true);
+      assert.ok(result.text.includes(`${DIR}/specs/<capability>/spec.md`));
+      assert.equal(fixture.git("rev-parse", "HEAD"), head);
+      assert.equal(fixture.read(`${DIR}/${STATE_FILE}`), state);
+    }
+  });
+}
 
 test("quick proposal completion refuses invalid YAML without advancing", async () => {
   const fixture = makeFixture();
