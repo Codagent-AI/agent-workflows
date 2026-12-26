@@ -61,12 +61,12 @@ An install SHALL run the files of the commit it was installed at. `archon plugin
 - **THEN** runs started afterwards use the `v0.2.0` files, and a run already started keeps its own
 
 ### Requirement: A clone runs the pack as it is on disk
-A launch that passes a clone's `factory-workflows/archon` folder to `--workflow-source` SHALL run the entry workflows as `codagent-implement-change` and `codagent-implement-maintenance`, from the files on disk, uncommitted edits included.
+A launch that passes a clone's `factory-workflows/archon` folder to `archon workflow try --source` SHALL run the entry workflows as `codagent-implement-change` and `codagent-implement-maintenance`, from the files on disk, uncommitted edits included and files git ignores left out.
 
 #### Scenario: A run from a clone on a branch
-- **WHEN** a launch passes a clone's `factory-workflows/archon` to `--workflow-source` and names `codagent-implement-change`
+- **WHEN** a launch passes a clone's `factory-workflows/archon` to `workflow try --source` and names `codagent-implement-change`
 - **THEN** the run uses that clone's files, edits included, at the moment it starts
 
 #### Scenario: Installed and clone copies side by side
-- **WHEN** the pack is installed and a launch also passes a clone's pack folder to `--workflow-source`
+- **WHEN** the pack is installed and a launch also passes a clone's pack folder to `workflow try --source`
 - **THEN** the run uses the clone's copy under the clone's names, and the install is unchanged

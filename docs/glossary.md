@@ -27,7 +27,7 @@ description: The terms used across the Agent Workflows docs, grouped by define, 
 - **Archon.** An open-source workflow engine for coding agents. It runs YAML workflows of agents and scripts, opens pull requests, and has a web console.
 - **Workflow, node.** A YAML file of nodes, each an agent prompt, a script or a loop, run in dependency order.
 - **Pack.** A folder of workflows shipped as one unit. The Codagent pack lives in `factory-workflows/archon/`. Its installed entrypoints are `Codagent-AI/codagent:implement-change` and `Codagent-AI/codagent:implement-maintenance`.
-- **Workflow source.** The `--workflow-source` flag, which tells Archon to read the pack from a folder.
+- **Workflow source.** The `--source` flag of `archon workflow try`, which tells Archon to read the pack from a folder.
 - **The factory.** Archon running the pack, with your agents doing the work in its steps. It turns an approved change into a pull request on its own branch, and never merges on its own.
 - **The fork.** The Codagent-AI fork of Archon: upstream `dev` plus the fork's own changes, some of which the pack needs. [The Archon fork](archon-fork.md) lists them.
 - **Role, alias.** A name such as `@implementor` that a node uses in place of a model. Archon's config binds it to a provider, model and effort. See [Roles and settings](roles-and-settings.md#roles).

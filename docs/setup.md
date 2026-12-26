@@ -70,7 +70,7 @@ To return to `claude auth login`, remove the two entries and clear any exports y
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
 | Finishing a define on a branch | `git` with push access to the remote. A signed-in `gh` is optional and opens the pull request after the push. Without it, open the pull request yourself. |
 | The `codagent-archon` plugin | Archon, set up as below, with the default database store and the `archon-cli` skill. The Codagent pack from an Archon install or a checkout of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
-| The pack (the run itself) | Archon from the fork, version `0.19.0+codagent.1` or later. Release binaries include Bun for the pack’s script steps. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. |
+| The pack (the run itself) | Archon from the fork, version `0.20.2+codagent.1` or later. Release binaries include Bun for the pack’s script steps. The providers your role bindings name, signed in. `git` with push access to the target repository. The Archon forge plugin for your git host. The `openspec` CLI. |
 | Size count on the review page (optional) | `cloc` on the host that runs the workflow. Without it the page says the count is unavailable. |
 
 You don't need both Claude Code and Codex. The crosscheck runs every configured reviewer that is not on your session's CLI, so a second signed-in CLI gives you a review from another vendor.
@@ -116,12 +116,13 @@ Use `GH_TOKEN`, `GITHUB_TOKEN`, or an authenticated `gh` to give the forge a Git
 
 ## How the pack is read
 
-You can [install the pack at a release tag](https://github.com/Codagent-AI/agent-workflows/tree/main/factory-workflows/archon#codagent-workflows-for-archon). To run from a checkout instead, pass its pack folder with `--workflow-source`:
+You can [install the pack at a release tag](https://github.com/Codagent-AI/agent-workflows/tree/main/factory-workflows/archon#codagent-workflows-for-archon). To run from a checkout instead, start the run with `workflow try` and pass its pack folder with `--source`. `--project` takes the id or name that `project add` prints:
 
 ```bash
-archon workflow run codagent-implement-change \
-  --cwd /path/to/target \
-  --workflow-source /path/to/agent-workflows/factory-workflows/archon \
+archon project add --path /path/to/target
+archon workflow try --workflow codagent-implement-change \
+  --project <project> --cwd /path/to/target \
+  --source /path/to/agent-workflows/factory-workflows/archon \
   --input change_name=<name>
 ```
 

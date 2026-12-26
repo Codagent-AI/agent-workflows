@@ -58,11 +58,11 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
    - For `#N`, read the checkout branch's configured remote (fall back to `origin`), resolve its URL with `archon forge resolve` and JSON `{"remote":"<remote-url>"}`, then qualify the number with the resolved repository. Call `archon forge workitem.view` with JSON `{"ref":{"repo":<resolved repo>,"number":<N>}}` and require an issue. A pull request can share the number space. Pass JSON through `--data-file` and report any failed resolution or read before launching.
    - For either issue form, lowercase the entire `<host>/<repo.path>#<number>` item. Use the forge's canonical owner/repo and the numeric issue number, including when `#N` has leading zeroes. Use the item as-is. The default branch is lowercase `issue-<owner>-<repo>-<number>-<key-digest>`, where `<key-digest>` is the first 16 hex digits of SHA-256 of the exact canonical item as UTF-8 bytes. Including the digest keeps different hosts and ambiguous owner/repo slugs distinct.
    - For plain text, skip forge resolution, use no item, and use a short slug with a unique suffix such as a UUID for the default branch. Tell the person that nothing holds another run on the same text.
-4. Run `archon project add --cwd <main> --json` to register the repository. Stop with the error if registration fails. When there is an item, run `archon workflow runs --item <item> --cwd <main> --json`.
+4. Run `archon project add --path <main> --json` to register the repository, or to find it when it is registered already. Keep `.project.id` as `<project>` for the launch. Stop with the error if registration fails. When there is an item, run `archon workflow runs --item <item> --cwd <main> --json`.
    - Only `error: "not_found"` means the item has no runs. Stop and report other read failures, including a `degraded` entry with `reason: "run_unreadable"`. The plugin needs Archon's database store and a registered project.
-   - A pending, running or paused run holds the item under any workflow name. Refuse the launch and name the holding run and its state. Leave its state and answer to the user.
+   - A pending, running or paused run holds the item under any workflow name, and so does a start waiting in `queued`. Refuse the launch and name the holding run and its state. Leave its state and answer to the user.
    - Completed, failed and cancelled runs allow a fresh launch.
-5. For a checkout, note its folder, branch, commit, and whether it has uncommitted edits (`git -C <checkout> status --short`). `--workflow-source` runs the files as they are on disk, edits included, and Archon freezes them for the run when it starts. Use these details for the launch report.
+5. For a checkout, note its folder, branch, commit, and whether it has uncommitted edits (`git -C <checkout> status --short`). `workflow try --source` runs the files as they are on disk, edits included (not files git ignores), and Archon freezes them for the run when it starts. Use these details for the launch report.
 6. Check what else is working locally: the tester may drive a browser, and every agent needs memory. List other Archon runs with `archon workflow runs --all --status running --json` and the same for `pending` and `paused`. Ask the user before launching if one of them is doing local work: an agent or browser node in progress (see its nodes in `archon workflow get <id> --json --verbose`), or a pause for a person's answer, which starts local work again once answered. A run that only sleeps between polls of remote work, such as one waiting on remote machines or on its own sub-runs, does not count; name it in the launch report.
 7. If the implementation branch already exists, check who holds it: `git -C <main> worktree list --porcelain`. A checkout outside Archon's workspaces (`~/.archon/workspaces`) that holds the branch makes Archon fail with `branch_checked_out`; tell the user which path holds it. An existing branch is reused at its head, never reset.
 8. Check that `@implementor`, `@reviewer`, `@tester` and `@lead` resolve before launch.
@@ -73,7 +73,7 @@ Stop and tell the user at the first problem. Do not work around one by pushing, 
 9. When the launch reuses an existing implementation branch, settle its PR target.
    - Look up the branch's open pull request. Resolve the repository of the branch's configured remote (fall back to `origin`) as in step 3, then call `archon forge pr.view` with JSON `{"selector":{"kind":"head","repo":<resolved repo>,"headRepo":<resolved repo>,"head":"<branch>"}}` through `--data-file`. `.result.value` is `null` when there is none. Report a failed read and stop.
    - An open pull request keeps its base, `.result.value.pr.base`: pass no `--base`. If the user named a different target, say so and ask whether to launch anyway or stop so they can retarget the pull request on the forge.
-   - With no open pull request and no target named, an issue relaunch after a triage stop passes the stopped run's recorded base, `metadata.dispatch.base_branch` in `archon workflow runs --item <item> --cwd <main> --json`, as `--base`, without asking. Otherwise, or when that run recorded none, ask which branch the pull request should target, offering the default branch, and wait for the answer. Check the target as in step 2.5.
+   - With no open pull request and no target named, an issue relaunch after a triage stop passes the stopped run's recorded base, `metadata.dispatch.base_branch` in `archon workflow get <stopped run id> --cwd <main> --json`, as `--base`, without asking. Otherwise, or when that run recorded none, ask which branch the pull request should target, offering the default branch, and wait for the answer. Check the target as in step 2.5.
 
 ## 2. Launch
 
@@ -84,40 +84,39 @@ If the effective values are `stop_after=finish` and `review_page=true`, use the 
 For an approved change from a checkout:
 
 ```sh
-archon workflow run codagent-implement-change \
-  --cwd <main> \
+archon workflow try --workflow codagent-implement-change \
+  --project <project> --cwd <main> \
+  --source <checkout>/factory-workflows/archon \
   --branch <implementation branch> \
   [--from <start branch>] \
   [--base <PR target>] \
-  --workflow-source <checkout>/factory-workflows/archon \
   --input change_name=<name> \
-  --item <name> --no-wait \
+  --item <name> --no-queue \
   --config <this skill's folder>/empty-config.yaml \
-  --detach --json
+  --json
 ```
 
 For an approved change from an install:
 
 ```sh
-archon workflow run <owner>/codagent:implement-change \
-  --cwd <main> \
+archon workflow run --workflow <owner>/codagent:implement-change \
+  --project <project> --cwd <main> \
   --branch <implementation branch> \
   [--from <start branch>] \
   [--base <PR target>] \
   --input change_name=<name> \
-  --item <name> --no-wait \
+  --item <name> --no-queue \
   --config <this skill's folder>/empty-config.yaml \
-  --detach --json
+  --json
 ```
 
-For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original target value as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-wait`, `--detach` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
+For maintenance, substitute `codagent-implement-maintenance` from a checkout or `<owner>/codagent:implement-maintenance` from an install. Pass the original target value as the single `--input "target=<target>"` value, and pass `--item <item>` for issues only. Keep `--no-queue` and `--json`. Pass the arguments as data, keeping the target quoted and out of shell evaluation.
 
 - Pass `--from` for a new branch as chosen during preflight. Without it, a new worktree starts from origin's copy of the branch the pull request targets. Archon rejects `--from` for an existing branch. For an issue relaunch after triage stopped, drop `--from` and reuse the same branch at its head without resetting it, asking for a branch name or requiring cleanup. The new run reads the issue again. Keep the preflight's branch-holder check. For other maintenance launches that selected a start branch and find the implementation branch already exists, ask whether to reuse it or pick another name.
 - Pass `--base <PR target>` whenever the user named or chose a PR target, or preflight step 9 took a recorded base, for a new or an existing branch. The pack opens the pull request against it. Without `--base`, the pull request targets the branch the repository's Archon config sets in `worktree.baseBranch`, else the default branch. `--base` sets only the target of a pull request the run opens: an open pull request for a reused branch keeps its base.
 - Pass the empty config next to this skill on every launch. Archon then reads the install's current role bindings instead of inheriting the item's last run config.
 - The worktree lands in `~/.archon/workspaces/<owner>/<repo>/worktrees/<branch>`. The launch leaves the original checkout where preflight found it.
-- Read `runId`, `transcriptPath` and `logPath` from the JSON acknowledgement. If the launch is refused because the item is held, name the holding run and report the item as held. Other refusals are reported with their error.
-- A detached acknowledgement can arrive before Archon checks the item. For item-backed launches, re-read `archon workflow runs --item <item> --cwd <main> --json` and inspect the new run. If it was cancelled with `heldBehind.runId`, report that run as the holder and stop before starting the watch. If the follow-up read still showed a live run and the watch later returns cancelled, do the same check before reporting the run's outcome.
+- Read `runId` from the JSON acknowledgement. `--json` returns once Archon has admitted the start, and the run goes on in the background. A refused launch exits non-zero with `refusal.message`. With `--no-queue`, a start on a held item is refused rather than queued: read `archon workflow runs --item <item> --cwd <main> --json` again, name the holding run and report the item as held. Report any other refusal with its message.
 
 For a launched run, tell the user in one or two lines which change or target started, the branch and its start point, the PR target when `--base` was passed or a reused branch's open pull request keeps its base, the pack it uses, and the run ID. When the define handoff detached the user's checkout for this launch, tell them it is detached and to switch back to the implementation branch after the run. Say that you will report when it stops. For an install, say "installed pack at <tag>", or give the listed commit if the tag is `-`. For a checkout, give its folder, branch and commit, and say "with edits" if the checkout is dirty.
 
@@ -143,7 +142,7 @@ The page sends feedback or a merge request. Archon's CLI or UI can also submit a
 - On the first `STOPPED not-continued` for an answer, use the sibling `serve` skill to ensure a server for this home. If successful, record the current Unix time with `date +%s` and immediately restart the ordinary wait with `--continuation-since <that time>`. Keep the same timestamp if the watch command itself needs restarting. This gives the answer a further ten minutes.
 - If `serve` fails, or that restarted wait returns `STOPPED not-continued` again, tell the user once that the answer was submitted and the run needs `archon serve` or `archon workflow wake` to continue. Include the failure reason when there is one. Restart the ordinary wait with `--quiet-continuation` so this notice is given once. Use the ordinary wait's standard arguments for the next round after this one continues.
 - On a terminal stop from either mode, first read `.terminal_record.returns.value.reason` from the saved run record. If it starts with `TRIAGE_STOPPED:`, give the complete reason after that prefix. Tell the person to edit the issue and launch again, or update the text and launch again for a text target. End the watch there. This is a triage stop, with no PR lookup or resume.
-- For other terminal outcomes, report how the run ended. Read `review/outcome.json` for a recorded merge or close and `pull-request.json` for the PR URL. After a merge, name each factory issue the run could not file and point to its title and body in `review/unfiled-issues.md`. With `stop_after: acceptance`, report whether acceptance converged and the draft PR, and summarize open findings from the handoff. With `review_page: false`, report the outcome and PR. Investigate failures, cancellations, lost owners and stalls as described below. For a just-launched run cancelled by an item hold, use the hold report in step 2.
+- For other terminal outcomes, report how the run ended. Read `review/outcome.json` for a recorded merge or close and `pull-request.json` for the PR URL. After a merge, name each factory issue the run could not file and point to its title and body in `review/unfiled-issues.md`. With `stop_after: acceptance`, report whether acceptance converged and the draft PR, and summarize open findings from the handoff. With `review_page: false`, report the outcome and PR. Investigate failures, cancellations, lost owners and stalls as described below.
 
 ### Find a review page
 
@@ -157,7 +156,7 @@ Given a change name or an issue reference, look first for a pending, running or 
 
 ## 5. A failed or stuck run
 
-Find the cause before changing anything. For the run itself (its reason, the failed node, its logs, a stalled turn), follow the `archon-cli` skill's `operate/troubleshooting.md`, passing `--cwd <main>`; the child process log is the launch's `logPath`. The pack adds its own evidence:
+Find the cause before changing anything. For the run itself (its reason, the failed node, its logs, a stalled turn), follow the `archon-cli` skill's `operate/troubleshooting.md`, passing `--cwd <main>`; `archon workflow logs <runId> --cwd <main>` prints the run's transcript, and the background process's own log is `logs/trigger-run-<runId>.log` under the Archon home. The pack adds its own evidence:
 
 - `implementation-blocked.md` and any `REPAIR_BLOCKED: <reason>` text: these are questions only a human can answer.
 - For a check script, its `{ok, problems}` output, and `evidence-problems.txt`.

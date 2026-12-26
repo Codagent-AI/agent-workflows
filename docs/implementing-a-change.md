@@ -63,12 +63,13 @@ it could deliver only part of what you asked, and you narrow the issue or file a
 The skill runs this for you. You can run it yourself:
 
 ```bash
-archon workflow run codagent-implement-change \
-  --cwd /path/to/target \
+archon project add --path /path/to/target   # once; --project takes the id or name it prints
+archon workflow try --workflow codagent-implement-change \
+  --project <project> --cwd /path/to/target \
   --branch <implementation-branch> \
-  --workflow-source /path/to/agent-workflows/factory-workflows/archon \
+  --source /path/to/agent-workflows/factory-workflows/archon \
   --input change_name=<name> \
-  --detach --json
+  --json
 ```
 
 For maintenance, use `codagent-implement-maintenance` and pass `--input "target=<issue-or-text>"`

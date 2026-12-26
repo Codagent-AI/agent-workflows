@@ -12,12 +12,13 @@ Launch `Codagent-AI/codagent:implement-change` with `--input change_name=<name>`
 
 To move the install to another release, run `archon plugin update Codagent-AI/agent-workflows/factory-workflows/archon@v<version>` with the new tag. New runs use the updated files and existing runs keep their starting files.
 
-For development, pass this folder in your checkout to `--workflow-source`. Use the checkout workflow names `codagent-implement-change` and `codagent-implement-maintenance`. Archon reads the files on disk, including uncommitted edits.
+For development, start the run with `workflow try` and pass this folder in your checkout to `--source`. Use the checkout workflow names `codagent-implement-change` and `codagent-implement-maintenance`. Archon reads the files on disk, including uncommitted edits.
 
 ```bash
-archon workflow run codagent-implement-change \
-  --cwd /path/to/target --no-worktree \
-  --workflow-source /path/to/agent-workflows/factory-workflows/archon \
+archon project add --path /path/to/target
+archon workflow try --workflow codagent-implement-change \
+  --project <project> --cwd /path/to/target --no-worktree \
+  --source /path/to/agent-workflows/factory-workflows/archon \
   --input change_name=<name>
 ```
 

@@ -6,7 +6,7 @@ TBD - created by archiving change align-pack-with-archon. Update Purpose after a
 ## Requirements
 
 ### Requirement: Every run starts on the change's item
-The `implement-on-archon` skill in `human-workflows/archon/` SHALL start each run with the change name as its Archon item, and with `--no-wait`, so that Archon refuses the start instead of queuing it while the item is held.
+The `implement-on-archon` skill in `human-workflows/archon/` SHALL start each run with the change name as its Archon item, and with `--no-queue`, so that Archon refuses the start instead of queuing it while the item is held.
 
 #### Scenario: Launch
 - **WHEN** the skill launches a run for a change
@@ -151,7 +151,7 @@ For a target that named an issue, the skill SHALL follow the run to its review p
 - **THEN** the skill gives the latest page of the newest run on the issue's item
 
 ### Requirement: A checkout the person points to is used
-When the person points the `implement-on-archon` skill in `human-workflows/archon/` at a checkout of agent-workflows, the skill SHALL launch the pack from that checkout's `factory-workflows/archon` folder, as it is on disk. When that checkout has no pack folder, the skill SHALL stop and say so, and SHALL NOT launch from any other source.
+When the person points the `implement-on-archon` skill in `human-workflows/archon/` at a checkout of agent-workflows, the skill SHALL launch the pack from that checkout's `factory-workflows/archon` folder, as it is on disk apart from files git ignores. When that checkout has no pack folder, the skill SHALL stop and say so, and SHALL NOT launch from any other source.
 
 #### Scenario: A worktree with a pack fix
 - **WHEN** the person points the skill at a worktree of agent-workflows that holds an uncommitted pack fix
@@ -162,14 +162,14 @@ When the person points the `implement-on-archon` skill in `human-workflows/archo
 - **THEN** the skill names the folder, says it holds no pack, and launches nothing
 
 ### Requirement: Development in agent-workflows itself uses its own pack
-When the person points at no checkout and the project the skill works in holds the pack folder `factory-workflows/archon`, as agent-workflows and its forks do, the skill SHALL launch the pack from that project, as it is on disk, on its current branch, with uncommitted edits.
+When the person points at no checkout and the project the skill works in holds the pack folder `factory-workflows/archon`, as agent-workflows and its forks do, the skill SHALL launch the pack from that project, as it is on disk apart from files git ignores, on its current branch, with uncommitted edits.
 
 #### Scenario: A change to agent-workflows on a branch
 - **WHEN** the person implements a change from a checkout of agent-workflows that is on a branch with edits to the pack
 - **THEN** the run uses that branch's pack with the edits, even when the pack is also installed
 
 ### Requirement: End users get the installed pack
-When neither rule above applies and the pack is installed from `Codagent-AI/agent-workflows/factory-workflows/archon`, with the owner in any case, the skill SHALL launch the installed entry workflow by the name Archon lists for it, with no `--workflow-source`. An install from any other location SHALL NOT be used.
+When neither rule above applies and the pack is installed from `Codagent-AI/agent-workflows/factory-workflows/archon`, with the owner in any case, the skill SHALL launch the installed entry workflow by the name Archon lists for it, with `workflow run` and no source folder. An install from any other location SHALL NOT be used.
 
 #### Scenario: An end user's project
 - **WHEN** an end user with the pack installed launches a committed change in their own project
