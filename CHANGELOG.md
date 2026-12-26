@@ -13,6 +13,7 @@ This release needs the Codagent fork of Archon `0.20.2+codagent.1` or later, who
 - [#133](https://github.com/Codagent-AI/agent-workflows/pull/133) A run's pull request targets the base branch Archon resolves, from `--base` or the repository's `worktree.baseBranch`, instead of always the default branch, and `implement-on-archon` asks for the target when it isn't clear.
 - [#138](https://github.com/Codagent-AI/agent-workflows/pull/138) The `implement-on-archon` skill and the docs use the fork's 0.20 command forms, such as `workflow run --workflow --project` and `workflow try --source`, and setup's minimum Archon is `0.20.2+codagent.1`.
 - [#141](https://github.com/Codagent-AI/agent-workflows/pull/141) Crosscheck's Claude and Codex reviewers run your installed CLIs instead of the copies bundled with the acpx adapters, so an alias such as `opus` follows the CLI you have. `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` choose a different one.
+- [#145](https://github.com/Codagent-AI/agent-workflows/pull/145) The review page lists a factory problem only when the mistake still has a concrete cost, live-run attempts confirmed to have had no outside effect no longer use up the allowance, and acceptance asks only for retests the next round can run.
 
 ## 0.2.0
 
