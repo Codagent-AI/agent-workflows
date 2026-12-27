@@ -44524,9 +44524,6 @@ function firstStepId(workflow2) {
 function lastStepId(workflow2) {
   return workflow2.steps[workflow2.steps.length - 1]?.id ?? "";
 }
-function stepNumber(workflow2, step) {
-  return stepIds(workflow2).indexOf(step) + 1;
-}
 function nextStepId(workflow2, step) {
   return workflow2.steps[stepIds(workflow2).indexOf(step) + 1]?.id;
 }
@@ -44550,9 +44547,17 @@ ${textForMode(stepFile, defineMode).trim()}
     workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
   ].filter((part) => part !== void 0).join("\n\n");
 }
+function switchNote(step, mode) {
+  const decisions = `This define switched from interactive to quick mode during "${step}". Keep what the person approved or decided in earlier steps and in "${step}" before the switch. If you cannot tell who made a decision in "${step}", treat it as the person's. If a decision makes the change impossible, stop and ask. Otherwise decline findings that would reverse those decisions and give the reasons in the summary. Keep approved live tests and their run allowances in the plan.`;
+  const reuse = "If a crosscheck already finished for this step with at least one successful reviewer and its findings are available, use those findings in place of the crosscheck called for below. If this step has no finished crosscheck, no reviewer succeeded on this step, or its findings are unavailable, follow the step's crosscheck instructions.";
+  return mode === "resume" ? `${decisions}
+
+${reuse}` : decisions;
+}
 function renderStep(input2) {
   const { workflow: workflow2, changeName, step, mode, defineMode = "interactive" } = input2;
-  const position = `(step ${stepNumber(workflow2, step)} of ${workflow2.steps.length})`;
+  const number4 = stepIds(workflow2).indexOf(step) + 1;
+  const position = `(step ${number4} of ${workflow2.steps.length})`;
   const changeDir = changeDirFor(changeName);
   const parts = [];
   switch (mode) {
@@ -44568,9 +44573,7 @@ function renderStep(input2) {
       parts.push(`You are running in the "${workflow2.name}" workflow: ${workflow2.description}`);
       parts.push(`Resuming step: "${step}" ${position}. If you already started on this step, resume from where you left off.`);
       if (input2.completed.length > 0) {
-        parts.push(
-          `Completed steps: ${input2.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`
-        );
+        parts.push(`Completed steps: ${input2.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`);
       }
       break;
   }
@@ -44578,6 +44581,9 @@ function renderStep(input2) {
     parts.push(`Define mode: ${defineMode}.`);
   }
   parts.push("Before doing anything else, announce that you are starting this step.");
+  if (input2.switchedAt !== void 0) {
+    parts.push(switchNote(input2.switchedAt, mode));
+  }
   parts.push(stepBody(workflow2, step, changeName, defineMode));
   if (input2.guidance) {
     parts.push(input2.guidance);
@@ -45124,6 +45130,14 @@ function newState(workflow2, changeName, { at, lead, mode = "interactive" }) {
     completed_at: null
   };
 }
+var reviewerSchema = external_exports.object({
+  cli: external_exports.string(),
+  model: external_exports.string().optional(),
+  effort: external_exports.string(),
+  effort_applied: external_exports.boolean(),
+  status: external_exports.string(),
+  code: external_exports.string().optional()
+});
 function stateSchema(workflow2, changeName) {
   const ids = stepIds(workflow2);
   const step = external_exports.string().refine((id) => ids.includes(id), { error: `must be one of ${ids.join(", ")}` });
@@ -45141,14 +45155,6 @@ function stateSchema(workflow2, changeName) {
     started_at: text,
     ended_at: text
   });
-  const reviewer = external_exports.object({
-    cli: text,
-    model: text.optional(),
-    effort: text,
-    effort_applied: external_exports.boolean(),
-    status: text,
-    code: text.optional()
-  });
   const crosscheck = external_exports.object({
     crosscheck_id: text,
     step,
@@ -45156,7 +45162,7 @@ function stateSchema(workflow2, changeName) {
     working_tree: text,
     started_at: text,
     ended_at: text,
-    reviewers: external_exports.array(reviewer)
+    reviewers: external_exports.array(reviewerSchema)
   });
   return external_exports.object({
     schema: external_exports.literal(1),
@@ -45165,6 +45171,7 @@ function stateSchema(workflow2, changeName) {
     // The finish step commits this folder, so a saved state cannot point it anywhere else.
     change_dir: external_exports.literal(changeDirFor(changeName)),
     mode: external_exports.enum(defineModes).optional(),
+    switched_at: step.optional(),
     status: external_exports.enum(["in_progress", "complete"]),
     current_step: step.nullable(),
     steps: external_exports.record(step, times),
@@ -45177,6 +45184,9 @@ function stateSchema(workflow2, changeName) {
   }).refine((state) => state.status !== "in_progress" || state.current_step !== null, {
     error: "an in-progress define needs a current_step",
     path: ["current_step"]
+  }).refine((state) => state.switched_at === void 0 || state.mode === "quick", {
+    error: "a switch step requires quick mode",
+    path: ["switched_at"]
   });
 }
 function readState(workflow2, root, changeName) {
@@ -46900,6 +46910,9 @@ async function fetchGuidance(options, name, step) {
 function refuse(text) {
   return { text: `Refused: ${text}`, isError: true };
 }
+function requestsQuickSwitch(state, mode) {
+  return mode === "quick" && state.mode !== "quick";
+}
 async function nextStep(context, calls2, args) {
   const busy = calls2.busyId();
   if (busy) {
@@ -46964,7 +46977,7 @@ async function stepIn(context, calls2, root, args) {
     return loaded.refusal;
   }
   if (!args.start) {
-    return completeStep(context, root, loaded.state, { name, publish: args.publish });
+    return completeStep(context, root, loaded.state, { name, publish: args.publish, mode: args.mode });
   }
   const unavailable = await calls2.openspec.refusal(root, context.env) ?? await calls2.acpx.refusal(root, context.env);
   return unavailable ? refuse(unavailable) : startDefine(context, root, loaded.state, { name, mode: args.mode });
@@ -46982,7 +46995,7 @@ async function startDefine(context, root, state, { name, mode }) {
   if (state.status === "complete" || state.current_step === null) {
     return refuse(`OpenSpec change "${name}" was already defined (completed ${state.completed_at}). There is nothing left to do.`);
   }
-  return resumeDefine(context, root, state, lead);
+  return resumeDefine(context, root, state, { lead, mode });
 }
 async function createDefine(context, root, name, start) {
   const absoluteDir = join13(root, changeDirFor(name));
@@ -47000,16 +47013,21 @@ async function createDefine(context, root, name, start) {
   const step = firstStepId(context.workflow);
   return stepWithGuidance(context, root, { changeName: name, step, mode: "new", defineMode: start.mode, completed: [] });
 }
-async function resumeDefine(context, root, state, lead) {
+async function resumeDefine(context, root, state, { lead, mode }) {
   const step = state.current_step;
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
+  }
+  if (requestsQuickSwitch(state, mode)) {
+    state.mode = "quick";
+    state.switched_at = step;
   }
   const result = await stepWithGuidance(context, root, {
     changeName: state.change_name,
     step,
     mode: "resume",
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: completedSteps(context.workflow, state)
   });
   if (result.isError) {
@@ -47026,7 +47044,7 @@ function refuseNoState(root, name) {
   }
   return refuse(`no define is in progress for "${name}". Start it with change_name "${name}" and start: true.`);
 }
-async function completeStep(context, root, state, { name, publish }) {
+async function completeStep(context, root, state, { name, publish, mode }) {
   if (!state) {
     return refuseNoState(root, name);
   }
@@ -47035,6 +47053,9 @@ async function completeStep(context, root, state, { name, publish }) {
     return {
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`
     };
+  }
+  if (requestsQuickSwitch(state, mode)) {
+    return refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`);
   }
   return checkAndAdvance(context, root, state, { step, publish });
 }
@@ -47078,6 +47099,7 @@ async function advance(context, root, state, move) {
     step: move.to,
     mode: "continue",
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: []
   });
   if (result.isError) {
@@ -47148,7 +47170,9 @@ function registerNextStep({ server: server2, context, calls: calls2, cwdFor }) {
       inputSchema: {
         change_name: external_exports.string().optional().describe("The OpenSpec change name (lowercase letters, digits, hyphens). May be left out when exactly one define is in progress."),
         start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
-        mode: external_exports.enum(defineModes).optional().describe("Mode for a new define. Defaults to interactive. A resume keeps its saved mode."),
+        mode: external_exports.enum(defineModes).optional().describe(
+          'Mode for a new define. Defaults to interactive. With start: true, "quick" also switches an in-progress interactive define to quick mode. Other resumes keep the saved mode.'
+        ),
         publish: external_exports.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step.")
       },
       // The last call commits and can push the branch and open a pull request.

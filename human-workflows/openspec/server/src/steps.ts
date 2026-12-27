@@ -211,10 +211,6 @@ export function lastStepId(workflow: Workflow): StepId {
   return workflow.steps[workflow.steps.length - 1]?.id ?? "";
 }
 
-export function stepNumber(workflow: Workflow, step: StepId): number {
-  return stepIds(workflow).indexOf(step) + 1;
-}
-
 export function nextStepId(workflow: Workflow, step: StepId): StepId | undefined {
   return workflow.steps[stepIds(workflow).indexOf(step) + 1]?.id;
 }
@@ -231,6 +227,7 @@ export interface RenderInput {
   step: StepId;
   mode: StepMode;
   defineMode?: DefineMode | undefined;
+  switchedAt?: StepId | undefined;
   completed: StepId[];
   guidance?: string;
 }
@@ -255,13 +252,20 @@ function stepBody(workflow: Workflow, step: StepId, changeName: string, defineMo
     .join("\n\n");
 }
 
+function switchNote(step: StepId, mode: StepMode): string {
+  const decisions = `This define switched from interactive to quick mode during "${step}". Keep what the person approved or decided in earlier steps and in "${step}" before the switch. If you cannot tell who made a decision in "${step}", treat it as the person's. If a decision makes the change impossible, stop and ask. Otherwise decline findings that would reverse those decisions and give the reasons in the summary. Keep approved live tests and their run allowances in the plan.`;
+  const reuse = "If a crosscheck already finished for this step with at least one successful reviewer and its findings are available, use those findings in place of the crosscheck called for below. If this step has no finished crosscheck, no reviewer succeeded on this step, or its findings are unavailable, follow the step's crosscheck instructions.";
+  return mode === "resume" ? `${decisions}\n\n${reuse}` : decisions;
+}
+
 /**
  * The full text next_step returns for a step: a step prefix, the step prompt, and the instruction
  * to call next_step when the step is done.
  */
 export function renderStep(input: RenderInput): string {
   const { workflow, changeName, step, mode, defineMode = "interactive" } = input;
-  const position = `(step ${stepNumber(workflow, step)} of ${workflow.steps.length})`;
+  const number = stepIds(workflow).indexOf(step) + 1;
+  const position = `(step ${number} of ${workflow.steps.length})`;
   const changeDir = changeDirFor(changeName);
   const parts: string[] = [];
 
@@ -278,9 +282,7 @@ export function renderStep(input: RenderInput): string {
       parts.push(`You are running in the "${workflow.name}" workflow: ${workflow.description}`);
       parts.push(`Resuming step: "${step}" ${position}. If you already started on this step, resume from where you left off.`);
       if (input.completed.length > 0) {
-        parts.push(
-          `Completed steps: ${input.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`,
-        );
+        parts.push(`Completed steps: ${input.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`);
       }
       break;
   }
@@ -289,6 +291,9 @@ export function renderStep(input: RenderInput): string {
     parts.push(`Define mode: ${defineMode}.`);
   }
   parts.push("Before doing anything else, announce that you are starting this step.");
+  if (input.switchedAt !== undefined) {
+    parts.push(switchNote(input.switchedAt, mode));
+  }
   parts.push(stepBody(workflow, step, changeName, defineMode));
   if (input.guidance) {
     parts.push(input.guidance);
