@@ -53,19 +53,19 @@ export function blockingReviews(items: readonly ReviewItem[]): Review[] {
 
 const bodyDigest = (body: string): string => createHash('sha256').update(body).digest('hex');
 const fingerprint = ({ id, body }: CommentReview): HandledReview => ({ id, digest: bodyDigest(body) });
-const reviewKey = ({ id, digest }: HandledReview): string => JSON.stringify([id, digest]);
 
 export function classifyReviews(items: readonly ReviewItem[], handled: readonly HandledReview[] = []): Reviews {
   const commentReviews: CommentReview[] = [];
   const approvalNotes: ReviewNote[] = [];
-  const known = new Set(handled.map(reviewKey));
+  const latest = new Map(handled.map(({ id, digest }) => [id, digest]));
   const withText = items.filter(item => item.kind === 'review' && item.body.trim());
   for (const { state, author, body, id } of withText) {
     const note = { login: author?.login ?? 'unknown', body };
     if (state === 'APPROVED') approvalNotes.push(note);
     if (state !== 'COMMENTED') continue;
-    const review = { ...note, id: id || bodyDigest(body) };
-    if (!known.has(reviewKey(fingerprint(review)))) commentReviews.push(review);
+    const digest = bodyDigest(body);
+    const reviewId = id || digest;
+    if (latest.get(reviewId) !== digest) commentReviews.push({ ...note, id: reviewId });
   }
   return { blockingReviews: blockingReviews(items), commentReviews, approvalNotes };
 }
@@ -90,9 +90,9 @@ export function readHandledReviews(dir: string): HandledReview[] {
 
 export function saveHandledReviews(dir: string, reviews: CommentReview[]): void {
   const entries = [...readHandledReviews(dir), ...reviews.map(fingerprint)];
-  const unique = new Map(entries.map(entry => [reviewKey(entry), entry]));
+  const latest = new Map(entries.map(entry => [entry.id, entry]));
   const file = handledFile(dir);
   const pending = `${file}.tmp`;
-  writeJson(pending, [...unique.values()]);
+  writeJson(pending, [...latest.values()]);
   renameSync(pending, file);
 }

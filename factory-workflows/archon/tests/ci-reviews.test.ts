@@ -125,4 +125,18 @@ describe('handled review record', () => {
       reviewed(first.id, first.body), reviewed(edited.id, edited.body), reviewed(other.id, other.body),
     ], handled).commentReviews).toEqual([edited, other]);
   });
+
+  test('restoring an older body counts as feedback after the edited body was handled', () => {
+    const first = { id: 'review-1', login: 'alice', body: 'First finding' };
+    const edited = { ...first, body: 'Edited finding' };
+    saveHandledReviews(box.dir, [first]);
+    const before = readHandledReviews(box.dir);
+    saveHandledReviews(box.dir, [edited]);
+    const after = readHandledReviews(box.dir);
+    expect(after).toHaveLength(1);
+    const restored = [reviewed(first.id, first.body)];
+    expect(classifyReviews([reviewed(edited.id, edited.body)], after).commentReviews).toEqual([]);
+    expect(classifyReviews(restored, after).commentReviews).toEqual([first]);
+    expect(classifyReviews(restored, [...before, ...after]).commentReviews).toEqual([first]);
+  });
 });

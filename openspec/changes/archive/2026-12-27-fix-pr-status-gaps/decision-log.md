@@ -63,3 +63,25 @@
 - **Rationale** — An unknown merge state is another condition that normally produces pending status and can be masked by feedback. Testing both data fields keeps the existing status precedence and verifies settlement at the point that needs it.
 - **If wrong** — A completed build or resolved merge state could be ignored while the same-head final check reused a snapshot from an earlier cycle. A conservative refresh may take another bounded wait when the merge state stays unknown.
 - **Evidence** — `evidence/accept-1-reproduction.log` reproduces the stale reuse. `evidence/accept-1-20.log` shows the cache regression and the stubbed flow from running build to refreshed finalize result passing.
+
+## DECIDE-6: Treat only the latest handled body as current for each review ID
+
+- **Step** — Finalize PR review.
+- **Question** — Is a restored older body handled after the fixer decided on a newer body of that review?
+- **Requirement** — A body edited after it is handled becomes feedback again, and unchanged handled reviews stay filtered.
+- **Decision** — Key the record by review ID and keep its latest handled digest. When reading an earlier record with repeated IDs, use the last stored entry. Keep the existing ID fallback and exact-body digest.
+- **Alternatives** — Keep historical body fingerprints active or discard earlier records when they contain duplicates.
+- **Rationale** — Restoring earlier text is an edit relative to the last handled body. Existing records appended newly handled fingerprints, so the last entry preserves that decision.
+- **If wrong** — A reviewer restoring earlier text could unknowingly leave the review hidden, or a previously decided review could resurface if the older record were discarded.
+- **Evidence** — `evidence/fix-pr-17.log` and `evidence/fix-pr-14.log`.
+
+## DECIDE-7: Evaluate CI deferral per check in a completion row
+
+- **Step** — Finalize PR review.
+- **Question** — Does a qualifying CI-covered check exempt other checks in the same row?
+- **Requirement** — The approved skipped-local-check scenario still requires an eligible local run. The approved live-test-allowance spec keeps zero-run and unavailable-setup checks unverified with a reason.
+- **Decision** — Clarify the judge prompt and the living requirement to apply deferral per check, with the existing live-test limits and setup rules. Keep the archived definition intact.
+- **Alternatives** — Exempt whole rows or require every unrun check regardless of its allowance.
+- **Rationale** — A row can contain both an eligible unit test and a CI-owned live test. The live test's status cannot account for the separate unit test, and an exhausted allowance cannot be treated as permission to run live.
+- **If wrong** — The judge could complete before eligible local checks pass, or repeatedly ask for a live run the implementor cannot make.
+- **Evidence** — `evidence/fix-pr-check-3-inspection.md`, `evidence/fix-pr-check-4-inspection.md`, and `evidence/fix-pr-openspec.log`.

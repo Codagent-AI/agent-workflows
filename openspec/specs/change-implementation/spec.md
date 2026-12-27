@@ -412,7 +412,7 @@ A planned checklist row SHALL name the test or command that shows its behavior, 
 - **THEN** the row names the test, and the implementor marks it `not verified` and names its CI coverage
 
 ### Requirement: A CI result is not remaining implementation work
-The completion judge SHALL NOT name a pull request, a push or a CI result as remaining work. A `not verified` row that names its CI coverage SHALL NOT hold up the verdict `complete` when every local check it names has passed, its test does not fit the local time limits, or the test plan has CI run its live test.
+The completion judge SHALL NOT name a pull request, a push or a CI result as remaining work. For a `not verified` row, a check with named CI coverage SHALL NOT hold up the verdict `complete` if it passed locally, it does not fit the local time limits, or the test plan assigns the live test to CI. The judge SHALL apply these conditions per check and still require each other eligible local check to pass. The existing live-test allowance and setup requirements SHALL continue to apply.
 
 #### Scenario: Only the CI result is missing
 - **WHEN** all work is done, and the only row that is not `verified` passed its local tests and waits for the CI job it names
