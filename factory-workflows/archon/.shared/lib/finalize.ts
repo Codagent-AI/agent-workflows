@@ -40,7 +40,9 @@ export function finalCi(input: FinalizeWait): CiResult {
   const head = output(input.tools.exec, 'git', ['rev-parse', 'HEAD']);
   const found = lookupPr(input.tools);
   const sameHead = found.ok && found.value.view?.pr.head_revision === head;
-  if (last && sameHead && last.headSha === head && !last.headMoved && !last.stale && !['pending', 'error'].includes(last.status)) return last;
+  if (last && sameHead && last.headSha === head && !last.headMoved && !last.stale
+    && last.pendingChecks.length === 0 && last.mergeable !== 'unknown'
+    && !['pending', 'error'].includes(last.status)) return last;
   return waitFinalize({ ...input, report: 'ci/final.md' });
 }
 export function finalizeProblems(result: CiResult | null, head: string): string[] {

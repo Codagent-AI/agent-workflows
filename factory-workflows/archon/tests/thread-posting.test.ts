@@ -157,6 +157,35 @@ function reviewCycle(write?: () => Reply<unknown>) {
   return { ...args, report: 'ci/finalize-3.md', options: { maxMinutes: 0, intervalSeconds: 30 } };
 }
 
+const runningBuild = { unit: { kind: 'check', id: 'build', name: 'build' }, state: 'pending', nativeState: 'in_progress', nativeResult: null };
+
+test('final CI refreshes a saved comments report with an unknown merge state', () => {
+  const cycle = reviewCycle();
+  writeJson(cycle.file, { ...report(), mergeable: 'unknown', commentReviews: [reviewNote] });
+  expect(finalCi(cycle)).toMatchObject({ mergeable: 'clean', status: 'comments' });
+  expect(cycle.reads).toContain(OPS.checks);
+});
+
+test('final CI rereads a running build masked by an undecided comment review', () => {
+  const cycle = reviewCycle();
+  const completed = cycle.values[OPS.checks];
+  cycle.values[OPS.checks] = { units: [runningBuild] };
+  const first = waitFinalize(cycle);
+  expect(first.status).toBe('comments');
+  expect(first.pendingChecks.map(check => check.name)).toEqual(['build']);
+  expect(first.commentReviews).toEqual([reviewNote]);
+
+  cycle.values[OPS.checks] = completed;
+  const final = finalCi(cycle);
+  expect(cycle.reads.filter(op => op === OPS.reviews)).toHaveLength(2);
+  expect(final.status).toBe('comments');
+  expect(final.passedChecks.map(check => check.name)).toEqual(['build']);
+  expect(final.pendingChecks).toEqual([]);
+  expect(finalizeProblems(final, 'local-head')).toEqual([
+    'comment review not handled: reviewer', 'final CI status: comments',
+  ]);
+});
+
 test('INTEG-1 a comment body triggers a fix, then a review decision refreshes the final report with no commit', () => {
   const cycle = reviewCycle();
   const first = waitFinalize(cycle);
