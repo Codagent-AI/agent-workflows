@@ -60,7 +60,8 @@ if (args[0] === '--session') args = args.slice(2);
 const fixture = JSON.parse(fs.readFileSync(path.join(home, 'herdr.json'), 'utf8'));
 if (tool === 'ps') {
   if (fixture.processError) { console.error(fixture.processError); process.exit(1); }
-  const row = fixture.processes?.[args.at(-1)];
+  const rows = fixture.processesByZone?.[process.env.TZ] ?? fixture.processes;
+  const row = rows?.[args.at(-1)];
   if (!row) process.exit(1);
   console.log(row);
   process.exit(0);
@@ -83,7 +84,7 @@ function fixture(agents: ReturnType<typeof agent>[] = [agent(1), agent(2), agent
   writeFileSync(join(home, 'herdr.json'), JSON.stringify({ agents, workspaces: [workspace], tabs, ...overrides }));
 }
 
-function saveCycle(file: string, data = startState) {
+function saveCycle(file: string, data: object = startState) {
   writeFileSync(join(records, file), JSON.stringify(data));
 }
 
@@ -260,27 +261,55 @@ const secondSession = { CLAUDE_CODE_SESSION_ID: 's2', HERDR_PANE_ID: 'p2' };
 const outsideSession = { CLAUDE_CODE_SESSION_ID: 'outside', HERDR_PANE_ID: '' };
 const outsidePid = 90001;
 const outsideStarted = 'Mon Jan  4 09:05:00 2027';
-const outsideProcess = {
-  [process.pid]: `${outsidePid} ${outsideStarted} /bin/zsh`,
-  [outsidePid]: `1 ${outsideStarted} /home/dev/.local/share/claude/versions/2.1.358`,
-};
+function outsideProcesses(pid: number, started = outsideStarted) {
+  return {
+    [process.pid]: `${pid} ${started} /bin/zsh`,
+    [pid]: `1 ${started} /home/dev/.local/share/claude/versions/2.1.358`,
+  };
+}
+const outsideProcess = outsideProcesses(outsidePid);
+const unverifiableNotice = expect.stringContaining('Cannot verify outside owner has ended');
 
 test.each([
-  ['live process', { processes: outsideProcess }],
-  ['unreadable process state', { processError: 'ps unavailable' }],
-] as const)('INTEG-1 protects an external owner from morning takeover: %s', (_name, processState) => {
+  ['live process', { processes: outsideProcess }, []],
+  ['unreadable process state', { processError: 'ps unavailable' }, [unverifiableNotice]],
+] as const)('INTEG-1 protects an external owner from morning takeover: %s', (_name, processState, expectedNotices) => {
   fixture([agent(2)], { processes: outsideProcess });
   const opened = JSON.parse(invoke(['begin'], outsideSession));
   const original = readCycle();
   fixture([agent(2)], processState);
   invoke(['check']);
   expect(prompts()).toEqual([]);
-  expect(notices()).toEqual([]);
+  expect(notices()).toEqual([...expectedNotices]);
   expect(JSON.parse(invoke(['begin', '--resume-orphan', opened.id], secondSession)).action).toBe('owned');
   expect(JSON.parse(invoke(['begin'], secondSession)).action).toBe('owned');
   expect(readCycle()).toEqual(original);
   invoke(['wait', '--keep-working', 'Approve sync'], outsideSession);
-  expect(notices()).toEqual(['Approve sync']);
+  expect(notices()).toEqual([...expectedNotices, 'Approve sync']);
+});
+
+test('INTEG-1 outside owner fingerprint uses UTC across caller time zones', () => {
+  fixture([agent(2)], { processesByZone: {
+    UTC: outsideProcess,
+    'Asia/Tokyo': outsideProcesses(outsidePid, 'Mon Jan  4 18:05:00 2027'),
+    'America/New_York': outsideProcesses(outsidePid, 'Mon Jan  4 04:05:00 2027'),
+  } });
+  invoke(['begin'], { ...outsideSession, TZ: 'Asia/Tokyo' });
+  expect(readCycle().owner.process).toEqual({ pid: outsidePid, started: outsideStarted, zone: 'UTC' });
+  invoke(['check'], { TZ: 'America/New_York' });
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([]);
+});
+
+test('INTEG-1 a legacy local-time fingerprint cannot establish PID reuse', () => {
+  saveCycle('open.json', { ...startState, owner: {
+    session: 'outside', pane: null, tab: null, process: { pid: outsidePid, started: 'Mon Jan  4 18:05:00 2027' },
+  } });
+  fixture([agent(2)], { processes: outsideProcess });
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([unverifiableNotice]);
+  expect(JSON.parse(invoke(['begin'], secondSession)).action).toBe('owned');
 });
 
 test.each([
@@ -290,7 +319,7 @@ test.each([
   fixture([agent(2)], { processes: outsideProcess });
   const opened = JSON.parse(invoke(['begin'], outsideSession));
   const original = readCycle();
-  expect(original.owner).toEqual({ session: 'outside', pane: null, tab: null, process: { pid: outsidePid, started: outsideStarted } });
+  expect(original.owner).toEqual({ session: 'outside', pane: null, tab: null, process: { pid: outsidePid, started: outsideStarted, zone: 'UTC' } });
   fixture([agent(2)], { processes });
   invoke(['check']);
   expect(prompts().map(call => call[2])).toEqual(['p2']);
@@ -310,12 +339,41 @@ test('INTEG-2 a manual start needs explicit takeover from an external named sess
   fixture([agent(2)]);
   invoke(['check']);
   expect(prompts()).toEqual([]);
-  expect(notices()).toEqual([]);
+  expect(notices()).toEqual([unverifiableNotice]);
   expect(JSON.parse(invoke(['begin'], secondSession))).toMatchObject({ action: 'owned', owner: original.owner });
   expect(readCycle()).toEqual(original);
   expect(JSON.parse(invoke(['begin', '--take-over'], secondSession))).toMatchObject({
     action: 'continued', id: opened.id, owner: { session: 's2', pane: 'p2', tab: first.label },
   });
+});
+
+test.each([
+  ['continue', ['continue']],
+  ['wait', ['wait', '--keep-working', 'Approve sync']],
+  ['supervised', ['supervised', 'sync']],
+] as const)(
+  'INTEG-2 a resumed outside owner refreshes its identity on %s', (_action, args) => {
+    fixture([agent(2)], { processes: outsideProcess });
+    invoke(['begin'], outsideSession);
+    fixture([agent(2)], { processes: outsideProcesses(outsidePid + 1) });
+    invoke([...args], outsideSession);
+    expect(readCycle().owner.process.pid).toBe(outsidePid + 1);
+    const previousNotices = notices();
+    invoke(['check']);
+    expect(prompts()).toEqual([]);
+    expect(notices()).toEqual(previousNotices);
+  },
+);
+
+test.each(['begin', 'continue'])('INTEG-2 %s clears a dead outside owner fingerprint when detection fails', action => {
+  fixture([agent(2)], { processes: outsideProcess });
+  invoke(['begin'], outsideSession);
+  fixture([agent(2)]);
+  invoke([action], outsideSession);
+  expect(readCycle().owner.process).toBeUndefined();
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([unverifiableNotice]);
 });
 
 test('INTEG-2 resuming in a moved pane refreshes question, reminder and completion tabs', () => {

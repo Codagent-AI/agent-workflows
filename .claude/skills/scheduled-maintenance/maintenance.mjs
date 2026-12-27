@@ -123,7 +123,7 @@ function findOwner(agents, owner) {
 
 function processInfo(pid) {
   const result = spawnSync('ps', ['-ww', '-o', 'ppid=', '-o', 'lstart=', '-o', 'comm=', '-p', String(pid)], {
-    encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, timeout: 1_000,
+    encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, timeout: 1_000,
   });
   if (result.status === 1 && !result.stdout?.trim() && !result.stderr?.trim()) return null;
   const match = result.status === 0 && /^(\d+)\s+(\S+\s+\S+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.+)$/.exec(result.stdout.trim());
@@ -135,7 +135,7 @@ function outsideClaude() {
     const info = processInfo(pid);
     if (!info) break;
     if (basename(info.name) === 'claude' || /\/claude\/versions\/[^/]+$/.test(info.name)) {
-      return { pid, started: info.started };
+      return { pid, started: info.started, zone: 'UTC' };
     }
     if (info.parent === pid) break;
     pid = info.parent;
@@ -148,7 +148,9 @@ function outsideOwnerState(owner) {
   if (!Number.isInteger(identity?.pid) || identity.pid <= 1 || !identity.started) return 'unknown';
   const current = processInfo(identity.pid);
   if (current === undefined) return 'unknown';
-  return current?.started === identity.started ? 'live' : 'gone';
+  if (current?.started === identity.started) return 'live';
+  // Older records used the caller's time zone. A mismatch cannot prove the PID was reused.
+  return current && identity.zone !== 'UTC' ? 'unknown' : 'gone';
 }
 
 function isFree(agent) {
@@ -193,7 +195,7 @@ function sendPrompt(cycle) {
     const agents = claudeAgents();
     const owner = cycle && findOwner(agents, cycle.owner);
     if (owner?.agent_status === 'working') return 'Owner still working';
-    if (!owner && outsideState === 'unknown') return 'Cannot verify outside owner has ended; confirm before manual takeover';
+    if (!owner && outsideState === 'unknown') throw new Error('Cannot verify outside owner has ended; confirm before manual takeover');
     const recipient = owner ? { agent: owner, tab: tabName(owner) } : newRecipient(agents);
     tab = recipient.tab;
     if (!isFree(recipient.agent)) throw new Error(`Claude is ${recipient.agent.agent_status}`);
@@ -247,10 +249,12 @@ function describe(cycle, action) {
   });
 }
 
-function callerOwner(agents) {
+function callerOwner(agents, previous) {
   const agent = caller.pane && agents.find(item => item.pane_id === caller.pane);
-  const identity = !caller.pane && outsideClaude();
-  return { ...caller, tab: agent ? tabName(agent) : caller.pane, ...(identity && { process: identity }) };
+  const identity = !caller.pane && (outsideClaude() ??
+    (previous && outsideOwnerState(previous) === 'live' ? previous.process : undefined));
+  return { ...caller, session: caller.session ?? previous?.session ?? null,
+    tab: agent ? tabName(agent) : caller.pane, ...(identity && { process: identity }) };
 }
 
 function sameOwner(first, second) {
@@ -263,6 +267,11 @@ function replaceOpen(previous, changes) {
   save(openPath, { ...previous, ...changes });
 }
 
+function refreshOwner(cycle, owner) {
+  if (JSON.stringify(owner) !== JSON.stringify(cycle.owner)) replaceOpen(cycle, { owner });
+  return { ...cycle, owner };
+}
+
 function adopt(cycle, takeOver) {
   const isOwner = matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner);
   const agents = cycle.owner.pane || caller.pane ? claudeAgents() : [];
@@ -270,11 +279,7 @@ function adopt(cycle, takeOver) {
   if (!isOwner && !takeOver && (existing || (!cycle.owner.pane && outsideOwnerState(cycle.owner) !== 'gone'))) {
     return describe({ ...cycle, owner: { ...cycle.owner, tab: existing ? tabName(existing) : cycle.owner.tab } }, 'owned');
   }
-  const owner = callerOwner(agents);
-  if (isOwner && !owner.session) owner.session = cycle.owner.session;
-  if (isOwner && !owner.pane && !owner.process && cycle.owner.process) owner.process = cycle.owner.process;
-  if (JSON.stringify(owner) !== JSON.stringify(cycle.owner)) replaceOpen(cycle, { owner });
-  describe({ ...cycle, owner }, 'continued');
+  describe(refreshOwner(cycle, callerOwner(agents, isOwner ? cycle.owner : undefined)), 'continued');
 }
 
 function nextId() {
@@ -311,6 +316,9 @@ function ownedCycle() {
   if (!matchesOwner(caller, cycle.owner) && !sameOwner(caller, cycle.owner)) {
     const { tab, session } = cycle.owner;
     throw new Error(`The cycle belongs to ${tab || session || 'another session'}`);
+  }
+  if (!caller.pane && caller.session && caller.session === cycle.owner.session) {
+    return refreshOwner(cycle, callerOwner([], cycle.owner));
   }
   return cycle;
 }
