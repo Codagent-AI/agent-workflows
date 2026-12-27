@@ -349,3 +349,10 @@ When no implementation branch is given and a branch named after the change alrea
 #### Scenario: A branch left by an earlier run
 - **WHEN** an earlier run left the branch `add-dark-mode` and the person asks the skill to implement `add-dark-mode` again, giving no branch
 - **THEN** the skill asks whether to build on `add-dark-mode` or use another name, and launches nothing until the person answers
+
+### Requirement: Other runs do not hold up a launch
+The `implement-on-archon` skill SHALL launch without checking for, or asking about, runs that hold other items.
+
+#### Scenario: Another run at work
+- **WHEN** a run on another change is working or waiting on the same machine
+- **THEN** the skill launches without a question about it

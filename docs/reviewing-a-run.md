@@ -21,9 +21,15 @@ The page for the latest round is at one fixed address for the run:
 <archon address>/api/artifacts/<run-id>/review-page.html
 ```
 
-The `codagent-archon` skill gives you this address when the run waits. Ask it for the page of a change name or a pull request, and it finds the run. Each round's page is also its own file, `review-page-round-<n>.html`, and the pull request description links each round's page when the `archon_url` setting names your Archon server.
+The `implement-on-archon` skill gives you this address when the run waits, then stops following. Tell the agent when you have answered the page so it can follow the next round or report the outcome. Ask it for the page of a change name or a pull request, and it finds the run. Each round's page is also its own file, `review-page-round-<n>.html`, and the pull request description links each round's page when the `archon_url` setting names your Archon server.
 
 The pull request description holds the change summary and the run's state: succeeded, or needs attention. It says how many high concerns need your call, and names the archive or finalize failure that hides Merge, if there is one. The page itself does not show the run's state.
+
+## Review in conversation
+
+Ask the `codagent-archon` plugin's `review-run` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. The skill shows the complete answer for approval, sends it, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
+
+Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
 
 ## What the page shows
 
@@ -47,8 +53,8 @@ Every item that needs a person is a concern. The reviewer ranks each one into ex
 | Tier | Meaning | Examples |
 |---|---|---|
 | High (red) | Check before you merge. Always shown. | A spec behavior that failed. A behavior still not verified without CI credit, including a live check whose allowance was used up. Acceptance, the archive or finalize failed. A decision that departs from the definition. |
-| Medium (orange) | Needs your judgment. | Commits made after acceptance. A dispute that needs a spec change, unless its gap should block the merge, which makes it High. A review finding still disputed or never fixed. An audit finding the implementor didn't fix. A pull request comment left unfixed that could change behavior. A decision that changes scope, weakens a guarantee, affects other callers or is costly to reverse. |
-| Low (yellow) | Probably fine. | A behavior a passing automated test verified, which acceptance didn't try. A new decision or dispute that repeats an item you already answered, shown with your earlier answer. Any other decision or dispute, such as a style comment left unfixed. |
+| Medium (orange) | Needs your judgment. | A coverage gap the ranking agent recommends checking. Commits made after acceptance. A dispute that needs a spec change, unless its gap should block the merge, which makes it High. A review finding still disputed or never fixed. An audit finding the implementor didn't fix. A pull request comment left unfixed that could change behavior. A decision that changes scope, weakens a guarantee, affects other callers or is costly to reverse. |
+| Low (yellow) | Probably fine. | An untried known risk area, a required acceptance check that is open or inconclusive, or a spec behavior that acceptance and tests both missed, when the ranking agent leaves the decision to you. A new decision or dispute that repeats an item you already answered, shown with your earlier answer. Any other decision or dispute, such as a style comment left unfixed. |
 
 There is no white tier: what passed is not an item.
 
@@ -60,7 +66,7 @@ Each concern has a type tag:
 
 | Type | What it covers |
 |---|---|
-| Risk | A spec behavior that is not verified |
+| Risk | A spec behavior that is not verified, a required acceptance check still open, or a known risk area left untried |
 | Failure | A spec behavior that failed, or a failed step: acceptance, a retest, the archive or finalize |
 | Agent decision | An entry in the decision log |
 | Dispute | An entry in the dispute log |

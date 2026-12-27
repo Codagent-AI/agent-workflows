@@ -40,6 +40,7 @@ review-package/                    codagent-review-package: ranking and the revi
 .shared/lib/                       TypeScript modules the scripts share
 .shared/implement-change.md        how the implementor works and tests
 .shared/verify-behavior.md         how the checklist is written and evidenced
+.shared/agent-checks.md             how to check behavior by running an agent
 .shared/factory-problems.md        which factory problems reach the review page
 tests/                               bun tests for .shared/lib, run-fixtures.ts and live-trial.ts
 tests/data/changes/                  sample change definitions the fixtures use
@@ -47,7 +48,7 @@ PROVENANCE.md                        where the workflows came from
 package.json, biome.json, .jscpd.json, tsconfig.json  lint tools for development; the pack does not use them
 ```
 
-Every check is a TypeScript script node run by bun. Agents read the three `.shared/*.md` documents through `$PACK_DIR`.
+Every check is a TypeScript script node run by bun. Agents read the four `.shared/*.md` documents through `$PACK_DIR`.
 
 ## Rules
 
@@ -128,6 +129,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `review-attention.json`, `review-package.md` | package scripts | Checked red, orange and yellow ranking with labeled links and generated PR description block. |
 | `review/human-checks.json` | ranking preparation | Human-only test IDs and titles extracted from the test plan. |
 | `review-page-round-<n>.html`, `review-page.html` | publisher | Each numbered review page and the latest page. |
+| `review-page-round-<n>.json` | publisher | Final round data, answer codes, left-off decisions, and steps blocking Merge. |
 | `review/pages.json`, `review/outcome.json` | review scripts | Page index and terminal merge or close outcome. |
 | `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
 | `acceptance-screenshots/round-<k>/`, `acceptance-journeys/round-<k>.json` | tester | Manifest-listed screenshots and the journeys exercised each acceptance round. |

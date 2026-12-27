@@ -2,8 +2,8 @@
 # Waits on one Archon run in the background without model time.
 #
 # Usage: wait-run.sh <run-id> <launch-checkout> [--out FILE] [--max-hours N]
-#        [--stall-minutes N] [--answer --pause ID] [--continuation-since EPOCH] [--quiet-continuation]
-# Exit 0 with STOPPED or ANSWERED, 1 after repeated read errors, 2 at the time limit.
+#        [--stall-minutes N] [--continuation-since EPOCH] [--quiet-continuation]
+# Exit 0 with STOPPED, 1 after repeated read errors, 2 at the time limit.
 
 set -u
 
@@ -14,8 +14,6 @@ out=""
 max_hours=24
 # Give Archon's two stall messages time to reach the agent.
 stall_minutes=65
-answer_mode=false
-pause=""
 quiet_continuation=false
 continuation_since=0
 while [ $# -gt 0 ]; do
@@ -23,8 +21,6 @@ while [ $# -gt 0 ]; do
     --out) out=$2; shift 2 ;;
     --max-hours) max_hours=$2; shift 2 ;;
     --stall-minutes) stall_minutes=$2; shift 2 ;;
-    --answer) answer_mode=true; shift ;;
-    --pause) pause=$2; shift 2 ;;
     --continuation-since)
       case ${2:-} in '' | *[!0-9]*) echo '--continuation-since needs a Unix timestamp' >&2; exit 64 ;; esac
       continuation_since=$((10#$2)); shift 2 ;;
@@ -32,11 +28,6 @@ while [ $# -gt 0 ]; do
     *) echo "unknown option: $1" >&2; exit 64 ;;
   esac
 done
-if "$answer_mode" && [ -z "$pause" ]; then
-  echo '--answer needs --pause ID' >&2
-  exit 64
-fi
-
 archon=$(command -v archon) || { echo "archon not found on PATH" >&2; exit 1; }
 jq=$(command -v jq) || { echo "jq not found on PATH" >&2; exit 1; }
 [ -n "$out" ] || out=${TMPDIR:-/tmp}/archon-run-$run_id.json
@@ -89,50 +80,6 @@ read_run() {
     return 1
   fi
   cp "$tmp/get.json" "$out"
-}
-
-answer_kind() {
-  if ! "$archon" workflow runs --item-of "$run_id" --json >"$tmp/item.json" 2>"$tmp/item.err"; then
-    if "$jq" -e '.error == "not_found"' "$tmp/item.json" >/dev/null 2>&1; then
-      echo unknown
-      return
-    fi
-    return 1
-  fi
-  "$jq" -r --arg run "$run_id" --arg pause "$pause" '
-    [.answers[] | select(.kind == "attention" and .runId == $run and .occurrence == $pause)]
-    | sort_by(.at) | last | .answer.text
-    | if . == null then "unknown"
-      else
-        . as $text | ((try (fromjson | objects | .action) catch null) // "") as $action
-        | if $action == "merge" or ($text | gsub("^\\s+|\\s+$"; "") | ascii_downcase) == "merge" then "merge"
-          elif $action == "feedback" then "feedback"
-          else "note" end
-      end' "$tmp/item.json" 2>>"$tmp/item.err"
-}
-
-poll_answer() {
-  current=$("$jq" -r "$occurrence" "$out")
-  case $status in
-    paused)
-      if ! "$jq" -e --arg current "$current" --arg pause "$pause" '
-        ($current != "" and $current != $pause) or
-        ($current == $pause and .metadata.wait.answeredAt != null)' "$out" >/dev/null; then
-        failures=0
-        sleep 60
-        return
-      fi ;;
-    pending | running | completed | failed | cancelled) ;;
-    *) finish "STOPPED unknown status '$status'" ;;
-  esac
-  if ! answer=$(answer_kind); then
-    fail_once "item answer read failed" "$tmp/item.err"
-    return
-  fi
-  if [ "$answer" = unknown ] && [[ "$status" = failed || "$status" = cancelled ]]; then
-    finish "STOPPED $status"
-  fi
-  finish "ANSWERED $answer"
 }
 
 answered_at() {
@@ -212,9 +159,5 @@ while :; do
   # continuation notice can still arrive on time.
   [ "$window" -gt 60 ] && window=60
   read_run || continue
-  if "$answer_mode"; then
-    poll_answer
-  else
-    poll_run
-  fi
+  poll_run
 done

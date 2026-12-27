@@ -1,7 +1,7 @@
 {
   "name": "codagent-archon",
-  "version": "0.3.0",
-  "description": "Use implement-on-archon to launch the Codagent pack's implement-change entrypoint for an approved OpenSpec change or implement-maintenance for an issue or text, then follow the run.",
+  "version": "0.2.0",
+  "description": "Use implement-on-archon to launch the Codagent pack's implement-change entrypoint for an approved OpenSpec change or implement-maintenance for an issue or text, then use review-run to review and answer in conversation.",
   "author": {
     "name": "Codagent-AI",
     "url": "https://github.com/Codagent-AI"
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Codagent on Archon",
     "shortDescription": "Implement an OpenSpec change with Archon",
-    "longDescription": "Use implement-on-archon with a change name, an issue URL, #N or a text request. The skill reports triage stops and review pages and follows the run to its outcome.",
+    "longDescription": "Use implement-on-archon with a change name, an issue URL, #N or a text request. Use review-run for a second opinion and to answer the published round in conversation.",
     "developerName": "Codagent-AI",
     "category": "Productivity",
     "capabilities": [

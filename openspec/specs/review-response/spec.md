@@ -347,34 +347,12 @@ On a merge answer, the run SHALL file the factory issues the reviewer chose afte
 - **WHEN** the pull request was merged on GitHub before the reviewer's merge answer with "File issue" checked arrives
 - **THEN** the issue is filed and the run ends
 
-### Requirement: The skill follows the run through review
-After it gives a review page's address, the `implement-on-archon` skill SHALL keep watching the run in the background, with a script that uses no model time, until the run ends.
-
-#### Scenario: Watch after the page
-- **WHEN** the skill gives the person a review page's address
-- **THEN** it keeps watching the run without the person asking
-
-### Requirement: The skill reports a submitted answer
-When the pause at the review page is answered, from the page or from Archon's CLI or UI, the skill SHALL tell the person that it got the answer and whether it was a merge, feedback or a note, and SHALL keep watching. After feedback or a note, it SHALL say that it is watching the next round.
-
-#### Scenario: Feedback submitted
-- **WHEN** the person sends feedback from the review page
-- **THEN** the skill says it got feedback and is watching the next round
-
-#### Scenario: Merge submitted
-- **WHEN** the person chooses merge on the review page
-- **THEN** the skill says it got a merge and keeps watching the run
-
-#### Scenario: Note from the CLI
-- **WHEN** the person answers the wait with a plain-text note from Archon's CLI
-- **THEN** the skill says it got a note and is watching the next round
-
 ### Requirement: Each new round's page is given
-When the run pauses at the next round's review page, the skill SHALL give the person that page's address and keep watching.
+When the run pauses at the next round's review page, the skill SHALL give the person that page's address and stop following the run.
 
 #### Scenario: Next round
 - **WHEN** the run pauses at review round 2 after the person's feedback on round 1
-- **THEN** the skill gives the round 2 page's address and keeps watching
+- **THEN** the skill gives the round 2 page's address and stops following the run
 
 ### Requirement: The watch ends with the run
 The skill SHALL stop watching when the run completes, fails or is cancelled. After a merge it SHALL report the merged pull request, and after the pull request is closed it SHALL report that it was closed. A failed run SHALL be investigated as any failed run is.
@@ -390,13 +368,6 @@ The skill SHALL stop watching when the run completes, fails or is cancelled. Aft
 #### Scenario: Failed
 - **WHEN** the run fails during a feedback round
 - **THEN** the skill stops watching and investigates the failure
-
-### Requirement: A long review does not end the watch
-The watch SHALL NOT end, or tell the person anything, because an answer takes a long time.
-
-#### Scenario: Review waits more than a day
-- **WHEN** the review page has waited for an answer for more than a day
-- **THEN** the skill is still watching, and has said nothing more since giving the page
 
 ### Requirement: An answer that nothing continues is reported
 When the pause has been answered and the run has not started again within 10 minutes, the skill SHALL use the `serve` skill to get a server running and SHALL keep watching, giving the run a further 10 minutes to continue. When `serve` cannot get a server running, or the run has still not continued after that time, the skill SHALL tell the person once that something has to continue the run, naming `archon serve` and `archon workflow wake`, and SHALL keep watching.
@@ -414,11 +385,11 @@ When the pause has been answered and the run has not started again within 10 min
 - **THEN** the skill says so once, names `archon workflow wake`, and keeps watching without repeating it
 
 ### Requirement: The watch can be picked up again
-Given a change name in a later session, the skill SHALL look first for an open run on the change's item, whether or not it has a review page yet, and otherwise find the run as it finds the latest page. It SHALL watch the run as above when the run has not ended, and report how it ended when it has.
+Given a change name in a later session, the skill SHALL look first for an open run on the change's item, whether or not it has a review page yet, and otherwise find the run as it finds the latest page. When the run waits at an unanswered review page, it SHALL give the page's address. When the run is working or its answer is waiting to be picked up, it SHALL follow the run. When the run has ended, it SHALL report how it ended.
 
 #### Scenario: New session
-- **WHEN** the person asks the skill in a new session to watch a change whose run waits at its review page
-- **THEN** the skill gives the latest page's address and watches the run
+- **WHEN** the person asks the skill in a new session about a change whose run waits at its review page
+- **THEN** the skill gives the latest page's address and does not wait for the answer
 
 #### Scenario: Run before its first page
 - **WHEN** the person asks the skill to watch a change whose run on the item is still in its first round, and an earlier failed run on the item has a review page
@@ -436,15 +407,15 @@ When the run publishes a review page, it SHALL pause after publishing the review
 - **THEN** the run publishes no page and ends without waiting
 
 ### Requirement: The review page address comes from a running server
-Before the `implement-on-archon` skill gives a review page's address, or watches a run again in a later session, it SHALL use the `serve` skill to make sure a server is running, and SHALL give the page's address from the server `serve` reports.
+Before the `implement-on-archon` skill gives a review page's address, or follows a run again after its page was answered, it SHALL use the `serve` skill to make sure a server is running, and SHALL give the page's address from the server `serve` reports.
 
 #### Scenario: Page published
 - **WHEN** a run publishes its page and no server is running
 - **THEN** the skill uses `serve` to start one and gives the page's address from that server
 
 #### Scenario: Watch picked up in a new session
-- **WHEN** the person asks the skill in a new session to watch a run that waits at its page and no server is running
-- **THEN** the skill uses `serve` first, then gives the page's address and watches the run
+- **WHEN** the person asks the skill in a new session about a run that waits at its page and no server is running
+- **THEN** the skill uses `serve` first, then gives the page's address
 
 ### Requirement: Stopping a server is left to the person
 The `implement-on-archon` skill SHALL NOT stop an `archon serve` server. It MAY use `serve` to reuse or start one.
@@ -661,3 +632,25 @@ An entry whose item is the text of the answer's note, or its start, and whose st
 #### Scenario: Log code that does not exist
 - **WHEN** an entry names the dispute `DISPUTE-99`, which no log has
 - **THEN** the entry counts without that code, and the check names the code
+
+### Requirement: The skill does not wait for the review
+After it gives a review page's address, the `implement-on-archon` skill SHALL say that the round can also be reviewed in conversation with `review-run`, and SHALL stop following the run.
+
+#### Scenario: Page given
+- **WHEN** the skill gives the person a review page's address
+- **THEN** nothing keeps running to wait for the answer
+
+### Requirement: The skill follows the run after an answer
+When the person says that they answered the review page, or `review-run` has sent an answer, the skill SHALL follow the run in the background, with a script that uses no model time, until the run pauses at the next page or ends. When the run still waits for an answer at the page, the skill SHALL say so.
+
+#### Scenario: Person submitted feedback
+- **WHEN** the person says that they submitted feedback on round 1
+- **THEN** the skill follows the run and gives round 2's page address when it is ready
+
+#### Scenario: Person submitted a merge
+- **WHEN** the person says that they chose merge
+- **THEN** the skill follows the run and reports the merged pull request
+
+#### Scenario: No answer arrived
+- **WHEN** the person says that they answered and the run still waits at the page
+- **THEN** the skill says that the run has no answer yet

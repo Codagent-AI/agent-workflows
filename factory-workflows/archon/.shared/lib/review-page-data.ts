@@ -135,6 +135,18 @@ function recordedJourneys(item: Item, titles: Map<string, string>, tier: string)
   return { ...item, journeys, questions };
 }
 
+export function pageAnswerItems(item: Pick<Item, 'source' | 'unlinkedSources' | 'questions'>, tier: string) {
+  const questions = item.questions ?? [];
+  if (tier === 'factory') return { questions, answerItem: item.source.find(source => source.startsWith('factory:')) };
+
+  const linked = item.source.filter(source => !item.unlinkedSources?.includes(source));
+  if (questions.length === 0) return { questions, answerItem: linked[0] ?? item.source[0] };
+
+  const owned = new Set(questions.map(question => question.source));
+  const shared = linked.find(source => !owned.has(source)) ?? item.source[0];
+  return { questions: questions.map(question => ({ ...question, answerItem: question.source ?? shared })) };
+}
+
 export function buildPageData(source: PackageSource, links: LinkContext, options: ContentOptions) {
   const media = reviewMedia(source.dir);
   const ranking = publicationRanking(source, options.round, media);
@@ -157,7 +169,7 @@ export function buildPageData(source: PackageSource, links: LinkContext, options
       return { ...commit, ...('href' in resolved && { href: resolved.href }) };
     }), links: pageItemLinks(item, links, options.local),
     evidence: options.local ? item.evidence : commands.find(command => command.file === item.evidence)?.file,
-    questions: item.questions ?? [],
+    ...pageAnswerItems(item, tier),
   }));
   return { summary: options.summary, recap: recapLinks(links, options), screenshots, commands, keyEvidence,
     acceptanceRecaps: acceptanceRecaps(media), red: visible(ranking.red, 'red'), orange: visible(orange, 'orange'),

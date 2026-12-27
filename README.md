@@ -52,7 +52,7 @@ Agent Workflows adds:
 
 - **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
 - **The review page (experimental).** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
-- **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and brings you its questions.
+- **The `codagent-archon` plugin.** It launches a run from your own session, gives you the review page, and can guide you through the review in conversation.
 - **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
 
 ## Documentation
@@ -82,7 +82,7 @@ Top-level folders are named by purpose. The folders under them are named by what
 |---|---|
 | [`human-workflows/codagent/`](human-workflows/codagent/) | `codagent`, the setup plugin for the other plugins, tools, and the Archon pack |
 | [`human-workflows/openspec/`](human-workflows/openspec/) | `define-openspec-change`, a Claude Code and Codex plugin for defining an OpenSpec change and running independent reviews through acpx |
-| [`human-workflows/archon/`](human-workflows/archon/) | `codagent-archon`, a Claude Code and Codex plugin that runs the factory workflows on Archon from your own session and follows each run |
+| [`human-workflows/archon/`](human-workflows/archon/) | `codagent-archon`, a Claude Code and Codex plugin that runs the factory workflows on Archon from your own session and supports conversational review |
 | [`factory-workflows/archon/`](factory-workflows/archon/) | Codagent's factory workflows for the Archon engine |
 | [`openspec/`](openspec/) | The OpenSpec changes for every project in this repository |
 | [`docs/`](docs/) | The user docs |

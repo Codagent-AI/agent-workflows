@@ -9,12 +9,12 @@ import { render } from './review-dom.ts';
 
 const note = { item: 'CHECK-1', question: 0, option: 'note', note: 'Try this on a phone' };
 const filing = { item: 'factory:round', question: 0, option: 'file-issue', note: 'More context' };
-const issue = { type: 'Factory, Agent decision', source: [filing.item, 'DECIDE-1'], title: 'A wasted round',
+const issue = { type: 'Factory, Agent decision', source: [filing.item, 'DECIDE-1'], answerItem: filing.item, title: 'A wasted round',
   summary: 'The run repeated a round.', details: 'It delayed the result.', links: [] };
-const item = { type: 'Risk', source: [note.item], title: 'Tested settings', summary: 'Needs a live check.', questions: [], links: [] };
+const item = { type: 'Risk', source: [note.item], answerItem: note.item, title: 'Tested settings', summary: 'Needs a live check.', questions: [], links: [] };
 const data = { title: 'Title', summary: 'Description data', head: 'head', run: 'run', round: 2, merge: true, repository: 'owner/repo',
   screenshots: [], commands: [], keyEvidence: [], recap: [], size: [], red: [],
-  orange: [{ ...item, type: 'Late commit', source: ['sha'] }], yellow: [item], factory: [issue],
+  orange: [{ ...item, type: 'Late commit', source: ['sha'], answerItem: 'sha' }], yellow: [item], factory: [issue],
   notTriedLive: [{ feature: 'Settings preview', tests: 'test_preview', source: ['CHECK-2'] }] };
 
 test('INTEG-4 renders evidence-free Not tried live and keeps factory cards outside concern counts', () => {
@@ -70,7 +70,7 @@ const readNextTick = () => new Promise(resolve => setTimeout(resolve, 0));
 const question = { prompt: 'What should happen?', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] };
 const red = [
   { ...item, questions: [question] },
-  { ...item, source: ['CHECK-3'], questions: [question] },
+  { ...item, source: ['CHECK-3'], questions: [{ ...question, answerItem: 'CHECK-3' }] },
 ];
 
 test('INTEG-4 blocked feedback marks unanswered concerns and sends full feedback after answers', async () => {

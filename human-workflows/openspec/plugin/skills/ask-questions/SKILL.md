@@ -2,9 +2,10 @@
 name: ask-questions
 user-invocable: false
 description: >
-  How to ask users questions interactively: which tool to use, how to batch questions, and
-  when to ask serially. Follow this skill when asking clarifying questions, requesting
-  confirmation, collecting missing requirements, or pausing for user input.
+  How to ask users questions interactively: which tool to use, how to batch questions,
+  when to ask serially, and how to order and label options. Follow this skill when asking
+  clarifying questions, requesting confirmation, collecting missing requirements, or pausing for
+  user input.
   Invoked by other skills rather than directly by the user.
 ---
 
@@ -29,6 +30,13 @@ the next question, the question is an approval gate, or the caller requires one-
 - Explain enough context and impact for the user to decide without reopening source files.
 - Use bounded options when the choice space is genuinely bounded; use open-ended questions otherwise.
 - Recommend a path and briefly state the trade-off.
+- When you ask the user a multiple-choice question about requirements or design, with the question
+  tool or in plain text, put your recommended option first. End every other option's title with
+  "(simpler)" or "(more complex)", compared with the recommended one, such as "Keep the current
+  spec (simpler)". End that option's description, after what it does, by saying loosely how much
+  simpler or more complex it is, in concrete terms, such as "one extra rule in the wait script" or
+  "one less rule in the wait script". If an option is about as complex as the recommended one,
+  leave the label off and say so in its description.
 - Keep one decision per question.
 - Distinguish discovery from approval. A generic “does this look right?” is not a substitute for
   resolving material behavior, boundaries, failure cases, trade-offs, or task grouping.

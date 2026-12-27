@@ -7,7 +7,7 @@ description: The five steps of a define, how to start and resume one, what is ch
 
 # Defining a change
 
-A define takes an OpenSpec change from an idea to committed documents. It runs in your own Claude Code or Codex session, with you in the loop at every step. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
+A define takes an OpenSpec change from an idea to committed documents. It runs in your own Claude Code or Codex session, in interactive or quick mode. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
 
 ## The five steps
 
@@ -19,24 +19,32 @@ A define takes an OpenSpec change from an idea to committed documents. It runs i
 | `test-plan` | `test-plan.md`: a risk-based plan for testing the change | No |
 | `approach-review` | Nothing new. The reviewers read the proposal, specs, design and test plan together. | Yes |
 
-Your agent works through each step with you. Code, not the agent, decides the order. The agent asks for the next step with a tool called `next_step`, and the tool returns the next prompt in the same conversation. Nothing restarts.
+The server determines the order in both modes. In interactive mode, you work through the steps with your agent. The agent asks for the next step with a tool called `next_step`, and the tool returns the next prompt in the same conversation. Nothing restarts.
 
 All files go in `openspec/changes/<name>/`. A define leaves out `tasks.md`, so OpenSpec apply reports the change as blocked. The [Archon pack](implementing-a-change.md) implements the defined change.
 
 ## Start a define
 
-Ask the agent to define a new OpenSpec change on either CLI, or start the skill directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
+Use `define` for a change you want to work through step by step. Describe a behavior change in an OpenSpec repository to have the agent start `quick-define`, or start the skill directly. Tell the agent if you want it to edit the code directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
 
-| CLI | Start or resume a define |
-|---|---|
-| Claude Code | `/define-openspec-change:define [change-name] [what you want]` |
-| Codex | `$define [change-name] [what you want]` |
+| Mode | Claude Code | Codex |
+|---|---|---|
+| Interactive | `/define-openspec-change:define [change-name] [what you want]` | `$define [change-name] [what you want]` |
+| Quick | `/define-openspec-change:quick-define [change-name] [what you want]` | `$quick-define [change-name] [what you want]` |
 
 The change name is optional. Without one, the agent names the change from what you want, without asking. A name uses lowercase letters, digits and hyphens, and starts with a letter or digit, for example `add-dark-mode`.
 
 The first `next_step` creates the change with `openspec new change`. It refuses to start over a change folder that exists without a state file, so pick another name if the folder is already there. It also refuses outside a git repository.
 
 The session you start is the lead. You choose its CLI, model and effort as usual. The plugin never launches or switches the lead, and the same model works all five steps.
+
+## Quick define
+
+The agent checks the conversation and repository first and asks only for missing details about the desired outcome. It writes the documents, runs both crosschecks, and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
+
+After the initial questions, the agent pauses only for an unresolved request it cannot fulfill as asked, permanent data loss, unavoidable breakage of an existing feature you did not mention, a prerequisite only you can provide, or a material architecture change. Examples of material changes include adding a service or required installation, moving responsibility between separately shipped components, changing a shared mechanism, breaking an existing public interface or saved format, or widening permissions. The define continues in quick mode after you answer.
+
+At the end, the agent commits the documents on a new branch named for the change, restores your checkout, and starts [implementation on Archon](implementing-a-change.md) on that branch. The pull request targets the default branch. If the launch is unavailable, the agent reports the reason and the branch holding the local commit. In a repository without an initial commit, it uses the current branch for the local commit. Its summary includes decisions, declined findings, reviewer failures, any testing gaps and planned live runs, and choices you might want to revisit.
 
 ## What is checked before a step advances
 
@@ -56,7 +64,7 @@ When a step check fails, `next_step` reports what is missing or shows the valida
 
 ## Resume a define
 
-Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other.
+Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other. Resuming keeps the original mode regardless of which skill resumes it.
 
 If only one define is in progress, the agent can leave the name out of later calls. With two in progress it must give the name.
 
@@ -64,7 +72,7 @@ A finished define can't be restarted. The call is refused and gives the completi
 
 ## How a define finishes
 
-At the end of `approach-review`, the agent asks how to proceed when it asks you to approve any review updates. If there are no updates, it asks only how to proceed. An applicable preference in your saved instructions or memory answers the proceed question. You still approve any updates. With no commit, no `origin`, or no codagent-archon implementation skill loaded, the agent uses **Write and stop**.
+In interactive mode, at the end of `approach-review`, the agent asks how to proceed when it asks you to approve any review updates. If there are no updates, it asks only how to proceed. An applicable preference in your saved instructions or memory answers the proceed question. You still approve any updates. With no commit, no `origin`, or no codagent-archon implementation skill loaded, the agent uses **Write and stop**.
 
 | Checkout | Choice | What happens |
 |---|---|---|
@@ -82,11 +90,12 @@ Before committing, the plugin runs `openspec validate --type change <name> --str
 | Skill | Claude Code | Codex | Who starts it |
 |---|---|---|---|
 | `define` | `/define-openspec-change:define` | `$define` | You or the agent when you ask to define a change |
+| `quick-define` | `/define-openspec-change:quick-define` | `$quick-define` | You or the agent for a behavior change you delegate |
 | `crosscheck` | `/define-openspec-change:crosscheck` | `$crosscheck` | You |
 
-The agent can use `ask-questions` during a define. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
+The agent can use `ask-questions` during a define to put the recommended option first in multiple-choice questions about requirements or design and mark the other options as simpler or more complex when they differ. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 
-`openspec init` also installs OpenSpec's own skills, such as `openspec-propose` and `openspec-apply-change`. A define doesn't use them. Its steps write the change with you, using artifact guidance from the OpenSpec CLI, and the Archon pack builds it without a task list.
+`openspec init` also installs OpenSpec's own skills, such as `openspec-propose` and `openspec-apply-change`. A define doesn't use them. Its steps write the change using artifact guidance from the OpenSpec CLI, and the Archon pack builds it without a task list.
 
 ## Logs
 

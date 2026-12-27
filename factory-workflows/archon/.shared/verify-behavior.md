@@ -26,6 +26,10 @@ you were asked to, or else as `checklist.md` beside the change's spec, in one ta
 
 ## Recording evidence
 
+For a check that runs an agent, follow `$PACK_DIR/.shared/agent-checks.md`. Record in the row's
+evidence anything you added, removed, or changed for the session. An inconclusive result leaves
+the row `not verified` and the evidence names why. Use the planned method for rows checked by reading.
+
 After building, add the columns Code, Evidence, and Status.
 
 - Run each check and save its output to a file in the evidence directory you were given, or else

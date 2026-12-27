@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
+import { type DefineMode, defineModes } from "./modes.js";
 import { check } from "./schema.js";
 import { changeDirFor, firstStepId, type StepId, stepIds, type Workflow } from "./steps.js";
 
@@ -55,6 +56,7 @@ export interface DefineState {
   workflow: string;
   change_name: string;
   change_dir: string;
+  mode?: DefineMode | undefined;
   status: "in_progress" | "complete";
   current_step: StepId | null;
   steps: Partial<Record<StepId, StepTimes>>;
@@ -72,13 +74,14 @@ export function statePath(root: string, changeName: string): string {
   return join(root, changeDirFor(changeName), STATE_FILE);
 }
 
-export function newState(workflow: Workflow, changeName: string, at: string, lead: string): DefineState {
+export function newState(workflow: Workflow, changeName: string, { at, lead, mode = "interactive" }: { at: string; lead: string; mode?: DefineMode | undefined }): DefineState {
   const first = firstStepId(workflow);
   return {
     schema: 1,
     workflow: workflow.name,
     change_name: changeName,
     change_dir: changeDirFor(changeName),
+    mode,
     status: "in_progress",
     current_step: first,
     steps: { [first]: { started_at: at } },
@@ -132,6 +135,7 @@ function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineSt
       change_name: z.literal(changeName),
       // The finish step commits this folder, so a saved state cannot point it anywhere else.
       change_dir: z.literal(changeDirFor(changeName)),
+      mode: z.enum(defineModes).optional(),
       status: z.enum(["in_progress", "complete"]),
       current_step: step.nullable(),
       steps: z.record(step, times),
