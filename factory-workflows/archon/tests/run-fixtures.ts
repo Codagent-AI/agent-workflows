@@ -56,6 +56,15 @@ function checkPackagedSource(archon: string[], pack: string, repo: string, env: 
   console.log(`INTEG-2: owner-qualified settings validate and the legacy warning names both files\n${warnings[0]}`);
 }
 
+// Codex accepts fewer output schemas than Claude, and any role can be bound to it.
+function checkCodexSchemas(archon: string[], pack: string, repo: string, env: NodeJS.ProcessEnv): void {
+  const home = `${env.ARCHON_HOME}-codex`;
+  mkdirSync(home);
+  writeFileSync(join(home, 'config.yaml'), 'defaultAssistant: codex\n');
+  validatePack(archon, pack, repo, { ...env, ARCHON_HOME: home });
+  console.log('Every output schema is accepted for Codex');
+}
+
 interface RunTrace {
   outcome: string;
   completedOutcome: string;
@@ -156,6 +165,7 @@ try {
     checkRejectedMaintenance(archon, repo, env);
   }
   checkPackagedSource(archon, pack, join(scratch, 'project'), env);
+  checkCodexSchemas(archon, pack, join(scratch, 'project'), env);
 } catch (error) {
   console.error((error as Error).message);
   process.exitCode = 1;
