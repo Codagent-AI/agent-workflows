@@ -23,15 +23,15 @@ The `review-run` skill in the `codagent-archon` plugin SHALL let a person review
 ### Requirement: The skill gives a second opinion
 The skill SHALL form its own recommendation on each open item from the round's data and the run's records, and MAY open code to check an item's claim. It SHALL NOT carry out a second code review. It MAY raise items the page does not have, marked as its own, and MAY offer options beyond the ones the page offers, including for an item that has none.
 
-#### Scenario: Skill disagrees with the page
-- **WHEN** the run's records contradict the reason for the page's recommended option
+#### Scenario: Skill disagrees with the factory's recommendation
+- **WHEN** the run's records contradict the reason for the factory's recommended option
 - **THEN** the skill recommends the option it thinks is right and says why
 
 #### Scenario: Something the page left out
 - **WHEN** the skill finds that a planned test was never run and no item on the page says so
 - **THEN** it raises that as its own item
 
-#### Scenario: A better option than the page's
+#### Scenario: An option beyond those the factory offered
 - **WHEN** the skill thinks none of an item's options fits
 - **THEN** it can offer and recommend another option
 
@@ -47,14 +47,14 @@ The skill SHALL start with whether it would merge or ask for another round, and 
 - **THEN** the verdict says that the page does not cover them
 
 ### Requirement: Items are presented by how much they need the person
-After the verdict, the skill SHALL ask about these one at a time: every High item, then each Medium or Low item where it disagrees with the page or is unsure, and each item of its own. It SHALL then give the Medium and Low items where it agrees with the page as one batch, Medium above Low, for one confirmation. It SHALL give the factory problems last, as their own list. When the person asks for a different way through the items, it SHALL follow that.
+After the verdict, the skill SHALL ask about these one at a time: every High item, then each Medium or Low item where it disagrees with the factory's recommendation or is unsure, and each item of its own. It SHALL then give the Medium and Low items where it agrees with the factory's recommendations as one batch, Medium above Low, for one confirmation. It SHALL give the factory problems last, as their own list. When the person asks for a different way through the items, it SHALL follow that.
 
 #### Scenario: Agreed High item
-- **WHEN** the skill agrees with the page's recommendation on a High item
+- **WHEN** the skill agrees with the factory's recommendation on a High item
 - **THEN** it still asks the person about that item on its own
 
 #### Scenario: Agreed Medium and Low items
-- **WHEN** the skill agrees with the page on two Medium items and three Low items
+- **WHEN** the skill agrees with the factory's recommendations on two Medium items and three Low items
 - **THEN** it lists all five together, the Medium items first, and asks for one confirmation
 
 #### Scenario: Everything one at a time
@@ -62,10 +62,10 @@ After the verdict, the skill SHALL ask about these one at a time: every High ite
 - **THEN** the skill asks about each item on its own
 
 ### Requirement: Both recommendations are shown
-When the skill asks about one of the page's items on its own, it SHALL show lettered options, the page's recommendation if there is one, and its own recommendation.
+When the skill asks about one of the page's items on its own, it SHALL show lettered options, the factory's recommendation if there is one, and its own recommendation.
 
 #### Scenario: Recommendations differ
-- **WHEN** the page recommends one option for a High item and the skill recommends another
+- **WHEN** the factory recommends one option for a High item and the skill recommends another
 - **THEN** the question shows both and which is whose
 
 ### Requirement: Factory problems are decided with their public effect known
@@ -80,7 +80,7 @@ The skill SHALL recommend filing or skipping each factory problem, SHALL say tha
 - **THEN** it says that it could not check for duplicates and still gives its recommendation
 
 ### Requirement: The person approves what is sent
-The skill SHALL send an answer only after the person has approved it, or has told the skill to answer for them. When the person said that before seeing the skill's picks, the skill SHALL still ask before it merges or files a public issue. When it answers for the person, it SHALL say what it sent and where that differs from the page's recommendations.
+The skill SHALL send an answer only after the person has approved it, or has told the skill to answer for them. When the person said that before seeing the skill's picks, the skill SHALL still ask before it merges or files a public issue. When it answers for the person, it SHALL say what it sent and where that differs from the factory's recommendations.
 
 #### Scenario: Person approves
 - **WHEN** every item is decided and the person approves the answer
@@ -88,7 +88,7 @@ The skill SHALL send an answer only after the person has approved it, or has tol
 
 #### Scenario: Told to answer after seeing the picks
 - **WHEN** the person has seen the skill's picks and says to answer for them
-- **THEN** the skill sends those picks and says which ones differ from the page's recommendations
+- **THEN** the skill sends those picks and says which ones differ from the factory's recommendations
 
 #### Scenario: Told to answer at the start
 - **WHEN** the person says to answer for them before seeing any picks, and the skill's verdict is to merge
