@@ -180,3 +180,33 @@
 - Alternatives: Assume older records are UTC, or discard their process information even when the PID has exited.
 - Rationale: A legacy timestamp can mismatch solely because of its original time zone. Preserving the unknown state prevents an unverified takeover without preventing recovery after a verified process exit. See `acceptance-review-ps-time-zones.log` and the legacy fingerprint and cross-zone cases in `acceptance-review-targeted-final.log`.
 - Consequence if wrong: A reused PID from a legacy record can require one manual confirmation before handoff. Automatically interpreting a mismatch instead could displace a live owner.
+
+## DECIDE-19: Require evidence of maintenance ownership
+
+- Step: PR fixes, thread PRRT_kwDOVpnmKM7JaMOg.
+- Question: How should a manual Claude session prove ownership when it has no session or pane ID?
+- Requirement: Manual cycles count like scheduled ones, and only the owner or an explicitly authorized successor may drive the open cycle.
+- Decision: Accept an existing nonempty session or pane match, or a matching live Claude PID and start time for an outside caller. A session mismatch stays authoritative. A caller with no usable identity cannot create, claim, or act on a cycle. An identifiable replacement can use confirmed explicit takeover for a legacy unidentifiable record. This resolves the ambiguity in DECIDE-16.
+- Alternatives: Treat missing fields as a shared owner, or require an environment-provided ID even when the Claude process can be identified.
+- Rationale: The shared identity allowed unrelated commands to end the same cycle. The existing process fingerprint preserves supported manual Claude usage without a herdr pane or a session environment variable. See the manual-start case in `fix-pr-scheduled-maintenance-final.log`.
+- Consequence if wrong: A wrapper that provides neither ID and hides the Claude ancestor must use a session with an observable identity before it can manage the cycle.
+
+## DECIDE-20: Serialize maintenance cycle state changes
+
+- Step: PR fixes, thread PRRT_kwDOVpnmKM7JaMOi.
+- Question: How can independent commands validate ownership and change cycle state without racing?
+- Requirement: The open cycle must have one controlling session, and a completed takeover must survive older commands.
+- Decision: Use a kernel advisory lock on one persistent file in the records directory. The CLI uses the Mac's lockf and the Linux test environment's flock on an inherited descriptor. Check the current state inside the lock and keep it through mutation and archival. Prompt dispatch runs outside the lock. The OS releases the lock when its holder exits.
+- Alternatives: Keep the pre-write reread or use a removable PID lock with stale cleanup.
+- Rationale: A separate read and write still races. The built-in lock utilities need no installed package, retain the existing cycle records, and avoid stale lock recovery logic. See `fix-pr-contention-retest.log` and `fix-pr-lock-recovery.log`.
+- Consequence if wrong: A host without its platform's advisory lock utility cannot run state commands. Lock contention times out rather than proceeding with stale ownership.
+
+## DECIDE-21: Report notice failure after archive succeeds
+
+- Step: PR fixes, thread PRRT_kwDOVpnmKM7JaMOl.
+- Question: What should end report if it archives the cycle but macOS rejects the completion notification?
+- Requirement: Send the end notification after successful closure.
+- Decision: Archive first, attempt the notification, and report any notification error on stderr without changing the successful closure exit status.
+- Alternatives: Return failure after closure, or notify before closure.
+- Rationale: Archive failure must stop the command before it announces closure. After archive succeeds, the completion notification is a separate outcome. See the archived-cycle case in `fix-pr-scheduled-maintenance-final.log`.
+- Consequence if wrong: A caller checking only the exit code can miss the notification warning. The archived cycle remains available and no false closure is announced.

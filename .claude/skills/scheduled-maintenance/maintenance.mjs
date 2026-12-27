@@ -2,8 +2,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
-  appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync,
-  realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  appendFileSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync,
+  readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
@@ -45,6 +45,21 @@ function publish(path, contents, exclusive = false) {
 
 function save(path, data, exclusive) {
   publish(path, JSON.stringify(data, null, 2) + '\n', exclusive);
+}
+
+function withCycleLock(action) {
+  const fd = openSync(join(records, 'cycle.lock'), 'a', 0o600);
+  try {
+    const [program, flag] = process.platform === 'darwin' ? ['/usr/bin/lockf', '-t'] : ['/usr/bin/flock', '-w'];
+    // The child locks the inherited descriptor. Closing it in this process releases the lock.
+    const lock = spawnSync(program, [flag, '30', '3'], {
+      stdio: ['ignore', 'pipe', 'pipe', fd], encoding: 'utf8', timeout: 31_000,
+    });
+    if (lock.status !== 0) throw new Error(`Cannot lock maintenance cycle: ${lock.stderr?.trim() || lock.error?.message || lock.status}`);
+    return action();
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function dateOnly(time, offset = 0) {
@@ -216,19 +231,19 @@ function sendPrompt(cycle) {
 function check() {
   let outcome;
   try {
-    const cycle = readCycle(openPath);
-    if (cycle?.state === 'waiting') {
-      if (dateOnly(now) < dateOnly(cycle.lastAskedAt, 7)) outcome = 'Reminder not due';
-      else {
+    const state = withCycleLock(() => {
+      const cycle = readCycle(openPath);
+      if (cycle?.state === 'waiting') {
+        if (dateOnly(now) < dateOnly(cycle.lastAskedAt, 7)) return { outcome: 'Reminder not due' };
         notify(cycle.waitingFor, cycle.owner.tab);
         replaceOpen(cycle, { lastAskedAt: now.toISOString() });
-        outcome = 'Reminded maintainer';
+        return { outcome: 'Reminded maintainer' };
       }
-    } else if (cycle) outcome = sendPrompt(cycle);
-    else {
+      if (cycle) return { cycle };
       const last = lastStart();
-      outcome = last && dateOnly(now) < dateOnly(last, 14) ? 'Cycle not due' : sendPrompt();
-    }
+      return { outcome: last && dateOnly(now) < dateOnly(last, 14) ? 'Cycle not due' : undefined };
+    });
+    outcome = state.outcome ?? sendPrompt(state.cycle);
   } catch (error) {
     outcome = error.message;
     notify(outcome);
@@ -249,21 +264,27 @@ function describe(cycle, action) {
   });
 }
 
-function callerOwner(agents, previous) {
-  const agent = caller.pane && agents.find(item => item.pane_id === caller.pane);
-  const identity = !caller.pane && (outsideClaude() ??
-    (previous && outsideOwnerState(previous) === 'live' ? previous.process : undefined));
-  return { ...caller, session: caller.session ?? previous?.session ?? null,
-    tab: agent ? tabName(agent) : caller.pane, ...(identity && { process: identity }) };
+function callerIdentity() {
+  const process = !caller.pane && outsideClaude();
+  return { ...caller, ...(process && { process }) };
 }
 
-function sameOwner(first, second) {
-  return first.session === second.session && first.pane === second.pane;
+function callerOwner(identity, agents, previous) {
+  const agent = identity.pane && agents.find(item => item.pane_id === identity.pane);
+  const process = !identity.pane && (identity.process ??
+    (previous && outsideOwnerState(previous) === 'live' ? previous.process : undefined));
+  const session = identity.session ?? previous?.session ?? null;
+  if (!session && !identity.pane && !process) throw new Error('Cannot identify this maintenance caller; run from a Claude session');
+  return { session, pane: identity.pane, tab: agent ? tabName(agent) : identity.pane, ...(process && { process }) };
+}
+
+function ownsCycle(identity, owner) {
+  if (matchesOwner(identity, owner)) return true;
+  if (identity.pane || owner.pane || (identity.session && owner.session)) return false;
+  return Boolean(identity.process && identity.process.pid === owner.process?.pid && identity.process.started === owner.process?.started);
 }
 
 function replaceOpen(previous, changes) {
-  const current = readCycle(openPath);
-  if (JSON.stringify(current) !== JSON.stringify(previous)) throw new Error('The open cycle changed; check status and retry');
   save(openPath, { ...previous, ...changes });
 }
 
@@ -273,13 +294,14 @@ function refreshOwner(cycle, owner) {
 }
 
 function adopt(cycle, takeOver) {
-  const isOwner = matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner);
+  const identity = callerIdentity();
+  const isOwner = ownsCycle(identity, cycle.owner);
   const agents = cycle.owner.pane || caller.pane ? claudeAgents() : [];
   const existing = findOwner(agents, cycle.owner);
   if (!isOwner && !takeOver && (existing || (!cycle.owner.pane && outsideOwnerState(cycle.owner) !== 'gone'))) {
     return describe({ ...cycle, owner: { ...cycle.owner, tab: existing ? tabName(existing) : cycle.owner.tab } }, 'owned');
   }
-  describe(refreshOwner(cycle, callerOwner(agents, isOwner ? cycle.owner : undefined)), 'continued');
+  describe(refreshOwner(cycle, callerOwner(identity, agents, isOwner ? cycle.owner : undefined)), 'continued');
 }
 
 function nextId() {
@@ -297,28 +319,22 @@ function begin(takeOver, resumeId) {
     throw new Error('The scheduled resume no longer applies');
   }
   if (existing) return adopt(existing, takeOver);
-  const owner = callerOwner(caller.pane ? claudeAgents() : []);
+  const owner = callerOwner(callerIdentity(), caller.pane ? claudeAgents() : []);
   const cycle = { id: nextId(), startedAt: now.toISOString(), state: 'working', owner };
-  try {
-    save(openPath, cycle, true);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const winner = readCycle(openPath);
-    if (!winner) return begin(takeOver);
-    return adopt(winner, takeOver);
-  }
+  save(openPath, cycle, true);
   describe(cycle, 'started');
 }
 
 function ownedCycle() {
   const cycle = readCycle(openPath);
   if (!cycle) throw new Error('No maintenance cycle is open');
-  if (!matchesOwner(caller, cycle.owner) && !sameOwner(caller, cycle.owner)) {
+  const identity = callerIdentity();
+  if (!ownsCycle(identity, cycle.owner)) {
     const { tab, session } = cycle.owner;
     throw new Error(`The cycle belongs to ${tab || session || 'another session'}`);
   }
-  if (!caller.pane && caller.session && caller.session === cycle.owner.session) {
-    return refreshOwner(cycle, callerOwner([], cycle.owner));
+  if (!identity.pane) {
+    return refreshOwner(cycle, callerOwner(identity, [], cycle.owner));
   }
   return cycle;
 }
@@ -333,7 +349,11 @@ function wait(what, keepWorking) {
 function end() {
   const cycle = ownedCycle();
   renameSync(openPath, join(cycles, `${cycle.id}.json`));
-  notify(`Maintenance cycle ${cycle.id} ended`, cycle.owner.tab);
+  try {
+    notify(`Maintenance cycle ${cycle.id} ended`, cycle.owner.tab);
+  } catch (error) {
+    console.error(`Cycle ${cycle.id} ended. Completion notification failed: ${error.message}`);
+  }
 }
 
 function print(data) {
@@ -412,6 +432,11 @@ function main([action, ...args]) {
     return rmSync(plist, { force: true });
   }
   mkdirSync(cycles, { recursive: true, mode: 0o700 });
+  if (action === 'check' && !args.length) return check();
+  return withCycleLock(() => cycleCommand(action, args));
+}
+
+function cycleCommand(action, args) {
   if (action === 'begin' && (!args.length || args.join(' ') === '--take-over')) return begin(args.length > 0);
   if (action === 'begin' && args.length === 2 && args[0] === '--resume-orphan' && args[1]) return begin(false, args[1]);
   if (action === 'wait' && args.length === 2 && args[0] === '--keep-working') return wait(args[1], true);
@@ -421,7 +446,6 @@ function main([action, ...args]) {
     return save(supervisionPath, { ...supervision(), [args[0]]: true });
   }
   if (!args.length) {
-    if (action === 'check') return check();
     if (action === 'continue') return replaceOpen(ownedCycle(), { state: 'working', lastAskedAt: null, waitingFor: null });
     if (action === 'status') return status();
     if (action === 'end') return end();

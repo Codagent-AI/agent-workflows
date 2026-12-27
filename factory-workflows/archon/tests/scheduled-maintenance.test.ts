@@ -1,147 +1,11 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const script = fileURLToPath(new URL('../../../.claude/skills/scheduled-maintenance/maintenance.mjs', import.meta.url));
-const node = Bun.which('node') ?? 'node';
-const start = '2027-01-04T11:15:00';
-const due = '2027-01-18T09:00:00';
-const label = 'dev.codagent.scheduled-maintenance';
-const startState = { id: '2027-01-04', startedAt: start, state: 'working', owner: { pane: 'p1', session: 's1', tab: 'Earlier tab' } };
-const workspace = { label: 'agent-workflows', workspace_id: 'w1' };
-const named = { label: 'scheduled-maintenance', workspace_id: 'w1', tab_id: 't1', number: 3 };
-const first = { label: 'first', workspace_id: 'w1', tab_id: 't2', number: 1 };
-const second = { label: 'second', workspace_id: 'w1', tab_id: 't3', number: 2 };
-const tabs = [named, second, first];
-
-function agent(pane: number, state = 'idle', type = 'claude', session: string | null = `s${pane}`) {
-  return {
-    agent: type, pane_id: `p${pane}`, tab_id: `t${pane}`, workspace_id: 'w1', agent_status: state,
-    agent_session: session ? { value: session, agent: type, kind: 'id', source: 'hook' } : null,
-  };
-}
-
-interface Call { tool: string; args: string[] }
-let home: string;
-let bin: string;
-let records: string;
-let env: NodeJS.ProcessEnv;
-
-const fakeCommand = `
-const fs = require('node:fs');
-const path = require('node:path');
-const tool = path.basename(process.argv[1]);
-let args = process.argv.slice(2);
-const home = process.env.HOME;
-fs.appendFileSync(path.join(home, 'calls'), JSON.stringify({ tool, args }) + '\\n');
-if (tool === 'osascript') {
-  if (args.at(-1)?.startsWith('-') && args.at(-2) !== '--') {
-    console.error('illegal option');
-    process.exit(2);
-  }
-  process.exit(0);
-}
-if (tool === 'launchctl') {
-  const record = path.join(home, 'loaded');
-  if (args[0] === 'print') {
-    if (!fs.existsSync(record)) { console.error('Could not find service'); process.exit(113); }
-  } else if (args[0] === 'bootstrap') {
-    if (fs.existsSync(record) || !fs.existsSync(args[2])) process.exit(1);
-    fs.writeFileSync(record, args[2]);
-  } else if (args[0] === 'bootout') {
-    fs.unlinkSync(record);
-  } else process.exit(1);
-  process.exit(0);
-}
-if (args[0] === '--session') args = args.slice(2);
-const fixture = JSON.parse(fs.readFileSync(path.join(home, 'herdr.json'), 'utf8'));
-if (tool === 'ps') {
-  if (fixture.processError) { console.error(fixture.processError); process.exit(1); }
-  const rows = fixture.processesByZone?.[process.env.TZ] ?? fixture.processes;
-  const row = rows?.[args.at(-1)];
-  if (!row) process.exit(1);
-  console.log(row);
-  process.exit(0);
-}
-if (fixture.failure) { console.error(fixture.failure); process.exit(1); }
-const [group, action] = args;
-const key = group === 'workspace' ? 'workspaces' : group + 's';
-let result;
-if (action === 'list') {
-  const items = fixture[key];
-  result = { type: group + '_list', [key]: group === 'tab' ? items.filter(tab => tab.workspace_id === args[3]) : items };
-} else if (group === 'agent' && action === 'prompt') {
-  if (fixture.promptError) { console.error(fixture.promptError); process.exit(1); }
-  result = { type: 'agent_prompted', agent: { agent_status: fixture.promptState ?? 'working' } };
-} else process.exit(1);
-console.log(JSON.stringify({ id: 1, result }));
-`;
-
-function fixture(agents: ReturnType<typeof agent>[] = [agent(1), agent(2), agent(3)], overrides = {}) {
-  writeFileSync(join(home, 'herdr.json'), JSON.stringify({ agents, workspaces: [workspace], tabs, ...overrides }));
-}
-
-function saveCycle(file: string, data: object = startState) {
-  writeFileSync(join(records, file), JSON.stringify(data));
-}
-
-function readCycle() {
-  return JSON.parse(readFileSync(join(records, 'open.json'), 'utf8'));
-}
-
-function calls(tool: string) {
-  if (!existsSync(join(home, 'calls'))) return [];
-  const entries: Call[] = readFileSync(join(home, 'calls'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  return entries.filter(entry => entry.tool === tool).map(entry => entry.args);
-}
-
-function prompts() {
-  return calls('herdr').map(args => args[0] === '--session' ? args.slice(2) : args)
-    .filter(args => args[0] === 'agent' && args[1] === 'prompt');
-}
-
-function notices() {
-  return calls('osascript').map(args => args.at(-1));
-}
-
-function run(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home, entry = script) {
-  return spawnSync(node, [entry, ...args], { env: { ...env, ...extra }, cwd, encoding: 'utf8', timeout: 5_000 });
-}
-
-function invoke(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home, entry = script) {
-  const result = run(args, extra, cwd, entry);
-  expect(result.stderr).toBe('');
-  expect(result.status).toBe(0);
-  return result.stdout;
-}
-
-function git(cwd: string, ...args: string[]) {
-  const result = spawnSync('git', args, { env, cwd, encoding: 'utf8' });
-  expect(result.stderr).not.toContain('fatal:');
-  expect(result.status).toBe(0);
-}
-
-beforeEach(() => {
-  home = realpathSync(mkdtempSync(join(tmpdir(), 'scheduled-maintenance-')));
-  bin = join(home, 'bin');
-  records = join(home, 'records');
-  mkdirSync(bin);
-  mkdirSync(join(records, 'cycles'), { recursive: true });
-  env = {
-    HOME: home, PATH: [bin, '/usr/bin', '/bin'].join(delimiter),
-    MAINTENANCE_DIR: records, MAINTENANCE_NOW: due, TZ: 'America/New_York',
-    CLAUDE_CODE_SESSION_ID: 's1', HERDR_PANE_ID: 'p1',
-  };
-  for (const tool of ['herdr', 'osascript', 'launchctl', 'ps']) {
-    writeFileSync(join(bin, tool), `#!${node}\n${fakeCommand}`, { mode: 0o755 });
-  }
-  fixture();
-});
-
-afterEach(() => rmSync(home, { recursive: true, force: true }));
+import {
+  agent, bin, calls, due, env, first, fixture, git, home, invoke, label, named, node, notices, prompts,
+  readCycle, records, run, saveCycle, script, second, start, startState, tabs,
+} from './scheduled-maintenance-fixture.ts';
 
 test.each([
   ['first cycle', '', due, true],
@@ -392,11 +256,14 @@ test('INTEG-2 resuming in a moved pane refreshes question, reminder and completi
   ]);
 });
 
-test('INTEG-2 concurrent begins publish exactly one complete record and report the owner', async () => {
-  const begin = (extra: NodeJS.ProcessEnv) => Bun.spawn([node, script, 'begin'], {
+function spawnCycle(args: string[], extra: NodeJS.ProcessEnv = {}) {
+  return Bun.spawn([node, script, ...args], {
     cwd: home, env: { ...env, ...extra }, stdout: 'pipe', stderr: 'pipe',
   });
-  const processes = [begin({}), begin(secondSession)];
+}
+
+test('INTEG-2 concurrent begins publish exactly one complete record and report the owner', async () => {
+  const processes = [spawnCycle(['begin']), spawnCycle(['begin'], secondSession)];
   const results = await Promise.all(processes.map(async process => {
     expect(await process.exited).toBe(0);
     return JSON.parse(await new Response(process.stdout).text());
@@ -406,6 +273,28 @@ test('INTEG-2 concurrent begins publish exactly one complete record and report t
   expect(results[0].owner.tab).toBe(readCycle().owner.tab);
   expect(results[0].id).toBe(readCycle().id);
   expect(results[1].id).toBe(readCycle().id);
+});
+
+test.each(['wait', 'end'] as const)('INTEG-2 a concurrent %s rechecks ownership after takeover', async action => {
+  invoke(['begin']);
+  const gate = join(home, 'tab-gate');
+  const takeover = spawnCycle(['begin', '--take-over'], { ...secondSession, TEST_TAB_GATE: gate });
+  try {
+    for (let attempt = 0; attempt < 100 && !existsSync(`${gate}.ready`); attempt++) await Bun.sleep(20);
+    expect(existsSync(`${gate}.ready`)).toBe(true);
+    const previous = spawnCycle(action === 'wait' ? ['wait', 'Old owner'] : ['end']);
+    await Bun.sleep(150);
+    expect(previous.exitCode).toBeNull();
+    writeFileSync(gate, '');
+    expect(await takeover.exited).toBe(0);
+    expect(await previous.exited).toBe(1);
+    expect(await new Response(previous.stderr).text()).toContain('The cycle belongs to first');
+    expect(readCycle()).toMatchObject({ owner: { session: 's2' }, state: 'working' });
+    expect(notices()).toEqual([]);
+  } finally {
+    writeFileSync(gate, '');
+    await takeover.exited;
+  }
 });
 
 test('INTEG-2 live owner cannot be displaced or mutate state after explicit takeover', () => {
@@ -475,13 +364,32 @@ test('INTEG-2 distinct same-day cycles preserve records and supervision by merge
 
 test('INTEG-2 manual start without a herdr pane can close and count toward the next due date', () => {
   const outside = { HERDR_PANE_ID: '', CLAUDE_CODE_SESSION_ID: '' };
+  expect(run(['begin'], outside).stderr).toContain('Cannot identify this maintenance caller');
+  expect(existsSync(join(records, 'open.json'))).toBe(false);
+  fixture([], { processes: outsideProcess });
   const cycle = JSON.parse(invoke(['begin'], outside));
   expect(cycle.owner.tab).toBeNull();
+  const original = readCycle();
+  fixture([], { processes: { ...outsideProcesses(outsidePid + 1), [outsidePid]: outsideProcess[outsidePid] } });
+  expect(JSON.parse(invoke(['begin'], outside)).action).toBe('owned');
+  expect(run(['end'], outside).status).toBe(1);
+  expect(readCycle()).toEqual(original);
+  fixture([], { processes: outsideProcess });
+  expect(JSON.parse(invoke(['begin'], outside)).action).toBe('continued');
   invoke(['wait', '- Approve sync'], outside);
   invoke(['end'], outside);
   expect(notices()).toEqual(['- Approve sync', `Maintenance cycle ${cycle.id} ended`]);
   expect(JSON.parse(invoke(['status'])).nextDue).toBe('2027-02-01');
   expect(calls('herdr')).toEqual([]);
+});
+
+test('INTEG-2 an archived cycle stays closed when its completion notification fails', () => {
+  const opened = JSON.parse(invoke(['begin']));
+  const result = run(['end'], { TEST_OSASCRIPT_FAILURE: '1' });
+  expect(result.status).toBe(0);
+  expect(result.stderr).toContain(`Cycle ${opened.id} ended. Completion notification failed`);
+  expect(existsSync(join(records, 'cycles', `${opened.id}.json`))).toBe(true);
+  expect(existsSync(join(records, 'open.json'))).toBe(false);
 });
 
 test('INTEG-3 calendar job is portable, reinstallable and removable; linked worktree is refused', () => {
