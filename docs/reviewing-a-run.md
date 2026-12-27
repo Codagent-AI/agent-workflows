@@ -21,9 +21,15 @@ The page for the latest round is at one fixed address for the run:
 <archon address>/api/artifacts/<run-id>/review-page.html
 ```
 
-The `codagent-archon` skill gives you this address when the run waits. Ask it for the page of a change name or a pull request, and it finds the run. Each round's page is also its own file, `review-page-round-<n>.html`, and the pull request description links each round's page when the `archon_url` setting names your Archon server.
+The `implement-on-archon` skill gives you this address when the run waits, then stops following. Tell the agent when you have answered the page so it can follow the next round or report the outcome. Ask it for the page of a change name or a pull request, and it finds the run. Each round's page is also its own file, `review-page-round-<n>.html`, and the pull request description links each round's page when the `archon_url` setting names your Archon server.
 
 The pull request description holds the change summary and the run's state: succeeded, or needs attention. It says how many high concerns need your call, and names the archive or finalize failure that hides Merge, if there is one. The page itself does not show the run's state.
+
+## Review in conversation
+
+Ask the `codagent-archon` plugin's `review-run` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. The skill shows the complete answer for approval, sends it, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
+
+Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
 
 ## What the page shows
 

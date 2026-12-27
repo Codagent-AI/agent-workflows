@@ -128,6 +128,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `review-attention.json`, `review-package.md` | package scripts | Checked red, orange and yellow ranking with labeled links and generated PR description block. |
 | `review/human-checks.json` | ranking preparation | Human-only test IDs and titles extracted from the test plan. |
 | `review-page-round-<n>.html`, `review-page.html` | publisher | Each numbered review page and the latest page. |
+| `review-page-round-<n>.json` | publisher | Final round data, answer codes, left-off decisions, and steps blocking Merge. |
 | `review/pages.json`, `review/outcome.json` | review scripts | Page index and terminal merge or close outcome. |
 | `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
 | `acceptance-screenshots/round-<k>/`, `acceptance-journeys/round-<k>.json` | tester | Manifest-listed screenshots and the journeys exercised each acceptance round. |

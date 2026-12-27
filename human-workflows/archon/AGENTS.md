@@ -12,6 +12,9 @@ human-workflows/archon/
     skills/implement-on-archon/      launches defined changes or maintenance and follows the run
       empty-config.yaml           uses the install config for each new item run
       wait-run.sh                 waits on one run without model time
+    skills/review-run/             reviews and answers a round in conversation
+      send-answer.sh               validates and sends the round answer
+      review-answer.jq             checks choices and builds the answer payload
     skills/serve/                 keeps the review page server available
       serve.sh                   discovers, starts and stops the home’s server
 ```

@@ -125,6 +125,7 @@ Agents and scripts share files in the run's artifacts folder. The ones a person 
 | File | What it holds |
 |---|---|
 | `review-page.html`, `review-page-round-<n>.html` | The latest review page, and each round's page. |
+| `review-page-round-<n>.json` | The published data, answer codes, left-off decisions, and steps blocking Merge for each round. |
 | `review-answers-round-<n>.json` | Your saved answer from a round's page. |
 | `review-response-round-<n>.json` | The implementor's response to each answer. |
 | `decision-log.md`, `dispute-log.md` | The run's decisions and disputes, before they are numbered and committed in the change folder. |
