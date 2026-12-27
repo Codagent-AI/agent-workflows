@@ -11,18 +11,10 @@ shared_prompts:
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
     {{/interactive}}
     {{#quick}}
-    Decide and write without asking for approval. During the proposal, look in the conversation and repository first, then ask only for missing information about the outcome. Ask nothing when the outcome is clear. At any step, stop and ask about an unsettled point only if:
-    - The request is impossible, already done, or contradictory, so fulfilling it would require a different change.
-    - The change would permanently destroy existing data with no way to recover it.
-    - The change would remove or break an unmentioned feature with no reasonable way to keep it working.
-    - The change needs something only the person can provide, such as a new paid account or a credential.
-    - The change needs a material architecture change.
+    Decide routine trade-offs, cost, scope growth, reviewer disagreement, and uncertainty yourself. Write without approval.
+    Stop to ask only about unsettled blockers: an impossible, already-done, or contradictory request, irreversible data loss, unavoidable breakage of an unmentioned feature, a prerequisite only the person can provide, or a material architecture change. Resume in quick mode after the answer.
 
-    A material architecture change adds something users must run or install (such as a service, background process, database, framework, or tool), moves responsibility or data ownership between separately shipped parts, replaces or duplicates a shared mechanism unrelated features rely on, breaks a public interface or saved data format for existing users, or weakens a security check or widens permissions. Within-package moves, new files or functions, optional additions, and local files following an existing pattern do not qualify on their own.
-
-    After the answer, continue in quick mode. Decide ordinary trade-offs yourself, including token cost, larger-than-expected work, reviewer disagreement, and uncertainty. Continue when you doubt the change is worth making and no stop case applies. Include that doubt in the summary.
-
-    In either crosscheck, wait for the result, then verify each finding and any changed paths against the repository. If the first attempt had no successful reviewer, call the same crosscheck once more and wait for its result. If none succeeds again, tell the person which reviewers failed and why, leave the define in progress, and stop before advancing. With at least one successful reviewer, continue, apply findings you agree with, and carry the names of failed reviewers to the final summary.
+    Material architecture changes include new required runtime or installation, responsibility or data ownership moving between separately shipped parts, replacing or duplicating a mechanism shared by unrelated features, breaking an existing public interface or saved format, or weakening security checks or widening permissions. Within-package moves, new files or functions, optional additions, and local files following existing patterns do not qualify on their own.
     {{/quick}}
 
     OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
@@ -45,7 +37,7 @@ steps:
       Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the process in <step_file>. Write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
       {{/interactive}}
       {{#quick}}
-      Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`. Use the existing conversation and repository context before asking anything. When the change has no behavior to specify, follow the no-specs rule below.
+      Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`. When the change has no behavior to specify, follow the no-specs rule below.
       {{/quick}}
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
@@ -58,7 +50,8 @@ steps:
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user and obtain explicit confirmation before applying any changes.
       {{/interactive}}
       {{#quick}}
-      If the result is running, poll `get_crosscheck` with its ID until it finishes. Follow the quick crosscheck rules below. Record declined findings and reasons at the end of `proposal.md` so they can be moved to `design.md` when it is written.
+      Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
+      Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record declined findings and reasons at the end of `proposal.md` so they can be moved to `design.md` when it is written.
       {{/quick}}
 
   - id: specs
@@ -115,7 +108,8 @@ steps:
       - **Implement on this branch**: call `next_step` with `publish: false` on the current branch. After it succeeds, use `git switch --detach` at that commit and keep the files, index and other work. After detaching succeeds, launch with the original branch as the implementation branch and no base.
       {{/interactive}}
       {{#quick}}
-      If the result is running, poll `get_crosscheck` with its ID until it finishes. Follow the quick crosscheck rules below. Record each declined finding and its reason in `design.md`.
+      Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
+      Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record each declined finding and its reason in `design.md`.
 
       Finish without asking how to proceed or consulting saved finish preferences:
 

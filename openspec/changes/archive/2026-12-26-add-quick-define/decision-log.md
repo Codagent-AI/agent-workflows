@@ -77,3 +77,11 @@ The quick proposal step file now describes what to write and which reviews follo
 - Decision: Name `define-openspec-change:ask-questions` in the existing quick proposal clarification branch. Keep the context check first and proceed without questions when the outcome is clear.
 - Rationale: This reuses the bundled questioning procedure without changing when quick mode contacts the person or which questions it needs to ask. See `evidence/fix-pr-ask-questions-inspection.md` and `evidence/fix-pr-ask-questions-check-04.log`.
 - What breaks if wrong: If the proposal directs the skill to run before the context check, a clear request could trigger unnecessary questions. The reference is conditional on unresolved outcome details.
+
+## DECIDE-9: Keep only cross-step rules in the shared quick prompt
+
+- Step: PR comment fix.
+- Question: Which quick instructions must be visible at every step after shortening the shared prompt?
+- Decision: Keep the stop rules, architecture definition and exceptions, routine decision guidance, and fixed artifact rules shared. Keep clarification and doubts about the change's value in the proposal guidance and final summary. Put polling, retries, and finding handling at each crosscheck.
+- Rationale: This reduces repeated context while retaining the information needed at each step. It also leaves interactive wording and approved behavior intact.
+- Risk: Keeping the review procedure at two call sites means a future change to retry or failure handling must stay consistent across both. The two paths were inspected together in `evidence/fix-pr-shared-prompt-inspection.md`.
