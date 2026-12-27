@@ -117,15 +117,17 @@ asks. Permission by itself is not a request. Run product behaviors as a user or 
 even if a test covers them. Trigger specified failures or errors with an injected fault or a
 scratch fixture if needed. Reading counts when that is the check.
 
-For a required check of an agent following instructions, start a separate session when the plan
-allows one. Otherwise you may follow the instructions in scratch, answer as the person would, keep
+Use the plan's specified method for a required check of an agent following instructions, including
+when it asks you to follow the instructions yourself. If the plan leaves the method open, start a
+separate session when it authorizes one for that check. Without session authorization, you may
+follow the instructions yourself. When you do, work in scratch, answer as the person would, keep
 the exchange as evidence, and say in the result that you played the agent.
 
 In later rounds, compare the required checks with every earlier `exploration-log-round-<n>.md`.
 Carry over checks that were not made, reopen any check a change affects, and reproduce earlier
-findings. Keep unaffected results without repeating those checks. In each ordinary round,
-read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and run the retests it names
-for open checks or affected behavior. Take the method for planned checks from the plan.
+findings. Keep unaffected required-check results without scheduling those checks again. In each ordinary round, read
+`$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and run the retests it names, even
+when no product files changed. Take the method for planned checks from the plan.
 
 Make every open check you can this round. Group related checks and record the prediction, action,
 and observed values for each. If broken setup or something else the run can fix stops a check,

@@ -47,3 +47,23 @@
 - Alternatives: Attribute the failed handshake to the shipped server, or treat the hand-written client as incomplete and rely on the later SDK-backed run.
 - Rationale: The failed attempt did not receive a product response, and the standard SDK-backed stdio client completed the requested journey. The raw-client cause remains unconfirmed, so this is not product evidence.
 - What breaks if wrong: A defect specific to raw protocol use would remain untested; the approved surface check uses the SDK-backed MCP client.
+
+## DECIDE-6: Use session permission only when the plan leaves the method open
+
+- Step: PR comment fix.
+- Question: Which rule applies if a plan specifies manual skill-following for one check and allows sessions elsewhere?
+- Requirement: “The plan decides how its check is made” gives the named method precedence. “Playing the agent shows only that the instructions work” requires a separate session when allowed.
+- Decision: Use the plan's named method. If the method is open, default to a separate session when the plan authorizes one for the check.
+- Alternatives: Let general permission override the named method, or require an explicit session request and drop the approved default.
+- Rationale: This preserves both the plan's method and the default where they do not conflict. See `fix-pr-acceptance-inspection.md`.
+- What breaks if wrong: One check's permission can change another check's approved method, or an authorized default session can be skipped.
+
+## DECIDE-7: Run named retests independently of required-check carryover
+
+- Step: PR comment fix.
+- Question: Does the retest note select only open or affected planned checks?
+- Requirement: “A fresh tester explores the change each round” requires rerunning a named command even without a product change. The approved delta keeps unaffected required checks from being repeated automatically and preserves the plan's method.
+- Decision: Read and run the runnable retests named in an ordinary round's note, including exploratory retests after setup-only fixes. Keep required-check carryover separate and use the plan for planned methods.
+- Alternatives: Apply the open-or-affected filter to the entire note, or mechanically repeat completed checks as part of carryover.
+- Rationale: The scope of the explicit retest is independent of the ordinary required-check list. See `fix-pr-acceptance-inspection.md` and `fix-pr-acceptance-tests.log`.
+- What breaks if wrong: A note can advance the gate after a setup repair, then the next tester can skip the command it was advanced to run.
