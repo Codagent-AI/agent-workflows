@@ -61,3 +61,11 @@ The quick proposal step file now describes what to write and which reviews follo
 - Alternatives: Detect one specific OpenSpec error string and append a path, or retain the prior check order.
 - Rationale: The real OpenSpec 1.17 status error lacks the filename and prevented the plugin's path-aware refusal from running. The ordering fix does not depend on OpenSpec's wording. The before and after outputs are in `evidence/accept-1-real-openspec-before.log` and `evidence/accept-1-real-openspec-after.log`. The server-level regression simulates the status error and checks that it is never reached (`evidence/accept-1-check-08.log`). The existing stdio end-to-end flow now checks that the rebuilt server returns the declaration path and leaves proposal state unchanged (`evidence/accept-1-check-04.log`).
 - What breaks if wrong: When the proposal and declaration are both invalid, an agent sees the YAML refusal first and must repair the declaration before learning what the proposal still lacks. The artifact and commit gates remain in force.
+
+## DECIDE-7: Publish the late no-specs declaration
+
+- Step: Review round 2.
+- Question: Should the published sequencing requirements describe the late declaration accepted by the tool?
+- Decision: Applied the reviewer's work choice by updating the current spec. A quick define can declare no specs at proposal or specs, malformed YAML refuses either transition, and strict validation still runs at finish. The archived definition stays as the record of the original change.
+- Rationale: The requirements now preserve the existing recovery path for a quick define that discovers during specs that there is no behavior to specify. Interactive mode still requires a spec.
+- Evidence: `evidence/feedback-round-2-published-spec.log`, `evidence/feedback-round-2-check-07.log`, `evidence/feedback-round-2-check-08.log`, `evidence/feedback-round-2-check-09.log` and `evidence/feedback-round-2-check-10.log`.

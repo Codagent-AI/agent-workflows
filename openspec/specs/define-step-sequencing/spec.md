@@ -145,11 +145,11 @@ The system SHALL tell the agent not to call `next_step` again when a complete de
 - **THEN** the result says the workflow is finished and not to call again
 
 ### Requirement: Each step's file is checked before advancing
-The system SHALL check the current step's file before it returns the next step.
+The system SHALL check the current step's file before it returns the next step, except that a quick define whose change declares `skip_specs: true` SHALL need no spec to leave the specs step.
 
 #### Scenario: Files by step
 - **WHEN** the agent completes proposal, specs, design, or test-plan
-- **THEN** the system requires a non-empty `proposal.md`, at least one non-empty `specs/<capability>/spec.md`, a non-empty `design.md`, or a non-empty `test-plan.md`, respectively
+- **THEN** the system requires a non-empty `proposal.md`, at least one non-empty `specs/<capability>/spec.md`, a non-empty `design.md`, or a non-empty `test-plan.md`, respectively. At the specs step, a quick define with `skip_specs: true` needs no spec file.
 
 #### Scenario: A step with no check
 - **WHEN** the agent completes approach-review
@@ -529,16 +529,20 @@ The system SHALL return, for each step, the text that applies to both modes and 
 - **THEN** its text holds the shared parts and the interactive parts, and none of the quick parts
 
 ### Requirement: A quick define with no specs skips the specs step
-When a quick define completes the proposal step and its change declares `skip_specs: true`, the system SHALL return the design step next. An interactive define SHALL still need a spec.
+When a quick define completes the proposal or specs step and its change declares `skip_specs: true`, the system SHALL return the design step next without requiring a spec. An interactive define SHALL still need a spec.
 
 #### Scenario: Quick define with no specs
 - **WHEN** the proposal step of a quick define completes and the change declares `skip_specs: true`
 - **THEN** the design step is returned
+
+#### Scenario: Quick define declares no specs at the specs step
+- **WHEN** a quick define reaches the specs step, then declares `skip_specs: true` and calls `next_step` to complete that step
+- **THEN** the design step is returned without requiring a spec, and strict validation still runs at finish
 
 #### Scenario: Interactive define with no specs
 - **WHEN** an interactive define's change declares `skip_specs: true` and has no spec file
 - **THEN** completing the specs step is refused and names the missing file
 
 #### Scenario: Unreadable declaration
-- **WHEN** the proposal step of a quick define completes and the change's `.openspec.yaml` is not valid YAML
-- **THEN** the call is refused and names the file
+- **WHEN** the agent calls `next_step` to complete the proposal or specs step of a quick define and the change's `.openspec.yaml` is not valid YAML
+- **THEN** the call is refused, names the file, and leaves the current step unchanged
