@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +37,13 @@ const tool = path.basename(process.argv[1]);
 let args = process.argv.slice(2);
 const home = process.env.HOME;
 fs.appendFileSync(path.join(home, 'calls'), JSON.stringify({ tool, args }) + '\\n');
-if (tool === 'osascript') process.exit(0);
+if (tool === 'osascript') {
+  if (args.at(-1)?.startsWith('-') && args.at(-2) !== '--') {
+    console.error('illegal option');
+    process.exit(2);
+  }
+  process.exit(0);
+}
 if (tool === 'launchctl') {
   const record = path.join(home, 'loaded');
   if (args[0] === 'print') {
@@ -230,14 +236,13 @@ test.each([
 });
 
 test('INTEG-1 weekly reminder updates the saved reminder date and names the tab', () => {
+  const question = '- Approve sync\n- Check the release notes';
   invoke(['begin'], { MAINTENANCE_NOW: start });
-  invoke(['wait', 'Approve sync'], { MAINTENANCE_NOW: start });
+  invoke(['wait', question], { MAINTENANCE_NOW: start });
   invoke(['check'], { MAINTENANCE_NOW: '2027-01-07T09:00:00' });
-  expect(notices()).toHaveLength(1);
+  expect(notices()).toEqual([`${question}\nOpen tab: ${named.label}`]);
   invoke(['check'], { MAINTENANCE_NOW: '2027-01-11T09:00:00' });
-  expect(notices()).toHaveLength(2);
-  expect(notices()[1]).toContain('Approve sync');
-  expect(notices()[1]).toContain(named.label);
+  expect(notices()).toEqual(Array(2).fill(`${question}\nOpen tab: ${named.label}`));
   expect(readCycle().lastAskedAt).toBe(new Date('2027-01-11T14:00:00Z').toISOString());
   invoke(['check'], { MAINTENANCE_NOW: '2027-01-12T09:00:00' });
   expect(notices()).toHaveLength(2);
@@ -379,8 +384,9 @@ test('INTEG-2 manual start without a herdr pane can close and count toward the n
   const outside = { HERDR_PANE_ID: '', CLAUDE_CODE_SESSION_ID: '' };
   const cycle = JSON.parse(invoke(['begin'], outside));
   expect(cycle.owner.tab).toBeNull();
+  invoke(['wait', '- Approve sync'], outside);
   invoke(['end'], outside);
-  expect(notices()).toEqual([`Maintenance cycle ${cycle.id} ended`]);
+  expect(notices()).toEqual(['- Approve sync', `Maintenance cycle ${cycle.id} ended`]);
   expect(JSON.parse(invoke(['status'])).nextDue).toBe('2027-02-01');
   expect(calls('herdr')).toEqual([]);
 });
@@ -391,6 +397,9 @@ test('INTEG-3 calendar job is portable, reinstallable and removable; linked work
   const plist = join(home, 'Library', 'LaunchAgents', `${label}.plist`);
   const entry = '.claude/skills/scheduled-maintenance/maintenance.mjs';
   const installedScript = join(main, entry);
+  const nodeEntry = join(home, '.local/bin/node');
+  mkdirSync(dirname(nodeEntry), { recursive: true });
+  symlinkSync(node, nodeEntry);
   mkdirSync(main);
   git(main, 'init', '-q');
   mkdirSync(dirname(installedScript), { recursive: true });
@@ -407,7 +416,7 @@ test('INTEG-3 calendar job is portable, reinstallable and removable; linked work
   expect(propertyList.status).toBe(0);
   const job = JSON.parse(propertyList.stdout);
   expect(job).toMatchObject({
-    Label: label, ProgramArguments: [expect.stringMatching(/^\//), installedScript, 'check'],
+    Label: label, ProgramArguments: [nodeEntry, installedScript, 'check'],
     WorkingDirectory: main, StartCalendarInterval: { Hour: 9, Minute: 0 }, RunAtLoad: false,
   });
   expect(job.EnvironmentVariables.PATH.split(delimiter)).toContain(join(home, '.local/bin'));

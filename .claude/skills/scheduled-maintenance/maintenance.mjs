@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync,
-  realpathSync, renameSync, rmSync, writeFileSync,
+  realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -151,7 +151,7 @@ function notify(message, tab) {
   command('osascript', [
     '-e', 'on run argv',
     '-e', 'display notification (item 1 of argv) with title "Scheduled maintenance"',
-    '-e', 'end run', tab ? `${message}\nOpen tab: ${tab}` : message,
+    '-e', 'end run', '--', tab ? `${message}\nOpen tab: ${tab}` : message,
   ]);
 }
 
@@ -315,9 +315,15 @@ function xml(value) {
 }
 
 function job(checkout, script) {
-  const args = [process.execPath, script, 'check'];
-  const path = [...new Set([join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin',
-    ...(process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin').split(delimiter).filter(dir => dir.startsWith('/'))])].join(delimiter);
+  const dirs = [...new Set([join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin',
+    ...(process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin').split(delimiter).filter(dir => dir.startsWith('/'))])];
+  const node = dirs.map(dir => join(dir, 'node')).find(entry => {
+    const file = statSync(entry, { throwIfNoEntry: false });
+    return file?.isFile() && (file.mode & 0o111);
+  });
+  // Keep the PATH entry itself so package managers can retarget a symlink on upgrade.
+  const args = [node ?? process.execPath, script, 'check'];
+  const path = dirs.join(delimiter);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
