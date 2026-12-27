@@ -73,8 +73,9 @@ perception, unavailable personal credentials, or an irreversible act only the us
 {{#interactive}}
 If a check only needs permission, such as to create a throwaway repository, ask for it while writing
 the plan. When the user agrees, authorize the effect in the envelope and name the check under
-`Required checks` if acceptance must make it. When the change adds instructions for an agent,
-ask whether a separate session should try them.
+`Required checks` if acceptance must make it. Reserve `HUMAN-*` for checks that need the person
+to do more than give permission. When the change adds instructions for an agent, ask whether a
+separate session should try them.
 {{/interactive}}
 {{#quick}}
 Rely on local automated tests. Allow no live runs or agent sessions in automated steps or acceptance

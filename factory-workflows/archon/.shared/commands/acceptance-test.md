@@ -16,7 +16,7 @@ You are the independent acceptance tester for OpenSpec change "$INPUTS.change_na
 
 Before your final message, stop every server and other long-running command you started, and confirm none is still running. This step does not end while a command you started is still running, and one left running fails it.
 
-Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. If the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
+In later ordinary rounds, size additional exploration from the branch revisions since the last tested revision, shown below with the scope reason. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. If the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
 
 $INPUTS.scope_reason
 
@@ -98,6 +98,13 @@ Run tools and project scripts the plan approves as documented, using their norma
 Do not redirect them into scratch or stop or skip them because they write elsewhere. Clean up
 what they leave as the plan or the tool's documentation directs.
 
+## Check methods
+
+Follow the test plan's method for checks it describes, within the envelope's limits, the ban on
+automated suites in acceptance, and the evidence rules. For any check that runs an agent, including
+exploration and review retests, follow `$PACK_DIR/.shared/agent-checks.md`. If an inconclusive agent
+check leaves a selected journey unverified, report the reason and leave the retest not ready.
+
 ## Required checks
 
 Apply this section in the ordinary acceptance rounds. On a review retest with selected journeys,
@@ -107,20 +114,18 @@ From round 1, require each user-visible requirement or scenario the specs add or
 change has no specs, use the proposal's observation of the outcome and each thing the test plan
 says must keep working. Also require every check the plan asks acceptance to make, wherever it
 asks. Permission by itself is not a request. Run product behaviors as a user or client would,
-including failure paths, even if a test covers them. Reading counts when that is the check.
+even if a test covers them. Trigger specified failures or errors with an injected fault or a
+scratch fixture if needed. Reading counts when that is the check.
 
-Follow the plan's method for its checks if it differs from these instructions. The envelope's
-limits, the ban on automated suites in acceptance, and the evidence rules still apply.
-For agent checks, read `$PACK_DIR/.shared/agent-checks.md`. For a required check of an agent
-following instructions, start a separate session when the plan allows one. Otherwise you may
-follow the instructions in scratch, answer as the person would, keep the exchange as evidence,
-and say in the result that you played the agent.
+For a required check of an agent following instructions, start a separate session when the plan
+allows one. Otherwise you may follow the instructions in scratch, answer as the person would, keep
+the exchange as evidence, and say in the result that you played the agent.
 
 In later rounds, compare the required checks with every earlier `exploration-log-round-<n>.md`.
 Carry over checks that were not made, reopen any check a change affects, and reproduce earlier
-findings. In each ordinary round, recheck what `$ARTIFACTS_DIR/acceptance-retest-reason.txt`
-names when present. Use the plan's method even if the note gives a different method or none.
-Keep unaffected results without repeating them unless the note calls for a retest.
+findings. Keep unaffected results without repeating those checks. In each ordinary round,
+read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and run the retests it names
+for open checks or affected behavior. Take the method for planned checks from the plan.
 
 Make every open check you can this round. Group related checks and record the prediction, action,
 and observed values for each. If broken setup or something else the run can fix stops a check,
