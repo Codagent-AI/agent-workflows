@@ -43,6 +43,8 @@ Read the failed check log output carefully. Identify:
 
 Read actionable review threads, listed review bodies and requested-changes reviews carefully and decide for each whether to fix or skip it.
 
+Judge each finding in a listed review body under the same fix and dispute rules as a review thread. If a listed thread contains the same finding, handle it once through the thread. Record one fix or dispute for that finding.
+
 **Valid reasons to skip a comment:**
 - Purely stylistic or subjective preference with no clear correctness argument
 - You genuinely believe the suggestion is wrong or harmful — push back conservatively instead (e.g. "I think I should not do this because X — okay?")
