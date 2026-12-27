@@ -25,7 +25,7 @@ This page lists what the pack's workflows contain. For how to launch and follow 
 
 Launch either entry workflow. The building blocks run inside the entry workflows.
 
-Every check is a TypeScript script run by bun. The pack has three shared documents covering implementation and testing, checklist evidence and which factory problems reach the review page.
+Every check is a TypeScript script run by bun. The pack has four shared documents covering implementation and testing, checklist evidence, checks that run an agent, and which factory problems reach the review page.
 
 ## Steps and roles
 

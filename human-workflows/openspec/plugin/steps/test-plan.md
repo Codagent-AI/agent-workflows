@@ -46,9 +46,7 @@ local test. Name the test's setup and opt-in execution command.
 
 Do not enumerate acceptance test cases. Acceptance is an exploratory pass: it exercises each
 user-visible requirement or scenario the approved specs add or modify at least once, derived from the
-specs themselves, and sizes further exploration to what actually changed. A pre-written flow list only
-tells it to re-walk the happy path. The plan's job is to say
-what that pass is allowed to do, not what it must check.
+specs themselves, and sizes further exploration to what actually changed.
 
 Assign automated suites, linters and the project’s validator to implementation or CI, including any requested final-code run, and keep them out of acceptance.
 
@@ -61,6 +59,11 @@ Record the envelope:
 - anything the pass must not touch, such as production data or irreversible operations;
 - substitutes permitted when a real dependency is unavailable.
 
+Under `Required checks`, name the few checks acceptance would miss by exploring or must make
+in a particular way. Say what each checks and how, such as comparing prompts by reading or
+having a separate agent run a skill while the tester plays the person. Write `None` otherwise.
+Permission to make a check does not require it.
+
 Note known risk areas, prior defect clusters, and anything the design treats as an accepted limitation.
 These inform exploration without prescribing it.
 
@@ -68,15 +71,16 @@ Default human-only testing to `None.` Add an `HUMAN-*` only for judgment or auth
 agent with the product and tools—for example subjective preference, legal approval, physical
 perception, unavailable personal credentials, or an irreversible act only the user may perform.
 {{#interactive}}
-If a test needs only the user's permission, such as spending on live agents or creating a throwaway
-repository, ask for it while writing the plan. When the user agrees, write in the envelope that the
-acceptance pass may do it, and the pass does it. It is not an `HUMAN-*`.
+If a check only needs permission, such as to create a throwaway repository, ask for it while writing
+the plan. When the user agrees, authorize the effect in the envelope and name the check under
+`Required checks` if acceptance must make it. When the change adds instructions for an agent,
+ask whether a separate session should try them.
 {{/interactive}}
 {{#quick}}
-Rely on local automated tests. Allow no live runs in automated steps or acceptance unless the person
-explicitly asked for one. Allow only as many runs as the requested test needs and record its effects,
-cleanup, and allowances. If local checks cannot show a behavior and no live test was requested, say
-what is left untested in both the plan and the final summary.
+Rely on local automated tests. Allow no live runs or agent sessions in automated steps or acceptance
+unless the person explicitly asked for one. Allow only as many as the requested check needs and
+record its effects, cleanup, and allowances. In the plan and final summary, say what remains
+untested, including any behavior that needs a live run or new instructions no agent has tried.
 {{/quick}}
 Visual and interactive UI testing belongs to the exploratory pass. For each `HUMAN-*`, state why an agent cannot perform it, what prior testing must establish,
 concise user instructions, and the decision or observation required.
@@ -133,6 +137,8 @@ obligations.
 - Environments and sandboxes: <available targets>
 - Credentials and secrets: <what exists and where>
 - Authorized effects: <external effects, cost, and required cleanup>
+- Live runs: <total for acceptance across its rounds>
+- Required checks: <what acceptance must check and how, or None>
 - Off limits: <what must not be touched>
 - Permitted substitutes: <substitute and condition, or None>
 - Known risk areas: <prior defect clusters and accepted limitations>

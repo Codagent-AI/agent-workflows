@@ -32,10 +32,12 @@ Then write `<evidence-directory>/acceptance-handoff.md`:
 1. **Decision brief**: delivered behavior, unresolved decisions (read the ledger again now; never say none
    are pending without it showing none), overall status, suggested review path.
 2. **Revision identity**: repository, PR URL, current head SHA, tracked worktree status.
-3. **Exploration**: coverage-floor results, the budget and rationale, what was exercised, what was
-   found, and the named list of what was not exercised. For each limitation attributed to a failed run,
-   include the evidence path, a short verbatim excerpt of the failing message or warning, and the
-   provenance line; give the reason for each item that could not be run.
+3. **Exploration**: use the exploration log to name every required check and the round that made it,
+   or why it is still open on the current revision. Cite an earlier round only if nothing since then
+   affects its result. Give the evidence for each open check, including constraints the tester could
+   not change. For a review retest, cover only the selected journeys. Include the budget and rationale,
+   what was exercised and found, and what was left untested. For a limitation attributed to a failed
+   run, include the evidence path, a short verbatim excerpt, and the provenance line.
 4. **CI**: status and durable links. Say plainly when no automated-validation evidence was supplied.
 5. **Visual and client evidence**: screenshot metadata, text equivalents, and practical review steps.
 Keep the ACCEPT codes from the findings and the JOURNEY codes from the journey files when citing them. Keep the original codes when citing a legacy test plan.

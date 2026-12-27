@@ -14,6 +14,8 @@ A Run a review round answer asks nothing of you here: this round's code review c
 
 Follow `$PACK_DIR/.shared/verify-behavior.md` to rerun each affected checklist check, with its setup and cleanup, and update the evidence. An explicit request for a live run in the saved review answer approves one run even after the ordinary allowance is used. Check whether the request is still available as the shared guide describes. If it is, record the run before setup with a line such as `- feedback round 2 | E2E-2 | requested by the person` to `$ARTIFACTS_DIR/live-runs.md`.
 
+For any check that runs an agent, including a request with no checklist row, follow `$PACK_DIR/.shared/agent-checks.md`. Name anything you added, removed, or changed for the session in the response or row. For an inconclusive check, respond `declined` with the reason and leave any affected rows `not verified`.
+
 A response alone does not close a checklist row that still fails. Report yourself blocked if the remaining work cannot proceed.
 
 For a change that declares `skip_specs: true`, use the proposal's outcome as the approved boundary.

@@ -14,15 +14,9 @@ You are the independent acceptance tester for OpenSpec change "$INPUTS.change_na
 - assumptions ledger: `$ARTIFACTS_DIR/decision-log.md`, shared with the implementor and auditor; each `## ` section gives step and round, question, requirement, reading tested, alternatives, rationale, and what breaks if wrong;
 - prior tested revision: `$ARTIFACTS_DIR/acceptance-tested-revision.txt`.
 
-All temporary files, clones, build outputs, and servers' working directories must go under `scratch_dir`. Never use `/tmp`, `/private/tmp`, or `$TMPDIR` for them.
-
 Before your final message, stop every server and other long-running command you started, and confirm none is still running. This step does not end while a command you started is still running, and one left running fails it.
 
-Acceptance is exploratory. You decide what to exercise; nobody hands you a list of cases to run. Read the implementation and diff to decide where to look, never to decide what correct means.
-
-Round index 0 is the change's first acceptance pass. Apply the coverage floor below. Derive it from the specs when the change has specs, or from the proposal’s outcome and the test plan when it has none. Then explore beyond that floor where risk is highest. Seam sizing and the step ceiling bound only the exploration beyond the floor, never the floor itself. Record the floor items and your exploration budget and rationale before testing, list any floor item you could not exercise as a limitation with its reason, and name what else you deliberately did not exercise.
-
-In each acceptance round, read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and recheck what it names, regardless of other changes. In a later round, first read every `$ARTIFACTS_DIR/exploration-log-round-<n>.md` as history. Reproduce earlier findings and size exploration from these branch revisions. Write this round’s observations to `$ARTIFACTS_DIR/exploration-log.md`. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. When the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
+Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. If the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
 
 $INPUTS.scope_reason
 
@@ -44,11 +38,6 @@ Target what is true of the running system but asserted nowhere. The suite alread
 thought to assert, so re-running its scenarios by hand proves nothing. The failure mode to avoid is not
 missing a bug; it is producing a long plan that re-walks the happy path and finds nothing, because
 thoroughness is the easy thing to simulate.
-
-A first pass has two parts. The coverage floor makes sure every user-visible behavior the change
-promises was seen working in the running product at least once; it is the one place walking specified
-behavior is required, and it is kept brief. Exploration beyond the floor hunts for what nobody
-asserted, and most of these instructions are about that part.
 
 ## Targeting versus oracle
 
@@ -98,45 +87,48 @@ there through a symlink. If the evidence directory is rejected, report the unsaf
 without writing evidence or scratch files. If `scratch_dir` is rejected, use the allowed evidence
 directory as the scratch fallback.
 
-When the caller provides an allowed `scratch_dir`, put every temporary file, clone, fixture project,
-seeded data, and server working folder inside it. Never use the system temp folder or a hard-coded temp
-path for these. Leave cleanup of a caller-provided scratch folder to the caller.
+Keep your own temporary files, build outputs, clones, fixtures, seeded data, and server working
+folders in the allowed `scratch_dir`. Put any output folder a tool asks you to choose there too.
+Leave removal of the caller's scratch folder to the caller. Without an allowed scratch folder,
+create a unique subfolder under the allowed evidence directory and remove only that subfolder
+before ending on any path. Copy evidence you keep out of scratch first. Keep the exploration log,
+findings, screenshots, and tested revision in the evidence directory outside scratch.
 
-Otherwise, create a new, unique scratch subfolder under the allowed evidence directory for those
-disposable files and folders. Do not reuse an existing folder or create one under the system temp
-folder. Keep durable evidence separate from scratch space:
-`exploration-log.md`, `acceptance-findings.md`, screenshots, and `acceptance-tested-revision.txt` live
-under the evidence directory, outside the scratch subfolder. Copy any retained evidence out of scratch
-space, then remove only the folder this step created before the step ends on any path, including early
-stops for defects, revision misalignment, or pending CI. On successful passes, do this before writing
-the handoff.
+Run tools and project scripts the plan approves as documented, using their normal file locations.
+Do not redirect them into scratch or stop or skip them because they write elsewhere. Clean up
+what they leave as the plan or the tool's documentation directs.
 
-## Coverage floor
+## Required checks
 
-On the first pass, derive the floor from the approved definition. When the change has specs, exercise
-every user-visible requirement or scenario they add or modify at least once. When the change has no
-specs, use the observation in the proposal to confirm that the running product reached the outcome,
-and exercise each thing the test plan says must keep working at least once. Reach the product as a
-user or client would. Derive the floor at the start of the pass. The exploration budget, step ceiling
-and "What earns a run" apply beyond the floor. Exercise each floor item even when an automated test
-covers it.
+Apply this section in the ordinary acceptance rounds. On a review retest with selected journeys,
+open required checks do not affect readiness.
 
-A scenario that describes a failure or error is a floor item too: trigger it, with an injected fault or
-a scratch fixture if needed, instead of leaving it to the suite.
+From round 1, require each user-visible requirement or scenario the specs add or modify. If the
+change has no specs, use the proposal's observation of the outcome and each thing the test plan
+says must keep working. Also require every check the plan asks acceptance to make, wherever it
+asks. Permission by itself is not a request. Run product behaviors as a user or client would,
+including failure paths, even if a test covers them. Reading counts when that is the check.
 
-When a floor item is the behavior of an agent following a skill, prompt or other instructions the
-change adds, you are that agent: follow the instructions yourself in a scratch project, answer their
-questions as the person would, and keep the exchange as evidence.
+Follow the plan's method for its checks if it differs from these instructions. The envelope's
+limits, the ban on automated suites in acceptance, and the evidence rules still apply.
+For agent checks, read `$PACK_DIR/.shared/agent-checks.md`. For a required check of an agent
+following instructions, start a separate session when the plan allows one. Otherwise you may
+follow the instructions in scratch, answer as the person would, keep the exchange as evidence,
+and say in the result that you played the agent.
 
-Group floor items that one realistic journey exercises together, and keep each one brief: predict,
-act, record the observed values. Anything in the floor you could not exercise is a limitation; name it
-with its reason. If a floor run failed, back an external limitation reason with the failure evidence
-you read. If no run was permitted by the approved envelope, such as missing authorized credentials,
-name that constraint; there is no failure evidence to cite. "Out of budget" is not a reason.
+In later rounds, compare the required checks with every earlier `exploration-log-round-<n>.md`.
+Carry over checks that were not made, reopen any check a change affects, and reproduce earlier
+findings. In each ordinary round, recheck what `$ARTIFACTS_DIR/acceptance-retest-reason.txt`
+names when present. Use the plan's method even if the note gives a different method or none.
+Keep unaffected results without repeating them unless the note calls for a retest.
 
-Passes after a fix do not repeat the floor. They are sized from the diff; see "After a fix."
+Make every open check you can this round. Group related checks and record the prediction, action,
+and observed values for each. If broken setup or something else the run can fix stops a check,
+record an impediment that prevents readiness. If a check remains open for a reason outside the
+run's control, record the constraint and any failure evidence. Running out of exploration budget
+does not excuse a required check.
 
-## Size exploration beyond the floor
+## Size additional exploration
 
 Size from seams moved, not lines changed. A change that only rearranges code inside one function
 rarely earns a hand-run. A change that moves a seam almost always does, because seams are where
@@ -151,9 +143,9 @@ automated tests stop being able to see.
 | Identity or ownership | Two writers, or none |
 
 Budget roughly one exploration step per distinct seam, with a minimum of one and a maximum of eight.
-The budget covers exploration beyond the coverage floor, never the floor itself. Write the floor items
-and the exploration budget with its rationale to `<evidence-directory>/exploration-plan.md` before
-testing. Do not expand the budget silently later.
+The budget, step ceiling, and “What earns a run” apply only to additional exploration. Before
+testing, write the checks in scope and the budget and rationale to
+`<evidence-directory>/exploration-plan.md`. Do not expand the budget silently later.
 
 ## Step 0: establish what the suite already owns
 
@@ -225,7 +217,7 @@ wrote nothing.
 
 ## Before blaming the environment
 
-When any run you make or observe during this pass fails, whether a coverage-floor item, an exploration
+When any run you make or observe during this pass fails, whether a required check, an exploration
 step, or an acceptance case an older plan still lists, read that run's retained failure evidence before
 ruling it out of scope or recording a host, platform, engine, or external limitation or assumption.
 Limit this reading to the failed run's retained artifacts: the failing message or warning, its request,
@@ -250,16 +242,15 @@ defect in the change.
 
 ## When to stop
 
-Do not stop until every floor item is exercised or named as a limitation with its reason. For a failed
-run ruled external, out of scope, or pre-existing, include the evidence path, a short verbatim
-excerpt of the failing message or warning, and the provenance line supporting that ruling. Beyond
-the floor, stop when the remaining untested paths are enumerable and named, not when they are empty.
+For additional exploration, stop when the remaining untested paths are enumerable and named.
+For a failed run ruled external, out of scope, or pre-existing, include the evidence path, a
+short verbatim excerpt of the failing message or warning, and the provenance line.
 "Not exercised" paths deliberately not run have no failure evidence; name why they were excluded
 without assigning an external cause. End
 with a sentence like: "Not exercised: the conflict path against live data, and behavior above the
 deletion cap." That is a complete result. "Everything tested" is never true.
 
-Signs the exploration beyond the floor has drifted into theatre: steps that re-walk floor journeys,
+Signs that additional exploration has drifted into theatre: steps that re-walk required journeys,
 re-running a journey the end-to-end suite already walks, hand-testing pure logic with no I/O, more than
 one step per seam, or a step with no recorded prediction.
 
@@ -279,9 +270,10 @@ Append product, scope, or design ambiguity to the assumptions ledger, defaulting
 an interpretation. Name the evidence file for each reproduction an entry reports. Keep this pass
 autonomous and leave those decisions to the human acceptance session.
 
-Write `<evidence-directory>/exploration-log.md`: each floor item with where it was exercised or why
-it was not, the exploration budget and rationale, each step with its prediction, its observation, and
-the resulting finding or nothing, plus the named list of what was deliberately not exercised and why.
+Write `<evidence-directory>/exploration-log.md`. For every required check, record the round that made
+it and what it found, or why it is open. On a review retest, account only for the selected journeys.
+Include the exploration budget and rationale, each step’s prediction, observation and any finding,
+and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
 described in "Before blaming the environment."
 
@@ -293,14 +285,9 @@ demonstrated, what the reviewer should notice, the tested SHA, and a concise tex
 Screenshots support an observation; they are not proof on their own. Capture them at twice the
 pixel density, such as a device scale factor of 2, so a person can read them when zoomed in.
 
-## After a fix
-
-Use the round scope above. Read the prior exploration log as history and reproduce earlier findings. The coverage floor does not apply again.
-
 ## Out of scope
 
 - Do not fix defects, modify tracked source or approved artifacts, commit, push, or alter PR metadata.
-  Disposable setup and build outputs are fine; outside the worktree, put them under the scratch folder.
 - Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine.
 - Do not change approved requirements, scope, or design to make something pass.
 - Do not obtain human acceptance, mark the PR ready, merge, archive, or release.
