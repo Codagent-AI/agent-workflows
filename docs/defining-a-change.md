@@ -40,7 +40,9 @@ The session you start is the lead. You choose its CLI, model and effort as usual
 
 ## Quick define
 
-The agent checks the conversation and repository first and asks only for missing details about the desired outcome. It writes the documents, runs both crosschecks, and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
+You can hand over an interactive define at any step. Ask the agent to take over the rest, or start quick define for that change. The current step resumes in quick mode, and the rest of the define and its launch follow quick mode. Your earlier approvals and decisions still stand, including those you made in the current step. The agent reuses available findings from a finished crosscheck with at least one successful reviewer.
+
+For a new quick define, the agent checks the conversation and repository first and asks only for missing details about the desired outcome. It writes the documents, runs both crosschecks, and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
 
 After the initial questions, the agent pauses only for an unresolved request it cannot fulfill as asked, permanent data loss, unavoidable breakage of an existing feature you did not mention, a prerequisite only you can provide, or a material architecture change. Examples of material changes include adding a service or required installation, moving responsibility between separately shipped components, changing a shared mechanism, breaking an existing public interface or saved format, or widening permissions. The define continues in quick mode after you answer.
 
@@ -64,7 +66,7 @@ When a step check fails, `next_step` reports what is missing or shows the valida
 
 ## Resume a define
 
-Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other. Resuming keeps the original mode regardless of which skill resumes it.
+Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other. An ordinary resume keeps the saved mode. To hand over an interactive define from a new session, use quick define with the change name. Quick mode continues across later sessions, and the saved progress records where the handover happened.
 
 If only one define is in progress, the agent can leave the name out of later calls. With two in progress it must give the name.
 

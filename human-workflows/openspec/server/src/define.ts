@@ -32,6 +32,10 @@ function refuse(text: string): ToolText {
   return { text: `Refused: ${text}`, isError: true };
 }
 
+function requestsQuickSwitch(state: DefineState, mode: DefineMode | undefined): boolean {
+  return mode === "quick" && state.mode !== "quick";
+}
+
 /** next_step: start or resume a define, or complete the current step and return the next one. */
 export async function nextStep(context: Context, calls: CrosscheckManager, args: NextStepArgs): Promise<ToolText> {
   const busy = calls.busyId();
@@ -103,7 +107,7 @@ async function stepIn(context: Context, calls: CrosscheckManager, root: string, 
     return loaded.refusal;
   }
   if (!args.start) {
-    return completeStep(context, root, loaded.state, { name, publish: args.publish });
+    return completeStep(context, root, loaded.state, { name, publish: args.publish, mode: args.mode });
   }
   const unavailable = (await calls.openspec.refusal(root, context.env)) ?? (await calls.acpx.refusal(root, context.env));
   return unavailable ? refuse(unavailable) : startDefine(context, root, loaded.state, { name, mode: args.mode });
@@ -124,7 +128,7 @@ async function startDefine(context: Context, root: string, state: DefineState | 
   if (state.status === "complete" || state.current_step === null) {
     return refuse(`OpenSpec change "${name}" was already defined (completed ${state.completed_at}). There is nothing left to do.`);
   }
-  return resumeDefine(context, root, state, lead);
+  return resumeDefine(context, root, state, { lead, mode });
 }
 
 async function createDefine(context: Context, root: string, name: string, start: { lead: string; mode?: DefineMode | undefined }): Promise<ToolText> {
@@ -145,16 +149,21 @@ async function createDefine(context: Context, root: string, name: string, start:
 }
 
 /** Records a resume and returns the step the define stopped at. The caller has checked it is not complete. */
-async function resumeDefine(context: Context, root: string, state: DefineState, lead: string): Promise<ToolText> {
+async function resumeDefine(context: Context, root: string, state: DefineState, { lead, mode }: { lead: string; mode: DefineMode | undefined }): Promise<ToolText> {
   const step = state.current_step;
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
+  }
+  if (requestsQuickSwitch(state, mode)) {
+    state.mode = "quick";
+    state.switched_at = step;
   }
   const result = await stepWithGuidance(context, root, {
     changeName: state.change_name,
     step,
     mode: "resume",
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: completedSteps(context.workflow, state),
   });
   if (result.isError) {
@@ -179,7 +188,7 @@ async function completeStep(
   context: Context,
   root: string,
   state: DefineState | undefined,
-  { name, publish }: { name: string; publish: boolean | undefined },
+  { name, publish, mode }: { name: string; publish: boolean | undefined; mode: DefineMode | undefined },
 ): Promise<ToolText> {
   if (!state) {
     return refuseNoState(root, name);
@@ -189,6 +198,9 @@ async function completeStep(
     return {
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`,
     };
+  }
+  if (requestsQuickSwitch(state, mode)) {
+    return refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`);
   }
   return checkAndAdvance(context, root, state, { step, publish });
 }
@@ -235,6 +247,7 @@ async function advance(context: Context, root: string, state: DefineState, move:
     step: move.to,
     mode: "continue",
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: [],
   });
   if (result.isError) {

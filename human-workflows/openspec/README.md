@@ -34,9 +34,9 @@ Use `define` to approve each step yourself. For a behavior change you want the a
 | Interactive | `/define-openspec-change:define [change-name] [what you want]` | `$define [change-name] [what you want]` |
 | Quick | `/define-openspec-change:quick-define [change-name] [what you want]` | `$quick-define [change-name] [what you want]` |
 
-The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. It keeps its original mode.
+The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start quick define for that change. It resumes the current step in quick mode and keeps your earlier decisions.
 
-Quick mode runs both reviews and uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
+Quick mode completes both reviews, reusing available findings from a review that already finished with at least one successful reviewer when you hand over that step. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
 
 In interactive mode, at the end of approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
 
