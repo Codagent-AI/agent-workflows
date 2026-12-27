@@ -1,6 +1,6 @@
 ---
 name: define
-description: Defines an OpenSpec change step by step (proposal, specifications, design, test plan, approach review) with a cross-vendor review, then validates and commits the change documents. Use when the user asks to define a new OpenSpec change, invokes $define or define-openspec-change:define, or wants to continue a define that is in progress.
+description: "Defines an OpenSpec change with the user through the full spec-driven process: proposal, specifications, design, test plan and approach review, with the user approving each step and independent crosschecks. Use when the user asks to define or spec out a change, wants to work through a large, unclear or high-stakes one, or wants to continue a define in progress. For a change the user leaves to the agent, use `quick-define`."
 ---
 
 # Define an OpenSpec change
@@ -29,7 +29,7 @@ steps and returns each step's instructions; do not run the steps from memory.
    call `next_step` again with the same `change_name` and without `start`. If it refuses, follow any
    recovery instructions in the current step, then do what the refusal says and call it again.
 4. When `next_step` reports that the change is defined, tell the user what it reported. Then carry
-   out the rest of the choice from `approach-review` in this session.
+   out the rest of `approach-review` in this session.
 
 If `next_step` is not available, tell the user that the define-openspec-change tools are not loaded,
 and stop.

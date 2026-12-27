@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 
+import { type DefineMode, defineModes, textForMode } from "./modes.js";
 import { check } from "./schema.js";
 
 export type StepId = string;
@@ -42,8 +43,19 @@ function inlineFile(placeholder: string): string | undefined {
 
 const required = (what: string) => z.string({ error: `needs ${what}` }).refine((value) => value.trim() !== "", { error: `needs ${what}` });
 
+function promptPlaceholders(prompt: string): string[] {
+  return defineModes.flatMap((mode) => textForMode(prompt, mode).match(placeholderPattern) ?? []);
+}
+
 const promptSchema = required("a prompt").superRefine((prompt, context) => {
-  const unknown = (prompt.match(placeholderPattern) ?? []).find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === undefined);
+  let placeholders: string[];
+  try {
+    placeholders = promptPlaceholders(prompt);
+  } catch (error) {
+    context.addIssue({ code: "custom", message: (error as Error).message });
+    return;
+  }
+  const unknown = placeholders.find((placeholder) => placeholder !== "{{change_name}}" && inlineFile(placeholder) === undefined);
   if (unknown !== undefined) {
     context.addIssue({ code: "custom", message: `has an unknown placeholder ${unknown}` });
   }
@@ -149,7 +161,7 @@ function readPluginFile(pluginRoot: string, folder: string, file: string): strin
 
 function loadInlineText(workflow: Workflow, pluginRoot: string): void {
   const prompts = [...workflow.steps.map((step) => step.prompt), workflow.sharedPrompts.everyStep ?? ""];
-  const placeholders = new Set(prompts.flatMap((prompt) => prompt.match(placeholderPattern) ?? []));
+  const placeholders = new Set(prompts.flatMap(promptPlaceholders));
   for (const placeholder of placeholders) {
     const file = inlineFile(placeholder);
     if (file === undefined) {
@@ -178,7 +190,9 @@ function loadStepFiles(workflow: Workflow, pluginRoot: string): void {
   }
   for (const file of files) {
     try {
-      workflow.stepFiles.set(stepOf(file), readPluginFile(pluginRoot, STEPS_FOLDER, file));
+      const text = readPluginFile(pluginRoot, STEPS_FOLDER, file);
+      textForMode(text, "interactive");
+      workflow.stepFiles.set(stepOf(file), text);
     } catch (error) {
       throw new WorkflowError(`cannot load ${STEPS_FOLDER}/${file}: ${(error as Error).message}`);
     }
@@ -216,6 +230,7 @@ export interface RenderInput {
   changeName: string;
   step: StepId;
   mode: StepMode;
+  defineMode?: DefineMode | undefined;
   completed: StepId[];
   guidance?: string;
 }
@@ -224,16 +239,16 @@ export interface RenderInput {
  * A step's own prompt, its step file, then the shared text that applies to it. Placeholders are filled
  * in the prompt and the shared text, not in the step file.
  */
-function stepBody(workflow: Workflow, step: StepId, changeName: string): string {
+function stepBody(workflow: Workflow, step: StepId, changeName: string, defineMode: DefineMode): string {
   const fill = (text: string) =>
-    text.trim().replace(placeholderPattern, (placeholder) =>
+    textForMode(text, defineMode).trim().replace(placeholderPattern, (placeholder) =>
       placeholder === "{{change_name}}" ? changeName : workflow.inlineText.get(placeholder) ?? placeholder,
     );
   const own = workflow.steps.find((candidate) => candidate.id === step);
   const stepFile = workflow.stepFiles.get(step);
   return [
     own === undefined ? undefined : fill(own.prompt),
-    stepFile === undefined ? undefined : `Follow this process:\n\n<step_file>\n${stepFile.trim()}\n</step_file>`,
+    stepFile === undefined ? undefined : `Follow this process:\n\n<step_file>\n${textForMode(stepFile, defineMode).trim()}\n</step_file>`,
     workflow.sharedPrompts.everyStep === undefined ? undefined : fill(workflow.sharedPrompts.everyStep),
   ]
     .filter((part): part is string => part !== undefined)
@@ -245,7 +260,7 @@ function stepBody(workflow: Workflow, step: StepId, changeName: string): string 
  * to call next_step when the step is done.
  */
 export function renderStep(input: RenderInput): string {
-  const { workflow, changeName, step, mode } = input;
+  const { workflow, changeName, step, mode, defineMode = "interactive" } = input;
   const position = `(step ${stepNumber(workflow, step)} of ${workflow.steps.length})`;
   const changeDir = changeDirFor(changeName);
   const parts: string[] = [];
@@ -270,13 +285,16 @@ export function renderStep(input: RenderInput): string {
       break;
   }
 
+  if (mode !== "continue") {
+    parts.push(`Define mode: ${defineMode}.`);
+  }
   parts.push("Before doing anything else, announce that you are starting this step.");
-  parts.push(stepBody(workflow, step, changeName));
+  parts.push(stepBody(workflow, step, changeName, defineMode));
   if (input.guidance) {
     parts.push(input.guidance);
   }
 
-  const call = `When you or the user determine this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
+  const call = `When this step is complete, call the \`next_step\` tool with change_name "${changeName}".`;
   const completion = nextStepId(workflow, step)
     ? "Make that call the final action of the step, and carry out the instructions it returns in this conversation. Do not merely say that the step is complete."
     : "This is the last step. The call validates the change and commits its documents. Pass publish: false if the step calls for skipping publication. Then carry out the rest of the step in this conversation.";
