@@ -1,0 +1,381 @@
+#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync,
+  renameSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { homedir, userInfo } from 'node:os';
+import { delimiter, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const home = homedir();
+const records = resolve(process.env.MAINTENANCE_DIR || join(home, '.codagent/scheduled-maintenance'));
+const cycles = join(records, 'cycles');
+const openPath = join(records, 'open.json');
+const supervisionPath = join(records, 'supervised.json');
+const skillPath = fileURLToPath(new URL('./SKILL.md', import.meta.url));
+const now = new Date(process.env.MAINTENANCE_NOW || Date.now());
+const caller = {
+  session: process.env.CLAUDE_CODE_SESSION_ID || null,
+  pane: process.env.HERDR_PANE_ID || null,
+};
+const kinds = ['sync', 'update'];
+
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw new Error(`Cannot read ${path}: ${error.message}`);
+  }
+}
+
+function publish(path, contents, exclusive = false) {
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  writeFileSync(temporary, contents, { flag: 'wx', mode: 0o600 });
+  try {
+    // Publish the complete record only if no other process opened the cycle first.
+    if (exclusive) linkSync(temporary, path);
+    else renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+function save(path, data, exclusive) {
+  publish(path, JSON.stringify(data, null, 2) + '\n', exclusive);
+}
+
+function dateOnly(time, offset = 0) {
+  const date = new Date(time);
+  const day = new Date(0);
+  day.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+  return day.toISOString().slice(0, 10);
+}
+
+function readCycle(path) {
+  const cycle = readJson(path);
+  if (cycle === undefined) return undefined;
+  if (!cycle || !/^\d{4}-\d{2}-\d{2}(-[2-9]|-\d{2,})?$/.test(cycle.id) ||
+      typeof cycle.startedAt !== 'string' || !Number.isFinite(Date.parse(cycle.startedAt)) ||
+      !['working', 'waiting'].includes(cycle.state) || !cycle.owner ||
+      (cycle.state === 'waiting' &&
+       (!Number.isFinite(Date.parse(cycle.lastAskedAt)) || typeof cycle.waitingFor !== 'string'))) {
+    throw new Error(`Cannot read ${path}: invalid cycle record`);
+  }
+  return cycle;
+}
+
+function lastStart() {
+  let latest = null;
+  for (const name of readdirSync(cycles)) {
+    if (!name.endsWith('.json')) continue;
+    const cycle = readCycle(join(cycles, name));
+    if (cycle && (!latest || Date.parse(cycle.startedAt) > Date.parse(latest))) latest = cycle.startedAt;
+  }
+  return latest;
+}
+
+function command(program, args, timeout = 10_000) {
+  try {
+    return execFileSync(program, args, { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    const detail = error.stderr?.trim() || error.stdout?.trim() || error.message;
+    throw new Error(`${program} ${args.slice(0, 2).join(' ')}: ${detail}`);
+  }
+}
+
+function herdr(args, type, timeout) {
+  const name = process.env.MAINTENANCE_HERDR_SESSION;
+  const output = command('herdr', [...(name ? ['--session', name] : []), ...args], timeout);
+  const { result, error } = JSON.parse(output);
+  if (result?.type !== type) throw new Error(error?.message || `Unexpected herdr response for ${args.slice(0, 2).join(' ')}`);
+  return result;
+}
+
+function list(group, args = []) {
+  const key = group === 'workspace' ? 'workspaces' : `${group}s`;
+  const items = herdr([group, 'list', ...args], `${group}_list`)[key];
+  if (!Array.isArray(items)) throw new Error(`Invalid herdr ${key} list`);
+  return items;
+}
+
+function claudeAgents() {
+  const agents = list('agent');
+  if (agents.some(agent => !agent?.pane_id || !agent.tab_id || !agent.workspace_id || !agent.agent_status)) {
+    throw new Error('Invalid herdr agent record');
+  }
+  return agents.filter(agent => agent.agent === 'claude');
+}
+
+function matchesOwner(identity, owner) {
+  if (identity.session && owner.session) return identity.session === owner.session;
+  return Boolean(identity.pane && identity.pane === owner.pane);
+}
+
+function findOwner(agents, owner) {
+  return agents.find(agent => matchesOwner({
+    pane: agent.pane_id,
+    session: agent.agent_session?.value,
+  }, owner));
+}
+
+function isFree(agent) {
+  return agent.agent_status === 'idle' || agent.agent_status === 'done';
+}
+
+function tabName(agent) {
+  const tab = list('tab', ['--workspace', agent.workspace_id]).find(item => item.tab_id === agent.tab_id);
+  return tab?.label || agent.tab_id;
+}
+
+function newRecipient(agents) {
+  const workspace = list('workspace').find(item => item.label === 'agent-workflows');
+  if (!workspace) throw new Error('No agent-workflows workspace in herdr');
+  const tabs = list('tab', ['--workspace', workspace.workspace_id]).sort((first, second) => first.number - second.number);
+  const candidates = agents.filter(agent => agent.workspace_id === workspace.workspace_id);
+  const named = tabs.find(tab => tab.label === 'scheduled-maintenance');
+  if (named) {
+    const preferred = candidates.filter(agent => agent.tab_id === named.tab_id);
+    if (preferred.length) return { agent: preferred.find(isFree) ?? preferred[0], tab: named.label };
+  }
+  for (const tab of tabs) {
+    const agent = candidates.find(item => item.tab_id === tab.tab_id && isFree(item));
+    if (agent) return { agent, tab: tab.label };
+  }
+  throw new Error('No free Claude session in the agent-workflows workspace');
+}
+
+function notify(message, tab) {
+  command('osascript', [
+    '-e', 'on run argv',
+    '-e', 'display notification (item 1 of argv) with title "Scheduled maintenance"',
+    '-e', 'end run', tab ? `${message}\nOpen tab: ${tab}` : message,
+  ]);
+}
+
+function sendPrompt(cycle) {
+  let tab = cycle?.owner.tab;
+  try {
+    const agents = claudeAgents();
+    const owner = cycle && findOwner(agents, cycle.owner);
+    if (owner?.agent_status === 'working') return 'Owner still working';
+    const recipient = owner ? { agent: owner, tab: tabName(owner) } : newRecipient(agents);
+    tab = recipient.tab;
+    if (!isFree(recipient.agent)) throw new Error(`Claude is ${recipient.agent.agent_status}`);
+    const verb = cycle ? 'continue' : 'start';
+    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}. Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
+    const { agent } = herdr([
+      'agent', 'prompt', recipient.agent.pane_id, message, '--wait', '--until', 'working', '--timeout', '30000',
+    ], 'agent_prompted', 35_000);
+    if (agent?.agent_status !== 'working') throw new Error('Claude did not start working');
+    return `Delivered ${verb} prompt to ${tab}`;
+  } catch (error) {
+    const message = `Prompt not delivered: ${error.message}`;
+    notify(message, tab);
+    return message;
+  }
+}
+
+function check() {
+  let outcome;
+  try {
+    const cycle = readCycle(openPath);
+    if (cycle?.state === 'waiting') {
+      if (dateOnly(now) < dateOnly(cycle.lastAskedAt, 7)) outcome = 'Reminder not due';
+      else {
+        notify(cycle.waitingFor, cycle.owner.tab);
+        replaceOpen(cycle, { lastAskedAt: now.toISOString() });
+        outcome = 'Reminded maintainer';
+      }
+    } else if (cycle) outcome = sendPrompt(cycle);
+    else {
+      const last = lastStart();
+      outcome = last && dateOnly(now) < dateOnly(last, 14) ? 'Cycle not due' : sendPrompt();
+    }
+  } catch (error) {
+    outcome = error.message;
+    notify(outcome);
+  } finally {
+    appendFileSync(join(records, 'check.log'), `${now.toISOString()} ${String(outcome).replace(/\s+/g, ' ')}\n`);
+  }
+}
+
+function supervision() {
+  return readJson(supervisionPath) ?? {};
+}
+
+function describe(cycle, action) {
+  const supervised = supervision();
+  print({
+    action, id: cycle.id, log: join(cycles, `${cycle.id}.md`), owner: cycle.owner,
+    needsSupervision: kinds.filter(kind => supervised[kind] !== true),
+  });
+}
+
+function callerOwner(agents) {
+  const agent = caller.pane && agents.find(item => item.pane_id === caller.pane);
+  return { ...caller, tab: agent ? tabName(agent) : caller.pane };
+}
+
+function sameOwner(first, second) {
+  return first.session === second.session && first.pane === second.pane;
+}
+
+function replaceOpen(previous, changes) {
+  const current = readCycle(openPath);
+  if (JSON.stringify(current) !== JSON.stringify(previous)) throw new Error('The open cycle changed; check status and retry');
+  save(openPath, { ...previous, ...changes });
+}
+
+function adopt(cycle, takeOver) {
+  if (matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner)) {
+    return describe(cycle, 'continued');
+  }
+  const agents = cycle.owner.pane || caller.pane ? claudeAgents() : [];
+  const existing = findOwner(agents, cycle.owner);
+  if (!takeOver && (existing || (!cycle.owner.pane && cycle.owner.session))) {
+    return describe({ ...cycle, owner: { ...cycle.owner, tab: existing ? tabName(existing) : cycle.owner.tab } }, 'owned');
+  }
+  const owner = callerOwner(agents);
+  replaceOpen(cycle, { owner });
+  describe({ ...cycle, owner }, 'continued');
+}
+
+function nextId() {
+  const date = dateOnly(now);
+  let id = date;
+  for (let suffix = 2; ['json', 'md'].some(ext => existsSync(join(cycles, `${id}.${ext}`))); suffix++) {
+    id = `${date}-${suffix}`;
+  }
+  return id;
+}
+
+function begin(takeOver) {
+  const existing = readCycle(openPath);
+  if (existing) return adopt(existing, takeOver);
+  const owner = callerOwner(caller.pane ? claudeAgents() : []);
+  const cycle = { id: nextId(), startedAt: now.toISOString(), state: 'working', owner };
+  try {
+    save(openPath, cycle, true);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const winner = readCycle(openPath);
+    if (!winner) return begin(takeOver);
+    return adopt(winner, takeOver);
+  }
+  describe(cycle, 'started');
+}
+
+function ownedCycle() {
+  const cycle = readCycle(openPath);
+  if (!cycle) throw new Error('No maintenance cycle is open');
+  if (!matchesOwner(caller, cycle.owner) && !sameOwner(caller, cycle.owner)) {
+    const { tab, session } = cycle.owner;
+    throw new Error(`The cycle belongs to ${tab || session || 'another session'}`);
+  }
+  return cycle;
+}
+
+function wait(what, keepWorking) {
+  const cycle = ownedCycle();
+  if (!what?.trim()) throw new Error('wait requires a description of what needs an answer');
+  if (!keepWorking) replaceOpen(cycle, { state: 'waiting', lastAskedAt: now.toISOString(), waitingFor: what });
+  notify(what, cycle.owner.tab);
+}
+
+function end() {
+  const cycle = ownedCycle();
+  renameSync(openPath, join(cycles, `${cycle.id}.json`));
+  notify(`Maintenance cycle ${cycle.id} ended`, cycle.owner.tab);
+}
+
+function print(data) {
+  console.log(JSON.stringify(data, null, 2));
+}
+
+function status() {
+  const open = readCycle(openPath) ?? null;
+  const lastStartedAt = open?.startedAt ?? lastStart();
+  print({ open, lastStartedAt, nextDue: open ? null : lastStartedAt ? dateOnly(lastStartedAt, 14) : dateOnly(now) });
+}
+
+const label = 'dev.codagent.scheduled-maintenance';
+const plist = join(home, 'Library', 'LaunchAgents', `${label}.plist`);
+const domain = `gui/${userInfo().uid}`;
+
+function xml(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function job(checkout) {
+  const args = [process.execPath, join(checkout, '.claude/skills/scheduled-maintenance/maintenance.mjs'), 'check'];
+  const path = [...new Set([join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin',
+    ...(process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin').split(delimiter).filter(dir => dir.startsWith('/'))])].join(delimiter);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${label}</string>
+  <key>ProgramArguments</key>
+  <array>${args.map(arg => `<string>${xml(arg)}</string>`).join('')}</array>
+  <key>WorkingDirectory</key><string>${xml(checkout)}</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(path)}</string></dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>
+`;
+}
+
+function unload() {
+  try {
+    command('launchctl', ['print', `${domain}/${label}`]);
+  } catch (error) {
+    if (/could not find service/i.test(error.message)) return;
+    throw error;
+  }
+  command('launchctl', ['bootout', `${domain}/${label}`]);
+}
+
+function install() {
+  const [checkout, git, common] = command('git', [
+    'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir',
+  ]).trimEnd().split('\n');
+  if (git !== common) throw new Error('Install from the main checkout, not a linked worktree');
+  mkdirSync(join(home, 'Library', 'LaunchAgents'), { recursive: true });
+  unload();
+  publish(plist, job(checkout));
+  command('launchctl', ['bootstrap', domain, plist]);
+}
+
+function main([action, ...args]) {
+  if (action === 'install' && !args.length) return install();
+  if (action === 'uninstall' && !args.length) {
+    unload();
+    return rmSync(plist, { force: true });
+  }
+  mkdirSync(cycles, { recursive: true, mode: 0o700 });
+  if (action === 'begin' && (!args.length || args.join(' ') === '--take-over')) return begin(args.length > 0);
+  if (action === 'wait' && args.length === 2 && args[0] === '--keep-working') return wait(args[1], true);
+  if (action === 'wait' && args.length === 1 && args[0] !== '--keep-working') return wait(args[0], false);
+  if (action === 'supervised' && args.length === 1 && kinds.includes(args[0])) {
+    ownedCycle();
+    return save(supervisionPath, { ...supervision(), [args[0]]: true });
+  }
+  if (!args.length) {
+    if (action === 'check') return check();
+    if (action === 'continue') return replaceOpen(ownedCycle(), { state: 'working', lastAskedAt: null, waitingFor: null });
+    if (action === 'status') return status();
+    if (action === 'end') return end();
+  }
+  throw new Error('Usage: maintenance.mjs check | begin [--take-over] | wait [--keep-working] <what> | continue | supervised <sync|update> | end | status | install | uninstall');
+}
+
+try {
+  main(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}
