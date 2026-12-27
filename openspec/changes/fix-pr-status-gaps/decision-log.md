@@ -1,0 +1,65 @@
+## DECIDE-1: Keep the test plan's explicit CI live-test exception
+
+- **Step** — Implement the checklist and completion prompt changes.
+- **Question** — When may the first implementation leave a live test to CI?
+- **Requirement** — The change-implementation spec explicitly permits a live test assigned to CI. The design's replacement sentence lists the local time-limit and post-implementation cases.
+- **Decision** — State the explicit live-test case in the evidence instructions as well. A row still names the test and its CI coverage and records `not verified`.
+- **Alternatives** — List only the two cases in the design's replacement sentence or interpret any CI job as permission to skip a quick local test.
+- **Rationale** — This aligns the evidence instructions with the approved spec and judge rules while preserving the required local run for quick tests.
+- **If wrong** — The implementor could run a live test the plan assigned to CI or incorrectly defer a required local check.
+- **Evidence** — `evidence/check-2-inspection.md` and `evidence/check-4-inspection.md`.
+
+## DECIDE-2: Invalidate CI before atomically replacing the handled review record
+
+- **Step** — Implement the post-push save and retry path.
+- **Question** — How should final-head reuse behave if the run stops partway through recording a decision?
+- **Requirement** — The handled review persists through later cycles and rounds. Saving it twice has no effect. A handled review invalidates the prior report even when the head stays the same.
+- **Decision** — Mark the report stale before writing the handled record. Write the record beside its destination and rename it into place once complete.
+- **Alternatives** — Save then invalidate the report, or rewrite the record in place.
+- **Rationale** — This preserves the prior valid record if the replacement is interrupted. Marking stale first closes the gap in which the record says handled while finalize reuses the old feedback report.
+- **If wrong** — The workflow could discard previously handled reviews or fail finalize by reusing stale feedback after a successful no-commit fix.
+- **Evidence** — `evidence/check-14-tests.log` and `evidence/check-17-tests.log`.
+
+## DECIDE-3: Use the exact body digest for a review without a forge ID
+
+- **Step** — Implement review classification and persistence.
+- **Question** — What identifies two ID-less reviews when the forge gives them identical bodies?
+- **Requirement** — The design requires the body digest as the fallback ID and a match on both ID and exact body digest.
+- **Decision** — Use the exact body digest as specified. ID-less reviews with different bodies have separate IDs. Identical bodies without forge IDs share a decision key.
+- **Alternatives** — Add author, timestamp, forge-list position, or a generated suffix to the fallback ID.
+- **Rationale** — The approved fallback remains stable across reads. Metadata or ordering would change the key and can cause a handled review to reappear.
+- **If wrong** — Separate ID-less reviews with identical text would need separate decisions, which the body-only key cannot distinguish.
+- **Evidence** — `evidence/check-6-tests.log` and `evidence/check-17-tests.log`.
+
+## DECIDE-4: Exercise the review posting guards in the existing fixture runner
+
+- **Step** — Resolve the audit finding for CHECK-16.
+- **Question** — Where should the post-push guard assertions run so they can be read, rerun, and kept in CI?
+- **Requirement** — A failed push or blocked fixer must save no handled reviews. Both cases need repeatable evidence.
+- **Decision** — Assert the posting node's state in the existing fixture runner for the successful push, blocked fixer, and failed push repair. Run those assertions with the normal fixtures, and expose the same assertions as a targeted runner option.
+- **Alternatives** — Keep the one-off trace script or add an extra guard to the posting function for unit tests.
+- **Rationale** — The workflow owns these guards. The dry-run trace exercises the actual conditions with the existing fixture inputs.
+- **If wrong** — The test could miss an unintended posting step on a blocked or failed cycle and permit incorrect handling of a review.
+- **Evidence** — `evidence/check-16-audit-tests.log`.
+
+## DECIDE-5: Finalize's cycle gate when CI is pending and a comment review is actionable
+
+- **Step** — Acceptance, round 1.
+- **Question** — When the bounded wait expires with a running check and an unhandled submitted comment review, does the current cycle start a fixer or skip it and wait again?
+- **Requirement** — The finalization spec describes both a fixer for actionable feedback and no fix when the wait ends with pending checks. The design preserves status precedence and says a comment review does not end polling early.
+- **Reading tested** — Keep existing comments-before-pending status precedence after the wait expires. The fixture produced `comments` with `build` pending. The report was still unsettled for final-check reuse, independently of the gate decision.
+- **Alternatives** — Start the fixer after the deadline when review feedback is available, or let pending checks defer the fixer to the next cycle.
+- **Rationale** — The design and spec do not expressly resolve the mixed-input case. ACCEPT-1 concerns stale report reuse, which can be evaluated without resolving this policy.
+- **If wrong** — The workflow could either spend a fix cycle before checks finish or defer actionable review work until another wait.
+- **Evidence** — `acceptance-commands/round-1/finalize-lifecycle-verified.txt`, `pending-and-review` and `pending-only`.
+
+## DECIDE-5: Check whether the saved CI snapshot is settled independently of its status
+
+- **Step** — Resolve round-one acceptance finding ACCEPT-1.
+- **Question** — Can finalize reuse a saved report whose summary status reflects feedback but whose merge state is still unknown?
+- **Requirement** — Final-head verification reuses only a settled report for the current head. Status precedence still lets actionable comments take precedence over pending CI in the reported status.
+- **Decision** — Require both an empty pending-check list and a known merge state for reuse, in addition to the existing head, status, and staleness conditions.
+- **Alternatives** — Check only pending check units, or reorder the reported statuses.
+- **Rationale** — An unknown merge state is another condition that normally produces pending status and can be masked by feedback. Testing both data fields keeps the existing status precedence and verifies settlement at the point that needs it.
+- **If wrong** — A completed build or resolved merge state could be ignored while the same-head final check reused a snapshot from an earlier cycle. A conservative refresh may take another bounded wait when the merge state stays unknown.
+- **Evidence** — `evidence/accept-1-reproduction.log` reproduces the stale reuse. `evidence/accept-1-20.log` shows the cache regression and the stubbed flow from running build to refreshed finalize result passing.
