@@ -10,7 +10,7 @@ This change is for the define-openspec-change plugin in `human-workflows/openspe
 instruction text and changes no code, so it needs no new automated test. No test checks the wording.
 The existing suites already load the shipped `workflow.yaml` through the bundled server and test how
 mode sections render. They must still pass: `npm run check` in `human-workflows/openspec/server`,
-locally and in CI.
+run locally during implementation. The local result is the evidence.
 
 **Left untested:** that an agent in a real define loads the `ask-questions` skill before a question
 and labels its options, that it leaves other questions unlabelled, and that quick mode asks no more
