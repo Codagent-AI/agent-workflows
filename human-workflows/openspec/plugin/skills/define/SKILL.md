@@ -1,6 +1,6 @@
 ---
 name: define
-description: "Defines an OpenSpec change with the user through the full spec-driven process: proposal, specifications, design, test plan and approach review, with the user approving each step and independent crosschecks. Use when the user asks to define or spec out a change, wants to work through a large, unclear or high-stakes one, or wants to continue a define in progress. For a change the user leaves to the agent, use `quick-define`."
+description: "Defines an OpenSpec change with the user through the full spec-driven process: proposal, specifications, design, test plan and approach review, with the user approving each step and independent crosschecks. Use when the user asks to define or spec out a change, wants to work through a large, unclear or high-stakes one, or wants to continue a define in progress. When the user leaves a change or the rest of a define to the agent, use `quick-define`."
 ---
 
 # Define an OpenSpec change

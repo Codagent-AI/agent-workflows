@@ -70,7 +70,9 @@ function registerNextStep({ server, context, calls, cwdFor }: ToolDeps): void {
           .boolean()
           .optional()
           .describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
-        mode: z.enum(defineModes).optional().describe("Mode for a new define. Defaults to interactive. A resume keeps its saved mode."),
+        mode: z.enum(defineModes).optional().describe(
+          'Mode for a new define. Defaults to interactive. With start: true, "quick" also switches an in-progress interactive define to quick mode. Other resumes keep the saved mode.',
+        ),
         publish: z.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step."),
       },
       // The last call commits and can push the branch and open a pull request.

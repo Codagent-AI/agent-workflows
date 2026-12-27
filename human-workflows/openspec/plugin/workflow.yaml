@@ -9,6 +9,7 @@ shared_prompts:
   every_step: |
     {{#interactive}}
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
+    When the user asks you to take over the rest of this define, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
     {{/interactive}}
     {{#quick}}
     Apart from questions the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
