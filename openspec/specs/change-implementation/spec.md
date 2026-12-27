@@ -419,7 +419,7 @@ The completion judge SHALL NOT name a pull request, a push or a CI result as rem
 - **THEN** the judge's verdict is `complete`, and the audit starts
 
 #### Scenario: Local check was skipped
-- **WHEN** a row is `not verified`, its test can run locally within the time limits, and the implementor left it to CI without running it
+- **WHEN** a row is `not verified`, one of its tests is eligible to run locally and fits within the time limits, the test plan does not assign it to run live in CI, and the implementor left it to CI without running it
 - **THEN** the judge's verdict is `continue`, naming the local test
 
 #### Scenario: Other work remains

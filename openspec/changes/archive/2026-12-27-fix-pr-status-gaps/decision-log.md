@@ -96,3 +96,14 @@
 - **Rationale** — The clarification reconciles the planning sentence with the existing approved behavior.
 - **If wrong** — An inspection could be credited for a behavior that needs an execution check. The guide still requires choosing a check capable of proving the behavior.
 - **Evidence** — `evidence/feedback-round-2-check-1-inspection.md`, `evidence/feedback-round-2-check-2-inspection.md`, and `evidence/feedback-round-2-openspec.log`.
+
+## DECIDE-9: Spell out the existing CI live-test exception in the skipped-test scenario
+
+- **Step** — Finalize PR review.
+- **Question** — Does the skipped-local-test scenario include a locally runnable test explicitly assigned to run live in CI?
+- **Requirement** — The completion requirement allows deferral for a live test assigned to CI with named coverage. Other eligible local checks are still required.
+- **Decision** — Clarify the skipped-local-test scenario to exclude tests assigned to run live in CI. The governing requirement still controls whether CI coverage was named.
+- **Alternatives** — Retain the overlapping scenario or remove the existing CI live-test exception.
+- **Rationale** — The exception is already approved and implemented in the judge prompt. The scenario now illustrates the existing rule.
+- **If wrong** — The judge could ask for a local run of an eligible CI-owned live test or wrongly defer a different local test in the same row.
+- **Evidence** — `evidence/fix-pr-ci-deferral-scenario-inspection.md` and `evidence/fix-pr-ci-deferral-spec-validation.log`.
