@@ -1,5 +1,5 @@
 name: define-openspec-change
-description: Interactively define a structured change through proposal, specification, design, and testing strategy.
+description: Define a structured change through proposal, specification, design, and testing strategy.
 
 # {{change_name}} is the change name. {{review:<file>}} embeds a file from reviews/.
 # The server adds steps/<step id>.md after that step's prompt, when the file exists.
@@ -7,12 +7,19 @@ description: Interactively define a structured change through proposal, specific
 shared_prompts:
   # After every step's prompt.
   every_step: |
+    {{#interactive}}
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
+    {{/interactive}}
+    {{#quick}}
+    Apart from questions the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
+    {{/quick}}
 
     OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
 
     These rules hold for every define, whatever the guidance says:
+    {{#interactive}}
     - Every change has at least one spec. Never set `skip_specs`.
+    {{/interactive}}
     - Name each capability one folder under `specs/`, such as `user-auth`, not `identity/user-auth`.
     - Write no `tasks.md`. Always write `design.md`.
     - Make every edit inside `openspec/changes/{{change_name}}/`. Do not edit the main specs.
@@ -20,7 +27,12 @@ shared_prompts:
 steps:
   - id: proposal
     prompt: |
+      {{#interactive}}
       Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the process in <step_file>. Write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
+      {{/interactive}}
+      {{#quick}}
+      Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`.
+      {{/quick}}
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
 
@@ -28,19 +40,40 @@ steps:
 
       {{review:proposal-review.md}}
 
+      {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user and obtain explicit confirmation before applying any changes.
+      {{/interactive}}
+      {{#quick}}
+      Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
+      Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record declined findings and reasons at the end of `proposal.md` so they can be moved to `design.md` when it is written.
+      {{/quick}}
 
   - id: specs
     prompt: |
+      {{#interactive}}
       Help the user write the specifications for OpenSpec change "{{change_name}}" under `openspec/changes/{{change_name}}/specs/`.
+      {{/interactive}}
+      {{#quick}}
+      Write the specifications for OpenSpec change "{{change_name}}" under `openspec/changes/{{change_name}}/specs/`.
+      {{/quick}}
 
   - id: design
     prompt: |
+      {{#interactive}}
       Help the user design OpenSpec change "{{change_name}}" and write the design to `openspec/changes/{{change_name}}/design.md`.
+      {{/interactive}}
+      {{#quick}}
+      Choose the design and write it to `openspec/changes/{{change_name}}/design.md`. Move any declined proposal findings and their reasons from the end of `proposal.md` into `design.md`.
+      {{/quick}}
 
   - id: test-plan
     prompt: |
+      {{#interactive}}
       Collaboratively create `openspec/changes/{{change_name}}/test-plan.md`.
+      {{/interactive}}
+      {{#quick}}
+      Write `openspec/changes/{{change_name}}/test-plan.md`.
+      {{/quick}}
 
   - id: approach-review
     prompt: |
@@ -48,6 +81,7 @@ steps:
 
       {{review:review-approach.md}}
 
+      {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Verify each finding against the artifacts and relevant repository context. Report one combined result with failed reviewers and changed paths, and discuss consequential findings with the user.
 
       Before applying any updates, work out how to finish:
@@ -66,7 +100,27 @@ steps:
       - **Implement on a new branch**: remember the original branch or detached commit. Use `git switch -c <new branch>` at the current commit. Once it succeeds, call `next_step` with `publish: false`. After a successful finish, use `git switch <original branch>` or `git switch --detach <original commit>` to return. Let Git restore the committed folder as it was there and preserve other work. After the switch succeeds, launch on the new branch with no base. When the original branch was the default branch, also name the default branch as the PR target.
       - **Implement on a new branch off this one**: stay on the current branch and call `next_step` with `publish: false`. After a successful finish, launch with the new branch name and the current branch as its base.
       - **Implement on this branch**: call `next_step` with `publish: false` on the current branch. After it succeeds, use `git switch --detach` at that commit and keep the files, index and other work. After detaching succeeds, launch with the original branch as the implementation branch and no base.
+      {{/interactive}}
+      {{#quick}}
+      Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
+      Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record each declined finding and its reason in `design.md`.
+
+      Finish without asking how to proceed or consulting saved finish preferences:
+
+      - Inspect the current branch or detached commit, whether the repository has a commit, and whether `origin` is configured. Find the default branch from `refs/remotes/origin/HEAD`, falling back to `git ls-remote --symref origin HEAD` if needed. Check that the default branch exists on `origin`. When possible, identify commits reachable from the original HEAD that the default branch on origin lacks.
+      - When the repository has a commit, create a new local branch at the current commit with `git switch -c <new branch>`. Use "{{change_name}}" when free in local and origin refs (including refs without a remote-tracking ref), or the first free numbered name from "{{change_name}}-2" onward. Without a usable origin query, check local refs and finish locally. Remember the original branch or detached commit. When there is no commit yet, stay on the current branch.
+      - Call `next_step` with `publish: false` to validate and commit the documents. After it succeeds, return to the original branch or detached commit using an ordinary Git switch, unless the repository started with no commits. Preserve other work.
+      {{/quick}}
 
       If creating the branch fails, report Git's error before attempting the finish. If the finish refuses or the commit fails after creating the branch, switch back to the original branch or commit and delete the new branch, which has no commit of its own, before reporting the refusal. Once the problem is fixed, recreate the branch before retrying `next_step`. If switching back after a successful finish or detaching fails, keep the commit, report its ID, the branch that holds it and Git's message, and stop before launch. Use ordinary Git switches and branch deletion only for the unused branch above. Never delete change files to clear the folder or fall back to pushing.
 
+      {{#quick}}
+      - If checkout restoration succeeded and none of the launch blockers below applies, invoke `implement-on-archon` for "{{change_name}}" with the new branch as the implementation branch, no starting base, and origin's default branch as the pull request target. The run uses its own worktree and owns pushing and opening the single pull request for the documents and implementation.
+      - If the repository started with no commits, has no `origin`, has no known default branch, origin lacks the default branch, the launch skill is unavailable, or preflight cannot verify the remote refs or proceed with the supplied branch and target, leave the documents committed locally. Report the branch and reason. Do not ask for another target, push, or open a pull request. If the launch fails to start for any other reason, report the branch and failure and leave the documents committed locally without pushing or opening a pull request.
+
+      Give the summary with the launch acknowledgement as soon as the run starts, or with the reason it could not start. Include the decisions, declined findings, reviewers that failed, what is left untested, and any planned live tests (the effect of one run, allowed runs, and acceptance's allowance). Include any doubt about whether the change is worth making, anything the person may want to reverse, and any commits from the original feature branch that the pull request will carry.
+      {{/quick}}
+
+      {{#interactive}}
       For each launch above, invoke `implement-on-archon` for "{{change_name}}" in this session with the specified branch and base, without another confirmation of the choice. The run owns pushing and opening the pull request. If launch stops before a run starts, report that the change is defined and committed, name the branch holding it, and give the reason. If you detached this checkout, first switch it back onto that branch. If a run starts after detachment, include in the launch acknowledgement that the checkout is detached and the user should switch back to the branch after the run.
+      {{/interactive}}

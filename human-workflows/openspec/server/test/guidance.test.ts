@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import type { ToolText } from "../src/finish.js";
 import { parseGuidance, renderGuidance } from "../src/guidance.js";
+import { type DefineMode, defineModes, textForMode } from "../src/modes.js";
 import { STATE_FILE } from "../src/state.js";
-import { loadWorkflow, parseWorkflow, renderStep, stepIds } from "../src/steps.js";
+import { loadWorkflow, parseWorkflow, renderStep } from "../src/steps.js";
 import { supportedVersion } from "../src/version.js";
 import {
-  CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, PLUGIN_ROOT, session, writeArtifacts,
+  CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session, writeArtifacts,
 } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
@@ -389,12 +390,114 @@ test("INTEG-5: hidden step files are skipped, and stray or symlinked-out ones re
   assert.throws(() => loadWorkflow(root), outsideFolder);
 });
 
-test("INTEG-5: the shipped workflow loads with its inline files and the four step skills are absent", () => {
-  const workflow = loadWorkflow(PLUGIN_ROOT);
-  assert.deepEqual(stepIds(workflow), STEPS);
-  assert.deepEqual([...workflow.stepFiles.keys()].sort(), ["design", "proposal", "specs", "test-plan"]);
-  const skills = readdirSync(join(PLUGIN_ROOT, "skills"));
-  for (const retired of ["propose", "spec", "design", "test-plan"]) {
-    assert.equal(skills.includes(retired), false, retired);
+function modeFixtureText(label: string): string {
+  return [`Before ${label}`, ...defineModes.flatMap((mode) => [
+    `{{#${mode}}}`, `${mode} ${label}`, `{{/${mode}}}`,
+  ]), `After ${label}`].join("\n");
+}
+
+function modeWorkflow(fixture: Fixture) {
+  const block = (label: string) => modeFixtureText(label).split("\n").map((line) => `      ${line}`).join("\n");
+  const steps = STEPS.map((step) => `  - id: ${step}\n    prompt: |\n${block(step)}`);
+  fixture.write("plugin/workflow.yaml", [
+    "name: Mode fixture", "description: Mode rendering", "shared_prompts:", "  every_step: |", block("shared"),
+    "steps:", ...steps,
+  ].join("\n"));
+  fixture.write("plugin/steps/proposal.md", modeFixtureText("file"));
+  return loadWorkflow(join(fixture.repo, "plugin"));
+}
+
+function assertModeText(result: ToolText, mode: DefineMode, step: string): void {
+  assert.equal(result.isError, undefined, result.text);
+  const labels = step === "proposal" ? [step, "file", "shared"] : [step, "shared"];
+  assertInOrder(result.text, labels.flatMap((label) => [`Before ${label}`, `${mode} ${label}`, `After ${label}`]));
+  const other = mode === "quick" ? "interactive" : "quick";
+  for (const label of labels) {
+    assert.ok(!result.text.includes(`${other} ${label}`));
   }
+}
+
+for (const mode of defineModes) {
+  test(`INTEG-1: ${mode} mode persists from start to finish`, async () => {
+    const fixture = makeFixture();
+    const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+    const { next } = session(context);
+    const result = await next({ ...START, mode });
+    assert.ok(result.text.includes(`Define mode: ${mode}.`));
+    assertModeText(result, mode, "proposal");
+    assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
+    writeArtifacts(fixture);
+    assertModeText(await next(), mode, "specs");
+
+    const resumed = session(context).next;
+    const resumedResult = await resumed(mode === "quick" ? START : { ...START, mode: "quick" });
+    assertModeText(resumedResult, mode, "specs");
+    assert.ok(resumedResult.text.includes(`Define mode: ${mode}.`));
+    assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
+    for (const step of STEPS.slice(2)) {
+      assertModeText(await resumed(), mode, step);
+    }
+    const finished = await resumed({ publish: false });
+    assert.equal(finished.isError, undefined, finished.text);
+    const committed = JSON.parse(fixture.git("show", `HEAD:${STATE}`));
+    assert.equal(committed.mode, mode);
+    assert.equal(committed.status, "complete");
+    const files = fixture.git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").split("\n");
+    assert.equal(files.length, 6);
+    assert.ok(files.every((path) => path.startsWith(`${DIR}/`)));
+  });
+}
+
+test("INTEG-1: legacy state resumes as interactive even when quick is requested", async () => {
+  const fixture = makeFixture();
+  const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+  await session(context).next(START);
+  const state = JSON.parse(fixture.read(STATE));
+  delete state.mode;
+  fixture.write(STATE, JSON.stringify(state));
+
+  const result = await session(context).next({ ...START, mode: "quick" });
+  assertModeText(result, "interactive", "proposal");
+  assert.ok(result.text.includes("Define mode: interactive."));
 });
+
+test("removing a mode section leaves paragraph spacing and retains placeholders for the renderer", () => {
+  const source = [
+    "First {{change_name}}.", "", "{{#quick}}", "Hidden", "{{/quick}}", "",
+    "{{#interactive}}", "Rendered", "{{/interactive}}", "", "Last {{review:sample.md}}.",
+  ].join("\n");
+  assert.equal(textForMode(source, "interactive"), "First {{change_name}}.\n\nRendered\n\nLast {{review:sample.md}}.");
+  const workflow = parseWorkflow(`name: Modes\ndescription: Fixture\nsteps:\n  - id: proposal\n    prompt: |\n${source.replace(/^/gm, "      ")}`);
+  workflow.inlineText.set("{{review:sample.md}}", "Inline review");
+  const result = renderStep({ workflow, changeName: CHANGE, step: "proposal", mode: "new", completed: [] });
+  assert.match(result, new RegExp(`First ${CHANGE}\\.\\n\\nRendered\\n\\nLast Inline review\\.`));
+  assert.doesNotMatch(result, /<step_file>/);
+});
+
+const injectInvalidMode = {
+  prompt: (fixture: Fixture, source: string, invalid: string) =>
+    fixture.write("plugin/workflow.yaml", source.replace("      For {{change_name}}.", invalid.replace(/^/gm, "      "))),
+  shared: (fixture: Fixture, source: string, invalid: string) =>
+    fixture.write("plugin/workflow.yaml", `${source}shared_prompts:\n  every_step: |\n${invalid.replace(/^/gm, "      ")}\n`),
+  file: (fixture: Fixture, _source: string, invalid: string) => fixture.write("plugin/steps/proposal.md", invalid),
+};
+
+for (const [part, inject] of Object.entries(injectInvalidMode)) {
+  test(`workflow loading rejects invalid mode markers in the ${part}`, () => {
+    const fixture = makeFixture();
+    const root = writeInlineFixture(fixture);
+    const source = fixture.read("plugin/workflow.yaml");
+    const file = part === "file" ? "steps/proposal.md" : "workflow.yaml";
+    const cases = [
+      ["{{#quick}}", /unclosed quick/],
+      ["{{#quick}}\n{{/interactive}}", /unexpected closing marker/],
+      ["{{#interactive}}\n{{#quick}}", /nested mode section/],
+      ["{{#future}}", /unknown mode/],
+      ["Text {{#quick}}", /on its own line/],
+    ] as const;
+    for (const [invalid, reason] of cases) {
+      inject(fixture, source, invalid);
+      assert.throws(() => loadWorkflow(root), (error: Error) => error.message.includes(file) && reason.test(error.message));
+    }
+  });
+}

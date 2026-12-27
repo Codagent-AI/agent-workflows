@@ -1,4 +1,4 @@
-import { artifactFiles, missingForSteps, validateStrict } from "./checks.js";
+import { artifactFiles, missingForSteps, specsDeclaration, validateStrict } from "./checks.js";
 import { type Context, logEvent } from "./context.js";
 import { output, type RunResult, run, tail } from "./proc.js";
 import { readStateText, type DefineState, writeState, writeStateText } from "./state.js";
@@ -115,8 +115,13 @@ function prBody(state: DefineState, root: string): string {
 /** The refusal to return when the change fails openspec validation or lacks any step's artifact. */
 async function validationRefusal(context: Context, root: string, state: DefineState): Promise<ToolText | undefined> {
   const name = state.change_name;
+  const declaration = specsDeclaration(root, name, state.mode);
+  if ("problem" in declaration) {
+    return { text: `Refused: ${declaration.problem}`, isError: true };
+  }
+  const steps = stepIds(context.workflow).filter((step) => step !== "specs" || !declaration.skipSpecs);
   const { result: validation, command } = await validateStrict(root, name, context.env);
-  const lacking = await missingForSteps(root, name, stepIds(context.workflow), context.env);
+  const lacking = await missingForSteps(root, name, steps, context.env);
   if (validation.code === 0 && lacking.length === 0) {
     return undefined;
   }
@@ -128,7 +133,7 @@ async function validationRefusal(context: Context, root: string, state: DefineSt
   if (lacking.length > 0) {
     lines.push("", "Missing artifacts:", ...lacking.map((failure) => `- ${failure}`));
   }
-  lines.push("", "Fix these with the user, then call next_step again.");
+  lines.push("", "Fix these issues, then call next_step again.");
   return { text: lines.join("\n"), isError: true };
 }
 
@@ -267,9 +272,9 @@ export async function finishDefine(context: Context, root: string, state: Define
   ];
   const branchResult = await git("symbolic-ref", "--quiet", "--short", "HEAD");
   const branch = branchResult.code === 0 ? branchResult.stdout.trim() : undefined;
-  if (!publish) {
+  if (!publish || state.mode === "quick") {
     const location = branch === undefined ? `at commit ${sha}` : `on ${branch}`;
-    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of the user's choice from this step.");
+    lines.push(`The documents are committed ${location} and were not pushed.`, "", "Carry out the rest of this step.");
     logEvent(context, root, "finished", { change: name, sha, branch, outcome: "unpublished" });
     return { text: lines.join("\n") };
   }
