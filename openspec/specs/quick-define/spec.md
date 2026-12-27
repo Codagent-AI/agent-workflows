@@ -95,11 +95,15 @@ When a quick define's change has no behavior to specify, the agent SHALL mark it
 - **THEN** the change is defined with no spec, both crosschecks run, and its implementation is launched like any other quick define's
 
 ### Requirement: Quick mode plans no live runs
-In quick mode, the test plan SHALL rely on local automated tests, and SHALL allow no live runs, for the automated steps or for acceptance, unless the person asked for one. For one they asked for, it SHALL allow as few runs as the test needs.
+In quick mode, the test plan SHALL rely on local automated tests, and SHALL allow no live runs and no agent sessions, for the automated steps or for acceptance, unless the person asked for one. For one they asked for, it SHALL allow as few runs as the test needs.
 
 #### Scenario: Behavior that only a live run could show
 - **WHEN** nothing local can show that part of the change works, and the person asked for no live test
 - **THEN** the test plan allows no live run and says what is left untested, and so does the summary
+
+#### Scenario: Change adds instructions for an agent
+- **WHEN** a quick define's change adds a skill, and the person did not ask for an agent to try it
+- **THEN** the test plan allows no agent session, and the plan and the summary say that no agent has tried the skill
 
 ### Requirement: Quick mode finishes one way
 Quick mode SHALL commit the change documents on a new branch named after the change, return the person's checkout to where it was, and launch the implementation on that branch with the default branch as the pull request's target. It SHALL NOT ask how to proceed, and SHALL NOT follow a saved preference for how a define finishes.
