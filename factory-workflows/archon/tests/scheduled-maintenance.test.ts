@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../../.claude/skills/scheduled-maintenance/maintenance.mjs', import.meta.url));
@@ -93,12 +93,12 @@ function notices() {
   return calls('osascript').map(args => args.at(-1));
 }
 
-function run(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home) {
-  return spawnSync(node, [script, ...args], { env: { ...env, ...extra }, cwd, encoding: 'utf8', timeout: 5_000 });
+function run(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home, entry = script) {
+  return spawnSync(node, [entry, ...args], { env: { ...env, ...extra }, cwd, encoding: 'utf8', timeout: 5_000 });
 }
 
-function invoke(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home) {
-  const result = run(args, extra, cwd);
+function invoke(args: string[], extra: NodeJS.ProcessEnv = {}, cwd = home, entry = script) {
+  const result = run(args, extra, cwd, entry);
   expect(result.stderr).toBe('');
   expect(result.status).toBe(0);
   return result.stdout;
@@ -245,6 +245,54 @@ test('INTEG-1 weekly reminder updates the saved reminder date and names the tab'
 });
 
 const secondSession = { CLAUDE_CODE_SESSION_ID: 's2', HERDR_PANE_ID: 'p2' };
+const outsideSession = { CLAUDE_CODE_SESSION_ID: 'outside', HERDR_PANE_ID: '' };
+
+test('INTEG-1 scheduled recovery adopts an external session’s cycle without resetting it', () => {
+  const opened = JSON.parse(invoke(['begin'], outsideSession));
+  const original = readCycle();
+  expect(original.owner).toEqual({ session: 'outside', pane: null, tab: null });
+  fixture([agent(2)]);
+  invoke(['check']);
+  expect(prompts().map(call => call[2])).toEqual(['p2']);
+  const recoveryId = prompts()[0]?.[3]?.match(/--resume-orphan ([\d-]+)/)?.[1];
+  expect(recoveryId).toBe(opened.id);
+  const resume = ['begin', '--resume-orphan', recoveryId ?? 'missing'];
+  fixture([agent(2), agent(1, 'working', 'claude', 'outside')]);
+  expect(JSON.parse(invoke(resume, secondSession)).action).toBe('owned');
+  expect(readCycle()).toEqual(original);
+  fixture([agent(2)]);
+  expect(JSON.parse(invoke(resume, secondSession))).toMatchObject({ action: 'continued', id: opened.id, log: opened.log });
+  expect(readCycle()).toEqual({ ...original, owner: { session: 's2', pane: 'p2', tab: first.label } });
+  invoke(['end'], secondSession);
+  expect(run(resume, secondSession).status).toBe(1);
+  expect(existsSync(join(records, 'open.json'))).toBe(false);
+});
+
+test('INTEG-2 a manual start needs explicit takeover from an external named session', () => {
+  const opened = JSON.parse(invoke(['begin'], outsideSession));
+  const original = readCycle();
+  expect(JSON.parse(invoke(['begin'], secondSession))).toMatchObject({ action: 'owned', owner: original.owner });
+  expect(readCycle()).toEqual(original);
+  expect(JSON.parse(invoke(['begin', '--take-over'], secondSession))).toMatchObject({
+    action: 'continued', id: opened.id, owner: { session: 's2', pane: 'p2', tab: first.label },
+  });
+});
+
+test('INTEG-2 resuming in a moved pane refreshes question, reminder and completion tabs', () => {
+  const opened = JSON.parse(invoke(['begin'], { MAINTENANCE_NOW: start }));
+  fixture([agent(2, 'idle', 'claude', 's1'), agent(1, 'working', 'claude', 'replacement')]);
+  const moved = { HERDR_PANE_ID: 'p2' };
+  expect(JSON.parse(invoke(['begin'], moved))).toMatchObject({ action: 'continued', id: opened.id });
+  expect(readCycle().owner).toEqual({ session: 's1', pane: 'p2', tab: first.label });
+  invoke(['wait', 'Approve sync'], { ...moved, MAINTENANCE_NOW: start });
+  invoke(['check'], { MAINTENANCE_NOW: '2027-01-11T09:00:00' });
+  invoke(['end'], moved);
+  expect(notices()).toEqual([
+    `Approve sync\nOpen tab: ${first.label}`,
+    `Approve sync\nOpen tab: ${first.label}`,
+    `Maintenance cycle ${opened.id} ended\nOpen tab: ${first.label}`,
+  ]);
+});
 
 test('INTEG-2 concurrent begins publish exactly one complete record and report the owner', async () => {
   const begin = (extra: NodeJS.ProcessEnv) => Bun.spawn([node, script, 'begin'], {
@@ -341,12 +389,17 @@ test('INTEG-3 calendar job is portable, reinstallable and removable; linked work
   const main = join(home, 'main & checkout');
   const linked = join(home, 'linked');
   const plist = join(home, 'Library', 'LaunchAgents', `${label}.plist`);
+  const entry = '.claude/skills/scheduled-maintenance/maintenance.mjs';
+  const installedScript = join(main, entry);
   mkdirSync(main);
   git(main, 'init', '-q');
-  git(main, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'initial', '--allow-empty');
+  mkdirSync(dirname(installedScript), { recursive: true });
+  copyFileSync(script, installedScript);
+  git(main, 'add', '-f', entry);
+  git(main, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'initial');
   git(main, 'worktree', 'add', '--detach', linked, 'HEAD');
-  invoke(['install'], {}, main);
-  invoke(['install'], {}, main);
+  invoke(['install'], {}, main, installedScript);
+  invoke(['install'], {}, main, installedScript);
   const propertyList = spawnSync('python3', [
     '-c', 'import json, plistlib, sys; print(json.dumps(plistlib.load(open(sys.argv[1], "rb"))))', plist,
   ], { encoding: 'utf8' });
@@ -354,7 +407,7 @@ test('INTEG-3 calendar job is portable, reinstallable and removable; linked work
   expect(propertyList.status).toBe(0);
   const job = JSON.parse(propertyList.stdout);
   expect(job).toMatchObject({
-    Label: label, ProgramArguments: [expect.stringMatching(/^\//), join(main, '.claude/skills/scheduled-maintenance/maintenance.mjs'), 'check'],
+    Label: label, ProgramArguments: [expect.stringMatching(/^\//), installedScript, 'check'],
     WorkingDirectory: main, StartCalendarInterval: { Hour: 9, Minute: 0 }, RunAtLoad: false,
   });
   expect(job.EnvironmentVariables.PATH.split(delimiter)).toContain(join(home, '.local/bin'));
@@ -365,8 +418,19 @@ test('INTEG-3 calendar job is portable, reinstallable and removable; linked work
   expect(existsSync(plist)).toBe(false);
   expect(existsSync(join(home, 'loaded'))).toBe(false);
   expect(existsSync(records)).toBe(true);
-  const refused = run(['install'], {}, linked);
+  const refused = run(['install'], {}, linked, join(linked, entry));
   expect(refused.status).toBe(1);
   expect(refused.stderr).toContain('linked worktree');
   expect(existsSync(plist)).toBe(false);
+});
+
+test('INTEG-3 refuses to install from an unrelated main checkout before touching launchd', () => {
+  const unrelated = join(home, 'unrelated checkout');
+  mkdirSync(unrelated);
+  git(unrelated, 'init', '-q');
+  const result = run(['install'], {}, unrelated);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('checkout containing this maintenance script');
+  expect(calls('launchctl')).toEqual([]);
+  expect(existsSync(join(home, 'Library', 'LaunchAgents', `${label}.plist`))).toBe(false);
 });

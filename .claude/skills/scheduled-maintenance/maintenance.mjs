@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync,
-  renameSync, rmSync, writeFileSync,
+  realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -165,7 +165,9 @@ function sendPrompt(cycle) {
     tab = recipient.tab;
     if (!isFree(recipient.agent)) throw new Error(`Claude is ${recipient.agent.agent_status}`);
     const verb = cycle ? 'continue' : 'start';
-    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}. Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
+    const recovery = cycle?.owner.session && !cycle.owner.pane && !owner
+      ? ` Open this cycle with \`maintenance.mjs begin --resume-orphan ${cycle.id}\`.` : '';
+    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}.${recovery} Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
     const { agent } = herdr([
       'agent', 'prompt', recipient.agent.pane_id, message, '--wait', '--until', 'working', '--timeout', '30000',
     ], 'agent_prompted', 35_000);
@@ -229,17 +231,17 @@ function replaceOpen(previous, changes) {
   save(openPath, { ...previous, ...changes });
 }
 
-function adopt(cycle, takeOver) {
-  if (matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner)) {
-    return describe(cycle, 'continued');
-  }
+function adopt(cycle, takeOver, resumeOrphan) {
+  const isOwner = matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner);
   const agents = cycle.owner.pane || caller.pane ? claudeAgents() : [];
   const existing = findOwner(agents, cycle.owner);
-  if (!takeOver && (existing || (!cycle.owner.pane && cycle.owner.session))) {
+  const outsideHerdr = !cycle.owner.pane && cycle.owner.session;
+  if (!isOwner && !takeOver && (existing || (outsideHerdr && !resumeOrphan))) {
     return describe({ ...cycle, owner: { ...cycle.owner, tab: existing ? tabName(existing) : cycle.owner.tab } }, 'owned');
   }
   const owner = callerOwner(agents);
-  replaceOpen(cycle, { owner });
+  if (isOwner && !owner.session) owner.session = cycle.owner.session;
+  if (!sameOwner(owner, cycle.owner) || owner.tab !== cycle.owner.tab) replaceOpen(cycle, { owner });
   describe({ ...cycle, owner }, 'continued');
 }
 
@@ -252,9 +254,12 @@ function nextId() {
   return id;
 }
 
-function begin(takeOver) {
+function begin(takeOver, resumeId) {
   const existing = readCycle(openPath);
-  if (existing) return adopt(existing, takeOver);
+  if (resumeId && (existing?.id !== resumeId || existing.state !== 'working' || !caller.pane)) {
+    throw new Error('The scheduled resume no longer applies');
+  }
+  if (existing) return adopt(existing, takeOver, Boolean(resumeId));
   const owner = callerOwner(caller.pane ? claudeAgents() : []);
   const cycle = { id: nextId(), startedAt: now.toISOString(), state: 'working', owner };
   try {
@@ -309,8 +314,8 @@ function xml(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function job(checkout) {
-  const args = [process.execPath, join(checkout, '.claude/skills/scheduled-maintenance/maintenance.mjs'), 'check'];
+function job(checkout, script) {
+  const args = [process.execPath, script, 'check'];
   const path = [...new Set([join(home, '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin',
     ...(process.env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin').split(delimiter).filter(dir => dir.startsWith('/'))])].join(delimiter);
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -344,9 +349,13 @@ function install() {
     'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir',
   ]).trimEnd().split('\n');
   if (git !== common) throw new Error('Install from the main checkout, not a linked worktree');
+  const script = join(checkout, '.claude/skills/scheduled-maintenance/maintenance.mjs');
+  if (!existsSync(script) || realpathSync(script) !== realpathSync(fileURLToPath(import.meta.url))) {
+    throw new Error('Install from the main checkout containing this maintenance script');
+  }
   mkdirSync(join(home, 'Library', 'LaunchAgents'), { recursive: true });
   unload();
-  publish(plist, job(checkout));
+  publish(plist, job(checkout, script));
   command('launchctl', ['bootstrap', domain, plist]);
 }
 
@@ -358,6 +367,7 @@ function main([action, ...args]) {
   }
   mkdirSync(cycles, { recursive: true, mode: 0o700 });
   if (action === 'begin' && (!args.length || args.join(' ') === '--take-over')) return begin(args.length > 0);
+  if (action === 'begin' && args.length === 2 && args[0] === '--resume-orphan' && args[1]) return begin(false, args[1]);
   if (action === 'wait' && args.length === 2 && args[0] === '--keep-working') return wait(args[1], true);
   if (action === 'wait' && args.length === 1 && args[0] !== '--keep-working') return wait(args[0], false);
   if (action === 'supervised' && args.length === 1 && kinds.includes(args[0])) {
@@ -370,7 +380,7 @@ function main([action, ...args]) {
     if (action === 'status') return status();
     if (action === 'end') return end();
   }
-  throw new Error('Usage: maintenance.mjs check | begin [--take-over] | wait [--keep-working] <what> | continue | supervised <sync|update> | end | status | install | uninstall');
+  throw new Error('Usage: maintenance.mjs check | begin [--take-over | --resume-orphan <cycle ID>] | wait [--keep-working] <what> | continue | supervised <sync|update> | end | status | install | uninstall');
 }
 
 try {
