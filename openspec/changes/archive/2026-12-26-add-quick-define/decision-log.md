@@ -69,3 +69,11 @@ The quick proposal step file now describes what to write and which reviews follo
 - Decision: Applied the reviewer's work choice by updating the current spec. A quick define can declare no specs at proposal or specs, malformed YAML refuses either transition, and strict validation still runs at finish. The archived definition stays as the record of the original change.
 - Rationale: The requirements now preserve the existing recovery path for a quick define that discovers during specs that there is no behavior to specify. Interactive mode still requires a spec.
 - Evidence: `evidence/feedback-round-2-published-spec.log`, `evidence/feedback-round-2-check-07.log`, `evidence/feedback-round-2-check-08.log`, `evidence/feedback-round-2-check-09.log` and `evidence/feedback-round-2-check-10.log`.
+
+## DECIDE-8: Use the bundled skill for needed quick proposal questions
+
+- Step: PR comment fix.
+- Question: Which questioning method should the quick proposal step use if the intended outcome remains unclear after research?
+- Decision: Name `define-openspec-change:ask-questions` in the existing quick proposal clarification branch. Keep the context check first and proceed without questions when the outcome is clear.
+- Rationale: This reuses the bundled questioning procedure without changing when quick mode contacts the person or which questions it needs to ask. See `evidence/fix-pr-ask-questions-inspection.md` and `evidence/fix-pr-ask-questions-check-04.log`.
+- What breaks if wrong: If the proposal directs the skill to run before the context check, a clear request could trigger unnecessary questions. The reference is conditional on unresolved outcome details.

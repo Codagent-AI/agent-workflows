@@ -14,7 +14,8 @@ the proposal.
 {{/interactive}}
 {{#quick}}
 Read the conversation and inspect the repository before asking. If the desired outcome remains unclear,
-ask only what is needed to write the proposal and ask before drafting it. If the outcome is clear, write without questions.
+use `define-openspec-change:ask-questions` before drafting the proposal to ask only what is still needed.
+If the outcome is clear, write without questions.
 {{/quick}}
 
 Ground the evaluation in available evidence:
