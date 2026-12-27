@@ -20,8 +20,15 @@ interfaces, data flow, failures, migration, testing, and trade-offs. Finish defi
    yourself.
 {{/interactive}}
 {{#quick}}
-2. Evaluate architectural options using the repository context and the shared quick rules. If the
-   change has no specs, use the proposal to ground the design.
+2. Evaluate architectural options using the repository context. If the change has no specs, use the
+   proposal to ground the design. Stop to ask before a material architecture change, which is one that:
+   - adds something new to run or install, such as a service, background process, database, or tool;
+   - moves a responsibility or data ownership between parts that ship separately;
+   - replaces or duplicates a shared mechanism that unrelated features rely on;
+   - breaks a public interface or saved data format for existing users; or
+   - weakens a security check or widens permissions.
+
+   Moving code within one package, new files, and optional additions do not count by themselves.
 {{/quick}}
 3. Compare plausible approaches when a real trade-off exists. Do not manufacture alternatives for an
    obvious, patterned solution.

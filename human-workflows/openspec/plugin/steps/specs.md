@@ -38,6 +38,8 @@ Specifications define observable behavior, not architecture or implementation.
 {{#quick}}
 2. Work through capabilities one at a time. Decide behavior, boundaries, errors, and edge cases from the
    proposal and repository context. Write the spec files directly and continue until each capability has a spec.
+   If there turns out to be no behavior to specify, set `skip_specs: true` in the change folder's
+   `.openspec.yaml` instead.
 {{/quick}}
 
 If behavior depends on an unresolved architectural choice, specify as much as is currently knowable and

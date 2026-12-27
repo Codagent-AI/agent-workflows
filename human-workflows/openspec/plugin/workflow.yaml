@@ -11,10 +11,7 @@ shared_prompts:
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
     {{/interactive}}
     {{#quick}}
-    Clarify an unclear outcome as directed in the proposal step. Otherwise, ask only about unsettled blockers: an impossible, already-done, or contradictory request, irreversible data loss, unavoidable breakage of an unmentioned feature, a prerequisite only the person can provide, or a material architecture change. Resume in quick mode after the answer.
-    Decide routine trade-offs, cost, scope growth, reviewer disagreement, and other uncertainty yourself. Write without approval.
-
-    Adding something new to run or install is material. This includes a service, background process, database, framework, or tool, even if the application starts or embeds it. Other material changes move responsibility or data ownership between separately shipped parts, replace or duplicate a mechanism shared by unrelated features, break an existing public interface or saved format, or weaken security checks or widen permissions. Within-package moves, new files or functions, optional additions, and local files following existing patterns do not qualify on their own.
+    Apart from questions the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
     {{/quick}}
 
     OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
@@ -23,9 +20,6 @@ shared_prompts:
     {{#interactive}}
     - Every change has at least one spec. Never set `skip_specs`.
     {{/interactive}}
-    {{#quick}}
-    - Every change has at least one spec unless it has no behavior to specify. For that exception, set `skip_specs: true` in the change folder's `.openspec.yaml` and let the workflow skip the specs step.
-    {{/quick}}
     - Name each capability one folder under `specs/`, such as `user-auth`, not `identity/user-auth`.
     - Write no `tasks.md`. Always write `design.md`.
     - Make every edit inside `openspec/changes/{{change_name}}/`. Do not edit the main specs.
@@ -37,7 +31,7 @@ steps:
       Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the process in <step_file>. Write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
       {{/interactive}}
       {{#quick}}
-      Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`. When the change has no behavior to specify, follow the no-specs rule below.
+      Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`.
       {{/quick}}
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.

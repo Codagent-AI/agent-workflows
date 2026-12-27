@@ -85,3 +85,11 @@ The quick proposal step file now describes what to write and which reviews follo
 - Decision: Keep the stop rules, architecture definition and exceptions, routine decision guidance, and fixed artifact rules shared. Keep clarification and doubts about the change's value in the proposal guidance and final summary. Put polling, retries, and finding handling at each crosscheck.
 - Rationale: This reduces repeated context while retaining the information needed at each step. It also leaves interactive wording and approved behavior intact.
 - Risk: Keeping the review procedure at two call sites means a future change to retry or failure handling must stay consistent across both. The two paths were inspected together in `evidence/fix-pr-shared-prompt-inspection.md`.
+
+## DECIDE-10: Cut the shared quick prompt to about 65 words
+
+- Step: Follow-up to review round 2, made outside the run at the person's request.
+- Question: What must every step of a quick define carry?
+- Decision: Keep the five stop cases and the rule to decide everything else in `every_step`. The definition of a material architecture change moves to the design step. The no-specs instruction moves to the proposal and specs steps. This replaces the placement in DECIDE-9 and drops its extra wording about embedded frameworks and tools.
+- Risk: An agent that meets a material architecture change before the design step has only the name of the stop case, not its definition.
+- Trigger checks: The five checks recorded for CHECK-13 gave the tested agents hints and no editing tools, so they do not show that an agent starts `quick-define` unprompted. Four new checks used the plain request, the usual tools and no added instructions, one run each. On Claude, a small change started `quick-define`, a request to edit directly was edited directly, and a request to spec out a setting started `define`. On Codex, with the skills copied into the project instead of installed as a plugin, the small change started `quick-define`. Asking when the choice is unclear was not tested.

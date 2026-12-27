@@ -37,8 +37,8 @@ reasons and any condition that would change it. A no-go produces no proposal unl
 proceed after discussing the trade-offs.
 {{/interactive}}
 {{#quick}}
-If the change has no behavior to specify, write the proposal, then continue through both crosschecks,
-design, and the test plan. Do not invent a requirement.
+If the change has no behavior to specify, do not invent a requirement. Set `skip_specs: true` in the
+change folder's `.openspec.yaml`, write the proposal, and go on. The workflow skips the specs step.
 
 Assess significance, alternatives, cost, maintenance burden, and fit. Continue if you doubt the change's value
 and no quick-mode stop case applies, and carry that doubt to the summary.
