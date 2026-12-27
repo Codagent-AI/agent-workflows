@@ -14,6 +14,8 @@ shared_prompts:
     Apart from questions the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
     {{/quick}}
 
+    When this step calls for a question to the user, follow `define-openspec-change:ask-questions` for how to ask it.
+
     OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
 
     These rules hold for every define, whatever the guidance says:

@@ -93,7 +93,7 @@ Before committing, the plugin runs `openspec validate --type change <name> --str
 | `quick-define` | `/define-openspec-change:quick-define` | `$quick-define` | You or the agent for a behavior change you delegate |
 | `crosscheck` | `/define-openspec-change:crosscheck` | `$crosscheck` | You |
 
-The agent can use `ask-questions` during a define. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
+The agent can use `ask-questions` during a define to put the recommended option first in multiple-choice questions about requirements or design and mark the other options as simpler or more complex when they differ. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 
 `openspec init` also installs OpenSpec's own skills, such as `openspec-propose` and `openspec-apply-change`. A define doesn't use them. Its steps write the change using artifact guidance from the OpenSpec CLI, and the Archon pack builds it without a task list.
 
