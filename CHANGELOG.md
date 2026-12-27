@@ -7,6 +7,10 @@ This release needs the Codagent fork of Archon `0.20.2+codagent.1` or later, who
 ### Minor Changes
 
 - [#134](https://github.com/Codagent-AI/agent-workflows/pull/134) A test plan can now set how many live runs automated steps and acceptance may make, fixes rerun the checks they affect instead of leaving them to a recheck after acceptance, and problems in the review page's ranking or in feedback responses are repaired without discarding the usable results.
+- [#151](https://github.com/Codagent-AI/agent-workflows/pull/151) New `quick-define` skill takes a behavior change from request to an Archon run with few or no questions. It still runs both crosschecks, and the documents and implementation land in one pull request.
+- [#152](https://github.com/Codagent-AI/agent-workflows/pull/152) New `review-run` skill reviews a waiting run in conversation: it gives a second opinion on each item and sends your approved feedback or merge answer. `implement-on-archon` now stops at an unanswered review page and follows the run again once you answer, and its `wait-run.sh` no longer takes `--answer` or `--pause`.
+- [#155](https://github.com/Codagent-AI/agent-workflows/pull/155) A test plan can list required checks. Acceptance carries them out by the plan's method, repeats them when a later change affects them, and the review page shows any that were missed or inconclusive.
+- [#156](https://github.com/Codagent-AI/agent-workflows/pull/156) When a define step asks you to choose, the recommended option comes first and the others say whether they are simpler or more complex, with the rough difference in effort.
 
 ### Patch Changes
 
@@ -14,6 +18,7 @@ This release needs the Codagent fork of Archon `0.20.2+codagent.1` or later, who
 - [#138](https://github.com/Codagent-AI/agent-workflows/pull/138) The `implement-on-archon` skill and the docs use the fork's 0.20 command forms, such as `workflow run --workflow --project` and `workflow try --source`, and setup's minimum Archon is `0.20.2+codagent.1`.
 - [#141](https://github.com/Codagent-AI/agent-workflows/pull/141) Crosscheck's Claude and Codex reviewers run your installed CLIs instead of the copies bundled with the acpx adapters, so an alias such as `opus` follows the CLI you have. `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` choose a different one.
 - [#145](https://github.com/Codagent-AI/agent-workflows/pull/145) The review page lists a factory problem only when the mistake still has a concrete cost, live-run attempts confirmed to have had no outside effect no longer use up the allowance, and acceptance asks only for retests the next round can run.
+- [#150](https://github.com/Codagent-AI/agent-workflows/pull/150) The pack runs with `@lead` on Codex. In 0.2.0, the review page step's output format made Archon refuse to start any run with that binding.
 
 ## 0.2.0
 
