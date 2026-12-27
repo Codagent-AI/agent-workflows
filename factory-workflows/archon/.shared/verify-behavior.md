@@ -16,9 +16,10 @@ human-only (`HUMAN-` or legacy `HT-`) tests as a check, and add no rows for them
 check. Choose the fastest check that would fail if the behavior broke: inspection or a unit or
 component test where one can show it, and an integration or end-to-end test only where the
 behavior exists only across processes, a real browser, or the built product.
-Name the test or command itself. Never plan a check on the pull request's CI result. CI starts
-when the pull request opens, after implementation, and the run checks it then. When the test plan
-asks for local and CI results, plan the local run and use its result as evidence.
+Name the test, the command, or what will be checked by reading. Never plan a check on the pull
+request's CI result. CI starts when the pull request opens, after implementation, and the run checks
+it then. When the test plan asks for local and CI results, plan the local run and use its result as
+evidence.
 Plan no integration or end-to-end tests beyond those the test plan names; cite a named test's ID for the behaviors that
 need it, and add a row for any such test that no behavior covers. Write the checklist where
 you were asked to, or else as `checklist.md` beside the change's spec, in one table:

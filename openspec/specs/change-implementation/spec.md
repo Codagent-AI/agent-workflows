@@ -401,7 +401,7 @@ A step that runs an agent to verify a checklist row or answer review feedback SH
 - **THEN** reading it can verify the row, and no agent has to run
 
 ### Requirement: Planned rows do not ask for a CI result
-A planned checklist row SHALL name the test or command that shows its behavior, and SHALL NOT ask for a result from the pull request's CI, which does not exist until the pull request opens. When the check runs locally, the local result SHALL be the row's evidence.
+A planned checklist row SHALL name the test, the command, or what will be checked by reading to verify its behavior, and SHALL NOT ask for a result from the pull request's CI, which does not exist until the pull request opens. When a test or command runs locally, the local result SHALL be the row's evidence.
 
 #### Scenario: Test plan asks for local and CI results
 - **WHEN** the test plan says the existing server tests must pass locally and in CI

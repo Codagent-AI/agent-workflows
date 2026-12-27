@@ -85,3 +85,14 @@
 - **Rationale** — A row can contain both an eligible unit test and a CI-owned live test. The live test's status cannot account for the separate unit test, and an exhausted allowance cannot be treated as permission to run live.
 - **If wrong** — The judge could complete before eligible local checks pass, or repeatedly ask for a live run the implementor cannot make.
 - **Evidence** — `evidence/fix-pr-check-3-inspection.md`, `evidence/fix-pr-check-4-inspection.md`, and `evidence/fix-pr-openspec.log`.
+
+## DECIDE-8: Make inspection explicit in the checklist planning requirement
+
+- **Step** — Address review round 2.
+- **Question** — Does naming what will be checked by reading require a new verification method?
+- **Requirement** — The living spec already permits verification by reading a prompt. The planning guide already permits inspection of code or files. Planned rows still cannot ask for a result from PR CI before the pull request opens.
+- **Decision** — Clarify the living requirement and matching guide sentence to name inspection alongside tests and commands.
+- **Alternatives** — Retain the conflicting wording or treat inspection as newly authorized.
+- **Rationale** — The clarification reconciles the planning sentence with the existing approved behavior.
+- **If wrong** — An inspection could be credited for a behavior that needs an execution check. The guide still requires choosing a check capable of proving the behavior.
+- **Evidence** — `evidence/feedback-round-2-check-1-inspection.md`, `evidence/feedback-round-2-check-2-inspection.md`, and `evidence/feedback-round-2-openspec.log`.
