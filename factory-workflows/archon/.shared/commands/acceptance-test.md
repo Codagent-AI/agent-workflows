@@ -105,6 +105,11 @@ automated suites in acceptance, and the evidence rules. For any check that runs 
 exploration and review retests, follow `$PACK_DIR/.shared/agent-checks.md`. If an inconclusive agent
 check leaves a selected journey unverified, report the reason and leave the retest not ready.
 
+Read in full the approved artifacts and every document or diff a check made by reading covers.
+Text counts as read only when it reached you. When a reply is cut short, read the missing part
+before you rely on the text or report the check as made. Read a long document or diff in parts.
+Search hits, selected lines and a saved copy do not replace reading it.
+
 ## Required checks
 
 Apply this section in the ordinary acceptance rounds. On a review retest with selected journeys,
@@ -278,7 +283,8 @@ an interpretation. Name the evidence file for each reproduction an entry reports
 autonomous and leave those decisions to the human acceptance session.
 
 Write `<evidence-directory>/exploration-log.md`. For every required check, record the round that made
-it and what it found, or why it is open. On a review retest, account only for the selected journeys.
+it and what it found, or why it is open. For a check made by reading, say what you read and compared,
+and cite the file and line behind each finding. On a review retest, account only for the selected journeys.
 Include the exploration budget and rationale, each step’s prediction, observation and any finding,
 and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
@@ -320,7 +326,7 @@ Record the journeys you exercised as a JSON array at $ARTIFACTS_DIR/acceptance-j
 
 Read the saved journey manifest back before reporting the round result. Check that it parses as an array and that every object has string values under all four required keys.
 
-Run any command whose output you might cite through the recorder on its first run, especially if its effects would prevent a rerun. Use the supplied recorder command, append a fresh name, and pass the command in a quoted heredoc. For example:
+Run each command whose output shows a behavior you are checking through the recorder on its first run, especially if its effects would prevent a rerun. Do not record the reading of documents or diffs. The revision already fixes their text, and a saved copy does not show that you read it. Use the supplied recorder command, append a fresh name, and pass the command in a quoted heredoc. For example:
 
 ```sh
 $INPUTS.record_command verifier-broken-sample <<'EOF'
