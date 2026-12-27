@@ -58,6 +58,13 @@ if (tool === 'launchctl') {
 }
 if (args[0] === '--session') args = args.slice(2);
 const fixture = JSON.parse(fs.readFileSync(path.join(home, 'herdr.json'), 'utf8'));
+if (tool === 'ps') {
+  if (fixture.processError) { console.error(fixture.processError); process.exit(1); }
+  const row = fixture.processes?.[args.at(-1)];
+  if (!row) process.exit(1);
+  console.log(row);
+  process.exit(0);
+}
 if (fixture.failure) { console.error(fixture.failure); process.exit(1); }
 const [group, action] = args;
 const key = group === 'workspace' ? 'workspaces' : group + 's';
@@ -127,7 +134,7 @@ beforeEach(() => {
     MAINTENANCE_DIR: records, MAINTENANCE_NOW: due, TZ: 'America/New_York',
     CLAUDE_CODE_SESSION_ID: 's1', HERDR_PANE_ID: 'p1',
   };
-  for (const tool of ['herdr', 'osascript', 'launchctl']) {
+  for (const tool of ['herdr', 'osascript', 'launchctl', 'ps']) {
     writeFileSync(join(bin, tool), `#!${node}\n${fakeCommand}`, { mode: 0o755 });
   }
   fixture();
@@ -251,31 +258,59 @@ test('INTEG-1 weekly reminder updates the saved reminder date and names the tab'
 
 const secondSession = { CLAUDE_CODE_SESSION_ID: 's2', HERDR_PANE_ID: 'p2' };
 const outsideSession = { CLAUDE_CODE_SESSION_ID: 'outside', HERDR_PANE_ID: '' };
+const outsidePid = 90001;
+const outsideStarted = 'Mon Jan  4 09:05:00 2027';
+const outsideProcess = {
+  [process.pid]: `${outsidePid} ${outsideStarted} /bin/zsh`,
+  [outsidePid]: `1 ${outsideStarted} /home/dev/.local/share/claude/versions/2.1.358`,
+};
 
-test('INTEG-1 scheduled recovery adopts an external session’s cycle without resetting it', () => {
+test.each([
+  ['live process', { processes: outsideProcess }],
+  ['unreadable process state', { processError: 'ps unavailable' }],
+] as const)('INTEG-1 protects an external owner from morning takeover: %s', (_name, processState) => {
+  fixture([agent(2)], { processes: outsideProcess });
   const opened = JSON.parse(invoke(['begin'], outsideSession));
   const original = readCycle();
-  expect(original.owner).toEqual({ session: 'outside', pane: null, tab: null });
-  fixture([agent(2)]);
+  fixture([agent(2)], processState);
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([]);
+  expect(JSON.parse(invoke(['begin', '--resume-orphan', opened.id], secondSession)).action).toBe('owned');
+  expect(JSON.parse(invoke(['begin'], secondSession)).action).toBe('owned');
+  expect(readCycle()).toEqual(original);
+  invoke(['wait', '--keep-working', 'Approve sync'], outsideSession);
+  expect(notices()).toEqual(['Approve sync']);
+});
+
+test.each([
+  ['exited process', {}],
+  ['reused PID', { [outsidePid]: '1 Tue Jan  5 10:00:00 2027 /bin/zsh' }],
+] as const)('INTEG-1 scheduled recovery resumes the existing cycle after an external owner is gone: %s', (_name, processes) => {
+  fixture([agent(2)], { processes: outsideProcess });
+  const opened = JSON.parse(invoke(['begin'], outsideSession));
+  const original = readCycle();
+  expect(original.owner).toEqual({ session: 'outside', pane: null, tab: null, process: { pid: outsidePid, started: outsideStarted } });
+  fixture([agent(2)], { processes });
   invoke(['check']);
   expect(prompts().map(call => call[2])).toEqual(['p2']);
-  const recoveryId = prompts()[0]?.[3]?.match(/--resume-orphan ([\d-]+)/)?.[1];
-  expect(recoveryId).toBe(opened.id);
-  const resume = ['begin', '--resume-orphan', recoveryId ?? 'missing'];
-  fixture([agent(2), agent(1, 'working', 'claude', 'outside')]);
-  expect(JSON.parse(invoke(resume, secondSession)).action).toBe('owned');
-  expect(readCycle()).toEqual(original);
-  fixture([agent(2)]);
-  expect(JSON.parse(invoke(resume, secondSession))).toMatchObject({ action: 'continued', id: opened.id, log: opened.log });
+  fixture([agent(2), agent(1, 'working', 'claude', 'outside')], { processes });
+  expect(JSON.parse(invoke(['begin'], secondSession)).action).toBe('owned');
+  fixture([agent(2)], { processes });
+  expect(JSON.parse(invoke(['begin'], secondSession))).toMatchObject({ action: 'continued', id: opened.id, log: opened.log });
   expect(readCycle()).toEqual({ ...original, owner: { session: 's2', pane: 'p2', tab: first.label } });
   invoke(['end'], secondSession);
-  expect(run(resume, secondSession).status).toBe(1);
+  expect(run(['begin', '--resume-orphan', opened.id], secondSession).status).toBe(1);
   expect(existsSync(join(records, 'open.json'))).toBe(false);
 });
 
 test('INTEG-2 a manual start needs explicit takeover from an external named session', () => {
   const opened = JSON.parse(invoke(['begin'], outsideSession));
   const original = readCycle();
+  fixture([agent(2)]);
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([]);
   expect(JSON.parse(invoke(['begin'], secondSession))).toMatchObject({ action: 'owned', owner: original.owner });
   expect(readCycle()).toEqual(original);
   expect(JSON.parse(invoke(['begin', '--take-over'], secondSession))).toMatchObject({

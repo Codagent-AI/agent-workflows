@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync,
   realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const home = homedir();
@@ -121,6 +121,36 @@ function findOwner(agents, owner) {
   }, owner));
 }
 
+function processInfo(pid) {
+  const result = spawnSync('ps', ['-ww', '-o', 'ppid=', '-o', 'lstart=', '-o', 'comm=', '-p', String(pid)], {
+    encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, timeout: 1_000,
+  });
+  if (result.status === 1 && !result.stdout?.trim() && !result.stderr?.trim()) return null;
+  const match = result.status === 0 && /^(\d+)\s+(\S+\s+\S+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.+)$/.exec(result.stdout.trim());
+  if (match) return { parent: Number(match[1]), started: match[2], name: match[3] };
+}
+
+function outsideClaude() {
+  for (let pid = process.ppid; pid > 1;) {
+    const info = processInfo(pid);
+    if (!info) break;
+    if (basename(info.name) === 'claude' || /\/claude\/versions\/[^/]+$/.test(info.name)) {
+      return { pid, started: info.started };
+    }
+    if (info.parent === pid) break;
+    pid = info.parent;
+  }
+}
+
+function outsideOwnerState(owner) {
+  if (owner.pane) return 'managed';
+  const identity = owner.process;
+  if (!Number.isInteger(identity?.pid) || identity.pid <= 1 || !identity.started) return 'unknown';
+  const current = processInfo(identity.pid);
+  if (current === undefined) return 'unknown';
+  return current?.started === identity.started ? 'live' : 'gone';
+}
+
 function isFree(agent) {
   return agent.agent_status === 'idle' || agent.agent_status === 'done';
 }
@@ -158,16 +188,17 @@ function notify(message, tab) {
 function sendPrompt(cycle) {
   let tab = cycle?.owner.tab;
   try {
+    const outsideState = cycle && outsideOwnerState(cycle.owner);
+    if (outsideState === 'live') return 'Owner still open outside herdr';
     const agents = claudeAgents();
     const owner = cycle && findOwner(agents, cycle.owner);
     if (owner?.agent_status === 'working') return 'Owner still working';
+    if (!owner && outsideState === 'unknown') return 'Cannot verify outside owner has ended; confirm before manual takeover';
     const recipient = owner ? { agent: owner, tab: tabName(owner) } : newRecipient(agents);
     tab = recipient.tab;
     if (!isFree(recipient.agent)) throw new Error(`Claude is ${recipient.agent.agent_status}`);
     const verb = cycle ? 'continue' : 'start';
-    const recovery = cycle?.owner.session && !cycle.owner.pane && !owner
-      ? ` Open this cycle with \`maintenance.mjs begin --resume-orphan ${cycle.id}\`.` : '';
-    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}.${recovery} Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
+    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}. Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
     const { agent } = herdr([
       'agent', 'prompt', recipient.agent.pane_id, message, '--wait', '--until', 'working', '--timeout', '30000',
     ], 'agent_prompted', 35_000);
@@ -218,7 +249,8 @@ function describe(cycle, action) {
 
 function callerOwner(agents) {
   const agent = caller.pane && agents.find(item => item.pane_id === caller.pane);
-  return { ...caller, tab: agent ? tabName(agent) : caller.pane };
+  const identity = !caller.pane && outsideClaude();
+  return { ...caller, tab: agent ? tabName(agent) : caller.pane, ...(identity && { process: identity }) };
 }
 
 function sameOwner(first, second) {
@@ -231,17 +263,17 @@ function replaceOpen(previous, changes) {
   save(openPath, { ...previous, ...changes });
 }
 
-function adopt(cycle, takeOver, resumeOrphan) {
+function adopt(cycle, takeOver) {
   const isOwner = matchesOwner(caller, cycle.owner) || sameOwner(caller, cycle.owner);
   const agents = cycle.owner.pane || caller.pane ? claudeAgents() : [];
   const existing = findOwner(agents, cycle.owner);
-  const outsideHerdr = !cycle.owner.pane && cycle.owner.session;
-  if (!isOwner && !takeOver && (existing || (outsideHerdr && !resumeOrphan))) {
+  if (!isOwner && !takeOver && (existing || (!cycle.owner.pane && outsideOwnerState(cycle.owner) !== 'gone'))) {
     return describe({ ...cycle, owner: { ...cycle.owner, tab: existing ? tabName(existing) : cycle.owner.tab } }, 'owned');
   }
   const owner = callerOwner(agents);
   if (isOwner && !owner.session) owner.session = cycle.owner.session;
-  if (!sameOwner(owner, cycle.owner) || owner.tab !== cycle.owner.tab) replaceOpen(cycle, { owner });
+  if (isOwner && !owner.pane && !owner.process && cycle.owner.process) owner.process = cycle.owner.process;
+  if (JSON.stringify(owner) !== JSON.stringify(cycle.owner)) replaceOpen(cycle, { owner });
   describe({ ...cycle, owner }, 'continued');
 }
 
@@ -259,7 +291,7 @@ function begin(takeOver, resumeId) {
   if (resumeId && (existing?.id !== resumeId || existing.state !== 'working' || !caller.pane)) {
     throw new Error('The scheduled resume no longer applies');
   }
-  if (existing) return adopt(existing, takeOver, Boolean(resumeId));
+  if (existing) return adopt(existing, takeOver);
   const owner = callerOwner(caller.pane ? claudeAgents() : []);
   const cycle = { id: nextId(), startedAt: now.toISOString(), state: 'working', owner };
   try {
