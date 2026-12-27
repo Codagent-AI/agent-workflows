@@ -44549,7 +44549,7 @@ ${textForMode(stepFile, defineMode).trim()}
 }
 function switchNote(step, mode) {
   const decisions = `This define switched from interactive to quick mode during "${step}". Keep what the person approved or decided in earlier steps and in "${step}" before the switch. If you cannot tell who made a decision in "${step}", treat it as the person's. If a decision makes the change impossible, stop and ask. Otherwise decline findings that would reverse those decisions and give the reasons in the summary. Keep approved live tests and their run allowances in the plan.`;
-  const reuse = "For this resumed step, use the available findings of any finished crosscheck with at least one successful reviewer in place of the crosscheck called for below. If none has run, no reviewer succeeded, or the findings are unavailable, follow the step's crosscheck instructions.";
+  const reuse = "If a crosscheck already finished for this step with at least one successful reviewer and its findings are available, use those findings in place of the crosscheck called for below. If this step has no finished crosscheck, no reviewer succeeded on this step, or its findings are unavailable, follow the step's crosscheck instructions.";
   return mode === "resume" ? `${decisions}
 
 ${reuse}` : decisions;

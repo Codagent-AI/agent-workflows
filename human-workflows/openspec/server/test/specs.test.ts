@@ -205,6 +205,7 @@ test("state schema accepts legacy state and valid quick switch steps only", asyn
 test("completion refuses a quick switch before checking the artifact, including for legacy state", async (t) => {
   const { fixture, next, saved } = switchFixture(t);
   assert.equal((await next(START)).isError, undefined);
+  writeArtifacts(fixture, CHANGE, "proposal");
   const interactive = saved();
   await assertCompletionRefusal();
   delete interactive.mode;

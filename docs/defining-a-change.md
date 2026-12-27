@@ -40,7 +40,7 @@ The session you start is the lead. You choose its CLI, model and effort as usual
 
 ## Quick define
 
-You can hand over an interactive define at any step. Ask the agent to take over the rest, or start quick define for that change. The current step resumes in quick mode, and the rest of the define and its launch follow quick mode. Your earlier approvals and decisions still stand, including those you made in the current step. The agent reuses available findings from a finished crosscheck with at least one successful reviewer.
+You can hand over an interactive define at any step. Ask the agent to take over the rest, or start quick define for that change. The current step resumes in quick mode, and the rest of the define and its launch follow quick mode. Your earlier approvals and decisions still stand, including those you made in the current step. The agent reuses available findings from a crosscheck that finished for the current step with at least one successful reviewer.
 
 For a new quick define, the agent checks the conversation and repository first and asks only for missing details about the desired outcome. It writes the documents, runs both crosschecks, and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
 
