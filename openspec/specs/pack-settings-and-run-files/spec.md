@@ -203,11 +203,11 @@ The `archon_url` setting SHALL give Archon's address for the review page links i
 - **THEN** each page entry names its round and the run, with no link
 
 ### Requirement: The review rounds keep their files
-The run SHALL keep in its artifacts folder `review-page-round-<n>.html` for each round's page, `review-page.html` as the latest page at its fixed address, `review-answers-round-<n>.json` for each answer the run accepted, and `acceptance-journeys/round-<k>.json` for the journeys each acceptance round exercised, numbered from 1.
+The run SHALL keep in its artifacts folder `review-page-round-<n>.html` for each round's page, `review-page-round-<n>.json` for that page's data, `review-page.html` as the latest page at its fixed address, `review-answers-round-<n>.json` for each answer the run accepted, and `acceptance-journeys/round-<k>.json` for the journeys each acceptance round exercised, numbered from 1.
 
 #### Scenario: Two rounds
 - **WHEN** the reviewer sent feedback from round 1 and round 2's page is written
-- **THEN** the folder holds `review-page-round-1.html`, `review-page-round-2.html`, `review-answers-round-1.json`, and `review-page.html` showing round 2
+- **THEN** the folder holds `review-page-round-1.html`, `review-page-round-1.json`, `review-page-round-2.html`, `review-page-round-2.json`, `review-answers-round-1.json`, and `review-page.html` showing round 2
 
 #### Scenario: First acceptance round
 - **WHEN** the first acceptance round records its journeys

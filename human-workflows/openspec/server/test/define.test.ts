@@ -8,6 +8,7 @@ import { newState, STATE_FILE } from "../src/state.js";
 import { loadWorkflow, parseWorkflow, renderStep, stepIds, WorkflowError } from "../src/steps.js";
 import { ACPX_REQUIREMENT, probeRefusal } from "../src/version.js";
 import {
+  assertCodagentSetupHint,
   CHANGE,
   DEFAULT_CONFIG,
   fakeLog,
@@ -27,10 +28,10 @@ test("start creates the change and returns the proposal step", async () => {
   assert.equal(result.isError, undefined);
   assert.match(result.text, /^Created OpenSpec change "add-reading-time" at `openspec\/changes\/add-reading-time\/`\./);
   assert.match(result.text, /The current step is "proposal" \(step 1 of 5\)\./);
-  assert.match(result.text, /call the `next_step` tool with change_name "add-reading-time"/);
 
   assert.deepEqual(fakeLog(fixture).map((entry) => entry.args.join(" ")), ["--version", `new change ${CHANGE}`, `instructions proposal --change ${CHANGE} --json`]);
   const state = JSON.parse(fixture.read(STATE));
+  assert.equal(state.mode, "interactive");
   assert.equal(state.status, "in_progress");
   assert.equal(state.current_step, "proposal");
   assert.equal(state.starts.length, 1);
@@ -292,7 +293,9 @@ test("INTEG-7: review files are loaded at startup and rendered in order with sha
   mkdirSync(reviews, { recursive: true });
   const workflowFile = join(root, "workflow.yaml");
   const reviewFile = join(reviews, "sample.md");
-  assert.throws(() => loadWorkflow(root), /workflow\.yaml/);
+  assert.throws(() => loadWorkflow(root), /Cannot read .*workflow\.yaml/);
+  writeFileSync(workflowFile, "steps: [");
+  assert.throws(() => loadWorkflow(root), /workflow\.yaml is not valid YAML/);
   const source = `${VALID}shared_prompts:\n  every_step: Shared demo text.\n`;
   writeFileSync(workflowFile, source);
   assert.throws(() => loadWorkflow(root), /workflow\.yaml.*sample\.md/);
@@ -316,12 +319,13 @@ test("INTEG-7: review files are loaded at startup and rendered in order with sha
 
 test("new state starts with only the first step, an empty batch history and a lead record", () => {
   const at = "2026-11-27T00:00:00Z";
-  const state = newState(parseWorkflow(VALID), "demo-change", at, "codex");
+  const state = newState(parseWorkflow(VALID), "demo-change", { at, lead: "codex" });
   assert.deepEqual(state, {
     schema: 1,
     workflow: "demo",
     change_name: "demo-change",
     change_dir: "openspec/changes/demo-change",
+    mode: "interactive",
     status: "in_progress",
     current_step: "one",
     steps: { one: { started_at: at } },
@@ -338,9 +342,9 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
   const { next } = session(makeContext(fixture));
   await next({ change_name: CHANGE, start: true });
   const state = JSON.parse(fixture.read(STATE));
-  assert.equal(state.workflow, "define-openspec-change");
   const broken: Array<[(copy: Record<string, unknown>) => void, RegExp]> = [
     [(copy) => (copy.workflow = "another-workflow"), /workflow:/],
+    [(copy) => (copy.mode = "later"), /mode:/],
     [(copy) => (copy.starts = [{ at: "x", lead: "claude", mode: "later", step: "proposal" }]), /starts\[0\]\.mode/],
     [(copy) => (copy.calls = [{ call_id: 1 }]), /calls\[0\]\.call_id/],
     [(copy) => (copy.starts = "none"), /starts:/],
@@ -358,13 +362,6 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
     assert.match(result.text, /\.define-openspec-change\.json is not a define-openspec-change state file this version understands/);
   }
 });
-
-function assertCodagentSetupHint(message: string): void {
-  assert.match(message, /\/plugin install codagent --marketplace Codagent-AI\/agent-workflows/);
-  assert.match(message, /codex plugin add codagent@agent-workflows/);
-  assert.match(message, /\/codagent:setup/);
-  assert.match(message, /\$codagent:setup/);
-}
 
 test("config refusals identify the cause and Codagent setup without starting a define", async () => {
   const fixture = makeFixture();

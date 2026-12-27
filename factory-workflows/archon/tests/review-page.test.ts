@@ -344,7 +344,7 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   const head = '0123456789abcdef0123456789abcdef01234567';
   const href = `${forgeBase}/blob/${head}/file.txt#L2`;
   const red = { type: 'Failure', title: 'The `verify` command fails', source: ['failure:acceptance'], failLine: 'Acceptance stopped.',
-    questions: [{ source: 'hidden-id', prompt: 'How should export work?', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }],
+    questions: [{ source: 'hidden-id', answerItem: 'hidden-id', prompt: 'How should export work?', options: [{ id: 'fix', kind: 'work' as const, label: 'Fix' }, { id: 'leave', kind: 'accept' as const, label: 'Leave' }] }],
     summary: `Coverage:\n- **Test** \`verify\`\n* </script><img onerror=x>\n\n[allowed](${href}) [other](https://example.test/) [lookalike](https://github.com/owner/repo-lookalike/blob/${head}/file.txt) [local](file:///tmp/private)`,
     evidence: command, links: [] };
   const yellow = { ...red, type: 'Agent decision', title: 'Use the default', evidence: undefined, failLine: undefined,
@@ -357,7 +357,7 @@ test('INTEG-5 mixed evidence renders once, uses safe links and sends one comment
   const main = page('main'); expect(main.children.map(child => child.id)).toEqual(['summary', 'key-evidence', 'concerns']); expect(main.find('summary-comment')).toBeDefined();
   expect(page('.meta-row').find('red')).toBeDefined();
   expect(page('#send-status').textContent).toContain('1 high concern');
-  const grouped = { ...red, questions: [...red.questions, { ...red.questions[0], source: 'another-source' }] };
+  const grouped = { ...red, questions: [...red.questions, { ...red.questions[0], source: 'another-source', answerItem: 'another-source' }] };
   const one = render({ ...data, red: [grouped] }); expect(one('#send-status').textContent).toContain('1 high concern');
   one('#send-actions').find('send')?.onclick?.(); expect(one('#send-status').textContent).toBe('Answer the questions in concern 1 before sending.');
   expect(render({ ...data, red: [grouped, red] })('#send-status').textContent).toContain('2 high concerns');

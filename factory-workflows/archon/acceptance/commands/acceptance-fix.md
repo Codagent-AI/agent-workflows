@@ -14,6 +14,8 @@ If you merge the base branch, inspect what it brought in and fix what the change
 
 Before writing any retest note, compare the `acceptance` lines in `$ARTIFACTS_DIR/live-runs.md` from all rounds and resumes with the approved acceptance envelope's `Live runs`. Exclude lines ending in `no outside effect`. If the envelope gives no total, follow its authorized effects as written. Name only retests that the next round can run within the remaining allowance and existing permissions, including after a base merge. For each retest that needs an unavailable live run, a decision or permission, record what was not tested and what the person can choose in `$ARTIFACTS_DIR/decision-log.md`. Leave it out of the retest note and make no tracked change solely to record it. If no retest can run, write no retest note.
 
+When a retest note names a check from the test plan, give its name and a pointer to the plan. Leave the method in the plan and leave unaffected completed checks out of the note.
+
 
 
 If a finding needs a decision only a human can make, record it in `decision-log.md` and fix what you safely can. That is not a blocked step, and in this step it replaces the session's blocked rule: do not write `implementation-blocked.md`. Set `blocked` to true only when you could not commit your changes, and give the reason.

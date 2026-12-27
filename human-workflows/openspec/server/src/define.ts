@@ -2,12 +2,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { detectLead } from "./acpx.js";
-import { isValidChangeName, missingForSteps, nameRuleMessage, needsStrictValidation, validateStrict } from "./checks.js";
+import { isValidChangeName, missingForSteps, nameRuleMessage, needsStrictValidation, specsDeclaration, validateStrict } from "./checks.js";
 import { resolveCrosscheck } from "./config.js";
 import { type Context, logEvent, repoRoot } from "./context.js";
 import type { CrosscheckManager } from "./crosscheck.js";
 import { finishDefine, type ToolText } from "./finish.js";
 import { fetchGuidance } from "./guidance.js";
+import type { DefineMode } from "./modes.js";
 import { output, run, tail } from "./proc.js";
 import {
   completedSteps,
@@ -24,6 +25,7 @@ export interface NextStepArgs {
   change_name?: string | undefined;
   start?: boolean | undefined;
   publish?: boolean | undefined;
+  mode?: DefineMode | undefined;
 }
 
 function refuse(text: string): ToolText {
@@ -104,11 +106,11 @@ async function stepIn(context: Context, calls: CrosscheckManager, root: string, 
     return completeStep(context, root, loaded.state, { name, publish: args.publish });
   }
   const unavailable = (await calls.openspec.refusal(root, context.env)) ?? (await calls.acpx.refusal(root, context.env));
-  return unavailable ? refuse(unavailable) : startDefine(context, root, name, loaded.state);
+  return unavailable ? refuse(unavailable) : startDefine(context, root, loaded.state, { name, mode: args.mode });
 }
 
 /** next_step with start: true. Checks the crosscheck config, then begins a new define or resumes one. */
-async function startDefine(context: Context, root: string, name: string, state: DefineState | undefined): Promise<ToolText> {
+async function startDefine(context: Context, root: string, state: DefineState | undefined, { name, mode }: { name: string; mode?: DefineMode | undefined }): Promise<ToolText> {
   const leadCli = detectLead(context.clientName(), context.env);
   // Check the crosscheck config before any step, so a missing one is set up before the proposal's review.
   const crosscheck = resolveCrosscheck(leadCli, context.env);
@@ -117,7 +119,7 @@ async function startDefine(context: Context, root: string, name: string, state: 
   }
   const lead = leadCli ?? "unknown";
   if (!state) {
-    return createDefine(context, root, name, lead);
+    return createDefine(context, root, name, { lead, mode });
   }
   if (state.status === "complete" || state.current_step === null) {
     return refuse(`OpenSpec change "${name}" was already defined (completed ${state.completed_at}). There is nothing left to do.`);
@@ -125,7 +127,7 @@ async function startDefine(context: Context, root: string, name: string, state: 
   return resumeDefine(context, root, state, lead);
 }
 
-async function createDefine(context: Context, root: string, name: string, lead: string): Promise<ToolText> {
+async function createDefine(context: Context, root: string, name: string, start: { lead: string; mode?: DefineMode | undefined }): Promise<ToolText> {
   const absoluteDir = join(root, changeDirFor(name));
   if (existsSync(absoluteDir)) {
     return refuse(
@@ -137,9 +139,9 @@ async function createDefine(context: Context, root: string, name: string, lead: 
     return refuse(`openspec new change ${name} failed: ${output(created)}`);
   }
   const at = context.now().toISOString();
-  writeState(root, newState(context.workflow, name, at, lead), at);
+  writeState(root, newState(context.workflow, name, { ...start, at }), at);
   const step = firstStepId(context.workflow);
-  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", completed: [] });
+  return stepWithGuidance(context, root, { changeName: name, step, mode: "new", defineMode: start.mode, completed: [] });
 }
 
 /** Records a resume and returns the step the define stopped at. The caller has checked it is not complete. */
@@ -152,6 +154,7 @@ async function resumeDefine(context: Context, root: string, state: DefineState, 
     changeName: state.change_name,
     step,
     mode: "resume",
+    defineMode: state.mode,
     completed: completedSteps(context.workflow, state),
   });
   if (result.isError) {
@@ -187,6 +190,28 @@ async function completeStep(
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`,
     };
   }
+  return checkAndAdvance(context, root, state, { step, publish });
+}
+
+async function checkAndAdvance(context: Context, root: string, state: DefineState, { step, publish }: { step: StepId; publish: boolean | undefined }): Promise<ToolText> {
+  let following = nextStepId(context.workflow, step);
+  const canDeclareNoSpecs = step === "specs" || (step === "proposal" && following === "specs");
+  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
+  if ("problem" in declaration) {
+    return refuse(declaration.problem);
+  }
+  const skipCurrent = step === "specs" && declaration.skipSpecs;
+  const refusal = skipCurrent ? undefined : await stepArtifactRefusal(context, root, state.change_name, step);
+  if (refusal) {
+    return refusal;
+  }
+  if (following === "specs" && declaration.skipSpecs) {
+    following = nextStepId(context.workflow, following);
+  }
+  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
+}
+
+async function stepArtifactRefusal(context: Context, root: string, name: string, step: StepId): Promise<ToolText | undefined> {
   const missing = await missingForSteps(root, name, [step], context.env);
   if (missing.length > 0) {
     return refuse(
@@ -199,11 +224,9 @@ async function completeStep(
       return refuse(`${command}:
 ${tail(output(result), 4000)}
 
-Fix these with the user, then call next_step again.`);
+Fix these issues, then call next_step again.`);
     }
   }
-  const following = nextStepId(context.workflow, step);
-  return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 
 async function advance(context: Context, root: string, state: DefineState, move: { from: StepId; to: StepId }): Promise<ToolText> {
@@ -211,6 +234,7 @@ async function advance(context: Context, root: string, state: DefineState, move:
     changeName: state.change_name,
     step: move.to,
     mode: "continue",
+    defineMode: state.mode,
     completed: [],
   });
   if (result.isError) {

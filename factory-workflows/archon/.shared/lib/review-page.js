@@ -490,8 +490,7 @@
   }
 
   function questionField(item, question, number, tier, concern, position) {
-    const owned = new Set(item.questions.map(entry => entry.source).filter(Boolean));
-    const itemCode = question.source ?? item.source.find(source => !owned.has(source) && !item.unlinkedSources?.includes(source)) ?? item.source[0];
+    const itemCode = question.answerItem;
     const field = node('fieldset', '', 'q');
     const answer = stored?.answers?.find(value => value.item === itemCode && value.question === number);
     field.disabled = sent;
@@ -616,7 +615,7 @@
       const body = node('div', '', 'item-body');
       itemText(body, item);
       itemLinks(body, item);
-      const code = item.source.find(source => source.startsWith('factory:'));
+      const code = item.answerItem;
       const box = node('input');
       box.type = 'checkbox';
       box.checked = Boolean(stored?.answers?.some(choice => choice.item === code && choice.option === 'file-issue'));
@@ -640,7 +639,7 @@
     if (item.questions.length) {
       item.questions.forEach((question, offset) => ask.append(questionField(item, question, offset, tier, id, number)));
     } else {
-      const code = item.source.find(source => !item.unlinkedSources?.includes(source)) ?? item.source[0];
+      const code = item.answerItem;
       const note = itemNote(code, 'note');
       notes.push({ code, note });
       ask.append(note);

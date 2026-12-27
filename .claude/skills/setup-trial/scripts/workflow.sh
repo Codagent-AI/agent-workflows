@@ -108,6 +108,26 @@ workflow_stop() {
     return 1
 }
 
+# Wait up to an hour for this pause to receive the answer or give way to the next run state.
+workflow_wait_for_answer() {
+    local c=$1 run=$2 pause=$3 record deadline
+    deadline=$(($(date +%s) + 3600))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if record=$(term "$c" bash -lc "archon workflow get $run --cwd $CLONE --json") &&
+            jq -e --arg pause "$pause" "
+                ($OCCURRENCE) as \$current
+                | .status != null and (\$current != \$pause or .metadata.wait.answeredAt != null)
+            " <<< "$record" >/dev/null; then
+            printf '%s\n' "$record" > "$OUT/workflow-run-answered.json"
+            echo "answer recorded or pause advanced"
+            return 0
+        fi
+        sleep 60
+    done
+    echo "timed out waiting for pause $pause to take the answer"
+    return 1
+}
+
 # workflow_merge <container> <run> <pull request url>: if nothing else is using the fixture, answer
 # the review page with merge, wait for the run to end, and revert the merge on the fixture's main.
 # Fails when it sends no answer.
@@ -125,11 +145,8 @@ workflow_merge() {
     echo "answering merge at pause $pause; the fixture's main is at $before"
     # Detached in the container, so the run never depends on this script's process.
     term "$c" bash -lc "setsid nohup archon workflow answer --ref $run:$pause --text merge --cwd $CLONE >/tmp/workflow-answer.log 2>&1 </dev/null &"
-    # The answer reaches the run a moment after it is sent. Wait until the run has taken it as merge,
-    # so the wait for the run's end does not stop at the pause the answer has not reached yet.
-    workflow_wait "$c" "$run" workflow-run-answered.json --answer --pause "$pause" --max-hours 1 |
-        tee "$OUT/workflow-answer-wait.txt"
-    if grep -q ' ANSWERED merge$' "$OUT/workflow-answer-wait.txt"; then
+    # Wait for the answer to arrive before using the ordinary wait.
+    if workflow_wait_for_answer "$c" "$run" "$pause" > "$OUT/workflow-answer-wait.txt"; then
         workflow_wait "$c" "$run" workflow-run-final.json
     else
         echo "merge: NOT-ANSWERED, the run did not take the merge answer"
