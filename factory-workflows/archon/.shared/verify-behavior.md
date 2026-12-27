@@ -15,8 +15,11 @@ once, in acceptance testing after implementation. Do not cite the test plan's ac
 human-only (`HUMAN-` or legacy `HT-`) tests as a check, and add no rows for them. Several behaviors may share one
 check. Choose the fastest check that would fail if the behavior broke: inspection or a unit or
 component test where one can show it, and an integration or end-to-end test only where the
-behavior exists only across processes, a real browser, or the built product. Plan no integration or
-end-to-end tests beyond those the test plan names; cite a named test's ID for the behaviors that
+behavior exists only across processes, a real browser, or the built product.
+Name the test or command itself. Never plan a check on the pull request's CI result. CI starts
+when the pull request opens, after implementation, and the run checks it then. When the test plan
+asks for local and CI results, plan the local run and use its result as evidence.
+Plan no integration or end-to-end tests beyond those the test plan names; cite a named test's ID for the behaviors that
 need it, and add a row for any such test that no behavior covers. Write the checklist where
 you were asked to, or else as `checklist.md` beside the change's spec, in one table:
 
@@ -53,7 +56,9 @@ After building, add the columns Code, Evidence, and Status.
 - Do the setup named by that check's test-plan entry within its approved limits. Undo it
   afterwards even when the check fails. If required setup needs a person, mark the row
   `not verified` and name what is missing.
-- A test a CI suite runs can be left to CI. Mark the row `not verified` and name the CI coverage.
+- A test a CI suite runs can be left to CI when it does not fit the local time limits, or when a
+  step after implementation changed code it covers. A live test the test plan assigns to CI can
+  also be left to CI. Mark the row `not verified` and name the CI coverage.
   Avoid running a suite to refresh evidence. Unaffected rows keep their evidence.
 
 ## Live checks

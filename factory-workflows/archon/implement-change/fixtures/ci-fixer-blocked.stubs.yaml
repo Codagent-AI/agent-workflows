@@ -56,7 +56,7 @@ review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
-fix-pr: {"blocked":true,"reason":"blocked decision","actions":[]}
+fix-pr: {"blocked":true,"reason":"blocked decision","actions":[{"id":"review-42","action":"fixed","note":"Added the guard."}]}
 push-ci-fix: {"ok":true,"problems":""}
 acceptance__push-recheck: {"ok":true,"problems":""}
 checklist__done: ""

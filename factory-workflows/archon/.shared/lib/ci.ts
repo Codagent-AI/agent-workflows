@@ -6,6 +6,7 @@
 // listed under informational bot comments, and the tester's handoff decides whether it
 // leaves the status pending.
 import { type PrComments, fetchComments } from './ci-comments.ts';
+import { type HandledReview, type ReviewItem, type ReviewNote, type Reviews, classifyReviews } from './ci-reviews.ts';
 import type { Sleep } from './exec.ts';
 import { output } from './exec.ts';
 import { OPS, type PrRef, type PrView } from './forge.ts';
@@ -36,12 +37,6 @@ export interface Check {
   unit: Unit;
 }
 
-interface Review {
-  login: string;
-  state: string;
-  body: string;
-}
-
 export interface CiResult {
   status: CiStatus;
   error: string;
@@ -56,7 +51,9 @@ export interface CiResult {
   failedChecks: Check[];
   passedChecks: Check[];
   pendingChecks: Check[];
-  blockingReviews: Review[];
+  blockingReviews: Reviews['blockingReviews'];
+  commentReviews?: Reviews['commentReviews'];
+  approvalNotes?: ReviewNote[];
   failedLogs: { name: string; log: string }[];
   /** clean, conflict or unknown, as `pr.merge-state` reports it. */
   mergeable: string;
@@ -77,36 +74,16 @@ const isFailed = (check: Check): boolean => check.state === 'red';
 const isPassed = (check: Check): boolean => check.state === 'green';
 const isPending = (check: Check): boolean => !(isFailed(check) || isPassed(check));
 
-interface ReviewItem {
-  kind: string;
-  author: { login: string | null } | null;
-  state: string | null;
-  createdAt: string | null;
-  body: string;
-}
-
-/** The latest non-pending review per reviewer that requests changes. */
-export function blockingReviews(items: readonly ReviewItem[]): Review[] {
-  const reviews = items
-    .filter(item => item.kind === 'review' && item.state !== 'PENDING')
-    .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
-  const latest = new Map<string, Review>();
-  for (const review of reviews) {
-    const login = review.author?.login ?? '';
-    latest.set(login, { login, state: review.state ?? '', body: review.body });
-  }
-  return [...latest.values()].filter(review => review.state === 'CHANGES_REQUESTED');
-}
-
 /** The final status, by this precedence. */
 export function finalStatus(
   result: Pick<CiResult, 'failedChecks' | 'blockingReviews' | 'mergeable' | 'pendingChecks'>,
-  comments: PrComments | undefined
+  comments: PrComments | undefined,
+  reviewFeedback = false
 ): CiStatus {
   if (result.failedChecks.length > 0 || result.blockingReviews.length > 0 || result.mergeable === 'conflict') {
     return 'failed';
   }
-  if (comments?.hasComments) return 'comments';
+  if (comments?.hasComments || reviewFeedback) return 'comments';
   if (result.pendingChecks.length > 0 || result.mergeable === 'unknown') return 'pending';
   return 'passed';
 }
@@ -116,6 +93,8 @@ export interface WaitOptions {
   intervalSeconds: number;
   settleSeconds?: number; // The wait settles no sooner, so a check that registers late, like a review app starting when a PR leaves draft, is seen.
   now?: () => number;
+  handledReviews?: readonly HandledReview[];
+  commentReviewsAreFeedback?: boolean;
 }
 
 export const blank = (error: string): CiResult => ({
@@ -129,6 +108,8 @@ export const blank = (error: string): CiResult => ({
   passedChecks: [],
   pendingChecks: [],
   blockingReviews: [],
+  commentReviews: [],
+  approvalNotes: [],
   failedLogs: [],
   mergeable: '',
   conflictingFiles: [],
@@ -177,10 +158,10 @@ function fetchChecks({ tools, target }: Waiter): Check[] | string {
   return listed.ok ? listed.value.units.map(toCheck) : `failed to fetch PR checks: ${listed.problem}`;
 }
 
-/** The PR's blocking reviews, or an error message. */
-function fetchReviews({ tools, target }: Waiter): Review[] | string {
+/** Sorts the PR's reviews, or returns an error message. */
+function fetchReviews({ tools, target, options }: Waiter): Reviews | string {
   const reviews = tools.forge.call<{ items: ReviewItem[] }>(OPS.reviews, { ref: target.ref });
-  return reviews.ok ? blockingReviews(reviews.value.items) : `failed to fetch PR reviews: ${reviews.problem}`;
+  return reviews.ok ? classifyReviews(reviews.value.items, options.handledReviews) : `failed to fetch PR reviews: ${reviews.problem}`;
 }
 
 /** Reads the PR's mergeable state once more; returns an error message if it cannot. */
@@ -197,14 +178,14 @@ function pollOnce(waiter: Waiter, run: Run): number | string {
   if (unmerged !== undefined) return unmerged;
   const checks = fetchChecks(waiter);
   if (typeof checks === 'string') return checks;
-  const blocking = fetchReviews(waiter);
-  if (typeof blocking === 'string') return blocking;
+  const reviews = fetchReviews(waiter);
+  if (typeof reviews === 'string') return reviews;
   const { result } = run;
   result.hadChecks ||= checks.length > 0;
   result.pendingChecks = checks.filter(isPending);
   result.failedChecks = checks.filter(isFailed);
   result.passedChecks = checks.filter(isPassed);
-  result.blockingReviews = blocking;
+  Object.assign(result, reviews);
   return checks.length;
 }
 
@@ -293,7 +274,8 @@ export function waitForCi(tools: Tools, sleep: Sleep, options: WaitOptions): CiR
   const comments = fetchComments(tools.forge, target.ref);
   if (typeof comments === 'string') return failure(result, comments);
   result.comments = comments;
-  result.status = finalStatus(result, comments);
+  const reviewFeedback = options.commentReviewsAreFeedback && (result.commentReviews?.length ?? 0) > 0;
+  result.status = finalStatus(result, comments, reviewFeedback);
   result.headMoved = headMoved(tools, result.headSha);
   result.elapsedMinutes = Math.round((now() - started) / 60_000);
   return result;

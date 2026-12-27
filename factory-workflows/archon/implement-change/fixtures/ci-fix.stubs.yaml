@@ -43,8 +43,8 @@ archive__verify-archive-commit: {"ok":true,"problems":"","archive_state":"{\"own
 archive__record-archive: {"change_folder":"openspec/changes/archive/2026-11-16-valid-change"}
 finalize__finalize-push: {"ok":true,"problems":""}
 finalize__mark-ready: {"ok":true,"problems":""}
-wait-finalize-ci: {"status":"failed","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"CI report: no actionable checks or comments."}
-ci-cycle-status: {"done":false,"fix":true,"cycle":1,"ci_report":"","head":"2222222222222222222222222222222222222222"}
+wait-finalize-ci: {"status":"comments","had_checks":true,"head_moved":false,"report":"ci/finalize-1.md","cycle":1,"ci_report":"review-42: Please handle the empty response."}
+ci-cycle-status: {"done":false,"fix":true,"cycle":1,"ci_report":"review-42: Please handle the empty response.","head":"2222222222222222222222222222222222222222"}
 ci-fix-review__prepare-review: {"needed":true,"start":"2222222222222222222222222222222222222222","end":"3333333333333333333333333333333333333333","files":"src/config.ts","findings":"","handed_off":""}
 ci-fix-review__review-change: {"verdicts":[],"findings":[{"title":"Unchecked retry","file":"src/config.ts","line":4,"severity":"medium","category":"error-handling","problem":"The retry can loop.","fix":"Bound it."}]}
 ci-fix-review__record-review: {"settled":false,"findings":"REVIEW-2 Unchecked retry"}
@@ -63,7 +63,7 @@ review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":true,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
-fix-pr: {"blocked":false,"reason":"","actions":[]}
+fix-pr: {"blocked":false,"reason":"","actions":[{"id":"review-42","action":"fixed","note":"Added the guard."}]}
 push-ci-fix: {"ok":true,"problems":""}
 post-thread-decisions: {"ok":true,"problems":"","skipped":""}
 end-ci-cycle: {"done":false,"fix":true,"cycle":1}
@@ -85,6 +85,7 @@ fixture:
     - end-ci-cycle
     - finalize__final-ci
   resolved-text-contains:
+    fix-pr: "review-42: Please handle the empty response."
     ci-fix-review__review-change: "2222222222222222222222222222222222222222"
     fix-review-findings: REVIEW-2 Unchecked retry
   inputs:

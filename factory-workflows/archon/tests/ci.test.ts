@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   type Check,
   type CiResult,
-  blockingReviews,
   finalStatus,
   waitForCi,
 } from '../.shared/lib/ci.ts';
@@ -52,46 +51,6 @@ const unit = (name: string, state: string, nativeResult: string | null = null) =
 
 // ---------------------------------------------------------------------------------------
 // Small pure helpers
-
-describe('blockingReviews', () => {
-  const review = (login: string, state: string, body = '', extra: { createdAt?: string; kind?: string } = {}) => ({
-    kind: extra.kind ?? 'review',
-    author: { login },
-    state,
-    createdAt: extra.createdAt ?? '2026-01-01T00:00:00Z',
-    body,
-  });
-
-  test('keeps the latest non-pending review per reviewer that requests changes', () => {
-    expect(
-      blockingReviews([
-        review('alice', 'CHANGES_REQUESTED', 'fix it'),
-        review('bob', 'CHANGES_REQUESTED', 'no'),
-        review('bob', 'APPROVED', '', { createdAt: '2026-01-02T00:00:00Z' }),
-        review('carol', 'COMMENTED'),
-      ])
-    ).toEqual([{ login: 'alice', state: 'CHANGES_REQUESTED', body: 'fix it' }]);
-  });
-
-  test('a pending review does not replace an earlier one', () => {
-    expect(
-      blockingReviews([review('alice', 'CHANGES_REQUESTED', 'fix'), review('alice', 'PENDING', '', { createdAt: '2026-01-03T00:00:00Z' })])
-    ).toHaveLength(1);
-  });
-
-  test('a later request for changes replaces an approval, whatever the order listed', () => {
-    expect(
-      blockingReviews([
-        review('alice', 'CHANGES_REQUESTED', 'now no', { createdAt: '2026-01-02T00:00:00Z' }),
-        review('alice', 'APPROVED', '', { createdAt: '2026-01-01T00:00:00Z' }),
-      ])
-    ).toEqual([{ login: 'alice', state: 'CHANGES_REQUESTED', body: 'now no' }]);
-  });
-
-  test('a dismissed review does not block, and a diff comment is not a review', () => {
-    expect(blockingReviews([review('alice', 'DISMISSED'), review('bob', 'CHANGES_REQUESTED', 'x', { kind: 'review_comment' })])).toEqual([]);
-  });
-});
 
 describe('finalStatus', () => {
   const base = { failedChecks: [], blockingReviews: [], pendingChecks: [], mergeable: 'clean' };

@@ -160,7 +160,7 @@ Archon stores your answer, but the run goes on only on a host that is running. U
 
 The page sends only to an Archon server without web login, or with its web UI origin configured. If the page can't reach the wait, it says so. See [Troubleshooting](troubleshooting.md#a-review-page-answer-does-not-continue-the-run).
 
-To request work on the forge, use a review thread or a requested-changes review. Top-level conversation comments appear as information in the CI report.
+To request work on the forge, use a review thread, a requested-changes review, or a submitted comment review with text. Finalize acts on a comment review until its body is handled. Acceptance and retests list unhandled bodies for the tester to judge while keeping the CI status. Top-level conversation comments and approval notes are informational.
 
 ## The two logs
 

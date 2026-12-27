@@ -44,7 +44,7 @@ Every check is a TypeScript script run by bun. The pack has four shared document
 | Acceptance rounds | `@tester`, `@implementor` | A fresh tester tries the change as a user. The implementor fixes. Each fix is reviewed before it is pushed. |
 | Push after acceptance | Script, `@implementor` repairs | Pushes the branch even when the run stops after acceptance. |
 | Commit logs, archive | Script, `@implementor` repairs | Commits both logs, validates the OpenSpec change and archives it into the specs. |
-| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and addresses CI failures, unresolved review threads and requested-changes reviews in up to three cycles. With code review on, each cycle's fix is reviewed before its push. |
+| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and addresses CI failures, unresolved review threads, requested-changes reviews and unhandled comment review bodies in up to three cycles. Acceptance and review retests list unhandled bodies without changing CI status. Approval notes are informational. With code review on, each cycle's fix is reviewed before its push. |
 | Rank and publish | `@reviewer`, script, `@lead` | Ranks what needs you, checks and places the ranking, reviews the page, and publishes it. |
 | Wait for you | Archon wait | Pauses until you answer. |
 | Review round | Script, `@implementor`, `@reviewer`, `@tester` | On Send feedback: files follow-up issues, merges in the base branch, addresses each answer, reviews, pushes, retests, finalizes, and publishes the next page. |
