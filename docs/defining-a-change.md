@@ -25,7 +25,7 @@ All files go in `openspec/changes/<name>/`. A define leaves out `tasks.md`, so O
 
 ## Start a define
 
-Use `define` for a change you want to work through step by step. Describe a behavior change in an OpenSpec repository to have the agent start `quick-define`, or start the skill directly. Tell the agent if you want it to edit the code directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0).
+Use `define` for a change you want to work through step by step. Describe a behavior change in an OpenSpec repository to have the agent start `quick-define`, or start the skill directly. Tell the agent if you want it to edit the code directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.4.1).
 
 | Mode | Claude Code | Codex |
 |---|---|---|
