@@ -13,12 +13,13 @@ import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
 const active = 'openspec/changes/demo';
 const archived = 'openspec/changes/archive/2026-12-28-demo';
 const proposal = (folder: string) => `${folder}/proposal.md`;
+const ipv6Url = `https://[2001:db8::1]/${proposal(active)}`;
 const base = 'https://github.com/owner/repo';
 const summaryFile = 'artifacts/pr-body.md';
 const summary = (folder: string, target = proposal(folder)) => `Folder: \`${folder}/\` [Proposal](${target})`;
 const blob = (head: string, path: string) => `${base}/blob/${head}/${path}`;
 
-const tree = (path: string) => `040000 tree object\t${path}\0`;
+const tree = (path: string) => `tree ${path}\0`;
 const gitResult = (stdout: string, status = 0) => ({ status, stdout, stderr: '' });
 const stubGit = (listing = gitResult(tree(archived)), committedPath = proposal(archived)): Exec => (_, args) => {
   if (args[0] === '--literal-pathspecs') return listing;
@@ -51,6 +52,10 @@ test('CHECK-4 preserves full URLs and still corrects adjacent paths and link tar
   }
 });
 
+test('CHECK-4 preserves an IPv6 URL beside a repository path', () => {
+  expect(descriptionLinks(`${ipv6Url} ${active}/`, context)).toBe(`${ipv6Url} ${archived}/`);
+});
+
 test('CHECK-5 skips similar names, extensions and longer paths', () => {
   const prefixes = ['examples/', '../', 'a', '3', '_', '-', '.', '~', 'é'].map(prefix => prefix + active);
   const suffixes = ['-two/', 'X', '1', '_', '.md', 'é'].map(suffix => active + suffix);
@@ -69,9 +74,16 @@ test.each([
   ['archive missing', gitResult(tree(active))],
   ['both folders present', gitResult(tree(active) + tree(archived))],
   ['git failed', gitResult(tree(archived), 128)],
+  ['archive ambiguous', gitResult(tree(archived) + tree('openspec/changes/archive/2026-12-27-demo'))],
 ])('CHECK-8 keeps the input when %s', (_, listing) => {
   const text = summary(active);
-  expect(archivedPaths(text, { ...context, exec: stubGit(listing) })).toBe(text);
+  expect(archivedPaths(text, { ...context, folder: active, exec: stubGit(listing) })).toBe(text);
+});
+
+test('CHECK-12 selects the only matching committed archive from the active folder name', () => {
+  const listing = gitResult(tree(archived) + tree(`${archived}-two`));
+  const links = { ...context, folder: active, exec: stubGit(listing) };
+  expect(descriptionLinks(summary(active), links)).toBe(summary(archived, blob(context.head, proposal(archived))));
 });
 
 test.each(['', active])('CHECK-9 draft preserves active paths for folder %j', folder => {
@@ -115,17 +127,19 @@ describe('published descriptions', () => {
 
   test('INTEG-1 CHECK-1 publishes the archived summary with the page on and off', () => {
     const head = commitArchive();
-    const expected = summary(archived, blob(head, proposal(archived)));
+    const saved = `${summary(active)}\n\n${ipv6Url}`;
+    box.write(summaryFile, saved);
+    const expected = `${summary(archived, blob(head, proposal(archived)))}\n\n${ipv6Url}`;
     const forge = reviewPublisher(box);
     expect(publish(forge, false)).toMatchObject({ succeeded: true, page: '' });
     expect(forge.body).toContain(expected);
-    expect(box.read(summaryFile)).toBe(summary(active));
+    expect(box.read(summaryFile)).toBe(saved);
     expect(publish(forge, true)).toMatchObject({ succeeded: true, page: 'review-page-round-1.html' });
     expect(forge.body).toContain(expected);
     const html = box.read('artifacts/review-page-round-1.html');
     const data = JSON.parse(/id="page-data">([^<]*)<\/script>/.exec(html)?.[1] ?? 'null');
     expect(data).toMatchObject({ summary: expected });
-    expect(box.read(summaryFile)).toBe(summary(active));
+    expect(box.read(summaryFile)).toBe(saved);
   });
 
   test('INTEG-2 CHECK-7 follows the committed head across a worktree-only move and its commit', () => {
@@ -152,10 +166,11 @@ describe('published descriptions', () => {
     expect(JSON.parse(box.read('artifacts/review-page-data.json'))).toMatchObject({ summary: summary(archived) });
   });
 
-  test('INTEG-4 CHECK-12 republishes archived paths after the pull request merges', () => {
+  test.each(['absent', 'present'])('INTEG-4 CHECK-12 republishes archived paths after merge with untracked active folder %s', untracked => {
     const head = commitArchive();
     const forge = reviewPublisher(box);
     publish(forge, true);
+    if (untracked === 'present') box.write(proposal(active), 'Untracked copy');
     box.write(summaryFile, `Updated: ${summary(active)}`);
     forge.merged();
     expect(startRound(forge.tools, { dir: box.path('artifacts'), folder: active, text: 'Review note' })).toMatchObject({ mode: 'merged' });
