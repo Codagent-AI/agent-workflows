@@ -17,10 +17,10 @@ For skill selection, stop it
 from outside at its first choice or when it starts work without a skill. For other checks,
 you may stop it from outside once the behavior has shown.
 
-Keep every turn and attempt in `$ARTIFACTS_DIR/evidence/`, named for the step, round where
-applicable, check and attempt. Never overwrite a record. Name every record where you report
-the result, including discarded attempts. Use safe inputs. Delete any record exposing private
-data and give the reason when reporting the discard. It cannot count as evidence.
+Keep every turn and attempt in `$ARTIFACTS_DIR/evidence/`, named for the step, round where applicable,
+check and attempt. Never overwrite a record. Use safe inputs. Name every record when reporting results.
+Delete any record exposing private data. Report that discard by its safe attempt identifier and reason,
+without citing the deleted path or counting the record as evidence.
 
 Find and read the deciding passages in full. Confirm the agent could see what you checked.
 Judge from the record. A closing summary alone cannot decide the result. Missing evidence

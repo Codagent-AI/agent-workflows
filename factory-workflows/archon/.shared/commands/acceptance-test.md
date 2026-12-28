@@ -288,8 +288,8 @@ autonomous and leave those decisions to the human acceptance session.
 
 Write `<evidence-directory>/exploration-log.md`. For every required check, record the round that made
 it and what it found, or why it is open. For a check made by reading, say what you read and compared,
-and cite the file and line behind each finding. For a check that ran an agent, name every
-session record and explain any discard. On a review retest, account only for the selected journeys.
+and cite the file and line behind each finding. Name each agent session record and explain any
+discard using the shared guide. On a review retest, account only for the selected journeys.
 Include the exploration budget and rationale, each step’s prediction, observation and any finding,
 and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as

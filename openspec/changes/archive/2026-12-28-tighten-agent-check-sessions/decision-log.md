@@ -37,3 +37,13 @@
 - Alternatives: Require confirmation within the session record, or allow independently observed session setup to establish availability alongside the record of the choice.
 - Rationale: The base guide ties confirmation to the output, while the current guide does not specify what evidence suffices for a session stopped at first choice. No agent session is allowed in this round. See exploration-log.md, “Material difference versus harmless difference,” and the implementation session report.
 - What breaks if wrong: The former reading can leave a well-run check open if the launcher omits visibility details. The latter can credit a lucky answer when observed setup failed to establish what the tested session could actually see.
+
+## DECIDE-5: Treat private-data records as the approved exception to retention
+
+- Step: PR fix.
+- Question: How does the all-attempts retention rule apply after a record exposes private data?
+- Requirement: The approved record requirement retains discarded attempts, and its private-data scenario excludes an exposed credential record. The approved design explicitly orders deletion of records exposing private data.
+- Decision: State the existing exception in the living spec. Identify deleted attempts by a safe attempt identifier and discard reason, cite only retained evidence, and keep the handoff's existing path check.
+- Alternatives: Leave the exception implicit, retain the sensitive record, or relax the handoff's path check.
+- Rationale: The specific deletion rule governs sensitive records, while the general rule still protects every other record. An identifier accounts for the attempt without sending the handoff looking for a file that must be deleted. See evidence/check-5-fix-pr-reinspection.md and evidence/check-16-fix-pr-reinspection.md.
+- What breaks if wrong: Retention could expose private data, or an otherwise ready round with an inconclusive check could fail its path check on a deliberately deleted record.

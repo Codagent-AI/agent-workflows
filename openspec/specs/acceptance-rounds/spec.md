@@ -707,7 +707,7 @@ When a check runs a separate agent, that agent SHALL start without the tester's 
 - **THEN** it counts as a separate agent
 
 ### Requirement: An agent check is judged from the session's record
-The tester SHALL keep a record of what the tested agent did, with its messages, its commands and their output, and SHALL decide the check from that record. The agent's own summary SHALL NOT decide it. Each session's record, a discarded one included, SHALL stay with the run's evidence, and the exploration log SHALL name it. No later session's record SHALL replace it. A tested agent that saved no evidence of its own SHALL be a finding only when the instructions being checked tell it to save some.
+The tester SHALL keep a record of what the tested agent did, with its messages, its commands and their output, and SHALL decide the check from that record. The agent's own summary SHALL NOT decide it. Each session's record, a discarded one included, SHALL stay with the run's evidence unless it exposes private data. The exploration log SHALL name each retained record and identify any attempt whose record was deleted. A record that exposes private data SHALL be deleted and SHALL NOT be used to decide the check. No later session's record SHALL replace it. A tested agent that saved no evidence of its own SHALL be a finding only when the instructions being checked tell it to save some.
 
 #### Scenario: Check is about what happened along the way
 - **WHEN** the check is whether the agent hits a failure, repairs it and checks again
