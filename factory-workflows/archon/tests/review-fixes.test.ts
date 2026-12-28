@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createSandbox, reviewPublisher } from './helpers.ts';
+import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
 import { factoryIssue, factoryItem, factoryShown, mediaProblemDetails, visibleFactory } from '../.shared/lib/review-factory.ts';
 import { emptyRanking, type Item, type RequiredItem } from '../.shared/lib/review-inventory.ts';
 import { checkRanking, placeRanking, type RankingContext } from '../.shared/lib/review-package.ts';
@@ -150,14 +150,19 @@ test('an unchanged legacy media diagnostic stays off later pages after path reda
   }
 });
 
+function seedFactoryPage(box: Sandbox) {
+  const item = factoryItem(choice.item, 'Missing output', 'A file was not found.', 'output.txt');
+  box.write('artifacts/review/pages.json', JSON.stringify([page]));
+  box.write(`artifacts/${page.file}`, `<script type="application/json" id="page-data">${embeddedJson({ factory: [item] })}</script>${sentBlock(null)}`);
+  return item;
+}
+
 test.each(['', 'permission denied'])('externally merged PR handles late feedback factory filing (%s)', refusal => {
   const box = createSandbox();
   try {
     const forge = reviewPublisher(box);
     const dir = box.path('artifacts');
-    const item = factoryItem(choice.item, 'Missing output', 'A file was not found.', 'output.txt');
-    box.write('artifacts/review/pages.json', JSON.stringify([page]));
-    box.write(`artifacts/${page.file}`, `<script type="application/json" id="page-data">${embeddedJson({ factory: [item] })}</script>${sentBlock(null)}`);
+    const item = seedFactoryPage(box);
     forge.merged();
     forge.refuseIssues(refusal);
     const answers = [choice, { item: 'D-1', question: 0, option: 'follow-up' }];
@@ -185,9 +190,7 @@ test.each(['plain', 'structured'])('external merge completes the saved Merge aft
     const forge = reviewPublisher(box);
     forge.heads(page.head);
     forge.refused('refused: approval required');
-    const item = factoryItem(choice.item, 'Missing output', 'A file was not found.', 'output.txt');
-    box.write('artifacts/review/pages.json', JSON.stringify([page]));
-    box.write(`artifacts/${page.file}`, `<script type="application/json" id="page-data">${embeddedJson({ factory: [item] })}</script>${sentBlock(null)}`);
+    seedFactoryPage(box);
     box.write('artifacts/step-results.json', JSON.stringify({ archive: { ok: true }, finalize: { ok: true } }));
     const answers = reply === 'structured' ? [choice] : [];
     const envelope = { round: page.round, head: page.head };

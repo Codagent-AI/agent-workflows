@@ -33,10 +33,7 @@ beforeEach(() => {
 afterEach(() => box.dispose());
 
 function publish(blocked?: 'archive' | 'finalize') {
-  const steps = { archive, finalize: archive, ...(blocked && { [blocked]: { ok: false, problems: 'retry needed' } }) };
-  box.write('artifacts/step-results.json', JSON.stringify(steps));
-  publishPackage(forge.tools, { dir: box.path('artifacts'), folder,
-    ranking: { ...emptyRanking(), orange: [item], factory: [factory] } }, { round: 1, run: 'run', archonUrl: '' });
+  publishFixture(1, blocked, { ...emptyRanking(), orange: [item], factory: [factory] });
   return JSON.parse(/id="page-data">([^<]*)/.exec(box.read('artifacts/review-page.html'))?.[1] ?? '{}');
 }
 
