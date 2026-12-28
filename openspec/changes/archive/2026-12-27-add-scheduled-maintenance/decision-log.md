@@ -250,3 +250,15 @@
 - Alternatives: Publish the selected or installed version when the trial passes in general.
 - Rationale: The setup resolver and branch request can name different versions. An installation alone need not exercise the behavior the documentation claims. See `review-2-check-19.md`, `review-2-check-20.md`, and `review-2-check-23.md`.
 - Consequence if wrong: An otherwise eligible version can remain absent from the tested list until the factory has passing evidence.
+
+## DECIDE-26: Verify the Archon backup home before stopping
+
+Use the same effective home for status, backup, stop and restart. The serve helper's status must verify the selected store before maintenance stops it. This supports overrides without changing the shipped helper's interface. If the home cannot be confirmed, stop before changing the installation.
+
+## DECIDE-27: Require successful trial acceptance before a merge answer
+
+Read the trial run's acceptance status artifact. Missing or failed acceptance blocks the merge answer even when the run reached review. Capture versions at exit and record the created container ID so cleanup cannot target an unrelated container merely because it has the expected name.
+
+## DECIDE-28: Record deferred public issues without filing them
+
+Show the title and body before asking about publication. Save undecided text with the cycle and choose an answer that leaves it unfiled. This lets unrelated cycle work finish while preserving the publication gate.
