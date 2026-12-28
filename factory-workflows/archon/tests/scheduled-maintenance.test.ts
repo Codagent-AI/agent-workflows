@@ -22,6 +22,24 @@ test.each([
   expect(readFileSync(join(records, 'check.log'), 'utf8').trim().split('\n')).toHaveLength(1);
 });
 
+test('scheduled maintenance skips stray JSON and reports damaged cycle archives', () => {
+  saveCycle('cycles/2027-01-04.json');
+  saveCycle('cycles/2027-01-04-choices.json', {});
+
+  invoke(['check'], { MAINTENANCE_NOW: '2027-01-17T09:00:00' });
+  expect(readFileSync(join(records, 'check.log'), 'utf8')).toContain('Cycle not due');
+  expect(prompts()).toEqual([]);
+
+  invoke(['check'], { MAINTENANCE_NOW: due });
+  expect(prompts().map(call => call[2])).toEqual(['p1']);
+  expect(notices()).toEqual([]);
+
+  saveCycle('cycles/2027-01-04-2.json', {});
+  const status = run(['status']);
+  expect(status.status).toBe(1);
+  expect(status.stderr).toContain('2027-01-04-2.json: invalid cycle record');
+});
+
 test.each([
   ['named free', agent(1, 'done'), tabs, { pane: 'p1' }],
   ['named working', agent(1, 'working'), tabs, { reason: 'working' }],
