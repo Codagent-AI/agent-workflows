@@ -135,7 +135,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
 | `acceptance-screenshots/round-<k>/`, `acceptance-journeys/round-<k>.json` | tester | Manifest-listed screenshots and the journeys exercised each acceptance round. |
 | `review/accepted-head.txt`, `review/retested-commits.json`, `review/round-<n>/` | review scripts | Accepted revision, retested commits and prior round results. |
-| `evidence/` | implementor | Saved output each checklist row's evidence names. |
+| `evidence/` | implementor, tester | Saved checklist output and records of checks that run an agent. |
 | `planned-checklist.md`, `evidence-problems.txt` | scripts | The planned checklist, and the evidence check's problem list. |
 | `nodes/audit.md` | Archon | The reviewer's inspection audit findings. |
 | `session-report.md` | implementor | The implementor's session report, which the acceptance tester reads. |

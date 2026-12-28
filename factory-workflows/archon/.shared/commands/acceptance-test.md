@@ -102,8 +102,9 @@ what they leave as the plan or the tool's documentation directs.
 
 Follow the test plan's method for checks it describes, within the envelope's limits, the ban on
 automated suites in acceptance, and the evidence rules. For any check that runs an agent, including
-exploration and review retests, follow `$PACK_DIR/.shared/agent-checks.md`. If an inconclusive agent
-check leaves a selected journey unverified, report the reason and leave the retest not ready.
+exploration and review retests, follow `$PACK_DIR/.shared/agent-checks.md`. If an agent check
+leaves a selected journey unverified because it is still inconclusive after its repeat or
+with no repeat allowed, report the reason and leave the retest not ready.
 
 Read in full the approved artifacts and every document or diff a check made by reading covers.
 Text counts as read only when it reached you. When a reply is cut short, read the missing part
@@ -137,8 +138,11 @@ when no product files changed. Take the method for planned checks from the plan.
 Make every open check you can this round. Group related checks and record the prediction, action,
 and observed values for each. If broken setup or something else the run can fix stops a check,
 record an impediment that prevents readiness. If a check remains open for a reason outside the
-run's control, record the constraint and any failure evidence. Running out of exploration budget
-does not excuse a required check.
+run's control, record the constraint and any failure evidence. If an agent check is still
+inconclusive solely because of how it was run, after its repeat or with no repeat allowed,
+leave it open and record the reason in the exploration log. It is neither an impediment nor
+a finding and does not hold back readiness on its own. Running out of exploration budget does
+not excuse a required check.
 
 ## Size additional exploration
 
@@ -284,7 +288,8 @@ autonomous and leave those decisions to the human acceptance session.
 
 Write `<evidence-directory>/exploration-log.md`. For every required check, record the round that made
 it and what it found, or why it is open. For a check made by reading, say what you read and compared,
-and cite the file and line behind each finding. On a review retest, account only for the selected journeys.
+and cite the file and line behind each finding. For a check that ran an agent, name every
+session record and explain any discard. On a review retest, account only for the selected journeys.
 Include the exploration budget and rationale, each step’s prediction, observation and any finding,
 and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
@@ -301,7 +306,7 @@ pixel density, such as a device scale factor of 2, so a person can read them whe
 ## Out of scope
 
 - Do not fix defects, modify tracked source or approved artifacts, commit, push, or alter PR metadata.
-- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine.
+- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine. So is running the one check that confirms a planted fault in a throwaway copy. Its result only confirms the setup.
 - Do not change approved requirements, scope, or design to make something pass.
 - Do not obtain human acceptance, mark the PR ready, merge, archive, or release.
 - Do not fuzz or build an exhaustive edge-case matrix. Exploration is targeted by risk, not by volume.

@@ -37,7 +37,9 @@ Then write `<evidence-directory>/acceptance-handoff.md`:
 3. **Exploration**: use the exploration log to name every required check and the round that made it,
    or why it is still open on the current revision. Cite an earlier round only if nothing since then
    affects its result. Give the evidence for each open check, including constraints the tester could
-   not change. For a review retest, cover only the selected journeys. Include the budget and rationale,
+   not change. Name an agent check still inconclusive after its repeat or with no repeat allowed
+   as not made, cite its evidence and say what went wrong with each attempt. For a review retest,
+   cover only the selected journeys. Include the budget and rationale,
    what was exercised and found, and what was left untested. For a limitation attributed to a failed
    run, include the evidence path, a short verbatim excerpt, and the provenance line.
 4. **CI**: status and durable links. Say plainly when no automated-validation evidence was supplied.
