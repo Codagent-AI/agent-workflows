@@ -17,16 +17,16 @@
     "check:ci": "npm ci --no-audit --no-fund --silent && npm run check"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "smol-toml": "1.9.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
-    "@types/node": "26.6.6",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
-    "jscpd": "5.4.3",
-    "typescript": "7.0.2"
+    "jscpd": "5.4.4",
+    "typescript": "7.1.2"
   }
 }
