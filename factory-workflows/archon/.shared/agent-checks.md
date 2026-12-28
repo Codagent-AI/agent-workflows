@@ -17,15 +17,16 @@ For skill selection, stop it
 from outside at its first choice or when it starts work without a skill. For other checks,
 you may stop it from outside once the behavior has shown.
 
-Keep every turn and attempt in `$ARTIFACTS_DIR/evidence/`, named for the step, round where applicable,
-check and attempt. Never overwrite a record. Use safe inputs. Name every record when reporting results.
-Delete any record exposing private data. Report that discard by its safe attempt identifier and reason,
-without citing the deleted path or counting the record as evidence.
+Keep every turn and attempt in `$ARTIFACTS_DIR/evidence/`. A later record never overwrites an
+earlier one. Name each record for the step, round where applicable, check and attempt. Use safe
+inputs and cite each retained record. Delete records exposing private data and report the discard
+by safe attempt identifier and reason. Do not cite the deleted path or count the record as evidence.
 
-Find and read the deciding passages in full. Confirm the agent could see what you checked.
-Judge from the record. A closing summary alone cannot decide the result. Missing evidence
-from the tested agent is a finding only if its instructions required it to save evidence.
-Report anything you added, removed or changed, even when the difference could not affect the result.
+Read the deciding passages in full and judge from the session's own record. Confirm access from
+that record. For skill selection, a record showing the agent pick and load the skill establishes
+access. If the launcher omits proof of access, the check is inconclusive. A closing summary alone
+cannot decide the result. Missing agent-produced evidence is a finding only if the instructions
+required it. Report anything you added, removed or changed, even if it could not affect the result.
 
 A session is inconclusive if it inherited your context, lacks evidence that shows what
 happened, gave away the answer, omitted instructions it needed to name, used a fault that did
