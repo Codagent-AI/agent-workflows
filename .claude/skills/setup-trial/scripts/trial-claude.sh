@@ -1,6 +1,6 @@
 #!/bin/bash
 # Live trial of /codagent:setup on Claude Code, in a fresh Ubuntu container.
-# Usage: trial-claude.sh [--workflow] <pushed ref> <new output folder>
+# Usage: trial-claude.sh [--workflow | --workflow-from-ref] <pushed ref> <new output folder>
 set -u
 S=$(cd "$(dirname "$0")" && pwd)
 . "$S/common.sh"
@@ -237,7 +237,7 @@ trial_assert 'E2E-1 unrelated settings preserved' test "$(other_settings_checksu
 trial_assert 'E2E-1 settings mode' test "$(term $C stat -c %a /home/dev/.claude/settings.json)" = 600
 
 log "7. a failed install stops setup"
-term $C bash -lic 'npm uninstall -g acpx >/dev/null 2>&1; rm -rf ~/.claude/skills/archon-cli ~/.agents/skills/archon-cli; command -v acpx || echo acpx-removed'
+term $C bash -lic 'p=$(command -v acpx) && npm uninstall -g --prefix "${p%/bin/acpx}" acpx >/dev/null 2>&1; hash -r; rm -rf ~/.claude/skills/archon-cli ~/.agents/skills/archon-cli; if command -v acpx; then echo "acpx-removed: FAILED"; exit 1; fi; echo acpx-removed' || exit 1
 # Setup names the public registry in its installs, so take npm offline with an empty cache.
 nonpm=(-e npm_config_offline=true -e npm_config_cache=/tmp/npm-trial-empty-cache)
 claude_p fail-1.txt "${nonpm[@]}" -- "/codagent:setup"
@@ -288,7 +288,7 @@ echo "$(basename "$last") reports @lead kept: $(grep -c -i -E '@lead.*kept' "$la
 if [ -n "$WORKFLOW" ]; then
     log "13. a trial workflow builds a change"
     if workflow_prepare $C claude '@lead=opus:high' '@reviewer=sonnet:high' '@implementor=sonnet:medium' '@tester=haiku:medium'; then
-        WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH starting from main. Launch the run, tell me its run ID, and stop there: I will watch it myself."
+        WD=$CLONE LIMIT=20m claude_p workflow-1.txt -- "$(workflow_prompt)"
         workflow_finish $C
     else
         echo "workflow: NOT-STARTED"
