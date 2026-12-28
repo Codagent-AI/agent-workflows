@@ -22,7 +22,7 @@ test.each([
   expect(readFileSync(join(records, 'check.log'), 'utf8').trim().split('\n')).toHaveLength(1);
 });
 
-test('stray JSON beside an archived cycle does not stop scheduled checks', () => {
+test('scheduled maintenance skips stray JSON and reports damaged cycle archives', () => {
   saveCycle('cycles/2027-01-04.json');
   saveCycle('cycles/2027-01-04-choices.json', {});
 
@@ -33,6 +33,11 @@ test('stray JSON beside an archived cycle does not stop scheduled checks', () =>
   invoke(['check'], { MAINTENANCE_NOW: due });
   expect(prompts().map(call => call[2])).toEqual(['p1']);
   expect(notices()).toEqual([]);
+
+  saveCycle('cycles/2027-01-04-2.json', {});
+  const status = run(['status']);
+  expect(status.status).toBe(1);
+  expect(status.stderr).toContain('2027-01-04-2.json: invalid cycle record');
 });
 
 test.each([
