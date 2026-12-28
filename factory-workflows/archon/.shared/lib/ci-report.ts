@@ -14,6 +14,29 @@ function threadLines(thread: Thread): string[] {
   return [opening, ...replies];
 }
 
+function sectionLines(title: string, items: string[]): string[] {
+  return items.length > 0 ? ['', `### ${title}`, ...items] : [];
+}
+
+function feedbackLines(result: CiResult): string[] {
+  const comments = result.comments;
+  const reviews = (result.commentReviews ?? []).map(review => nest(
+    `- **${review.login}** (review \`${review.id}\`): ${review.body}`
+  ));
+  const conversation = [
+    ...(comments?.issueComments ?? []).map(comment => commentLine(comment)),
+    ...(comments?.informationalBotComments ?? []).map(comment => commentLine(comment, ' (bot)')),
+    ...(result.approvalNotes ?? []).map(({ login, body }) => commentLine({ author: login, body }, ' (approval)')),
+  ];
+  return [
+    ...sectionLines('PR Comments', (comments?.unresolvedThreads ?? []).flatMap(threadLines)),
+    ...sectionLines('Review Bodies', reviews),
+    ...sectionLines('Deferred Threads', (comments?.deferredThreads ?? []).flatMap(threadLines)),
+    ...sectionLines('Informational Conversation Comments', conversation),
+    ...(conversation.length > 0 ? ['', 'To request work, use a review thread or submit a requested-changes or comment review.'] : []),
+  ];
+}
+
 /** The report as Markdown, for the tester to read. */
 export function renderReport(result: CiResult): string {
   const passing = result.passedChecks.filter(check => check.detail !== 'skipped');
@@ -25,7 +48,7 @@ export function renderReport(result: CiResult): string {
   if (result.error) lines.push('', `**Error:** ${result.error}`);
   if (!result.hadChecks && result.status !== 'error') lines.push('', 'No CI checks appeared for this pull request during the wait, so it is treated as having no CI. A check that registers later is not covered.');
   const section = (title: string, items: string[]): void => {
-    if (items.length > 0) lines.push('', `### ${title}`, ...items);
+    lines.push(...sectionLines(title, items));
   };
   section(
     'Failed Checks',
@@ -36,17 +59,7 @@ export function renderReport(result: CiResult): string {
   );
   section('Merge Conflicts', result.conflictingFiles.map(file => `- \`${file}\``));
   section('Blocking Reviews', result.blockingReviews.map(review => `- **${review.login}**: ${review.body}`));
-  const comments = result.comments;
-  if (comments) {
-    section('PR Comments', comments.unresolvedThreads.flatMap(threadLines));
-    section('Deferred Threads', comments.deferredThreads.flatMap(threadLines));
-    const conversation = [
-      ...comments.issueComments.map(comment => commentLine(comment)),
-      ...comments.informationalBotComments.map(comment => commentLine(comment, ' (bot)')),
-    ];
-    section('Informational Conversation Comments', conversation);
-    if (conversation.length > 0) lines.push('', 'To request work, use a review thread or submit a requested-changes review.');
-  }
+  lines.push(...feedbackLines(result));
   section('Passing Checks', passing.map(plainCheckLine));
   section('Skipped Checks', skipped.map(plainCheckLine));
   section('Still Running', result.pendingChecks.map(plainCheckLine));
