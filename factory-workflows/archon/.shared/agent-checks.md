@@ -22,10 +22,11 @@ earlier one. Name each record for the step, round where applicable, check and at
 inputs and cite each retained record. Delete records exposing private data and report the discard
 by safe attempt identifier and reason. Do not cite the deleted path or count the record as evidence.
 
-Read the deciding passages in full and judge from the session's own record. Confirm access from
-that record. A skill listed among those offered to the agent, or shown being picked and loaded,
-establishes access. If an otherwise valid check shows the agent passed over the skill it should
-have chosen, report a defect. Without proof of access, the check is inconclusive. A closing summary
+Read the deciding passages in full and judge from the session's own record. To confirm skill
+access, check that the record shows the copy under test was offered to the agent or picked and
+loaded. If another copy could have the same name, look for a path or description that identifies
+the tested copy. Without proof of access, the check is inconclusive. If an otherwise valid check
+shows the agent passed over the skill it should have chosen, report a defect. A closing summary
 alone cannot decide the result. Missing agent-produced evidence is a finding only if the instructions
 required it. Report anything you added, removed or changed, even if it could not affect the result.
 
