@@ -139,7 +139,7 @@ Agents and scripts share files in the run's artifacts folder. The ones a person 
 | `ci/` | CI reports for each wait. |
 | `pull-request.json` | The pull request as last checked: URL, number, base, draft state and head. |
 | `step-results.json`, `finalize-results.json` | Each step's outcome, blockers and what remains. |
-| `evidence/` | Saved output each checklist row's evidence names. |
+| `evidence/` | Checklist output and agent session records saved by the implementor and tester. |
 | `nodes/audit.md` | The audit's findings. |
 
 The checklist is `checklist.md` in the change folder, committed with the change. A failed run's files stay in its artifacts folder for you to read.
