@@ -60,7 +60,7 @@ review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 end-run: {"succeeded":false,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
-fix-pr: {"blocked":false,"reason":"blocked decision","actions":[]}
+fix-pr: {"blocked":false,"reason":"","actions":[{"id":"review-42","action":"fixed","note":"Added the guard."}]}
 push-ci-fix: {"ok":false,"problems":"cannot push"}
 repair-push-ci-fix: {"blocked":true,"reason":"missing permission","actions":[]}
 acceptance__push-recheck: {"ok":true,"problems":""}
