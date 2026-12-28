@@ -124,7 +124,7 @@ test('INTEG-1 checks optional questions and fixes missing rows, overlong summari
   ranking.notTriedLive = [];
   expect(run('check-ranking', ranking).problems).toContain(decision.title);
   expect(run('place-ranking', ranking).ok).toBe(true);
-  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  const placed = readPlaced();
   expect(placed.yellow[0].summary.length).toBeLessThanOrEqual(400);
   expect(placed.yellow[0].details).toStartWith('A sentence.');
   expect(placed.yellow[0].questions).toEqual([]);
@@ -153,7 +153,7 @@ test('INTEG-1 the late commit exception applies only with review off and no jour
   expect(run('check-ranking', ranking, false).ok).toBe(true);
   expect(run('check-ranking', ranking, true).problems).toContain(withCommit.item.title);
   expect(run('place-ranking', ranking, false).ok).toBe(true);
-  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  const placed = readPlaced();
   expect(placed.orange.find(item => item.source.includes(sha))).toMatchObject({ source: [sha], questions: [] });
   const decision = ranking.yellow.shift() as Item;
   ranking.orange[2] = { ...withCommit.item, type: 'Late commit, Agent decision',
@@ -168,7 +168,7 @@ test('INTEG-1 fallback splits an overlong first sentence at a word and preserves
   decision.details = 'Previous details';
   expect(run('check-ranking', ranking).problems).toContain(decision.title);
   expect(run('place-ranking', ranking).ok).toBe(true);
-  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  const placed = readPlaced();
   const repaired = [...placed.yellow, ...placed.orange].find(item => item.source.includes('DECIDE-1'));
   expect(repaired?.summary).toBe('word '.repeat(80).trim());
   expect(repaired?.details).toMatch(/^word .*end\n\nPrevious details$/);
@@ -194,7 +194,7 @@ test('INTEG-1 fallback preserves valid ranker factory stand-ins and Not tried li
   ranking.red = [];
   expect(run('check-ranking', ranking).problems).toContain('CHECK-2');
   expect(run('place-ranking', ranking).ok).toBe(true);
-  const placed = JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
+  const placed = readPlaced();
   expect(placed.factory).toContainEqual({ ...standIn, links: [{ label: 'How the agent decided', target: 'log:DECIDE-1' }] });
   expect(placed.notTriedLive).toEqual([list]);
   expect([...placed.red, ...placed.orange, ...placed.yellow].flatMap(item => item.source)).not.toContain('DECIDE-1');
@@ -333,6 +333,11 @@ function readPlaced(): Ranking {
   return JSON.parse(box.read('artifacts/review-attention.json')) as Ranking;
 }
 
+function preparePage(): Ranking {
+  expect(run('prepare-page-review', {}).ok).toBe(true);
+  return JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+}
+
 test('INTEG-3 placement saves a passing ranking with the author’s decision in orange', () => {
   const ranking = ranked();
   const [decision] = ranking.yellow.splice(0, 1);
@@ -341,8 +346,7 @@ test('INTEG-3 placement saves a passing ranking with the author’s decision in 
   const saved = readPlaced();
   expect(saved.orange.find(item => item.source.includes('DECIDE-1'))).toEqual(decision);
   expect(saved.factory).toEqual([]);
-  expect(run('prepare-page-review', {}).ok).toBe(true);
-  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  const page = preparePage();
   expect(page.orange.find(item => item.source.includes('DECIDE-1'))).toMatchObject({
     title: decision.title, summary: decision.summary, questions: decision.questions,
   });
@@ -374,8 +378,7 @@ test('INTEG-3 placement keeps a concern while mending its evidence, retest optio
   expect(saved.orange.some(item => item.source.includes('finding:unlinked'))).toBe(false);
   const details = saved.factory.find(item => item.source.includes('factory:placed'))?.details;
   expect(details).toBe('Dropped Unlinked optional finding because the item had no usable link or source record to link to.');
-  expect(run('prepare-page-review', {}).ok).toBe(true);
-  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  const page = preparePage();
   expect(page.red.find(item => item.title === merged.title)).toMatchObject({ summary: merged.summary, questions });
   expect(page.factory.find(item => item.source.includes('factory:placed'))?.details).toBe(details);
 });
@@ -484,8 +487,7 @@ test('placement quietly merges two reports of one finalize failure', () => {
   expect(saved.red).toContainEqual(all[0]);
   expect(all[0].details).toContain('The same check failed after the push.');
   expect(saved.factory).toEqual([]);
-  expect(run('prepare-page-review', {}).ok).toBe(true);
-  const page = JSON.parse(box.read('artifacts/review-page-data.json')) as Ranking;
+  const page = preparePage();
   expect([...page.red, ...page.orange].filter(item => item.source.includes('failure:finalize'))).toHaveLength(1);
   expect(page.red.find(item => item.source.includes('failure:finalize'))?.details).toContain('The same check failed after the push.');
 });

@@ -66,7 +66,7 @@ To return to `claude auth login`, remove the two entries and clear any exports y
 
 | Part | Needs |
 |---|---|
-| Define (`define-openspec-change`) | macOS or Linux. Node.js 22 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.2.0). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
+| Define (`define-openspec-change`) | macOS or Linux. Node.js 22 or later. The `openspec` CLI on `PATH`: OpenSpec 1.17 or later (tested with 1.17.0 and 2.4.1). `git`, and a git repository with an `openspec/` folder. Claude Code or Codex, signed in. |
 | Crosschecks | `acpx` 0.23 or later on `PATH`. At least one reviewer's CLI installed and signed in: `claude`, `codex`, `agy`, or another agent acpx can start. |
 | Finishing a define on a branch | `git` with push access to the remote. A signed-in `gh` is optional and opens the pull request after the push. Without it, open the pull request yourself. |
 | The `codagent-archon` plugin | Archon, set up as below, with the default database store and the `archon-cli` skill. The Codagent pack from an Archon install or a checkout of this repository. `git`. `jq` on `PATH`: the plugin's wait script needs it, and so does the answer command the review page offers to copy when it can't send. |
