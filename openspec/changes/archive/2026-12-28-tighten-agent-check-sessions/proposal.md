@@ -13,8 +13,6 @@ The archived change `run-planned-acceptance-checks` let the tester run separate 
 - **A badly run check cost a whole round.** The tester could have run the session again within minutes. Instead it recorded an impediment, and the workflow went through a fix step, CI and a new tester before the check was made again.
 - **Some agents were not separate.** Four sessions started with a copy of the tester's whole conversation, including what was being checked and what had gone wrong before. One required check was passed that way. Each of those sessions also began with 5 to 10 times the context of a clean one.
 
-One session also had to be repeated because the fault the tester had planted did not show, so there was nothing for the agent to repair.
-
 ## What Changes
 
 All of these are instructions to a step that runs an agent as a check.
@@ -22,7 +20,6 @@ All of these are instructions to a step that runs an agent as a check.
 - **Start the agent clean.** The tested agent starts without the tester's conversation, findings or expectations. An agent that was given them does not count as separate, and its check is inconclusive.
 - **Keep the session's record and judge from it.** The tester starts the session in a way that leaves a full record of what the agent did: its messages, its commands and their output. The record is kept with the run's evidence, outside scratch, and the tester decides from it, not from the agent's own summary. A tested agent that did not save its own evidence is a finding only when the instructions being checked tell it to.
 - **Name the instructions unless finding them is the check.** When the check is whether an agent can follow a skill or other instructions, the request names them, as a user who wants them would. When the check is whether an agent finds or chooses them, or when they are meant to apply without being asked for, the request stays plain and does not name them.
-- **Confirm a planted fault first.** When the check needs a fault for the agent to deal with, the tester confirms that the fault shows before it starts the session. Running the one check that should fail, in the throwaway copy, is setup and not an automated suite.
 - **Repeat a badly run check in the same step.** When the way a check was run made it inconclusive, the tester first looks for the session's record, which may settle it. If that does not, it corrects the method and runs the check once more before its step ends, within the plan's limits. A check that showed the product misbehaving is a finding and is not repeated to get a better answer.
 - **A check the tester could not run well does not cost a round.** If the repeat is inconclusive too, or cannot be made, the check stays open with its reason. It is not an impediment, because the fix step cannot repair the tester's method, so on its own it does not keep the round from being ready. The review page already lists each check the plan asked for that is still open or was inconclusive, so the person sees it and decides.
 
@@ -41,10 +38,10 @@ None.
 
 ```
 today:     start session -> agent's summary -> cannot tell -> impediment -> fix step, CI, new round
-proposed:  confirm fault -> start clean -> keep record -> judge from record
-                                             |-> method was wrong -> correct it, run once more
-                                             |                        |-> still unclear -> open check, shown on the review page
-                                             |-> product was wrong -> finding
+proposed:  start clean -> keep record -> judge from record
+                                         |-> method was wrong -> correct it, run once more
+                                         |                        |-> still unclear -> open check, shown on the review page
+                                         |-> product was wrong -> finding
 ```
 
 - **Wording only, with one home for the rules.** They go in `factory-workflows/archon/.shared/agent-checks.md`, which the tester, the checklist guide and the feedback step already read. No script, workflow step or setting changes, and session records go in the run's existing `evidence/` folder.

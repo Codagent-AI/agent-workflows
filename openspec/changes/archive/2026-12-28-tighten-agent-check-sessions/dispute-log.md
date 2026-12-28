@@ -1,8 +1,6 @@
-No entries.
-
 ## DISPUTE-1: Remove planted-fault checks from the Archon pack
 
-Status: spec-change
+Status: settled
 
 Request: Remove the planted-fault confirmation rule and its acceptance-suite exception from the shared guide, acceptance prompt, living spec and archived change materials. Keep both session-record scenarios with different examples. Do not add a substitute setup rule. Update the pull request description after the change.
 
@@ -17,3 +15,5 @@ Spec edit: In `openspec/specs/acceptance-rounds/spec.md`, delete the requirement
 #### Scenario: Only a summary was kept
 - **WHEN** the agent's closing message says it asked the user the required question before editing a file, and the tester has no record of the session
 - **THEN** the message does not decide the check
+
+Resolution: The reviewer selected the spec edit in review round 5. Applied the approved removals and scenario replacements and synced the archived delta with the living spec.

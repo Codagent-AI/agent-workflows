@@ -306,7 +306,7 @@ pixel density, such as a device scale factor of 2, so a person can read them whe
 ## Out of scope
 
 - Do not fix defects, modify tracked source or approved artifacts, commit, push, or alter PR metadata.
-- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine. So is running the one check that confirms a planted fault in a throwaway copy. Its result only confirms the setup.
+- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine.
 - Do not change approved requirements, scope, or design to make something pass.
 - Do not obtain human acceptance, mark the PR ready, merge, archive, or release.
 - Do not fuzz or build an exhaustive edge-case matrix. Exploration is targeted by risk, not by volume.

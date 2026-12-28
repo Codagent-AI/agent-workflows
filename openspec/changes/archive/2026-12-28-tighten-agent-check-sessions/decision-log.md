@@ -47,3 +47,11 @@
 - Alternatives: Leave the exception implicit, retain the sensitive record, or relax the handoff's path check.
 - Rationale: The specific deletion rule governs sensitive records, while the general rule still protects every other record. An identifier accounts for the attempt without sending the handoff looking for a file that must be deleted. See evidence/check-5-fix-pr-reinspection.md and evidence/check-16-fix-pr-reinspection.md.
 - What breaks if wrong: Retention could expose private data, or an otherwise ready round with an inconclusive check could fail its path check on a deliberately deleted record.
+
+## DECIDE-6: Remove the planted-fault rule from the generic pack
+
+- Step and round: review feedback, round 5.
+- Question: Should the pack instruct testers to confirm a planted fault and permit a targeted check for that setup?
+- Decision: The reviewer approved removing the rule and its exception because the pack must stay generic. The session-record scenarios now use a required question before a file edit.
+- Alternatives: Keep the conditional rule or replace it with a broader setup rule. The reviewer chose removal without a substitute.
+- Evidence: `evidence/feedback-round-5-scope.log` and `evidence/feedback-round-5-openspec-validate.log`.

@@ -4,10 +4,9 @@ Start a session only when the plan asks for or authorizes one, or the person req
 A session uses a live run only if it changes an outside system. Follow the plan's limits.
 If the plan's limits prevent a valid session, report the check as not made.
 
-Before starting, confirm any planted fault in the throwaway copy with the one check that
-should fail. Adjust the fault if the check passes. This is setup. Name the skill or instructions
-when the check is whether the agent follows something a user would ask for by name. Use a
-plain request when the agent must find or choose instructions, or when they apply automatically.
+Name the skill or instructions when the check is whether the agent follows something a user
+would ask for by name. Use a plain request when the agent must find or choose instructions,
+or when they apply automatically.
 Give the agent its usual tools, with no added hints or limits, and let it edit a throwaway copy.
 
 Start a fresh session with the request and ordinary project context, without your conversation,
@@ -31,8 +30,8 @@ alone cannot decide the result. Missing agent-produced evidence is a finding onl
 required it. Report anything you added, removed or changed, even if it could not affect the result.
 
 A session is inconclusive if it inherited your context, lacks evidence that shows what
-happened, gave away the answer, omitted instructions it needed to name, used a fault that did
-not show, or introduced a difference that could decide the result. It is also inconclusive if
+happened, gave away the answer, omitted instructions it needed to name, or introduced a
+difference that could decide the result. It is also inconclusive if
 you cannot confirm the agent had access to what was being checked. Look for the full record
 first. If it cannot settle the check, correct the method and repeat once before the step ends,
 within the plan's limits. Never make a third attempt in the same step. A later round or step

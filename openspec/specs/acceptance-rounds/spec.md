@@ -507,7 +507,7 @@ Before it writes a retest note, an acceptance fix SHALL compare the live runs ac
 - **THEN** the next round tests the product change, and the note does not ask for the retest that needs permission
 
 ### Requirement: Acceptance runs no automated suites
-The tester SHALL NOT run automated suites, linters or the project's validator. The implement step and CI run them. A test plan SHALL NOT assign them to acceptance, whether the define plugin or triage writes it. Running one check in a throwaway copy, only to confirm that a planted fault shows, is setup and MAY be done.
+The tester SHALL NOT run automated suites, linters or the project's validator. The implement step and CI run them. A test plan SHALL NOT assign them to acceptance, whether the define plugin or triage writes it.
 
 #### Scenario: Plan wants the suite run on the final code
 - **WHEN** the person wants the automated suite to run again on the final code while the test plan is written
@@ -516,10 +516,6 @@ The tester SHALL NOT run automated suites, linters or the project's validator. T
 #### Scenario: Older plan assigns a suite to acceptance
 - **WHEN** a test plan tells acceptance to rerun an automated suite
 - **THEN** the tester does not run it, and its exploration log says so
-
-#### Scenario: Linter confirms a planted fault
-- **WHEN** a tested agent has to repair a file that the project's linter rejects, and the tester has broken that file in a throwaway copy
-- **THEN** the tester may run the linter on that file there before the session, and the result says nothing about whether the change is correct
 
 ### Requirement: The test plan names the checks acceptance must make
 A test plan written with the define plugin SHALL have a line in its acceptance envelope for required checks: those acceptance would not make by exploring, or that must be made in a certain way. Each SHALL say what it checks and how. When there are none, the line SHALL say so. It SHALL NOT list ordinary test cases, or anything the envelope only allows.
@@ -710,11 +706,11 @@ When a check runs a separate agent, that agent SHALL start without the tester's 
 The tester SHALL keep a record of what the tested agent did, with its messages, its commands and their output, and SHALL decide the check from that record. The agent's own summary SHALL NOT decide it. Each session's record, a discarded one included, SHALL stay with the run's evidence unless it exposes private data. A later record SHALL NOT overwrite an earlier one. The exploration log SHALL name each retained record. For any deleted record, the log SHALL give a safe attempt identifier and the discard reason without disclosing private data. A record that exposes private data SHALL be deleted and SHALL NOT be used to decide the check. A tested agent that saved no evidence of its own SHALL be a finding only when the instructions being checked tell it to save some.
 
 #### Scenario: Check is about what happened along the way
-- **WHEN** the check is whether the agent hits a failure, repairs it and checks again
-- **THEN** the tester finds the failed check, the repair and the passing check in the record before it reports that the check passed
+- **WHEN** the check is whether the agent asks the user a required question before editing a file
+- **THEN** the tester finds the question and the subsequent edit in that order in the record before it reports that the check passed
 
 #### Scenario: Only a summary was kept
-- **WHEN** the agent's closing message says it repaired the failure, and the tester has no record of the session
+- **WHEN** the agent's closing message says it asked the user the required question before editing a file, and the tester has no record of the session
 - **THEN** the message does not decide the check
 
 #### Scenario: Later round makes the check again
@@ -751,13 +747,6 @@ When a check is whether an agent can follow a skill or other instructions that a
 #### Scenario: Instructions apply on their own
 - **WHEN** the check is whether an agent keeps to a rule in the project's instruction file
 - **THEN** the request gives an ordinary task and does not mention the file or the rule
-
-### Requirement: A planted fault is confirmed first
-When a check needs a fault for the tested agent to deal with, the tester SHALL confirm that the fault shows before it starts the session.
-
-#### Scenario: Fault does not show
-- **WHEN** the tester breaks a file for the agent to repair, and the project's check still passes
-- **THEN** the tester changes the fault until the check fails, and only then starts the session
 
 ### Requirement: A badly run agent check is repeated once
 When the way a check was run made it inconclusive, the step that ran it SHALL first judge the session's record if one can still be found. If that does not settle the check, the step SHALL correct the method and run the check once more before it ends, when the plan's limits allow it. It SHALL NOT run it a third time. A check that showed the product misbehaving SHALL NOT be repeated to get another result.
