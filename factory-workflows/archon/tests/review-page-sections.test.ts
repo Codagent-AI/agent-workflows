@@ -73,6 +73,13 @@ const red = [
   { ...item, source: ['CHECK-3'], questions: [{ ...question, answerItem: 'CHECK-3' }] },
 ];
 
+function chooseFactoryFiling(main: ReturnType<ReturnType<typeof render>>) {
+  const factory = main.children.find(child => child.id === 'factory-problems');
+  if (!factory) throw new Error('Missing factory section');
+  factory.byTag('input')[0].checked = true;
+  factory.byTag('textarea')[0].value = filing.note;
+}
+
 test('INTEG-4 blocked feedback marks unanswered concerns and sends full feedback after answers', async () => {
   const wait = reviewWait();
   const page = render({ ...data, red }, null, wait.fetch);
@@ -85,10 +92,7 @@ test('INTEG-4 blocked feedback marks unanswered concerns and sends full feedback
   expect(page('#send-status').byTag('a').map(link => link.href)).toEqual(['#red-1', '#red-2']);
   expect(wait.sent).toEqual([]);
   for (const field of questions) field.byTag('input')[0].checked = true;
-  const factory = main.children.find(child => child.id === 'factory-problems');
-  if (!factory) throw new Error('Missing factory section');
-  factory.byTag('input')[0].checked = true;
-  factory.byTag('textarea')[0].value = filing.note;
+  chooseFactoryFiling(main);
   const yellowNote = main.byTag('article').find(article => article.id === 'yellow-1')?.byTag('textarea')[0];
   if (!yellowNote) throw new Error('Missing questionless note');
   yellowNote.value = note.note;
@@ -103,10 +107,7 @@ test('INTEG-4 blocked feedback marks unanswered concerns and sends full feedback
 test.each([false, true])('INTEG-4 merge sends only filing choices with conditional confirmation (%s)', async confirm => {
   const wait = reviewWait();
   const page = render({ ...data, red: confirm ? red : [], orange: [] }, null, wait.fetch);
-  const factory = page('main').children.find(child => child.id === 'factory-problems');
-  if (!factory) throw new Error('Missing factory section');
-  factory.byTag('input')[0].checked = true;
-  factory.byTag('textarea')[0].value = filing.note;
+  chooseFactoryFiling(page('main'));
   page('#send-actions').find('merge')?.onclick?.();
   if (confirm) {
     const dialog = page('body').byTag('dialog')[0];

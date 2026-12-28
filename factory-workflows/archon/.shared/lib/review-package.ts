@@ -5,7 +5,7 @@ import { factoryCode, factoryProblems, factoryType, representedFactoryType } fro
 import { liveLine, trimSummary, validLiveLine } from './review-list.ts';
 import { bindDisputeQuestions } from './review-dispute-questions.ts';
 import { addPlacementCard, fillOwnedFacts, keepableLinks, leftOffItem, linksForRemainingSources, mergeRankedItems, reportedDrops, repairItemLinks, unusedRankedSources } from './review-ranking-fixes.ts';
-import { checkRanking, coveredByFactory, coveredByList, covers, emptyContext, entries, isStepFailure, leftOffContains, linklessFinding, type RankingContext, validCollections, validItemContent, validJourney, validPick, validQuestions } from './review-ranking-check.ts';
+import { checkRanking, coveredByFactory, coveredByList, covers, emptyContext, entries, isStepFailure, leftOffContains, linklessFinding, type RankingContext, requiredFailureCodes, validCollections, validItemContent, validJourney, validPick, validQuestions } from './review-ranking-check.ts';
 
 export { checkRanking, isStepFailure, questionOptional, validItem, validItemContent, type RankingContext } from './review-ranking-check.ts';
 export { bindDisputeQuestions };
@@ -76,7 +76,7 @@ function mergeFailureConcerns(placed: Ranking, candidate: Item, tier: Tier, cont
 function placeCandidates(placed: Ranking, ranking: Ranking, options: PlacementOptions): void {
   const { required, context, drops } = options;
   const used = new Set<string>();
-  const failures = new Set(required.flatMap(row => row.item.source.filter(isStepFailure)));
+  const failures = requiredFailureCodes(required);
   for (const { tier, item } of entries(ranking)) {
     const candidate = repairCandidate(item, tier, context, { failures, used, required });
     if (typeof candidate === 'string') { drops.set(item, candidate); continue; }

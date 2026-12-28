@@ -17,6 +17,7 @@ export function validItem(item: Item): boolean {
   return validItemContent(item) && Array.isArray(item.links) && item.links.every(validLink);
 }
 export const isStepFailure = (source: string) => source.startsWith('failure:');
+export const requiredFailureCodes = (required: RequiredItem[]) => new Set(required.flatMap(row => row.item.source.filter(isStepFailure)));
 export function entries(ranking: Ranking): { tier: Tier; item: Item }[] {
   return TIERS.flatMap(tier => (Array.isArray(ranking?.[tier]) ? ranking[tier] : []).map(item => ({ tier, item })));
 }
@@ -130,7 +131,7 @@ function itemProblems(ranking: Ranking, required: RequiredItem[], context: Ranki
   const problems: string[] = [];
   const sources = new Set<string>();
   const used = new Set<string>();
-  const failures = new Set(required.flatMap(row => row.item.source.filter(isStepFailure)));
+  const failures = requiredFailureCodes(required);
   for (const { tier, item } of entries(ranking)) {
     const shapeProblem = itemShapeProblem(item);
     if (shapeProblem) { problems.push(shapeProblem); continue; }

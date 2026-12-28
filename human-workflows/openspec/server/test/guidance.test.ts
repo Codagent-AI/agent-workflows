@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import type { ToolText } from "../src/finish.js";
 import { parseGuidance, renderGuidance } from "../src/guidance.js";
@@ -400,11 +400,15 @@ function assertModeText(result: ToolText, mode: DefineMode, step: string): void 
   }
 }
 
+function modeFixture(t: TestContext) {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+  return { fixture, context: makeContext(fixture, { workflow: modeWorkflow(fixture) }) };
+}
+
 for (const mode of defineModes) {
   test(`INTEG-1: ${mode} mode persists from start to finish`, async (t) => {
-    const fixture = makeFixture();
-    t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
-    const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+    const { fixture, context } = modeFixture(t);
     const { next } = session(context);
     const result = await next({ ...START, mode });
     assert.ok(result.text.includes(`Define mode: ${mode}.`));
@@ -438,9 +442,7 @@ for (const mode of defineModes) {
 }
 
 test("INTEG-1: legacy state without a mode resumes as interactive", async (t) => {
-  const fixture = makeFixture();
-  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
-  const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+  const { fixture, context } = modeFixture(t);
   await session(context).next(START);
   const state = JSON.parse(fixture.read(STATE));
   delete state.mode;
