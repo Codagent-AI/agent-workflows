@@ -21,6 +21,7 @@ const caller = {
   pane: process.env.HERDR_PANE_ID || null,
 };
 const kinds = ['sync', 'update'];
+const cycleIdPattern = /^\d{4}-\d{2}-\d{2}(-[2-9]|-\d{2,})?$/;
 
 function readJson(path) {
   try {
@@ -72,7 +73,7 @@ function dateOnly(time, offset = 0) {
 function readCycle(path) {
   const cycle = readJson(path);
   if (cycle === undefined) return undefined;
-  if (!cycle || !/^\d{4}-\d{2}-\d{2}(-[2-9]|-\d{2,})?$/.test(cycle.id) ||
+  if (!cycle || !cycleIdPattern.test(cycle.id) ||
       typeof cycle.startedAt !== 'string' || !Number.isFinite(Date.parse(cycle.startedAt)) ||
       !['working', 'waiting'].includes(cycle.state) || !cycle.owner ||
       (cycle.state === 'waiting' &&
@@ -85,7 +86,7 @@ function readCycle(path) {
 function lastStart() {
   let latest = null;
   for (const name of readdirSync(cycles)) {
-    if (!name.endsWith('.json')) continue;
+    if (!name.endsWith('.json') || !cycleIdPattern.test(basename(name, '.json'))) continue;
     const cycle = readCycle(join(cycles, name));
     if (cycle && (!latest || Date.parse(cycle.startedAt) > Date.parse(latest))) latest = cycle.startedAt;
   }
