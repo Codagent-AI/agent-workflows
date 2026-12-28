@@ -74,7 +74,7 @@ workflow_finish() {
     term "$c" bash -lc "archon workflow artifacts $run pull-request.json --cwd $CLONE" > "$OUT/workflow-pull-request.json"
     term "$c" bash -lc "archon workflow artifacts $run review/pages.json --cwd $CLONE" > "$OUT/workflow-pages.json"
 
-    acceptance=$(term "$c" archon workflow artifacts "$run" acceptance-preparation-status.txt --cwd "$CLONE") || acceptance=''
+    acceptance=$(term "$c" bash -lc "archon workflow artifacts $run acceptance-preparation-status.txt --cwd $CLONE") || acceptance=''
     printf '%s\n' "${acceptance:-UNAVAILABLE}" > "$OUT/workflow-acceptance.txt"
     echo "workflow acceptance: ${acceptance:-UNAVAILABLE}"
 
@@ -87,12 +87,16 @@ workflow_finish() {
         term "$c" cat /tmp/review-page.html > "$OUT/workflow-review-page.html"
         echo "workflow: REVIEW-PAGE ($page, served with HTTP $code)"
         workflow_pr_state "$pr"
-        if [ "$WORKFLOW_END" = merge ] && [ -n "$pr" ]; then
-            if [ "$acceptance" = ACCEPTANCE_COMPLETE ]; then
-                workflow_merge "$c" "$run" "$pr" && answered=1
-            else
-                echo "workflow: FAILED, acceptance did not pass; merge answer withheld"
-            fi
+        if [ -n "$PACK_FROM_REF" ] && ! jq -e --arg root "$PACK_CHECKOUT/factory-workflows/archon" \
+            '.metadata.workflow_source.definitions | .from == "source" and .root == $root' \
+            "$OUT/workflow-run-verbose.json" >/dev/null 2>&1; then
+            echo "workflow: FAILED, run did not verify the pack checkout as its source; merge answer withheld"
+        elif [ -z "$acceptance" ]; then
+            echo "workflow: FAILED, acceptance status could not be read; merge answer withheld"
+        elif [ "$acceptance" != ACCEPTANCE_COMPLETE ]; then
+            echo "workflow: FAILED, acceptance did not pass; merge answer withheld"
+        elif [ "$WORKFLOW_END" = merge ] && [ -n "$pr" ]; then
+            workflow_merge "$c" "$run" "$pr" && answered=1
         fi
     else
         echo "workflow: STOPPED ${status:-unknown}${message:+: $message}"
