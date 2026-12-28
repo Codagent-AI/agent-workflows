@@ -27,7 +27,7 @@ The pull request description holds the change summary and the run's state: succe
 
 ## Review in conversation
 
-Ask the `codagent-archon` plugin's `review-run` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. The skill shows the complete answer for approval, sends it, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
+Ask the `codagent-archon` plugin's `review-run` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. In questions about what to do with an item, the skill puts its own recommendation first and labels alternatives that take less or more work as “(simpler)” or “(more complex)”. The skill shows the complete answer for approval, sends it, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
 
 Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
 
