@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, renameSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { retainedChangeFolder } from '../.shared/lib/archive.ts';
 import type { Exec } from '../.shared/lib/exec.ts';
@@ -7,6 +7,7 @@ import { preparePageReview } from '../.shared/lib/page-review.ts';
 import { publishPackage } from '../.shared/lib/publish-review.ts';
 import { emptyRanking } from '../.shared/lib/review-inventory.ts';
 import { archivedPaths, descriptionLinks } from '../.shared/lib/review-links.ts';
+import { readPages } from '../.shared/lib/review-pages.ts';
 import { startRound } from '../.shared/lib/review-round.ts';
 import { createSandbox, reviewPublisher, type Sandbox } from './helpers.ts';
 
@@ -84,6 +85,15 @@ test('CHECK-12 selects the only matching committed archive from the active folde
   const listing = gitResult(tree(archived) + tree(`${archived}-two`));
   const links = { ...context, folder: active, exec: stubGit(listing) };
   expect(descriptionLinks(summary(active), links)).toBe(summary(archived, blob(context.head, proposal(archived))));
+});
+
+test('CHECK-12 scopes the head lookup to the selected archive when its exact folder is known', () => {
+  const exec: Exec = (command, args) => {
+    if (args[0] === '--literal-pathspecs') expect(args.slice(-2)).toEqual([active, archived]);
+    return stubGit()(command, args);
+  };
+  expect(descriptionLinks(summary(active), { ...context, exec }))
+    .toBe(summary(archived, blob(context.head, proposal(archived))));
 });
 
 test.each(['', active])('CHECK-9 draft preserves active paths for folder %j', folder => {
@@ -166,14 +176,34 @@ describe('published descriptions', () => {
     expect(JSON.parse(box.read('artifacts/review-page-data.json'))).toMatchObject({ summary: summary(archived) });
   });
 
-  test.each(['absent', 'present'])('INTEG-4 CHECK-12 republishes archived paths after merge with untracked active folder %s', untracked => {
+  test.each(['absent', 'present', 'present on a legacy page'])('INTEG-4 CHECK-12 republishes archived paths after merge with untracked active folder %s', untracked => {
     const head = commitArchive();
     const forge = reviewPublisher(box);
     publish(forge, true);
-    if (untracked === 'present') box.write(proposal(active), 'Untracked copy');
+    if (untracked !== 'absent') box.write(proposal(active), 'Untracked copy');
+    if (untracked === 'present on a legacy page') {
+      const pages = readPages(box.path('artifacts'));
+      delete pages[0].changeFolder;
+      box.write('artifacts/review/pages.json', JSON.stringify(pages));
+    }
     box.write(summaryFile, `Updated: ${summary(active)}`);
     forge.merged();
     expect(startRound(forge.tools, { dir: box.path('artifacts'), folder: active, text: 'Review note' })).toMatchObject({ mode: 'merged' });
     expect(forge.body).toContain(`Updated: ${summary(archived, blob(head, proposal(archived)))}`);
+  });
+
+  test('INTEG-4 CHECK-12 keeps the published archive when the reviewed head also has a historical copy', () => {
+    const historical = 'openspec/changes/archive/2026-12-27-demo';
+    box.write(proposal(historical), 'Historical proposal');
+    const head = commitArchive();
+    rmSync(box.path(historical), { recursive: true });
+    const forge = reviewPublisher(box);
+    const expected = summary(archived, blob(head, proposal(archived)));
+    expect(publish(forge, true)).toMatchObject({ succeeded: true });
+    expect(forge.body).toContain(expected);
+    box.write(summaryFile, `Updated: ${summary(active)}`);
+    forge.merged();
+    expect(startRound(forge.tools, { dir: box.path('artifacts'), folder: active, text: 'Review note' })).toMatchObject({ mode: 'merged' });
+    expect(forge.body).toContain(`Updated: ${expected}`);
   });
 });

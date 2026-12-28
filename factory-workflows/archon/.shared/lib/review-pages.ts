@@ -11,6 +11,7 @@ export interface PageEntry {
   round: number;
   file: string;
   head: string;
+  changeFolder?: string;
   message: string;
   state: string;
   status: 'current' | 'feedback sent' | 'merged' | 'Merge refused';
