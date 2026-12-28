@@ -55,6 +55,20 @@ test('INTEG-1 considers free Claude panes in the named tab before fallback', () 
 });
 
 test.each([
+  ['slash draft', '❯ /help', 'unsent slash command'],
+  ['shell mode', '! printf DRAFT_ONLY', 'unsent slash command'],
+  ['shell draft', '❯ ! printf DRAFT_ONLY', 'unsent slash command'],
+  ['unknown composer', '> something else', 'Cannot verify the Claude input box'],
+] as const)('INTEG-1 leaves unsent input untouched and reports undelivered: %s', (_name, input, reason) => {
+  fixture([agent(1)], { composer: `previous output\n────────────────\n${input}\n────────────────\nReady` });
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([expect.stringContaining(reason)]);
+  expect(readFileSync(join(records, 'check.log'), 'utf8')).toContain('Prompt not delivered');
+  expect(existsSync(join(records, 'open.json'))).toBe(false);
+});
+
+test.each([
   ['no Claude', [], {}, 'No free Claude'],
   ['missing workspace', [agent(1)], { workspaces: [] }, 'No agent-workflows workspace'],
   ['server unavailable', [agent(1)], { failure: 'no server listening' }, 'no server listening'],
@@ -101,7 +115,10 @@ test.each([
   fixture([...agents]);
   invoke(['check'], { MAINTENANCE_NOW: '2027-01-23T09:00:00' });
   expect(prompts().map(call => call[2])).toEqual(pane ? [pane] : []);
-  if (pane) expect(prompts()[0]?.[3]).toContain('continue');
+  if (pane) {
+    expect(prompts()[0]?.[3]).toContain(`continue maintenance cycle ${startState.id}`);
+    expect(prompts()[0]?.[3]).toContain(`begin --resume-orphan ${startState.id}`);
+  }
   if (reason) expect(notices()).toEqual([expect.stringContaining(reason)]);
   else expect(notices()).toEqual([]);
   expect(readCycle()).toEqual(startState);

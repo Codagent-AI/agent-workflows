@@ -101,10 +101,13 @@ function command(program, args, timeout = 10_000) {
   }
 }
 
-function herdr(args, type, timeout) {
+function herdrOutput(args, timeout) {
   const name = process.env.MAINTENANCE_HERDR_SESSION;
-  const output = command('herdr', [...(name ? ['--session', name] : []), ...args], timeout);
-  const { result, error } = JSON.parse(output);
+  return command('herdr', [...(name ? ['--session', name] : []), ...args], timeout);
+}
+
+function herdr(args, type, timeout) {
+  const { result, error } = JSON.parse(herdrOutput(args, timeout));
   if (result?.type !== type) throw new Error(error?.message || `Unexpected herdr response for ${args.slice(0, 2).join(' ')}`);
   return result;
 }
@@ -202,6 +205,18 @@ function notify(message, tab) {
   ]);
 }
 
+function checkComposer(pane) {
+  const lines = herdrOutput(['pane', 'read', '--source', 'visible', '--raw', pane]).split('\n').map(line => line.trim());
+  // Claude draws a rule above and below the current input, after the transcript and command suggestions.
+  const rules = lines.map((line, index) => /^─{8,}$/.test(line) ? index : -1).filter(index => index >= 0);
+  const [top, bottom] = rules.slice(-2);
+  const input = bottom === undefined ? '' : lines.slice(top + 1, bottom).find(Boolean) ?? '';
+  if (/^!|^❯\s*[!/]/.test(input)) {
+    throw new Error('Claude has an unsent slash command or shell command; submit or clear the draft first');
+  }
+  if (!input.startsWith('❯')) throw new Error('Cannot verify the Claude input box');
+}
+
 function sendPrompt(cycle) {
   let tab = cycle?.owner.tab;
   try {
@@ -214,8 +229,12 @@ function sendPrompt(cycle) {
     const recipient = owner ? { agent: owner, tab: tabName(owner) } : newRecipient(agents);
     tab = recipient.tab;
     if (!isFree(recipient.agent)) throw new Error(`Claude is ${recipient.agent.agent_status}`);
+    checkComposer(recipient.agent.pane_id);
     const verb = cycle ? 'continue' : 'start';
-    const message = `Scheduled maintenance: ${verb} a maintenance cycle using the scheduled-maintenance skill at ${skillPath}. Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
+    const request = cycle
+      ? `continue maintenance cycle ${cycle.id}. Open that cycle with \`maintenance.mjs begin --resume-orphan ${cycle.id}\`.`
+      : 'start a maintenance cycle.';
+    const message = `Scheduled maintenance: ${request} Use the scheduled-maintenance skill at ${skillPath}. Any text before this scheduled request is the maintainer’s unsent draft. Repeat that draft back to the maintainer and do not act on it.`;
     const { agent } = herdr([
       'agent', 'prompt', recipient.agent.pane_id, message, '--wait', '--until', 'working', '--timeout', '30000',
     ], 'agent_prompted', 35_000);

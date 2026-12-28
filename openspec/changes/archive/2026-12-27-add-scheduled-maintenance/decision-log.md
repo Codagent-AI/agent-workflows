@@ -210,3 +210,43 @@
 - Alternatives: Return failure after closure, or notify before closure.
 - Rationale: Archive failure must stop the command before it announces closure. After archive succeeds, the completion notification is a separate outcome. See the archived-cycle case in `fix-pr-scheduled-maintenance-final.log`.
 - Consequence if wrong: A caller checking only the exit code can miss the notification warning. The archived cycle remains available and no false closure is announced.
+
+## DECIDE-22: Treat command-mode drafts as undelivered
+
+- Step: review feedback round 2.
+- Question: How should the morning check handle drafts Claude can interpret before the maintenance instruction reaches the agent?
+- Requirement: Leave the draft unacted on and report delivery accurately.
+- Decision: Inspect the current Claude input region before submitting. Leave slash or shell input in place, and report an undelivered prompt if the composer is unavailable or unsafe. Keep ordinary draft delivery with the original instruction to repeat the draft without acting on it.
+- Alternatives: Submit every draft with the maintenance text or clear the composer before sending.
+- Rationale: The isolated Claude session interpreted the first baseline slash draft as an unknown command. The repaired check leaves slash and shell input untouched, and Claude repeated an ordinary pasted draft. See `review-2-check-04.md` and `review-2-targeted.log`.
+- Consequence if wrong: A changed Claude composer layout can defer delivery until recognized. The screen read and herdr submission are separate calls, so input edited in that interval can still change what reaches Claude.
+
+## DECIDE-23: Install the verified Archon merge revision
+
+- Step: review feedback round 2.
+- Question: What revision should the Mac install use if fork dev advances after the sync?
+- Requirement: Fast-forward safely after a verified sync, with no active or paused run at server stop.
+- Decision: Check and record the fetched merge SHA, stop only after a fresh workflow status check, and fast-forward to that SHA without fetching again. Ask the maintainer if the fork tip already differs during preflight or the final run-status check fails.
+- Alternatives: Pull the current fork branch after backup, or install an intervening revision without rechecking it.
+- Rationale: The age of the preflight says nothing about a later ref or a run that starts during preparation. Pinning the SHA prevents pulling unchecked commits. See `review-2-check-17.md` and `review-2-check-18.md`.
+- Consequence if wrong: Ref movement can defer a safe update. An Archon run admitted after the final status query remains outside the scope of this preflight.
+
+## DECIDE-24: Scope scheduled continuation to its named cycle
+
+- Step: review feedback round 2.
+- Question: How should a delayed continue prompt distinguish the intended cycle from a later one?
+- Requirement: Resume the interrupted cycle and preserve existing ownership checks.
+- Decision: Name the cycle in the prompt and reuse the existing cycle-specific begin command. It declines a stale, closed, or non-working cycle and still applies the ordinary ownership guard.
+- Alternatives: Display the ID as context while still using unrestricted begin, or add another resume command.
+- Rationale: The existing command validates the cycle ID inside the state lock. See `review-2-targeted.log` and `review-2-check-09.md`.
+- Consequence if wrong: A prompt that arrives after the cycle stopped working discards the continuation rather than touching the wrong cycle.
+
+## DECIDE-25: Require executed checks for tested-version claims
+
+- Step: review feedback round 2.
+- Question: Is installation or selection sufficient evidence to list a tool version as tested?
+- Requirement: Preserve eligible version selection and setup-trial behavior while reporting actual compatibility results.
+- Decision: Require the exact version and the passing check that exercised it before documenting it as tested. Exclude versions under seven days old from that documentation and send unsupported claims back as factory feedback.
+- Alternatives: Publish the selected or installed version when the trial passes in general.
+- Rationale: The setup resolver and branch request can name different versions. An installation alone need not exercise the behavior the documentation claims. See `review-2-check-19.md`, `review-2-check-20.md`, and `review-2-check-23.md`.
+- Consequence if wrong: An otherwise eligible version can remain absent from the tested list until the factory has passing evidence.

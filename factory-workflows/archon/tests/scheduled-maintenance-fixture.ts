@@ -132,6 +132,11 @@ if (tool === 'ps') {
 }
 if (fixture.failure) { console.error(fixture.failure); process.exit(1); }
 const [group, action] = args;
+if (group === 'pane' && action === 'read') {
+  if (fixture.composerError) { console.error(fixture.composerError); process.exit(1); }
+  console.log(fixture.composer ?? 'previous output\\n────────────────\\n❯ Try a prompt\\n────────────────\\nReady');
+  process.exit(0);
+}
 if (group === 'tab' && process.env.TEST_TAB_GATE) {
   const gate = process.env.TEST_TAB_GATE;
   fs.writeFileSync(gate + '.ready', '');
