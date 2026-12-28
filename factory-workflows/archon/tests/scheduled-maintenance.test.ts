@@ -159,6 +159,12 @@ function outsideProcesses(pid: number, started = outsideStarted) {
 const outsideProcess = outsideProcesses(outsidePid);
 const unverifiableNotice = expect.stringContaining('Cannot verify outside owner has ended');
 
+function expectNoHandoffForUnverifiableOwner() {
+  invoke(['check']);
+  expect(prompts()).toEqual([]);
+  expect(notices()).toEqual([unverifiableNotice]);
+}
+
 test.each([
   ['live process', { processes: outsideProcess }, []],
   ['unreadable process state', { processError: 'ps unavailable' }, [unverifiableNotice]],
@@ -195,9 +201,7 @@ test('INTEG-1 a legacy local-time fingerprint cannot establish PID reuse', () =>
     session: 'outside', pane: null, tab: null, process: { pid: outsidePid, started: 'Mon Jan  4 18:05:00 2027' },
   } });
   fixture([agent(2)], { processes: outsideProcess });
-  invoke(['check']);
-  expect(prompts()).toEqual([]);
-  expect(notices()).toEqual([unverifiableNotice]);
+  expectNoHandoffForUnverifiableOwner();
   expect(JSON.parse(invoke(['begin'], secondSession)).action).toBe('owned');
 });
 
@@ -226,9 +230,7 @@ test('INTEG-2 a manual start needs explicit takeover from an external named sess
   const opened = JSON.parse(invoke(['begin'], outsideSession));
   const original = readCycle();
   fixture([agent(2)]);
-  invoke(['check']);
-  expect(prompts()).toEqual([]);
-  expect(notices()).toEqual([unverifiableNotice]);
+  expectNoHandoffForUnverifiableOwner();
   expect(JSON.parse(invoke(['begin'], secondSession))).toMatchObject({ action: 'owned', owner: original.owner });
   expect(readCycle()).toEqual(original);
   expect(JSON.parse(invoke(['begin', '--take-over'], secondSession))).toMatchObject({
