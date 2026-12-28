@@ -206,9 +206,9 @@ function notify(message, tab) {
 }
 
 function checkComposer(pane) {
-  const lines = herdrOutput(['pane', 'read', '--source', 'visible', '--raw', pane]).split('\n').map(line => line.trim());
+  const lines = herdrOutput(['pane', 'read', '--source', 'visible', '--format', 'text', pane]).split('\n').map(line => line.trim());
   // Claude draws a rule above and below the current input, after the transcript and command suggestions.
-  const rules = lines.map((line, index) => /^─{8,}$/.test(line) ? index : -1).filter(index => index >= 0);
+  const rules = lines.map((line, index) => /^(?:─{8,}|─{2,} .+ ─+)$/.test(line) ? index : -1).filter(index => index >= 0);
   const [top, bottom] = rules.slice(-2);
   const input = bottom === undefined ? '' : lines.slice(top + 1, bottom).find(Boolean) ?? '';
   if (/^!|^❯\s*[!/]/.test(input)) {

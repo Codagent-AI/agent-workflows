@@ -134,7 +134,12 @@ if (fixture.failure) { console.error(fixture.failure); process.exit(1); }
 const [group, action] = args;
 if (group === 'pane' && action === 'read') {
   if (fixture.composerError) { console.error(fixture.composerError); process.exit(1); }
-  console.log(fixture.composer ?? 'previous output\\n────────────────\\n❯ Try a prompt\\n────────────────\\nReady');
+  let composer = fixture.composer ?? 'previous output\\n────────────────\\n❯ Try a prompt\\n────────────────\\nReady';
+  if (args.includes('--raw') || args.includes('--ansi')) {
+    const esc = String.fromCharCode(27);
+    composer = composer.split('\\n').map(line => esc + '[38;2;138;138;138m' + line + esc + '[0m').join('\\n');
+  }
+  console.log(composer);
   process.exit(0);
 }
 if (group === 'tab' && process.env.TEST_TAB_GATE) {

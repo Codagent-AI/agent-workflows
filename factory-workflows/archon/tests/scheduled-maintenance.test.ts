@@ -54,6 +54,14 @@ test('INTEG-1 considers free Claude panes in the named tab before fallback', () 
   expect(notices()).toEqual([]);
 });
 
+test('INTEG-1 delivers to the plain-text composer of a titled Claude session', () => {
+  fixture([agent(1)], { composer: '────────────────\nprevious output\n──────────────── release ─\n❯\n────────────────\nReady' });
+  invoke(['check']);
+  expect(calls('herdr')).toContainEqual(['pane', 'read', '--source', 'visible', '--format', 'text', 'p1']);
+  expect(prompts().map(call => call[2])).toEqual(['p1']);
+  expect(notices()).toEqual([]);
+});
+
 test.each([
   ['slash draft', '❯ /help', 'unsent slash command'],
   ['shell mode', '! printf DRAFT_ONLY', 'unsent slash command'],
