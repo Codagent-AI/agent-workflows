@@ -2,6 +2,7 @@
 
 Start a session only when the plan asks for or authorizes one, or the person requests it.
 A session uses a live run only if it changes an outside system. Follow the plan's limits.
+If the plan's limits prevent a valid session, report the check as not made.
 
 Before starting, confirm any planted fault in the throwaway copy with the one check that
 should fail. Adjust the fault if the check passes. This is setup. Name the skill or instructions
@@ -27,10 +28,11 @@ from the tested agent is a finding only if its instructions required it to save 
 Report anything you added, removed or changed, even when the difference could not affect the result.
 
 A session is inconclusive if it inherited your context, lacks evidence that shows what
-happened, gave away the answer, omitted instructions it needed to name, used a fault that
-did not show, hid what was being checked, or introduced a difference that could decide the
-result. Look for its full record first. If it still cannot settle the check, correct the
-method and repeat once before the step ends, within the plan's limits. Never make a third attempt.
+happened, gave away the answer, omitted instructions it needed to name, used a fault that did
+not show, or introduced a difference that could decide the result. It is also inconclusive if
+you cannot confirm the agent had access to what was being checked. Look for the full record
+first. If it cannot settle the check, correct the method and repeat once before the step ends,
+within the plan's limits. Never make a third attempt.
 If it is still inconclusive or no repeat is allowed, report it as not made and explain what was
 wrong with each attempt. A valid check that shows the product misbehaving is a finding and
 must not be repeated to get a different result.
