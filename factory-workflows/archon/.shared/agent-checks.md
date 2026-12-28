@@ -32,7 +32,8 @@ happened, gave away the answer, omitted instructions it needed to name, used a f
 not show, or introduced a difference that could decide the result. It is also inconclusive if
 you cannot confirm the agent had access to what was being checked. Look for the full record
 first. If it cannot settle the check, correct the method and repeat once before the step ends,
-within the plan's limits. Never make a third attempt.
+within the plan's limits. Never make a third attempt in the same step. A later round or step
+that makes the check again starts its own count.
 If it is still inconclusive or no repeat is allowed, report it as not made and explain what was
 wrong with each attempt. A valid check that shows the product misbehaving is a finding and
 must not be repeated to get a different result.
