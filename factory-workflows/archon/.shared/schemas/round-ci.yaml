@@ -1,0 +1,10 @@
+type: object
+properties:
+  status: { type: string, enum: [passed, failed, pending, comments, error] }
+  had_checks: { type: boolean }
+  head_moved: { type: boolean }
+  report: { type: string }
+  effect: { type: string }
+  comments_command: { type: string }
+required: [status, had_checks, head_moved, report, effect]
+additionalProperties: false

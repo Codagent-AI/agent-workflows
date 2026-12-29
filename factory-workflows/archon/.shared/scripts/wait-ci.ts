@@ -6,7 +6,7 @@ import { ARTIFACTS } from '../lib/artifacts.ts';
 import { artifactsDir, required } from '../lib/check.ts';
 import { conversationRequest } from '../lib/ci-comments.ts';
 import { readHandledReviews } from '../lib/ci-reviews.ts';
-import { renderReport } from '../lib/ci-report.ts';
+import { renderReport, roundCiEffect } from '../lib/ci-report.ts';
 import { waitForCi } from '../lib/ci.ts';
 import { runCommand, sleep } from '../lib/exec.ts';
 import { cliFromEnv, forgeFromEnv, OPS, type PrRef } from '../lib/forge.ts';
@@ -31,9 +31,11 @@ function main(): void {
   const dir = join(artifacts, ARTIFACTS.ciDir);
   mkdirSync(dir, { recursive: true });
   const report = join(dir, `round-${round}.md`);
-  writeFileSync(report, renderReport(result));
+  const effect = roundCiEffect(result);
+  writeFileSync(report, `${effect}\n\n${renderReport(result)}`);
   process.stdout.write(`${JSON.stringify({
     status: result.status, had_checks: result.hadChecks, head_moved: result.headMoved, report,
+    effect,
     comments_command: commentsCommand(dir, cliFromEnv(process.env) ?? [], result.prRef),
   })}\n`);
 }

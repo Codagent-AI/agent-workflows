@@ -137,7 +137,15 @@ function checkUnit(name: string, state: string) {
   return { unit: { kind: 'check', id: name, name }, state, nativeState: 'completed', nativeResult: state };
 }
 
-test('INTEG-2 wait-ci reports only unhandled reviews and keeps acceptance passed', () => {
+function runRoundCi(box: ReturnType<typeof createSandbox>) {
+  return Bun.spawnSync([process.execPath, scriptPath('wait-ci')], {
+    cwd: box.dir,
+    env: { ...process.env, ARTIFACTS_DIR: box.path('artifacts'), ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
+      INPUTS_ROUND: '2', INPUTS_MAX_MINUTES: '1', INPUTS_INTERVAL_SECONDS: '30' },
+  });
+}
+
+test('wait-ci returns the round effect, prepends it to the report, and keeps unhandled review details', () => {
   const box = createSandbox();
   try {
     const handled = { id: 'review-handled', login: 'pr-author', body: 'Previously handled finding' };
@@ -145,18 +153,54 @@ test('INTEG-2 wait-ci reports only unhandled reviews and keeps acceptance passed
     const dir = box.path('artifacts');
     saveHandledReviews(dir, [handled]);
     installReviewForge(box, [submitted(handled.id, handled.body), submitted('review-new', body)]);
-    const result = Bun.spawnSync([process.execPath, scriptPath('wait-ci')], {
-      cwd: box.dir,
-      env: { ...process.env, ARTIFACTS_DIR: dir, ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
-        INPUTS_ROUND: '2', INPUTS_MAX_MINUTES: '1', INPUTS_INTERVAL_SECONDS: '30' },
-    });
+    const result = runRoundCi(box);
     expect(result.stderr.toString()).toBe('');
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout.toString())).toMatchObject({ status: 'passed', report: join(dir, 'ci/round-2.md') });
+    const output = JSON.parse(result.stdout.toString());
+    expect(output).toMatchObject({ status: 'passed', had_checks: true, head_moved: false,
+      report: join(dir, 'ci/round-2.md') });
+    expect(output.effect).toContain('does not hold the round back');
     const report = box.read('artifacts/ci/round-2.md');
+    expect(report).toStartWith(`${output.effect}\n\n## CI Status: passed\n`);
+    const expected = { ...blank(''), status: 'passed' as const, headSha: box.head(), hadChecks: true,
+      prUrl: prView({ head_revision: box.head() }).pr.url,
+      passedChecks: [{ name: 'build', detail: 'green', state: 'green' as const, unit: checkUnit('build', 'green').unit }],
+      commentReviews: [{ id: 'review-new', login: author.login, body }] };
+    expect(report.slice(output.effect.length + 2)).toBe(renderReport(expected));
     expect(report).toContain('(review `review-new`): One new finding\n      More context');
     expect(report).not.toContain(handled.id);
     expect(report).not.toContain(handled.body);
+  } finally {
+    box.dispose();
+  }
+});
+
+test.each([
+  ['with no checks', [], ''],
+  ['with a failed build', [{ ...checkUnit('fixture-build', 'red'), nativeResult: 'failure' }], ' and a check failed'],
+] as const)('wait-ci confirms a conflict %s when conflicting files cannot be listed', (_scenario, units, otherCause) => {
+  const box = createSandbox();
+  try {
+    const buildLog = 'fixture build exited with an error';
+    installReviewForge(box, [], [
+      rule(['forge', 'pr.view'], ok('pr.view', prView({ head_revision: box.head(), base_revision: 'a'.repeat(40) }))),
+      rule(['forge', 'pr.merge-state'], ok('pr.merge-state', { mergeable: 'conflict' })),
+      rule(['forge', 'checks.state'], ok('checks.state', { units })),
+      rule(['forge', 'checks.logs'], ok('checks.logs', { log: { kind: 'text', text: buildLog } })),
+    ]);
+    const result = runRoundCi(box);
+    expect(result.exitCode).toBe(0);
+    const output = JSON.parse(result.stdout.toString());
+    expect(output.status).toBe('failed');
+    expect(output.had_checks).toBe(units.length > 0);
+    expect(output.effect).toStartWith(`CI holds the round back because the pull request conflicts with its base${otherCause}.`);
+    const report = box.read('artifacts/ci/round-2.md');
+    expect(report).toStartWith(`${output.effect}\n\n## CI Status: failed\n`);
+    expect(report).not.toContain('### Merge Conflicts');
+    if (units.length > 0) {
+      expect(report).toContain('**fixture-build** (failure)');
+      expect(report).toContain(buildLog);
+    }
   } finally {
     box.dispose();
   }

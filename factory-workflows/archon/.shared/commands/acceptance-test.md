@@ -286,7 +286,7 @@ Append product, scope, or design ambiguity to the assumptions ledger, defaulting
 an interpretation. Name the evidence file for each reproduction an entry reports. Keep this pass
 autonomous and leave those decisions to the human acceptance session.
 
-Write `<evidence-directory>/exploration-log.md`. For every required check, record the round that made
+Write the current round as `<evidence-directory>/exploration-log.md`. The workflow makes numbered copies for earlier rounds. For every required check, record the round that made
 it and what it found, or why it is open. For a check made by reading, say what you read and compared,
 and cite the file and line behind each finding. Name each agent session record and explain any
 discard using the shared guide. On a review retest, account only for the selected journeys.
@@ -295,7 +295,7 @@ and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
 described in "Before blaming the environment."
 
-After every pass, overwrite `<evidence-directory>/acceptance-tested-revision.txt` with the exact SHA
+After every pass, overwrite `<evidence-directory>/acceptance-tested-revision.txt` with the full 40-character SHA
 just tested. That file is the diff base for the next pass.
 
 For any UI, store screenshots under `<evidence-directory>/acceptance-screenshots/` with the behavior

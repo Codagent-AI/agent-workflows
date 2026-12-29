@@ -108,6 +108,8 @@ CI reads all review threads and conversation comments through the forge. Only ac
 
 ## What a run writes
 
+Before each acceptance or retest gate, the workflow checks the handoff files and resumes the same tester once if the handoff is unfinished.
+
 The checklist is `<change_dir>/checklist.md`, committed with the change. Agents and scripts share these files under the run's `$ARTIFACTS_DIR`:
 
 | File | Written by | Purpose |
