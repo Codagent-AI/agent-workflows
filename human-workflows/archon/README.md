@@ -32,7 +32,7 @@ codex plugin add codagent-archon@agent-workflows
 
 The change must be committed under `openspec/changes/<name>/` in the repository you run it from. The run builds it on its own branch in an Archon worktree, opens a pull request, and never merges unless you choose Merge.
 
-After the skill gives the page address, it stops following. Tell the agent when you have answered the page, or ask `review-run` to walk you through the round and send your approved answer. The agent then follows the run to its next page or outcome.
+After the skill gives the page address, it stops following. Tell the agent when you have answered the page, or ask `review-run` to walk you through the round. Its last question tells you what your choice will send. Once your decisions settle the answer, the agent sends it, tells you what it sent, and follows the run to its next page or outcome.
 
 ## Documentation
 
