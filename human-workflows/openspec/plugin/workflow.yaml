@@ -9,7 +9,7 @@ shared_prompts:
   every_step: |
     {{#interactive}}
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
-    When the user asks you to take over the rest of this define, follow any handover instructions for the current step above. If none apply, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
+    When the user asks you to take over the rest of this define, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
     {{/interactive}}
     {{#quick}}
     Apart from the questions and the confirmation the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
@@ -50,6 +50,8 @@ steps:
 
       {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user before proposing updates.
+
+      Use the shared handover instruction below for a request to take over mid-proposal. At the end of the proposal review, use only the handover paths in this proposal prompt, including when the person stated their choice earlier.
 
       If at least one reviewer succeeded and that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none. For this offer, put the choices in the conversation message without using a question tool.
       - A. Apply the proposed updates and continue step by step (recommended), approving the remaining steps and choosing how to finish. If launch is unavailable, say the define will write and stop instead of offering a finish choice.
