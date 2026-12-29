@@ -36,7 +36,7 @@ Use `define` to approve each step yourself. For a behavior change you want the a
 
 The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start quick define for that change. It resumes the current step in quick mode and keeps your earlier decisions.
 
-Quick mode completes both reviews. When you hand over a review step, it reuses available findings from a crosscheck that finished for that step with at least one successful reviewer. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
+Quick mode completes both reviews and waits for you to confirm the reviewed proposal before continuing without further approvals. When you hand over a review step, it reuses available findings from a crosscheck that finished for that step with at least one successful reviewer. A pending review of a revised proposal still gets its own crosscheck. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
 
 In interactive mode, at the end of approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
 

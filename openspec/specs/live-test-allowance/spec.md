@@ -32,7 +32,7 @@ The test plan's acceptance envelope SHALL say how many live runs acceptance may 
 - **THEN** acceptance makes at most two live runs in all, of either test's effect or of another action
 
 ### Requirement: The person sees the allowance before approving the plan
-In an interactive define, before the person approves the test plan, the define plugin SHALL show each live test with what one run changes and the runs allowed, and acceptance's live runs. A quick define asks for no approval, so it SHALL name them in its summary instead.
+In an interactive define, before the person approves the test plan, the define plugin SHALL show each live test with what one run changes and the runs allowed, and acceptance's live runs. A quick define asks for no approval of the test plan, so it SHALL name them in its summary instead.
 
 #### Scenario: Plan with a live test
 - **WHEN** the test plan step presents a plan with one live test
