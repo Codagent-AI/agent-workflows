@@ -2,10 +2,12 @@
 import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
-export function roundCiEffect({ status, headMoved, hadChecks, mergeable }: CiResult): string {
+export function roundCiEffect({ status, headMoved, hadChecks, mergeable, failedChecks, blockingReviews }: CiResult): string {
   switch (status) {
     case 'failed':
-      if (mergeable === 'conflict') return 'CI holds the round back because the pull request conflicts with its base.';
+      if (mergeable === 'conflict' && failedChecks.length === 0 && blockingReviews.length === 0) {
+        return 'CI holds the round back because the pull request conflicts with its base.';
+      }
       return 'CI holds the round back because a check failed, a review blocks the pull request, or the pull request conflicts with its base. See the report for details.';
     case 'error':
       return 'CI holds the round back because its result could not be read.';

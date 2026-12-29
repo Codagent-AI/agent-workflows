@@ -74,3 +74,14 @@ test('a no-checks result asks for the coverage gap to be recorded and renders th
   expect(renderReport(result)).toStartWith('## CI Status: passed\n');
   expect(renderReport(result)).toContain('No CI checks appeared');
 });
+
+test.each([
+  ['failed check', { failedChecks: [{ ...greenCheck('build', 'failure'), state: 'red' }] }, 'a check failed'],
+  ['blocking review', { blockingReviews: [{ login: 'reviewer', state: 'CHANGES_REQUESTED', body: 'Fix the regression.' }] }, 'a review blocks the pull request'],
+] satisfies [string, Partial<CiResult>, string][])('a conflict with a %s directs the tester to the report for all blockers', (_name, blockers, reason) => {
+  const effect = roundCiEffect({ ...blank(''), status: 'failed', mergeable: 'conflict', ...blockers });
+  expect(effect).toStartWith('CI holds the round back');
+  expect(effect).toContain(reason);
+  expect(effect).toContain('conflicts with its base');
+  expect(effect).toContain('See the report for details.');
+});
