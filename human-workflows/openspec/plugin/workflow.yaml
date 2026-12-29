@@ -12,7 +12,9 @@ shared_prompts:
     When the user asks you to take over the rest of this define, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
     {{/interactive}}
     {{#quick}}
-    Apart from questions the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
+    Apart from the questions and the confirmation the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
+
+    Once the proposal step is complete, treat the proposal as the person's decision for the rest of the define, including when resuming. If it makes the change impossible, stop and ask. Otherwise, decline any later finding that would reverse it. Record the finding and why you declined it in `design.md`, and include both in the summary.
     {{/quick}}
 
     When this step calls for a question to the user, follow `define-openspec-change:ask-questions` for how to ask it.
@@ -49,6 +51,16 @@ steps:
       {{#quick}}
       Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
       Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record declined findings and reasons at the end of `proposal.md` so they can be moved to `design.md` when it is written.
+
+      After a handover, skip the confirmation if the person's prior approval covers the proposal as it stands after review, including an approved draft that the review left unchanged.
+
+      Otherwise, show the reviewed proposal briefly in the conversation. Give its outcome, what changes, the approach, what is out of scope, the assumptions and defaults you chose, any declined findings and why, any reviewers who failed, any doubt about whether the change is worth making, and whether it has no specs. Give the full file's path at `openspec/changes/{{change_name}}/proposal.md`. Ask for confirmation even for a small or clear change or a change with no specs. Answer any questions and keep waiting for confirmation.
+
+      If the person requests changes, revise the proposal, show what changed, and ask again. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In that case, handle the new findings before showing the revised proposal and asking again.
+
+      On resume, if the proposal has already been reviewed and the findings handled, pick up at confirmation. If you cannot tell whether the findings were handled, you can repeat the crosscheck before asking.
+
+      Complete the proposal step only after the person confirms the reviewed proposal or their prior approval counts.
       {{/quick}}
 
   - id: specs

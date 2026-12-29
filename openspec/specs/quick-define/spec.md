@@ -1,7 +1,7 @@
 # quick-define Specification
 
 ## Purpose
-Defines how a define runs in quick mode, where the agent makes the decisions and the person is asked only for what the agent cannot settle, from the request to a launched implementation.
+Defines how a define runs in quick mode, from the request to a launched implementation. The person confirms the reviewed proposal and answers questions the agent cannot settle.
 
 ## Requirements
 

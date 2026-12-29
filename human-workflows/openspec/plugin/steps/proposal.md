@@ -41,7 +41,7 @@ If the change has no behavior to specify, do not invent a requirement. Set `skip
 change folder's `.openspec.yaml`, write the proposal, and go on. The workflow skips the specs step.
 
 Assess significance, alternatives, cost, maintenance burden, and fit. Continue if you doubt the change's value
-and no quick-mode stop case applies, and carry that doubt to the summary.
+and no quick-mode stop case applies. Raise that doubt when you ask for confirmation.
 {{/quick}}
 
 ### 3. Establish the high-level approach
