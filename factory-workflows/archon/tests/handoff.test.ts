@@ -116,6 +116,22 @@ test.each([false, true])('handoff script reports faulty evidence only when hando
   }
 });
 
+test.each(['acceptance-commands', 'acceptance-screenshots', 'acceptance-journeys'])(
+  'a malformed %s root is reported without stopping handoff recovery',
+  root => {
+    writeFiles({ ...completeNotReady, [handoff]: undefined, [root]: 'not a directory' });
+    const expected = handoffCheck();
+    expect(expected.ok).toBe(false);
+    expect(expected.problems).toContain(`${handoff} is missing or empty`);
+    expect(expected.problems).toContain(`- ${box.path(`artifacts/${root}`)}: `);
+    expect(expected.problems).toContain('ENOTDIR');
+    expect(checkScript()).toEqual(expected);
+
+    writeFiles({ [handoff]: 'complete' });
+    expect(checkScript()).toEqual({ ok: true, problems: '' });
+  },
+);
+
 test('the gate names a still-missing handoff and follows the ordinary not-ready path', () => {
   writeFiles({ ...ready, [roundStatus]: `READY ${box.head()}`, [testedRevision]: box.head(), [handoff]: undefined });
   expect(handoffCheck().ok).toBe(false);

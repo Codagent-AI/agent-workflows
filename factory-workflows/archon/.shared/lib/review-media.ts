@@ -72,10 +72,19 @@ function described<T extends EvidenceDescription>(entries: T[], path: string, pr
   });
 }
 
-function evidenceRounds(dir: string, kind: string): string[] {
-  const root = join(dir, kind);
-  if (!existsSync(root)) return [];
-  return readdirSync(root, { withFileTypes: true })
+function evidenceEntries(path: string, problems: ManifestProblem[]) {
+  try {
+    return readdirSync(path, { withFileTypes: true });
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+      problems.push({ path, detail: String(error) });
+    }
+    return [];
+  }
+}
+
+function evidenceRounds(root: string, problems: ManifestProblem[]): string[] {
+  return evidenceEntries(root, problems)
     .filter(entry => entry.isDirectory() && /^round-\d+$/.test(entry.name))
     .map(entry => entry.name).sort((a, b) => Number(a.slice(6)) - Number(b.slice(6)));
 }
@@ -132,8 +141,9 @@ function distinctEntries<T>(entries: T[], key: (entry: T) => string, manifest: s
 }
 
 export function commands(dir: string, problems: ManifestProblem[] = []): CommandEvidence[] {
-  return evidenceRounds(dir, 'acceptance-commands').flatMap(name => {
-    const folder = join(dir, 'acceptance-commands', name);
+  const root = join(dir, 'acceptance-commands');
+  return evidenceRounds(root, problems).flatMap(name => {
+    const folder = join(root, name);
     const manifest = join(folder, 'manifest.json');
     if (!existsSync(manifest)) return [];
     const entries = described(manifestEntries<CommandManifest>(manifest, ['title', 'excerpt', 'output'], problems), manifest, problems)
@@ -144,15 +154,16 @@ export function commands(dir: string, problems: ManifestProblem[] = []): Command
 
 const screenshotExtension = /^[^\\]+\.(png|jpe?g|gif|webp)$/i;
 
-function containsScreenshots(folder: string): boolean {
-  return readdirSync(folder, { withFileTypes: true }).some(entry => !entry.isDirectory() && screenshotExtension.test(entry.name));
+function containsScreenshots(folder: string, problems: ManifestProblem[]): boolean {
+  return evidenceEntries(folder, problems).some(entry => !entry.isDirectory() && screenshotExtension.test(entry.name));
 }
 
 export function screenshots(dir: string, problems: ManifestProblem[] = []): Screenshot[] {
-  return evidenceRounds(dir, 'acceptance-screenshots').flatMap(name => {
-    const folder = join(dir, 'acceptance-screenshots', name);
+  const root = join(dir, 'acceptance-screenshots');
+  return evidenceRounds(root, problems).flatMap(name => {
+    const folder = join(root, name);
     const manifest = join(folder, 'manifest.json');
-    if (!(existsSync(manifest) || containsScreenshots(folder))) return [];
+    if (!(existsSync(manifest) || containsScreenshots(folder, problems))) return [];
     const entries = described(manifestEntries<Omit<Screenshot, 'round'>>(manifest, ['file', 'title', 'revision', 'alt'], problems), manifest, problems);
     const valid = entries.filter(entry => {
       if (basename(entry.file) === entry.file && screenshotExtension.test(entry.file) && existsSync(join(folder, entry.file))) return true;
@@ -166,8 +177,7 @@ export function screenshots(dir: string, problems: ManifestProblem[] = []): Scre
 
 export function journeys(dir: string, problems: ManifestProblem[] = []): (Journey & { artifact: string })[] {
   const root = join(dir, 'acceptance-journeys');
-  if (!existsSync(root)) return [];
-  return readdirSync(root).filter(file => /^round-\d+\.json$/.test(file)).flatMap(file => {
+  return evidenceEntries(root, problems).map(entry => entry.name).filter(file => /^round-\d+\.json$/.test(file)).flatMap(file => {
     const entries = manifestEntries<Journey>(join(root, file), ['code', 'title', 'scenario', 'repeat'], problems);
     return distinctEntries(entries, entry => `journey ${entry.code}`, join(root, file), problems).map(journey => ({ ...journey, artifact: `acceptance-journeys/${file}` }));
   });
@@ -181,9 +191,10 @@ export function reviewMedia(dir: string) {
 // The problems the review page would report in one round's evidence, listed while its tester can still fix them.
 export function roundProblems(dir: string, round: number): string {
   const name = `round-${round}`;
-  const places = [join(dir, 'acceptance-commands', name), join(dir, 'acceptance-screenshots', name), join(dir, 'acceptance-journeys', `${name}.json`)];
+  const roots = ['acceptance-commands', 'acceptance-screenshots', 'acceptance-journeys'].map(kind => join(dir, kind));
+  const places = [join(roots[0], name), join(roots[1], name), join(roots[2], `${name}.json`)];
   return reviewMedia(dir).problems
-    .filter(problem => places.some(place => problem.path === place || problem.path.startsWith(`${place}/`)))
+    .filter(problem => roots.includes(problem.path) || places.some(place => problem.path === place || problem.path.startsWith(`${place}/`)))
     .map(problem => `- ${problem.path}: ${problem.detail}`).join('\n') || 'none';
 }
 

@@ -137,6 +137,14 @@ function checkUnit(name: string, state: string) {
   return { unit: { kind: 'check', id: name, name }, state, nativeState: 'completed', nativeResult: state };
 }
 
+function runRoundCi(box: ReturnType<typeof createSandbox>) {
+  return Bun.spawnSync([process.execPath, scriptPath('wait-ci')], {
+    cwd: box.dir,
+    env: { ...process.env, ARTIFACTS_DIR: box.path('artifacts'), ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
+      INPUTS_ROUND: '2', INPUTS_MAX_MINUTES: '1', INPUTS_INTERVAL_SECONDS: '30' },
+  });
+}
+
 test('wait-ci returns the round effect, prepends it to the report, and keeps unhandled review details', () => {
   const box = createSandbox();
   try {
@@ -145,11 +153,7 @@ test('wait-ci returns the round effect, prepends it to the report, and keeps unh
     const dir = box.path('artifacts');
     saveHandledReviews(dir, [handled]);
     installReviewForge(box, [submitted(handled.id, handled.body), submitted('review-new', body)]);
-    const result = Bun.spawnSync([process.execPath, scriptPath('wait-ci')], {
-      cwd: box.dir,
-      env: { ...process.env, ARTIFACTS_DIR: dir, ARCHON_CLI_COMMAND: JSON.stringify([join(box.binDir, 'archon')]),
-        INPUTS_ROUND: '2', INPUTS_MAX_MINUTES: '1', INPUTS_INTERVAL_SECONDS: '30' },
-    });
+    const result = runRoundCi(box);
     expect(result.stderr.toString()).toBe('');
     expect(result.exitCode).toBe(0);
     const output = JSON.parse(result.stdout.toString());
@@ -166,6 +170,28 @@ test('wait-ci returns the round effect, prepends it to the report, and keeps unh
     expect(report).toContain('(review `review-new`): One new finding\n      More context');
     expect(report).not.toContain(handled.id);
     expect(report).not.toContain(handled.body);
+  } finally {
+    box.dispose();
+  }
+});
+
+test('wait-ci names a conflict with no checks when conflicting files cannot be listed', () => {
+  const box = createSandbox();
+  try {
+    installReviewForge(box, [], [
+      rule(['forge', 'pr.view'], ok('pr.view', prView({ head_revision: box.head(), base_revision: 'a'.repeat(40) }))),
+      rule(['forge', 'pr.merge-state'], ok('pr.merge-state', { mergeable: 'conflict' })),
+      rule(['forge', 'checks.state'], ok('checks.state', { units: [] })),
+    ]);
+    const result = runRoundCi(box);
+    expect(result.exitCode).toBe(0);
+    const output = JSON.parse(result.stdout.toString());
+    expect(output.status).toBe('failed');
+    expect(output.had_checks).toBe(false);
+    expect(output.effect).toBe('CI holds the round back because the pull request conflicts with its base.');
+    const report = box.read('artifacts/ci/round-2.md');
+    expect(report).toStartWith(`${output.effect}\n\n## CI Status: failed\n`);
+    expect(report).not.toContain('### Merge Conflicts');
   } finally {
     box.dispose();
   }

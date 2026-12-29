@@ -55,7 +55,7 @@ test.each([
   ['passed checks', passedResult(), 'does not hold the round back'],
   ['no checks', { ...passedResult(), hadChecks: false }, 'no CI checks, so CI does not hold the round back'],
   ['failed check', { ...passedResult(), status: 'failed' }, 'holds the round back because a check failed'],
-  ['conflict without checks', { ...passedResult(), status: 'failed', hadChecks: false, mergeable: 'conflict' }, 'conflicts with its base'],
+  ['conflict without checks', { ...passedResult(), status: 'failed', hadChecks: false, mergeable: 'conflict' }, 'holds the round back because the pull request conflicts with its base'],
   ['blocking review', { ...passedResult(), status: 'failed' }, 'a review blocks the pull request'],
   ['read error', blank('offline'), 'because its result could not be read'],
   ['comments', { ...passedResult(), status: 'comments' }, 'because the pull request has comments'],
