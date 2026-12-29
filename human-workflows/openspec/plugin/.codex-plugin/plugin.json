@@ -1,7 +1,7 @@
 {
   "name": "define-openspec-change",
   "version": "0.2.0",
-  "description": "Define an OpenSpec change step by step (proposal, specs, design, test plan, approach review) with independent crosschecks through acpx, then commit the change documents.",
+  "description": "Use plan-quick-change to approve an OpenSpec plan and hand over implementation, or define-full-spec to work through each step with independent crosschecks.",
   "author": {
     "name": "Codagent-AI",
     "url": "https://github.com/Codagent-AI"
@@ -19,8 +19,8 @@
   "mcpServers": "./.codex-mcp.json",
   "interface": {
     "displayName": "Define OpenSpec Change",
-    "shortDescription": "Define an OpenSpec change step by step",
-    "longDescription": "Runs the proposal, specs, design, test-plan, and approach-review steps for an OpenSpec change in your own session, with independent crosschecks through acpx, then validates and commits the change documents.",
+    "shortDescription": "Plan and build or define a full OpenSpec change",
+    "longDescription": "Approve a reviewed proposal with plan-quick-change and hand over the rest, or use define-full-spec to work through proposal, specs, design, test plan and approach review together. Both paths run independent crosschecks, validate and commit the documents.",
     "developerName": "Codagent-AI",
     "category": "Productivity",
     "capabilities": [

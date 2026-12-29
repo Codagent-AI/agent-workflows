@@ -93,7 +93,7 @@ function assertSwitchedStep(result: ToolText, step: string): void {
   assert.ok(!result.text.includes("interactive shared"));
 }
 
-test("INTEG-1: an interactive define switches to quick and stays quick to the finish", async (t) => {
+test("a design resume switches to quick and stays quick to the finish", async (t) => {
   const { fixture, context, next, saved } = switchFixture(t, { remote: true, branch: "feature" });
   const initialHead = fixture.git("rev-parse", "HEAD");
   const initialRemoteRefs = fixture.git("ls-remote", "--heads", "origin");
@@ -107,6 +107,7 @@ test("INTEG-1: an interactive define switches to quick and stays quick to the fi
   assert.match(switched.text, /Resuming step: "design"/);
   assert.match(switched.text, /Define mode: quick/);
   assertSwitchedStep(switched, "design");
+  assert.match(switched.text, /say once which remaining documents/);
   const state = saved();
   assert.equal(state.mode, "quick");
   assert.equal(state.current_step, "design");
@@ -115,8 +116,12 @@ test("INTEG-1: an interactive define switches to quick and stays quick to the fi
   assert.deepEqual(completedSteps(context.workflow, state), ["proposal", "specs"]);
 
   const resumed = session(context).next;
-  assertSwitchedStep(await resumed(START), "design");
-  assertSwitchedStep(await resumed(), "test-plan");
+  const sameStep = await resumed(START);
+  assertSwitchedStep(sameStep, "design");
+  assert.doesNotMatch(sameStep.text, /say once which remaining documents/);
+  const nextStep = await resumed();
+  assertSwitchedStep(nextStep, "test-plan");
+  assert.doesNotMatch(nextStep.text, /say once which remaining documents/);
   const later = session(context).next;
   const testPlan = await later(START);
   assert.match(testPlan.text, /Resuming step: "test-plan"/);
@@ -137,14 +142,11 @@ test("INTEG-1: an interactive define switches to quick and stays quick to the fi
   assert.ok(!fakeLog(fixture).some(({ bin }) => bin === "gh"));
 });
 
-test("INTEG-2: a call that cannot switch changes nothing", async (t) => {
+test("refused switching resume leaves state unchanged", async (t) => {
   const { fixture, context, next, saved } = switchFixture(t, { remote: true, branch: "feature" });
   assert.equal((await next(START)).isError, undefined);
   writeArtifacts(fixture, CHANGE, "proposal");
   const before = fixture.read(STATE);
-  assert.equal((await next({ change_name: CHANGE, mode: "quick" })).isError, true);
-  assert.equal(fixture.read(STATE), before);
-
   context.env.FAKE_OPENSPEC_INSTRUCTIONS_FAIL = "switch guidance failure";
   const resume = session(context).next;
   const refused = await resume(SWITCH);
@@ -205,7 +207,9 @@ test("state schema accepts legacy state and valid quick switch steps only", asyn
 test("completion refuses a quick switch before checking the artifact, including for legacy state", async (t) => {
   const { fixture, next, saved } = switchFixture(t);
   assert.equal((await next(START)).isError, undefined);
-  writeArtifacts(fixture, CHANGE, "proposal");
+  writeArtifacts(fixture, CHANGE, "specs");
+  assert.match((await next()).text, /^Continuing to step "specs"/);
+  assert.match((await next()).text, /^Continuing to step "design"/);
   const interactive = saved();
   await assertCompletionRefusal();
   delete interactive.mode;
@@ -214,9 +218,11 @@ test("completion refuses a quick switch before checking the artifact, including 
 
   async function assertCompletionRefusal() {
     const before = fixture.read(STATE);
-    assert.equal((await next({ mode: "quick" })).isError, true);
+    const refused = await next({ mode: "quick" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /start: true, and mode: "quick"/);
     assert.equal(fixture.read(STATE), before);
-    assert.ok(!fakeLog(fixture).some(({ args }) => args[0] === "status"));
+    assert.equal(saved().current_step, "design");
   }
 });
 
@@ -239,8 +245,101 @@ test("renderer places the saved switch step before guidance only for switched de
     renderStep({ ...input, defineMode, switchedAt: origin });
 
   const switched = render("quick", switchedAt);
+  assert.match(switched, /Define mode: quick\./);
+  assert.match(render("interactive"), /Define mode: interactive\./);
   const originIndex = switched.indexOf(switchedAt);
   assert.ok(originIndex >= 0 && originIndex < switched.indexOf("Guidance marker"));
   assert.equal(switched.split("\n\n").length, render("quick").split("\n\n").length + 1);
   assert.equal(render("quick").split("\n\n").length, render("interactive").split("\n\n").length);
+});
+
+test("INTEG-1: quick proposal completion switches to interactive across sessions", async (t) => {
+  const { fixture, context, next, saved } = switchFixture(t);
+  await next(START);
+  assert.equal((await next(SWITCH)).isError, undefined);
+  writeArtifacts(fixture);
+  const before = fixture.read(STATE);
+  context.env.FAKE_OPENSPEC_INSTRUCTIONS_FAIL = "specs guidance failure";
+  const refused = await next({ mode: "interactive" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /specs guidance failure/);
+  assert.equal(fixture.read(STATE), before);
+  delete context.env.FAKE_OPENSPEC_INSTRUCTIONS_FAIL;
+
+  const specs = await next({ mode: "interactive" });
+  assertInteractiveStep(specs, "specs");
+  assert.equal(saved().mode, "interactive");
+  assert.equal(saved().switched_at, undefined);
+  assert.deepEqual(completedSteps(context.workflow, saved()), ["proposal"]);
+
+  const resumed = session(context).next;
+  assertInteractiveStep(await resumed(START), "specs");
+  assertInteractiveStep(await resumed(), "design");
+  assertSwitchedStep(await resumed(SWITCH), "design");
+  assert.equal(saved().switched_at, "design");
+});
+
+function assertInteractiveStep(result: ToolText, step: string): void {
+  assert.equal(result.isError, undefined, result.text);
+  assert.match(result.text, /Define mode: interactive/);
+  assert.ok(result.text.includes(`interactive ${step}`));
+  assert.ok(!result.text.includes(`quick ${step}`));
+  assert.doesNotMatch(result.text, /This define switched/);
+}
+
+test("INTEG-2: interactive proposal completion switches to quick across sessions", async (t) => {
+  const { fixture, context, next, saved } = switchFixture(t);
+  await next(START);
+  writeArtifacts(fixture, CHANGE, "proposal");
+  const specs = await next({ mode: "quick" });
+  assert.equal(specs.isError, undefined, specs.text);
+  assert.match(specs.text, /Define mode: quick/);
+  assert.match(specs.text, /quick specs/);
+  assert.match(specs.text, /during "proposal"/);
+  assert.doesNotMatch(specs.text, /interactive specs|say once which remaining documents/);
+  assert.equal(saved().mode, "quick");
+  assert.equal(saved().current_step, "specs");
+  assert.equal(saved().switched_at, "proposal");
+  assert.deepEqual(completedSteps(context.workflow, saved()), ["proposal"]);
+
+  const resumed = await session(context).next(START);
+  assert.match(resumed.text, /Resuming step: "specs"/);
+  assert.match(resumed.text, /Define mode: quick/);
+  assert.match(resumed.text, /during "proposal"/);
+});
+
+test("a quick proposal without specs refuses switching to interactive", async (t) => {
+  const { fixture, next } = switchFixture(t);
+  await next(SWITCH);
+  writeArtifacts(fixture, CHANGE, "proposal");
+  fixture.write(`${DIR}/.openspec.yaml`, "skip_specs: true\n");
+  const before = fixture.read(STATE);
+  const refused = await next({ mode: "interactive" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /needs at least one spec/);
+  assert.equal(fixture.read(STATE), before);
+});
+
+test("an empty proposal refuses completion before switching modes", async (t) => {
+  const { fixture, next } = switchFixture(t);
+  await next(START);
+  fixture.write(`${DIR}/proposal.md`, "");
+  const before = fixture.read(STATE);
+  const refused = await next({ mode: "quick" });
+  assert.equal(refused.isError, true);
+  assert.deepEqual(refused, await next());
+  assert.equal(fixture.read(STATE), before);
+});
+
+test("a quick define cannot switch to interactive while completing design", async (t) => {
+  const { fixture, next } = switchFixture(t);
+  await next(SWITCH);
+  writeArtifacts(fixture);
+  assert.match((await next()).text, /^Continuing to step "specs"/);
+  assert.match((await next()).text, /^Continuing to step "design"/);
+  const before = fixture.read(STATE);
+  const refused = await next({ mode: "interactive" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /only when its proposal completes/);
+  assert.equal(fixture.read(STATE), before);
 });

@@ -10,7 +10,7 @@
     {
       "name": "define-openspec-change",
       "source": "./human-workflows/openspec/plugin",
-      "description": "Define an OpenSpec change step by step (proposal, specs, design, test plan, approach review) with a cross-vendor review, then commit the change documents.",
+      "description": "Use plan-quick-change to approve an OpenSpec plan and hand over implementation, or define-full-spec to work through each step with independent crosschecks.",
       "license": "MIT",
       "keywords": [
         "openspec",

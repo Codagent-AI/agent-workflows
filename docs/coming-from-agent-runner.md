@@ -26,7 +26,7 @@ This page is for people who used Agent Runner's `openspec:change` workflow and t
 
 | What | Before | Now |
 |---|---|---|
-| Starting it | `agent-runner run openspec:change change_name=...`, or the terminal UI. Define was one step of the full change run. | Start Claude Code or Codex as usual, then run `/define-openspec-change:define <name>` or `$define <name>`. |
+| Starting it | `agent-runner run openspec:change change_name=...`, or the terminal UI. Define was one step of the full change run. | Start Claude Code or Codex as usual, then run `/define-openspec-change:define-full-spec <name>` or `$define-full-spec <name>`. |
 | Step order | A `steps:` list in YAML, in a hidden sub-workflow | The same five steps, in `plugin/workflow.yaml`, loaded by the plugin's server. `next_step` hands out one step at a time. |
 | Step prompts | An inline prompt for each step, with parameters filled in | A prompt for each step in the same `workflow.yaml`, with OpenSpec's values written in. Only the change name and the review instructions (the text of files in the plugin's `reviews/` folder) are filled in. |
 | Next step | The agent ran `agent-runner step complete`. Runner ended the CLI and resumed the session with the next prompt. | The agent calls `next_step`, and the reply is the next prompt, in the same conversation. Nothing restarts. |

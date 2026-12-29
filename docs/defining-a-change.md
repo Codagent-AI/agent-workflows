@@ -7,7 +7,12 @@ description: The five steps of a define, how to start and resume one, what is ch
 
 # Defining a change
 
-A define takes an OpenSpec change from an idea to committed documents. It runs in your own Claude Code or Codex session, in interactive or quick mode. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
+| Way to develop | Skill | What you do | When it fits |
+|---|---|---|---|
+| Plan, then implement | `plan-quick-change` | Approve the reviewed OpenSpec proposal, then hand over the remaining documents and implementation. | You want plan mode with OpenSpec and are comfortable delegating the work after approval. |
+| Full spec-driven development | `define-full-spec` | Work through the proposal, specs, design and test plan with the agent and approve each step. Choose how to finish after approach review. | You want to shape the details or stop after writing the documents. |
+
+A define takes an OpenSpec change from an idea to committed documents in your own Claude Code or Codex session. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
 
 ## The five steps
 
@@ -25,12 +30,12 @@ All files go in `openspec/changes/<name>/`. A define leaves out `tasks.md`, so O
 
 ## Start a define
 
-Use `define` for a change you want to work through step by step. Describe a behavior change in an OpenSpec repository to have the agent start `quick-define`, or start the skill directly. Tell the agent if you want it to edit the code directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.4.1).
+Use `define-full-spec` for a change you want to work through step by step. Ask to plan or change behavior in an OpenSpec repository to have the agent start `plan-quick-change`, or start the skill directly. Tell the agent if you want a plan only or if you want it to edit the code directly. Starting or resuming requires OpenSpec 1.17 or later (tested with 1.17.0 and 2.4.1).
 
 | Mode | Claude Code | Codex |
 |---|---|---|
-| Interactive | `/define-openspec-change:define [change-name] [what you want]` | `$define [change-name] [what you want]` |
-| Quick | `/define-openspec-change:quick-define [change-name] [what you want]` | `$quick-define [change-name] [what you want]` |
+| Interactive | `/define-openspec-change:define-full-spec [change-name] [what you want]` | `$define-full-spec [change-name] [what you want]` |
+| Quick | `/define-openspec-change:plan-quick-change [change-name] [what you want]` | `$plan-quick-change [change-name] [what you want]` |
 
 The change name is optional. Without one, the agent names the change from what you want, without asking. A name uses lowercase letters, digits and hyphens, and starts with a letter or digit, for example `add-dark-mode`.
 
@@ -38,15 +43,19 @@ The first `next_step` creates the change with `openspec new change`. It refuses 
 
 The session you start is the lead. You choose its CLI, model and effort as usual. The plugin never launches or switches the lead, and the same model works all five steps.
 
-## Quick define
+## Plan, then implement
 
-You can hand over an interactive define at any step. Ask the agent to take over the rest, or start quick define for that change. The current step resumes in quick mode, and the rest of the define and its launch follow quick mode. Your earlier approvals and decisions still stand, including those you made in the current step. If you hand over during the proposal step, the agent asks for confirmation unless you already approved the version that stands after review. An approved draft left unchanged by review counts. A later handover needs no proposal confirmation. The agent reuses available findings from a crosscheck that finished for the current step with at least one successful reviewer. When a revised proposal has a review pending, the agent runs a new crosscheck before asking for confirmation.
+You can hand over an interactive define at any step. Ask the agent to take over the rest, or start `plan-quick-change` for that change. The current step resumes in quick mode, and the rest of the define and its launch follow quick mode. Your earlier approvals and decisions still stand, including those you made in the current step. If you hand over during the proposal step, the agent asks for confirmation unless you already approved the version that stands after review. An approved draft left unchanged by review counts. A later handover needs no proposal confirmation. The agent tells you what is left and whether it can launch implementation, then proceeds. The agent reuses available findings from a crosscheck that finished for the current step with at least one successful reviewer. When a revised proposal has a review pending, the agent runs a new crosscheck before asking for confirmation.
 
-For a new quick define, the agent checks the conversation and repository first and asks only for missing details about the desired outcome. After the proposal review, the agent shows you the reviewed proposal and waits for your confirmation. The proposal then stands for the rest of the define, and the agent completes the remaining steps without further approvals. It runs both crosschecks and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
+For a new quick define, the agent checks the conversation and repository first and asks only for missing details about the desired outcome. After the proposal review, the agent shows you the reviewed proposal and waits for your confirmation. The agent explains what approval starts and whether it can launch Archon. You can approve and hand over the rest, approve and work through it together if the change has specs, or ask for edits. After a handover the agent completes the remaining steps without further approvals unless it hits a problem that needs you. If you choose to work together, you start at specs with the reviewed proposal already approved. It runs both crosschecks and records why it declined any findings in the design. For a refactor or another change without behavior to specify, quick define skips the specs step and still runs both crosschecks. Its test plan allows live runs only at your request.
 
 Apart from the initial questions and your confirmation of the proposal, the agent pauses only for an unresolved request it cannot fulfill as asked, permanent data loss, unavoidable breakage of an existing feature you did not mention, a prerequisite only you can provide, or a material architecture change. Examples of material changes include adding a service or required installation, moving responsibility between separately shipped components, changing a shared mechanism, breaking an existing public interface or saved format, or widening permissions. If the confirmed proposal makes the change impossible, the agent also stops to ask. The define continues in quick mode after you answer.
 
 At the end, the agent commits the documents on a new branch named for the change, restores your checkout, and starts [implementation on Archon](implementing-a-change.md) on that branch. The pull request targets the default branch. If the launch is unavailable, the agent reports the reason and the branch holding the local commit. In a repository without an initial commit, it uses the current branch for the local commit. Its summary includes decisions, declined findings, reviewer failures, any testing gaps and planned live runs, and choices you might want to revisit.
+
+## Switch after an interactive proposal review
+
+After a successful proposal review in `define-full-spec`, the agent offers to continue step by step, hand over the rest, or make changes first. If you hand over, the agent applies the updates you approved and starts quick mode at specs. The offer explains what starts and whether implementation can launch. If you've already said how you want to continue, the agent follows that choice.
 
 ## What is checked before a step advances
 
@@ -66,7 +75,7 @@ When a step check fails, `next_step` reports what is missing or shows the valida
 
 ## Resume a define
 
-Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other. An ordinary resume keeps the saved mode. To hand over an interactive define from a new session, use quick define with the change name. Quick mode continues across later sessions, and the saved progress records where the handover happened.
+Progress is saved in `.define-openspec-change.json` in the change folder. To pick up a define in a new session, on either CLI, start it again with the same name. The agent gets the current step and a list of the completed steps with their files. A define one CLI started can be resumed on the other. An ordinary resume keeps the saved mode. To hand over an interactive define from a new session, use `plan-quick-change` with the change name. Quick mode continues across later sessions, and the saved progress records where the handover happened.
 
 If only one define is in progress, the agent can leave the name out of later calls. With two in progress it must give the name.
 
@@ -91,8 +100,8 @@ Before committing, the plugin runs `openspec validate --type change <name> --str
 
 | Skill | Claude Code | Codex | Who starts it |
 |---|---|---|---|
-| `define` | `/define-openspec-change:define` | `$define` | You or the agent when you ask to define a change |
-| `quick-define` | `/define-openspec-change:quick-define` | `$quick-define` | You or the agent for a behavior change you delegate |
+| `define-full-spec` | `/define-openspec-change:define-full-spec` | `$define-full-spec` | You or the agent when you ask to define a change |
+| `plan-quick-change` | `/define-openspec-change:plan-quick-change` | `$plan-quick-change` | You or the agent for a behavior change you delegate |
 | `crosscheck` | `/define-openspec-change:crosscheck` | `$crosscheck` | You |
 
 The agent can use `ask-questions` during a define to put the recommended option first in multiple-choice questions about requirements or design and mark the other options as simpler or more complex when they differ. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.

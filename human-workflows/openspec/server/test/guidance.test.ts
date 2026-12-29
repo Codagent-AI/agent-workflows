@@ -392,6 +392,7 @@ test("INTEG-5: hidden step files are skipped, and stray or symlinked-out ones re
 
 function assertModeText(result: ToolText, mode: DefineMode, step: string): void {
   assert.equal(result.isError, undefined, result.text);
+  assert.ok(result.text.includes(`Define mode: ${mode}.`));
   const labels = step === "proposal" ? [step, "file", "shared"] : [step, "shared"];
   assertInOrder(result.text, labels.flatMap((label) => [`Before ${label}`, `${mode} ${label}`, `After ${label}`]));
   const other = mode === "quick" ? "interactive" : "quick";
@@ -411,7 +412,6 @@ for (const mode of defineModes) {
     const { fixture, context } = modeFixture(t);
     const { next } = session(context);
     const result = await next({ ...START, mode });
-    assert.ok(result.text.includes(`Define mode: ${mode}.`));
     assertModeText(result, mode, "proposal");
     assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
     writeArtifacts(fixture);
@@ -420,11 +420,9 @@ for (const mode of defineModes) {
     const resumed = session(context).next;
     const resumedResult = await resumed(START);
     assertModeText(resumedResult, mode, "specs");
-    assert.ok(resumedResult.text.includes(`Define mode: ${mode}.`));
     if (mode === "quick") {
       const requestedInteractive = await resumed({ ...START, mode: "interactive" });
       assertModeText(requestedInteractive, "quick", "specs");
-      assert.ok(requestedInteractive.text.includes("Define mode: quick."));
     }
     assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
     for (const step of STEPS.slice(2)) {

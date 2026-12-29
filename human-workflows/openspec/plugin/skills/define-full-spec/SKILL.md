@@ -1,9 +1,9 @@
 ---
-name: define
-description: "Defines an OpenSpec change with the user through the full spec-driven process: proposal, specifications, design, test plan and approach review, with the user approving each step and independent crosschecks. Use when the user asks to define or spec out a change, wants to work through a large, unclear or high-stakes one, or wants to continue a define in progress. When the user leaves a change or the rest of a define to the agent, use `quick-define`."
+name: define-full-spec
+description: "Defines an OpenSpec change with the user through the full spec-driven process: proposal, specifications, design, test plan and approach review, with the user approving each step and independent crosschecks. Use when the user asks to define or spec out a change, wants to work through a large, unclear or high-stakes one, or wants to continue a define in progress. When the user wants a change planned and then built, or hands over the rest of a define, use `plan-quick-change`."
 ---
 
-# Define an OpenSpec change
+# Define a full OpenSpec change
 
 The define-openspec-change `next_step` tool runs this workflow. The tool decides the order of the
 steps and returns each step's instructions; do not run the steps from memory.

@@ -45,24 +45,22 @@ Codagent is tested on Claude Code and Codex.
 
 Approve the installation plan, then review and approve the proposed crosscheck reviewers and role bindings. Setup applies both parts after approval. If only one part has work, setup asks once. The installation plan covers the Codagent fork of Archon, its providers and forge plugin, and the matching pack. Run any sign-in or manual install commands in the report, then rerun setup. See [Setup](setup.md) for requirements and [Roles and settings](roles-and-settings.md#roles) to change a binding.
 
-## 2. Define a small change
+## 2. Plan a small change
 
 Open your session in the repository and start a define. Name the change, and say what you want:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/define-openspec-change:define add-dark-mode a dark theme toggle in settings` |
-| Codex | `$define add-dark-mode a dark theme toggle in settings` |
+| Claude Code | `/define-openspec-change:plan-quick-change add-dark-mode a dark theme toggle in settings` |
+| Codex | `$plan-quick-change add-dark-mode a dark theme toggle in settings` |
 
 Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`. Setup detects Claude Code (`claude`), Codex (`codex`), and Antigravity (`agy`). For a cross-vendor review, install and sign in to another one of those CLIs before running setup, or [configure another acpx reviewer](roles-and-settings.md#the-crosscheck-config). See [Crosschecks](crosschecks.md).
 
-Then work through the five steps with the agent: proposal, specs, design, test plan and approach review. The agent can't move on until the step's file is written. At the end the plugin validates the change and commits `openspec/changes/add-dark-mode/`. [Defining a change](defining-a-change.md) has the details.
+The agent writes and reviews a proposal, then shows you the plan and what approval starts. Approve and hand over to have the agent finish the documents, commit them, and launch Archon if available. To work through each step together, choose that in the approval or start with `define-full-spec`. [Defining a change](defining-a-change.md) has the details.
 
-At the approach review, choose an implementation option to commit the documents and launch Archon in the same session. Choose **Write and stop** to finish the define and launch later.
+## 3. Launch manually if the define stopped after writing
 
-## 3. Implement it with Archon
-
-If you chose **Write and stop**, launch from the same repository and name the branch that holds the committed change as the base for a new branch. For example, use `main` if that is where you committed it:
+If you chose **Write and stop** or the quick plan could not launch, use the branch holding the committed change as the base for a new branch once Archon is available. For example, use `main` if that is where the documents were committed:
 
 | CLI | Command |
 |---|---|

@@ -12,8 +12,8 @@ human-workflows/openspec/
     .mcp.json                  Claude Code: node ${CLAUDE_PLUGIN_ROOT}/server.mjs
     .codex-mcp.json            Codex: node ./server.mjs in the plugin folder
     server.mjs                 bundled server, committed
-    skills/define/             interactive entry point on both CLIs
-    skills/quick-define/       quick entry point on both CLIs
+    skills/define-full-spec/             interactive entry point on both CLIs
+    skills/plan-quick-change/       quick entry point on both CLIs
     steps/                     step files, named after their step, that the server adds to its prompt
     reviews/                   review instructions the server inlines in step prompts
     workflow.yaml              the steps, their prompts, and the shared text added to them
@@ -32,7 +32,7 @@ human-workflows/openspec/
 - The skills in `plugin/skills/`, the files in `plugin/steps/`, and `plugin/workflow.yaml` are the source of truth for define. `plugin/PROVENANCE.md` is the only place that names where they were copied from.
 - Do not name the tools these files were copied from anywhere else in this folder, such as in READMEs, code comments, tests, skills, or the workflow prompts.
 - The version is the repository's, set in the root `VERSION` file and written into the manifests, `server/package.json`, `server/package-lock.json` by `node scripts/sync-versions.mjs` at the repository root. `npm run build` stops if either plugin manifest or `server/package.json` differs from `VERSION`, and `node scripts/sync-versions.mjs --check` covers every file that carries it, the lockfile included. Marketplace entries carry no version. The server reports that version, injected at build time, so a release PR rebuilds `plugin/server.mjs`. Keep the plugin name the same in the manifests and both marketplace files.
-- Claude Code discovers the `define` and `quick-define` skills directly. Do not add a `commands/define.md`: a command with the same name makes Claude Code list `/define-openspec-change:define` twice.
+- Claude Code discovers the `define-full-spec` and `plan-quick-change` skills directly. Do not add a `commands/define-full-spec.md`: a command with the same name makes Claude Code list `/define-openspec-change:define-full-spec` twice.
 
 ## Development
 

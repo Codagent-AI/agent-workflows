@@ -44592,12 +44592,11 @@ ${textForMode(stepFile, defineMode).trim()}
     workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
   ].filter((part) => part !== void 0).join("\n\n");
 }
-function switchNote(step, mode) {
+function switchNote(step, mode, handedOver) {
   const decisions = `This define switched from interactive to quick mode during "${step}". Keep what the person approved or decided in earlier steps and in "${step}" before the switch. If you cannot tell who made a decision in "${step}", treat it as the person's. If a decision makes the change impossible, stop and ask. Otherwise decline findings that would reverse those decisions and give the reasons in the summary. Keep approved live tests and their run allowances in the plan.`;
   const reuse = "If a crosscheck already finished for this step with at least one successful reviewer and its findings are available, use those findings in place of the crosscheck called for below. If this step has no finished crosscheck, no reviewer succeeded on this step, or its findings are unavailable, follow the step's crosscheck instructions.";
-  return mode === "resume" ? `${decisions}
-
-${reuse}` : decisions;
+  const announce = "If you will not ask for proposal confirmation, say once which remaining documents you will write and review, then proceed without waiting. If you already explained the remaining work in this conversation, do not repeat it. Check locally for a commit, an origin remote, and a callable implement-on-archon skill. If all are available, say you will commit on a new branch and launch on Archon, which opens a pull request. Otherwise give the reason and say you will commit locally without launching implementation.";
+  return [decisions, mode === "resume" && reuse, handedOver && announce].filter(Boolean).join("\n\n");
 }
 function renderStep(input2) {
   const { workflow: workflow2, changeName, step, mode, defineMode = "interactive" } = input2;
@@ -44622,12 +44621,10 @@ function renderStep(input2) {
       }
       break;
   }
-  if (mode !== "continue") {
-    parts.push(`Define mode: ${defineMode}.`);
-  }
+  parts.push(`Define mode: ${defineMode}.`);
   parts.push("Before doing anything else, announce that you are starting this step.");
   if (input2.switchedAt !== void 0) {
-    parts.push(switchNote(input2.switchedAt, mode));
+    parts.push(switchNote(input2.switchedAt, mode, input2.handedOver));
   }
   parts.push(stepBody(workflow2, step, changeName, defineMode));
   if (input2.guidance) {
@@ -46955,8 +46952,9 @@ async function fetchGuidance(options, name, step) {
 function refuse(text) {
   return { text: `Refused: ${text}`, isError: true };
 }
-function requestsQuickSwitch(state, mode) {
-  return mode === "quick" && state.mode !== "quick";
+function switchMode(state, step, mode) {
+  state.mode = mode;
+  state.switched_at = mode === "quick" ? step : void 0;
 }
 async function nextStep(context, calls2, args) {
   const busy = calls2.busyId();
@@ -47063,14 +47061,15 @@ async function resumeDefine(context, root, state, { lead, mode }) {
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
   }
-  if (requestsQuickSwitch(state, mode)) {
-    state.mode = "quick";
-    state.switched_at = step;
+  const handedOver = mode === "quick" && state.mode !== "quick";
+  if (handedOver) {
+    switchMode(state, step, mode);
   }
   const result = await stepWithGuidance(context, root, {
     changeName: state.change_name,
     step,
     mode: "resume",
+    handedOver,
     defineMode: state.mode,
     switchedAt: state.switched_at,
     completed: completedSteps(context.workflow, state)
@@ -47099,18 +47098,20 @@ async function completeStep(context, root, state, { name, publish, mode }) {
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`
     };
   }
-  if (requestsQuickSwitch(state, mode)) {
-    return refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`);
+  const switchTo = mode === (state.mode ?? "interactive") ? void 0 : mode;
+  if (switchTo && step !== "proposal") {
+    return switchTo === "quick" ? refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`) : refuse("A quick define can switch to interactive only when its proposal completes.");
   }
-  return checkAndAdvance(context, root, state, { step, publish });
+  return checkAndAdvance(context, root, state, { step, publish, switchTo });
 }
-async function checkAndAdvance(context, root, state, { step, publish }) {
+function stepSpecsDeclaration(root, state, step, following) {
+  return step === "specs" || step === "proposal" && following === "specs" ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
+}
+async function checkAndAdvance(context, root, state, { step, publish, switchTo }) {
   let following = nextStepId(context.workflow, step);
-  const canDeclareNoSpecs = step === "specs" || step === "proposal" && following === "specs";
-  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
-  if ("problem" in declaration) {
-    return refuse(declaration.problem);
-  }
+  const declaration = stepSpecsDeclaration(root, state, step, following);
+  if ("problem" in declaration) return refuse(declaration.problem);
+  if (declaration.skipSpecs && switchTo === "interactive") return refuse("An interactive define needs at least one spec.");
   const skipCurrent = step === "specs" && declaration.skipSpecs;
   const refusal = skipCurrent ? void 0 : await stepArtifactRefusal(context, root, state.change_name, step);
   if (refusal) {
@@ -47119,6 +47120,7 @@ async function checkAndAdvance(context, root, state, { step, publish }) {
   if (following === "specs" && declaration.skipSpecs) {
     following = nextStepId(context.workflow, following);
   }
+  if (switchTo) switchMode(state, step, switchTo);
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function stepArtifactRefusal(context, root, name, step) {
@@ -47216,7 +47218,7 @@ function registerNextStep({ server: server2, context, calls: calls2, cwdFor }) {
         change_name: external_exports.string().optional().describe("The OpenSpec change name (lowercase letters, digits, hyphens). May be left out when exactly one define is in progress."),
         start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
         mode: external_exports.enum(defineModes).optional().describe(
-          'Mode for a new define. Defaults to interactive. With start: true, "quick" also switches an in-progress interactive define to quick mode. Other resumes keep the saved mode.'
+          'Mode for a new define. Defaults to interactive. With start: true, "quick" also switches an in-progress interactive define to quick mode. Other resumes keep the saved mode. When completing the proposal without start, set "quick" or "interactive" to switch modes. Switching to interactive requires specs.'
         ),
         publish: external_exports.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step.")
       },

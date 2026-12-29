@@ -7,7 +7,7 @@ description: What Agent Workflows is, its core principles, and the three parts i
 
 # Introduction
 
-Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. You write each spec with an agent. Then a software factory builds, reviews and tests the change, and hands back a pull request with the key decisions and results highlighted.
+Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. Approve a reviewed plan with `plan-quick-change` and let the agent take it through implementation, or work through every OpenSpec step together with `define-full-spec`. When you launch implementation, the software factory builds, reviews and tests the change, then hands back a pull request with the key decisions and results highlighted.
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](archon-fork.md).
 
@@ -31,7 +31,7 @@ Agent Workflows is three pieces that live in one repository.
 
 | Part | What it is | Where you use it |
 |---|---|---|
-| `define-openspec-change` | A Claude Code and Codex plugin. It takes you through the five steps of defining a change and has agents from other vendors review it. | In your own session. See [Defining a change](defining-a-change.md). |
+| `define-openspec-change` | A Claude Code and Codex plugin. Use it to approve a plan and hand over implementation, or work with the agent through each step. Crosschecks provide independent review. | In your own session. See [Defining a change](defining-a-change.md). |
 | `codagent-archon` | A Claude Code and Codex plugin. It launches the implementation on Archon, follows the run, and brings you its questions. | In your own session. See [Implementing a change](implementing-a-change.md). |
 | The Codagent pack | The workflows Archon runs: `codagent-implement-change` and the two definition workflows it includes. | In Archon. You rarely touch it directly. See [Workflow reference](workflow-reference.md). |
 
@@ -39,7 +39,7 @@ The repository root is a plugin marketplace for both CLIs, so you install the tw
 
 ## How they fit
 
-1. **You define the change.** In Claude Code or Codex, you run the define skill. It walks you through the proposal, specs, design, test plan and an approach review. It commits the change's documents.
+1. **You define the change.** In Claude Code or Codex, use `plan-quick-change` to approve a plan and hand over the work, or `define-full-spec` to work through the proposal, specs, design, test plan and approach review together. The plugin commits the change documents.
 2. **The factory builds it.** You ask for the change to be implemented. Archon runs the pack's workflow on its own branch in an isolated worktree, and your agents implement the change, check it and test it as a user would. The pack archives the change and opens a pull request. It never merges on its own.
 3. **You accept it.** The run publishes a review page and waits. The page lists what needs your call, ranked. You answer its questions and send feedback, which runs another round, or you merge.
 

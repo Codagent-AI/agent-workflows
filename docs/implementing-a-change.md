@@ -36,7 +36,7 @@ The skill then:
 1. Checks the setup: that the role aliases resolve, that no other run is about to compete for your machine, and who holds the implementation branch.
 2. Launches the run, on a branch named after the change unless you name another.
 3. Waits in the background without using the model, and tells you when the run stops.
-4. When the run waits for you, gives you the review page's address and stops following. Tell the agent after you submit on the page, or use `review-run` to review and answer in conversation.
+4. When the run waits for you, gives you the review page's address and stops following. Tell the agent after you submit on the page, or use `review-change` to review and answer in conversation.
 5. When a run fails, finds the cause. It fixes what is safe, such as an expired login you re-run yourself or a transient error, and resumes the run, at most twice for the same cause. For anything else it reports.
 
 It never merges the pull request, never pushes to the implementation branch, and never abandons a run or removes a worktree without your say.
