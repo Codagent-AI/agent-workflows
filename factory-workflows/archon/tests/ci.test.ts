@@ -7,7 +7,7 @@ import {
   waitForCi,
 } from '../.shared/lib/ci.ts';
 import type { PrComments } from '../.shared/lib/ci-comments.ts';
-import { renderReport } from '../.shared/lib/ci-report.ts';
+import { renderReport, roundCiEffect } from '../.shared/lib/ci-report.ts';
 import { finalizeProblems } from '../.shared/lib/finalize.ts';
 import {
   type FakeResponse,
@@ -346,6 +346,18 @@ describe('waitForCi', () => {
     const { result } = wait({ mergeable: 'clean', head: '0123456789012345678901234567890123456789' });
     expect(result.headSha).toBe('0123456789012345678901234567890123456789');
     expect(result.headMoved).toBe(true);
+  });
+
+  test('a PR head update during the wait blocks the round even though local HEAD stayed put', () => {
+    const head = box.head();
+    const nextHead = '1'.repeat(40);
+    const pullRequest = rule(['forge', 'pr.view'],
+      ok('pr.view', prView({ head_revision: head })),
+      ok('pr.view', prView({ head_revision: nextHead })));
+    const { result } = wait({ mergeable: 'clean', overrides: [pullRequest] });
+    expect(box.head()).toBe(head);
+    expect(result).toMatchObject({ status: 'passed', headSha: head, headMoved: true });
+    expect(roundCiEffect(result)).toStartWith('CI holds the round back because its result does not cover the current head');
   });
 
   test('no PR for the branch is an error', () => {

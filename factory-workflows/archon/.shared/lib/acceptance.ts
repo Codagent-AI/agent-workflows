@@ -45,7 +45,7 @@ export function checkHandoff(dir: string, round: number): CheckResult {
     problems.push(`${ARTIFACTS.roundStatus} ${problem}. It must end with NOT_READY or READY followed by a full 40-character commit SHA.`);
   }
   if (verdict !== 'NOT_READY' && !/^[0-9a-f]{40}$/i.test(readLast(ARTIFACTS.testedRevision))) {
-    problems.push(`${ARTIFACTS.testedRevision} must end with a full 40-character commit SHA.`);
+    problems.push(`${ARTIFACTS.testedRevision} must end with a full 40-character commit SHA for READY. If you tested no commit, write NOT_READY without recording a tested revision.`);
   }
   if (problems.length === 0) return pass();
   const evidence = roundProblems(dir, round);

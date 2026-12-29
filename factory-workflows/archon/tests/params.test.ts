@@ -430,7 +430,7 @@ test.each([
   const handoffNode = entry(handoff).node;
   expect(resumedSession(nodes, entry(handoff))).toBe(entry(tester));
   expect(entry(wait).node.when).toContain(`$${tester}.output.ready == 'true'`);
-  expect(handoffNode.with?.ci_effect).toMatchObject({ from: `$${wait}.output.effect`, if_skipped: expect.any(String) });
+  expect(handoffNode.with?.ci_effect).toMatchObject({ from: `$${wait}.output.effect`, if_skipped: expect.stringMatching(/skipped because you reported.*not ready before CI\. The round is not ready\./) });
   expect(handoffNode.with?.ci_report).toEqual({ from: `$${wait}.output.report`, if_skipped: 'none' });
   expect(outputSchema(entry(wait))).toMatchObject({ required: expect.arrayContaining(['effect']) });
   expect(entry(check).node).toMatchObject({ depends_on: [handoff], script: 'check-handoff', with: { round } });

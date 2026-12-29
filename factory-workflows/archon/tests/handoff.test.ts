@@ -58,6 +58,17 @@ test.each([undefined, '', 'abc', 'x'.repeat(40)])('incomplete tested revision %p
   expect(result.problems).toContain(`${testedRevision} must end with a full 40-character commit SHA`);
 });
 
+test.each([undefined, 'malformed'])('status %p and no tested revision allow an honest NOT_READY handoff', verdict => {
+  writeFiles({ ...ready, [roundStatus]: verdict, [testedRevision]: undefined });
+  const result = checkScript();
+  expect(result.ok).toBe(false);
+  expect(result.problems).toContain(roundStatus);
+  expect(result.problems).toContain(`${testedRevision} must end with a full 40-character commit SHA for READY`);
+  expect(result.problems).toContain('If you tested no commit, write NOT_READY without recording a tested revision');
+  writeFiles({ [roundStatus]: 'NOT_READY' });
+  expect(checkScript()).toEqual({ ok: true, problems: '' });
+});
+
 test('handoff accepts two full SHAs and the gate rejects the off-head tested revision', () => {
   writeFiles({ ...ready, [roundStatus]: `READY ${box.head()}` });
   expect(handoffCheck()).toEqual({ ok: true, problems: '' });

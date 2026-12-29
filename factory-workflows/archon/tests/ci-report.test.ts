@@ -63,7 +63,9 @@ test.each([
   ['moved head with checks', { ...passedResult(), headMoved: true }, 'holds the round back because its result does not cover the current head'],
   ['moved head without checks', { ...passedResult(), headMoved: true, hadChecks: false }, 'holds the round back because its result does not cover the current head'],
 ] satisfies [string, CiResult, string][])('CI effect for %s', (_name, result, reason) => {
-  expect(roundCiEffect(result)).toContain(reason);
+  const effect = roundCiEffect(result);
+  expect(effect).toContain(reason);
+  if (result.status !== 'passed' || result.headMoved) expect(effect).toStartWith('CI holds the round back');
 });
 
 test('a no-checks result asks for the coverage gap to be recorded and renders the existing report', () => {

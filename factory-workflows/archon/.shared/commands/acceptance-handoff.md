@@ -27,9 +27,9 @@ Whenever CI ran, read the Review Bodies section, including when CI passed. Treat
 On `failed`, read the failing check's logs; on `comments`, read the comments. Then apply "Before blaming
 the environment" before reporting either as external. Add anything attributable to the implementation
 to the findings file and report it; report a confirmed external failure as a blocker with its log path
-and a short verbatim excerpt. If CI is still running, name what is still running in the handoff and write `NOT_READY`.
+and a short verbatim excerpt rather than a defect. If CI is still running, name what is still running in the handoff and write `NOT_READY`.
 When the CI statement says the pull request has no CI checks, record the absence of CI coverage. Report
-skipped, neutral, cancelled, and timed-out checks by their actual conclusions and keep the CI statement as given.
+skipped, neutral, cancelled, and timed-out checks by their actual conclusions, never as passes. Keep the CI statement as given.
 
 Then write `<evidence-directory>/acceptance-handoff.md`:
 
