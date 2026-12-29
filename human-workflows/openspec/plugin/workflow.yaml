@@ -46,7 +46,7 @@ steps:
 
       {{review:proposal-review.md}}
 
-      Before presenting an option to hand the work over, check locally whether the repository has a commit and an `origin`, and whether `implement-on-archon` is callable in this session. Leave the full launch checks until the end. Explain that handing over writes and reviews the remaining documents, commits them on a new branch, and launches implementation on Archon, which opens a pull request. No further approval is needed before the PR is ready for review unless a problem needs the person. Leave specs out of that explanation if the change has none. If any local prerequisite is missing, name the reason and explain that the agent writes, reviews, and commits the documents locally without launching implementation.
+      Before presenting an option to hand the work over or announcing a handover already chosen, check locally whether the repository has a commit and an `origin`, and whether `implement-on-archon` is callable in this session. Leave the full launch checks until the end. Explain which remaining documents you will write and review, that you will commit them on a new branch, and that you will launch implementation on Archon, which opens a pull request. No further approval is needed before the PR is ready for review unless a problem needs the person. Leave specs out of that explanation if the change has none. If any local prerequisite is missing, name the reason and explain that you will write, review, and commit the documents locally without launching implementation.
 
       {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user before proposing updates.
@@ -56,7 +56,9 @@ steps:
       - B. Apply the proposed updates and hand over the rest. Explain what that starts using the local checks above.
       - C. Change something first.
 
-      If every reviewer failed, report the failure without making the offer. If the person already said how to continue, skip the offer and ask only for approval of any review updates. Follow their stated choice once the updates are settled. Apply review updates only after explicit approval. A plain approval without a letter means A. For B, apply the approved updates and complete proposal rather than using the shared resume instructions. Call `next_step` with `mode: "quick"` without `start`. Proceed to specs without another proposal review or confirmation. If the returned step does not name quick mode, stop and tell the person.
+      If every reviewer failed, report the failure without making the offer. If the person already said how to continue, skip the offer and ask only for approval of any review updates. Apply review updates only after explicit approval. A plain approval without a letter means A.
+
+      If the person picks B or already asked to hand over after proposal approval, use the approved updates and complete the proposal. If the message that led to this handover did not explain what is left, say it once using the local checks above and proceed without waiting for another answer. Call `next_step` with `mode: "quick"` without `start`. If the returned step does not name quick mode, stop and tell the person. Otherwise proceed to specs without another proposal review or confirmation.
 
       For C, make the agreed changes, show them, and offer the choices again. Leave unapproved review updates pending. Run a new crosscheck before the offer if the changes replace the reviewed approach. Reuse the review for smaller edits.
       {{/interactive}}
