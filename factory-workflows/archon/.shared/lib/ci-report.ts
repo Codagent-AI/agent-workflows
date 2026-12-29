@@ -2,12 +2,18 @@
 import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
+function conflictEffect(failedChecks: Check[], blockingReviews: CiResult['blockingReviews']): string {
+  const causes = ['the pull request conflicts with its base'];
+  if (failedChecks.length > 0) causes.push('a check failed');
+  if (blockingReviews.length > 0) causes.push('a review blocks the pull request');
+  const effect = `CI holds the round back because ${causes.join(' and ')}.`;
+  return causes.length > 1 ? `${effect} See the report for details.` : effect;
+}
+
 export function roundCiEffect({ status, headMoved, hadChecks, mergeable, failedChecks, blockingReviews }: CiResult): string {
   switch (status) {
     case 'failed':
-      if (mergeable === 'conflict' && failedChecks.length === 0 && blockingReviews.length === 0) {
-        return 'CI holds the round back because the pull request conflicts with its base.';
-      }
+      if (mergeable === 'conflict') return conflictEffect(failedChecks, blockingReviews);
       return 'CI holds the round back because a check failed, a review blocks the pull request, or the pull request conflicts with its base. See the report for details.';
     case 'error':
       return 'CI holds the round back because its result could not be read.';

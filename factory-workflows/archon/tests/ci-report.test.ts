@@ -80,8 +80,5 @@ test.each([
   ['blocking review', { blockingReviews: [{ login: 'reviewer', state: 'CHANGES_REQUESTED', body: 'Fix the regression.' }] }, 'a review blocks the pull request'],
 ] satisfies [string, Partial<CiResult>, string][])('a conflict with a %s directs the tester to the report for all blockers', (_name, blockers, reason) => {
   const effect = roundCiEffect({ ...blank(''), status: 'failed', mergeable: 'conflict', ...blockers });
-  expect(effect).toStartWith('CI holds the round back');
-  expect(effect).toContain(reason);
-  expect(effect).toContain('conflicts with its base');
-  expect(effect).toContain('See the report for details.');
+  expect(effect).toBe(`CI holds the round back because the pull request conflicts with its base and ${reason}. See the report for details.`);
 });

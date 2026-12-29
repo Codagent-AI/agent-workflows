@@ -175,23 +175,32 @@ test('wait-ci returns the round effect, prepends it to the report, and keeps unh
   }
 });
 
-test('wait-ci names a conflict with no checks when conflicting files cannot be listed', () => {
+test.each([
+  ['with no checks', [], ''],
+  ['with a failed build', [{ ...checkUnit('fixture-build', 'red'), nativeResult: 'failure' }], ' and a check failed'],
+] as const)('wait-ci confirms a conflict %s when conflicting files cannot be listed', (_scenario, units, otherCause) => {
   const box = createSandbox();
   try {
+    const buildLog = 'fixture build exited with an error';
     installReviewForge(box, [], [
       rule(['forge', 'pr.view'], ok('pr.view', prView({ head_revision: box.head(), base_revision: 'a'.repeat(40) }))),
       rule(['forge', 'pr.merge-state'], ok('pr.merge-state', { mergeable: 'conflict' })),
-      rule(['forge', 'checks.state'], ok('checks.state', { units: [] })),
+      rule(['forge', 'checks.state'], ok('checks.state', { units })),
+      rule(['forge', 'checks.logs'], ok('checks.logs', { log: { kind: 'text', text: buildLog } })),
     ]);
     const result = runRoundCi(box);
     expect(result.exitCode).toBe(0);
     const output = JSON.parse(result.stdout.toString());
     expect(output.status).toBe('failed');
-    expect(output.had_checks).toBe(false);
-    expect(output.effect).toBe('CI holds the round back because the pull request conflicts with its base.');
+    expect(output.had_checks).toBe(units.length > 0);
+    expect(output.effect).toStartWith(`CI holds the round back because the pull request conflicts with its base${otherCause}.`);
     const report = box.read('artifacts/ci/round-2.md');
     expect(report).toStartWith(`${output.effect}\n\n## CI Status: failed\n`);
     expect(report).not.toContain('### Merge Conflicts');
+    if (units.length > 0) {
+      expect(report).toContain('**fixture-build** (failure)');
+      expect(report).toContain(buildLog);
+    }
   } finally {
     box.dispose();
   }
