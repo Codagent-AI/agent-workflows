@@ -58,7 +58,7 @@ steps:
 
       If the person requests changes, revise the proposal, show what changed, and ask again. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In that case, handle the new findings before showing the revised proposal and asking again.
 
-      On resume, if the proposal has already been reviewed and the findings handled, pick up at confirmation. If you cannot tell whether the findings were handled, you can repeat the crosscheck before asking.
+      On resume, if the proposal has already been reviewed and the findings handled, pick up at confirmation. If you cannot tell whether the findings were handled, repeat the crosscheck and apply the findings you agree with before asking for confirmation.
 
       Complete the proposal step only after the person confirms the reviewed proposal or their prior approval counts.
       {{/quick}}
