@@ -52,13 +52,15 @@ steps:
       Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
       Otherwise, verify each finding and changed path against the repository, apply findings you agree with, and include any failed reviewers in the final summary. Record declined findings and reasons at the end of `proposal.md` so they can be moved to `design.md` when it is written.
 
-      After a handover, skip the confirmation if the person's prior approval covers the proposal as it stands after review, including an approved draft that the review left unchanged.
+      After handling the review, make a brief working note at the end of `proposal.md` that the findings for this version have been handled.
+
+      After a handover, skip confirmation only if you can verify that the person explicitly approved the proposal as it stands after review. Approval of a draft still counts if review left it unchanged. If approval is unclear, ask for confirmation. The existence of the proposal and the handover rule for decisions of unclear origin do not establish approval.
 
       Otherwise, show the reviewed proposal briefly in the conversation. Give its outcome, what changes, the approach, what is out of scope, the assumptions and defaults you chose, any declined findings and why, any reviewers who failed, any doubt about whether the change is worth making, and whether it has no specs. Give the full file's path at `openspec/changes/{{change_name}}/proposal.md`. Ask for confirmation even for a small or clear change or a change with no specs. Answer any questions and keep waiting for confirmation.
 
-      If the person requests changes, revise the proposal, show what changed, and ask again. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In that case, handle the new findings before showing the revised proposal and asking again.
+      If the person requests changes, write the changes and record what they requested in the working note in the same edit. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In either case, mark the review as pending in that edit and update the note once you handle the new findings. Show what changed and ask again after any required review. Keep the person's requested changes when handling findings from a repeated review.
 
-      On resume, if the proposal has already been reviewed and the findings handled, pick up at confirmation. If you cannot tell whether the findings were handled, repeat the crosscheck and apply the findings you agree with before asking for confirmation.
+      On resume, use the working note and any available conversation to recover the person's requested changes and whether review findings were handled for the current proposal. If they were, pick up at confirmation. If review is pending or you cannot tell whether the findings were handled, repeat the crosscheck and apply the findings you agree with before asking for confirmation. Decline findings that would reverse the person's requested changes.
 
       Complete the proposal step only after the person confirms the reviewed proposal or their prior approval counts.
       {{/quick}}
@@ -78,7 +80,7 @@ steps:
       Help the user design OpenSpec change "{{change_name}}" and write the design to `openspec/changes/{{change_name}}/design.md`.
       {{/interactive}}
       {{#quick}}
-      Choose the design and write it to `openspec/changes/{{change_name}}/design.md`. Move any declined proposal findings and their reasons from the end of `proposal.md` into `design.md`.
+      Choose the design and write it to `openspec/changes/{{change_name}}/design.md`. Move any declined proposal findings and their reasons from the end of `proposal.md` into `design.md`. Remove the temporary proposal review note, keeping the agreed changes in the proposal itself.
       {{/quick}}
 
   - id: test-plan
