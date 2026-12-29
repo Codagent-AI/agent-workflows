@@ -89,6 +89,8 @@ Workflow pushes fetch and merge the remote branch first, and never force. Transi
 
 ## The acceptance gate
 
+After the handoff, the workflow checks the tester's files and resumes the same tester once if the handoff is unfinished. The gate then judges the result. Review retests use the same handoff check.
+
 Each round ends at a gate, a script that calls the round ready or not. It reports ready only when all four hold at the current head:
 
 - the tester's status says `READY` and names the current head;

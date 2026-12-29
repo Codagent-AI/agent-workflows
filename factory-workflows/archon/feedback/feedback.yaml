@@ -204,16 +204,7 @@ nodes:
       round: $prepare-retest.output.round
       max_minutes: 15
       interval_seconds: 30
-    output_format:
-      type: object
-      properties:
-        status: { type: string }
-        had_checks: { type: boolean }
-        head_moved: { type: boolean }
-        report: { type: string }
-        comments_command: { type: string }
-      required: [status, had_checks, head_moved, report]
-      additionalProperties: false
+    output_format: round-ci
 
   # Checks the retest's evidence records as the review page will read them, so the tester can fix a
   # bad record in the handoff. It never fails.
@@ -236,17 +227,36 @@ nodes:
     context: { resume: retest-journeys }
     command: acceptance-handoff
     with:
-      ci_status: { from: $wait-retest-ci.output.status, if_skipped: not run }
+      ci_effect: { from: $wait-retest-ci.output.effect, if_skipped: "CI was skipped because you reported the change was not ready before CI. The round is not ready." }
       ci_report: { from: $wait-retest-ci.output.report, if_skipped: none }
       comments_command: { from: $wait-retest-ci.output.comments_command, if_skipped: "" }
-      ci_reason: $retest-journeys.output.reason
       evidence_problems: $check-retest-evidence.output.problems
       record_command: $prepare-retest.output.record_command
     output_format: tester-result
 
+  # Finish incomplete files once in the session that wrote the handoff.
+  - id: check-retest-handoff
+    depends_on: [handoff-retest]
+    when: "$INPUTS.retest == 'true'"
+    script: check-handoff
+    runtime: bun
+    with:
+      round: $prepare-retest.output.round
+    output_format: check
+
+  - id: finish-retest-handoff
+    depends_on: [check-retest-handoff]
+    when: "$INPUTS.retest == 'true' && $check-retest-handoff.output.ok == 'false'"
+    model: ['@tester', medium]
+    context: { resume: handoff-retest }
+    command: finish-handoff
+    with:
+      problems: $check-retest-handoff.output.problems
+    output_format: tester-result
+
   # Decides whether the retest passed. It never fails: a failed retest is recorded, not fixed here.
   - id: gate-retest
-    depends_on: [handoff-retest]
+    depends_on: [check-retest-handoff, finish-retest-handoff]
     trigger_rule: none_failed_min_one_success
     when: "$INPUTS.retest == 'true'"
     script: acceptance-gate

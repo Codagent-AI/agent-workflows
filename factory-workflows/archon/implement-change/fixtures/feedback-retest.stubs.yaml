@@ -18,9 +18,10 @@ audit__verify-implementation-commits: {"ok":true,"problems":""}
 audit__session-report: {"blocked":false,"reason":"","actions":[]}
 reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":"","record_command":"ACCEPTANCE_RECORDER_MARKER"}
 acceptance-test: {"ready":true,"reason":""}
-wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
+wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md","effect":"CI passed and does not hold the round back."}
 check-round-evidence: {"problems":"none"}
 acceptance-handoff: {"ready":true,"reason":""}
+check-handoff: {"ok":true,"problems":""}
 acceptance-gate: {"ready":true,"fix":false,"reasons":""}
 check-acceptance-progress: {"progressed":true,"push":false}
 draft-pr__verify-clean-for-pr: {"ok":true,"problems":""}
@@ -67,9 +68,10 @@ end-review-round: {"stop":true,"findings":""}
 feedback__feedback-review__hand-off-review: {"ok":true}
 feedback__prepare-retest: {"round":3,"record_command":"RETEST_RECORDER_MARKER"}
 feedback__retest-journeys: {"ready":true,"reason":""}
-feedback__wait-retest-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
+feedback__wait-retest-ci: {"status":"passed","had_checks":false,"head_moved":false,"report":"ci/round-3.md","effect":"The pull request has no CI checks, so CI does not hold the round back."}
 feedback__check-retest-evidence: {"problems":"- acceptance-commands/round-3/unrecorded.txt: Error: output was not recorded"}
 feedback__handoff-retest: {"ready":true,"reason":""}
+feedback__check-retest-handoff: {"ok":true,"problems":""}
 feedback__gate-retest: {"ready":true,"fix":false,"reasons":""}
 feedback__record-retest: {"ok":true,"problems":""}
 acceptance__push-recheck: {"ok":true,"problems":""}
@@ -107,6 +109,7 @@ fixture:
     - feedback__retest-journeys
     - feedback__wait-retest-ci
     - feedback__handoff-retest
+    - feedback__check-retest-handoff
     - feedback__gate-retest
     - feedback__record-retest
   inputs:

@@ -2,6 +2,23 @@
 import type { Comment, Thread } from './ci-comments.ts';
 import type { Check, CiResult } from './ci.ts';
 
+export function roundCiEffect({ status, headMoved, hadChecks }: CiResult): string {
+  switch (status) {
+    case 'failed':
+      return 'CI holds the round back because a check failed, a review blocks the pull request, or the pull request conflicts with its base. See the report for details.';
+    case 'error':
+      return 'CI holds the round back because its result could not be read.';
+    case 'comments':
+      return 'CI holds the round back because the pull request has comments to address.';
+    case 'pending':
+      return 'CI holds the round back because it had not finished when the wait ended.';
+    case 'passed':
+      if (headMoved) return 'CI holds the round back because its result does not cover the current head.';
+      if (!hadChecks) return 'The pull request has no CI checks, so CI does not hold the round back. Record the absence of CI coverage in the handoff.';
+      return 'CI passed and does not hold the round back.';
+  }
+}
+
 const checkLine = (check: Check): string => `- **${check.name}** (${check.detail})`;
 const plainCheckLine = (check: Check): string => `- ${check.name} (${check.detail})`;
 const nest = (text: string): string => text.replace(/\r\n?|\n/g, '\n    ');

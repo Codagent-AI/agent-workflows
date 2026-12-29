@@ -11,7 +11,9 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 
 import { ARTIFACTS, nonEmptyFile } from './artifacts.ts';
+import { type CheckResult, fail, pass } from './check.ts';
 import type { Exec } from './exec.ts';
+import { roundProblems } from './review-media.ts';
 import { head, status } from './worktree.ts';
 
 
@@ -22,6 +24,33 @@ export function lastLine(path: string): string {
     .split(/\r?\n/)
     .filter(line => line.trim() !== '');
   return (lines.at(-1) ?? '').trimEnd();
+}
+
+/** Checks the handoff's files and formats; the gate still decides readiness at HEAD. */
+export function checkHandoff(dir: string, round: number): CheckResult {
+  const problems = [ARTIFACTS.handoff, ARTIFACTS.explorationLog]
+    .filter(name => !nonEmptyFile(join(dir, name)))
+    .map(name => `${name} is missing or empty`);
+  const numberedLog = ARTIFACTS.explorationRoundLog(round);
+  if (existsSync(join(dir, numberedLog))) {
+    problems.push(`${numberedLog} is present. Keep only ${ARTIFACTS.explorationLog} for this round.`);
+  }
+  const readLast = (name: string): string => {
+    const path = join(dir, name);
+    return nonEmptyFile(path) ? lastLine(path) : '';
+  };
+  const verdict = readLast(ARTIFACTS.roundStatus);
+  if (verdict !== 'NOT_READY' && !/^READY [0-9a-fA-F]{40}$/.test(verdict)) {
+    const problem = verdict === '' ? 'is missing or empty' : 'has a malformed status';
+    problems.push(`${ARTIFACTS.roundStatus} ${problem}. It must end with NOT_READY or READY followed by a full 40-character commit SHA.`);
+  }
+  if (verdict !== 'NOT_READY' && !/^[0-9a-f]{40}$/i.test(readLast(ARTIFACTS.testedRevision))) {
+    problems.push(`${ARTIFACTS.testedRevision} must end with a full 40-character commit SHA.`);
+  }
+  if (problems.length === 0) return pass();
+  const evidence = roundProblems(dir, round);
+  if (evidence !== 'none') problems.push(evidence);
+  return fail(problems);
 }
 
 /** Why acceptance has not converged at the current HEAD; empty when it has. */

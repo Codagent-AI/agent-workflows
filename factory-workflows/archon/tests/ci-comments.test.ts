@@ -137,7 +137,7 @@ function checkUnit(name: string, state: string) {
   return { unit: { kind: 'check', id: name, name }, state, nativeState: 'completed', nativeResult: state };
 }
 
-test('INTEG-2 wait-ci reports only unhandled reviews and keeps acceptance passed', () => {
+test('wait-ci returns the round effect, prepends it to the report, and keeps unhandled review details', () => {
   const box = createSandbox();
   try {
     const handled = { id: 'review-handled', login: 'pr-author', body: 'Previously handled finding' };
@@ -152,8 +152,17 @@ test('INTEG-2 wait-ci reports only unhandled reviews and keeps acceptance passed
     });
     expect(result.stderr.toString()).toBe('');
     expect(result.exitCode).toBe(0);
-    expect(JSON.parse(result.stdout.toString())).toMatchObject({ status: 'passed', report: join(dir, 'ci/round-2.md') });
+    const output = JSON.parse(result.stdout.toString());
+    expect(output).toMatchObject({ status: 'passed', had_checks: true, head_moved: false,
+      report: join(dir, 'ci/round-2.md') });
+    expect(output.effect).toContain('does not hold the round back');
     const report = box.read('artifacts/ci/round-2.md');
+    expect(report).toStartWith(`${output.effect}\n\n## CI Status: passed\n`);
+    const expected = { ...blank(''), status: 'passed' as const, headSha: box.head(), hadChecks: true,
+      prUrl: prView({ head_revision: box.head() }).pr.url,
+      passedChecks: [{ name: 'build', detail: 'green', state: 'green' as const, unit: checkUnit('build', 'green').unit }],
+      commentReviews: [{ id: 'review-new', login: author.login, body }] };
+    expect(report.slice(output.effect.length + 2)).toBe(renderReport(expected));
     expect(report).toContain('(review `review-new`): One new finding\n      More context');
     expect(report).not.toContain(handled.id);
     expect(report).not.toContain(handled.body);
