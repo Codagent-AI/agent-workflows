@@ -9,7 +9,7 @@ shared_prompts:
   every_step: |
     {{#interactive}}
     Keep this step interactive with the user, through any review discussion. Once the user approves the content or the changes, or tells you to write them, write them to the step's artifacts and continue to the next step without asking the user to review the written artifacts again.
-    When the user asks you to take over the rest of this define, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
+    When the user asks you to take over the rest of this define, follow any handover instructions for the current step above. If none apply, first write what they already approved, then call `next_step` with this change's name, `start: true` and `mode: "quick"` and follow the returned instructions. Ordinary step approval alone keeps the define interactive.
     {{/interactive}}
     {{#quick}}
     Apart from the questions and the confirmation the proposal step calls for, decide everything yourself and write without approval. Stop to ask only when an unsettled point means the change can't do what was asked, would permanently destroy data, would break a feature nobody mentioned, needs something only the person can provide, or needs a material architecture change (defined in the design step). Then carry on in quick mode.
@@ -51,14 +51,16 @@ steps:
       {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user before proposing updates.
 
-      Once that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none. For this offer, put the choices in the conversation message without using a question tool.
+      If at least one reviewer succeeded and that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none. For this offer, put the choices in the conversation message without using a question tool.
       - A. Apply the proposed updates and continue step by step (recommended), approving the remaining steps and choosing how to finish. If launch is unavailable, say the define will write and stop instead of offering a finish choice.
       - B. Apply the proposed updates and hand over the rest. Explain what that starts using the local checks above.
       - C. Change something first.
 
-      If every reviewer failed, report the failure without making the offer. If the person already said how to continue, skip the offer and ask only for approval of any review updates. Apply review updates only after explicit approval. A plain approval without a letter means A.
+      If every reviewer failed, report the failure without making the offer. If the person wants to hand over after the failed review, write what they already approved and resume the proposal by calling `next_step` with this change's name, `start: true`, and `mode: "quick"`. On that quick path, follow the returned proposal instructions to rerun the crosscheck and stop if no reviewer succeeds after the retry. Stay on the proposal until a review succeeds and the reviewed proposal is approved.
 
-      If the person picks B or already asked to hand over after proposal approval, use the approved updates and complete the proposal. If the message that led to this handover did not explain what is left, say it once using the local checks above and proceed without waiting for another answer. Call `next_step` with `mode: "quick"` without `start`. If the returned step does not name quick mode, stop and tell the person. Otherwise proceed to specs without another proposal review or confirmation.
+      If the person already said how to continue, skip the offer and ask only for approval of any review updates. Apply review updates only after explicit approval. A plain approval without a letter means A.
+
+      After a successful crosscheck, if the person picks B or approves the proposal and already asked to hand over, apply the approved updates and complete the proposal. If the message that led to this handover did not explain what is left, say it once using the local checks above and proceed without waiting for another answer. Call `next_step` with `mode: "quick"` without `start`. If the returned step does not name quick mode, stop and tell the person. Otherwise proceed to specs without another proposal review or confirmation.
 
       For C, make the agreed changes, show them, and offer the choices again. Leave unapproved review updates pending. Run a new crosscheck before the offer if the changes replace the reviewed approach. Reuse the review for smaller edits.
       {{/interactive}}
