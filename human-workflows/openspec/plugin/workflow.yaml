@@ -37,6 +37,7 @@ steps:
       {{/interactive}}
       {{#quick}}
       Write the proposal for OpenSpec change "{{change_name}}" to `openspec/changes/{{change_name}}/proposal.md`.
+      The handover instruction to reuse available findings applies only when they cover the current proposal and no new crosscheck is required. If the working note says review is pending, run a new crosscheck on the current proposal even if findings from an earlier proposal are still available.
       {{/quick}}
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
