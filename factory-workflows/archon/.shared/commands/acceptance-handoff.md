@@ -69,6 +69,11 @@ Finally, overwrite `$ARTIFACTS_DIR/acceptance-round-status.txt` with exactly one
 - the CI statement says CI does not hold the round back and no review bot is still working on the current head;
 - no clear defect or impediment remains.
 
-Otherwise write `NOT_READY` and name any unexplained open required check in the reason. The workflow checks this line together with the evidence files to decide whether acceptance testing is ready. Return `ready` true when you wrote `READY` and false when you wrote `NOT_READY`, with the reason in `reason`.
+Otherwise write `NOT_READY`. In an ordinary round, name each unexplained open required check in
+the reason and record it as an impediment in `$ARTIFACTS_DIR/acceptance-findings.md` so the fix
+step can act on it. Keep the existing finding and ACCEPT code if the check is already recorded.
+The workflow checks the status line together with the evidence files to decide whether acceptance
+testing is ready. Return `ready` true when you wrote `READY` and false when you wrote `NOT_READY`,
+with the reason in `reason`.
 
 Before your final message, stop every server and other long-running command you started, and confirm none is still running.

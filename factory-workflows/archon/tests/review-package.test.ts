@@ -1,4 +1,5 @@
 import { commitLogs } from '../.shared/lib/logs.ts';
+import { checkProgress, finalize as finalizeAcceptance } from '../.shared/lib/acceptance.ts';
 import { mkdirSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { afterEach, beforeEach, expect, test } from 'bun:test';
@@ -450,6 +451,17 @@ test('INT-007 Retest selects journeys from a red Late commit and ignores an unse
   const round = started(forge, answer);
   expect(round).toMatchObject({ retest: true, round: 2 });
   expect(JSON.parse(round.journeys)).toEqual([expect.objectContaining({ code: 'JOURNEY-1', scenario, repeat, artifact: 'acceptance-journeys/round-0.json' })]);
+});
+test('the review page reports non-convergence when an unchanged acceptance fix leaves no retest note', () => {
+  box.write('artifacts/acceptance-tested-revision.txt', accepted);
+  box.write('artifacts/acceptance-round-status.txt', 'NOT_READY\n');
+  box.write('artifacts/acceptance-round-number.txt', '2\n');
+  expect(checkProgress(box.exec, dir(), true)).toEqual({ progressed: false, push: false });
+  expect(finalizeAcceptance(box.exec, dir()).status).toBe('ACCEPTANCE_FAILED');
+  publishPackage(publisher().tools, { dir: dir(), folder, ranking: emptyRanking() }, options);
+  const page = dataBlock(box.read(pageFile(1)));
+  const failure = page.red.find((entry: Item) => entry.source.includes('failure:acceptance'));
+  expect(failure?.failLine).toContain('after 2 rounds');
 });
 test('ranked step failures keep their details and fallback supplies a plain linked-or-linkless failure', () => {
   steps({ finalize: failedStep, acceptance: { ...failedStep, push: true } }); const forge = publisher();
