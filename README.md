@@ -1,10 +1,18 @@
 # agent-workflows
 
-Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. Approve a reviewed plan with `plan-quick-change` and let the agent take it through implementation, or work through every OpenSpec step together with `define-full-spec`. When you launch implementation, the software factory builds, reviews and tests the change, then hands back a pull request with the key decisions and results highlighted.
+**Spec-driven development and a software factory for Claude Code and Codex, ready to use out of the box.**
+
+If you've used plan mode, you already know how to start. Tell your agent what you want, answer a few questions, and approve a reviewed plan with `plan-quick-change`.
+
+Agent Workflows takes it from there. Agents write the specs, design and test plan, and build the change. Separate agents review the code and test the change as a user would. You get a pull request, and `review-change` walks you through the decisions and results that need your attention.
+
+You decide what to build. Go do something else while it builds. Come back to decide whether to ship it.
+
+Want to work through the details yourself? Use `define-full-spec` to shape the proposal, specs, design and test plan with your agent before the factory builds it.
+
+[Get started](docs/quickstart.md) · [Compare with plan mode](docs/defining-a-change.md#compared-with-plan-mode-in-claude-code)
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
-
-To try it, follow the [Quickstart](docs/quickstart.md): install it, then take one small change from define to merge.
 
 ## Deterministic workflows
 
@@ -55,8 +63,6 @@ Agent Workflows adds:
 - **Review in conversation.** The plugin's `review-change` skill gives you a second opinion on the finished change and walks you through the decisions and disagreements that need your call. You send feedback for another round, or merge.
 - **The review page (experimental).** It shows the same ranked items on a web page, with the screenshots and command output behind them. You can answer there instead.
 - **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
-
-Used to plan mode in Claude Code? See [how `plan-quick-change` compares](docs/defining-a-change.md#compared-with-plan-mode-in-claude-code).
 
 ## Documentation
 
