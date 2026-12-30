@@ -185,7 +185,16 @@ nodes:
       change_dir: $INPUTS.change_folder
       acceptance_round: $prepare-retest.output.round
       acceptance_rounds: $prepare-retest.output.round
-      journeys: $INPUTS.journeys
+      round_scope: |
+        This is a review retest requested by the person. Rerun only the journeys below
+        against this round's revision. Record fresh evidence, screenshots and exercised
+        journeys. Report failures and leave repairs to a later feedback round.
+        Skip Required checks and Size additional exploration. Open required checks do
+        not affect readiness. If an agent check for a selected journey is still
+        inconclusive after its repeat or with no repeat allowed, report the reason and
+        leave the round not ready. Account only for these journeys in the log and handoff.
+
+        $INPUTS.journeys
       own_changes: ""
       scope_reason: ""
       record_command: $prepare-retest.output.record_command

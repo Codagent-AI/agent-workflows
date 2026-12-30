@@ -5,7 +5,7 @@ The workflow has finished the CI step of this acceptance round.
 - Command evidence recorder: `$INPUTS.record_command`
 - CI report: `$INPUTS.ci_report` (none when CI was not run)
 
-Write the handoff and the round status in every round and retest, whatever the result. Keep the current round's log as `exploration-log.md`; the workflow makes the numbered copies.
+Write the handoff and the round status in every round, whatever the result. Use the scope given at the start of this session. Keep the current round's log as `exploration-log.md`; the workflow makes the numbered copies.
 
 Use the CI statement above as the CI result for this round. Read the report for details: it lists failed checks with their logs, merge conflicts, blocking reviews, actionable PR comments, review bodies, deferred threads, informational conversation comments and approval notes, passing checks, and checks still running. The script that wrote it did not judge comment meaning. If an informational bot comment says its review of the current head is still pending or in progress, run the comment re-read command above once if present; if that review is still unfinished, treat CI as unfinished and record that alongside any other blockers.
 
@@ -36,13 +36,13 @@ Then write `<evidence-directory>/acceptance-handoff.md`:
 1. **Decision brief**: delivered behavior, unresolved decisions (read the ledger again now; never say none
    are pending without it showing none), overall status, suggested review path.
 2. **Revision identity**: repository, PR URL, current head SHA, tracked worktree status.
-3. **Exploration**: use the exploration log to name every required check and the round that made it,
+3. **Exploration**: cover the checks in this round's scope. For required checks in scope, use the exploration log to name each check and the round that made it,
    or why it is still open on the current revision. Cite an earlier round only if nothing since then
    affects its result. Give the evidence for each open check, including constraints the tester could
    not change. Name an agent check still inconclusive after its repeat or with no repeat allowed
    as not made, cite retained evidence and say what went wrong with each attempt. For a record
    deleted because it exposed private data, give only the safe attempt identifier and discard reason.
-   For a review retest, cover only the selected journeys. Include the budget and rationale,
+   Include the budget and rationale when additional exploration was in scope,
    what was exercised and found, and what was left untested. For a limitation attributed to a failed
    run, include the evidence path, a short verbatim excerpt, and the provenance line.
 4. **CI**: status and durable links. Say plainly when no automated-validation evidence was supplied.
@@ -61,6 +61,19 @@ the ready SHA, PR URL, handoff path, unresolved-decision count, CI status, and k
 
 ## Round status
 
-Finally, overwrite `$ARTIFACTS_DIR/acceptance-round-status.txt` with exactly one line. Write `READY <sha>`, where `<sha>` is the full 40-character output of `git rev-parse HEAD`, only when `exploration-log.md` records this pass, `acceptance-tested-revision.txt` and `acceptance-handoff.md` in the evidence directory name that revision, the CI statement says CI does not hold the round back and no review bot is still working on the current head, and no clear defect or impediment remains. Otherwise write `NOT_READY`. The workflow checks this line together with the evidence files to decide whether acceptance testing is ready. Return `ready` true when you wrote `READY` and false when you wrote `NOT_READY`, with the reason in `reason`.
+Finally, overwrite `$ARTIFACTS_DIR/acceptance-round-status.txt` with exactly one line. Write `READY <sha>`, where `<sha>` is the full 40-character output of `git rev-parse HEAD`, only when:
+
+- the round did what its scope requires;
+- in an ordinary round, every required check was made, still holds from an earlier round, or is open for an accepted reason from Required checks;
+- `exploration-log.md` records this pass, and `acceptance-tested-revision.txt` and `acceptance-handoff.md` in the evidence directory name that revision;
+- the CI statement says CI does not hold the round back and no review bot is still working on the current head;
+- no clear defect or impediment remains.
+
+Otherwise write `NOT_READY`. In an ordinary round, name each unexplained open required check in
+the reason and record it as an impediment in `$ARTIFACTS_DIR/acceptance-findings.md` so the fix
+step can act on it. Keep the existing finding and ACCEPT code if the check is already recorded.
+The workflow checks the status line together with the evidence files to decide whether acceptance
+testing is ready. Return `ready` true when you wrote `READY` and false when you wrote `NOT_READY`,
+with the reason in `reason`.
 
 Before your final message, stop every server and other long-running command you started, and confirm none is still running.

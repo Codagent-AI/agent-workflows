@@ -100,6 +100,8 @@ Each round ends at a gate, a script that calls the round ready or not. It report
 
 If the gate says not ready and a fix is possible, the implementor fixes and the next round tests the fix. The last round ends at the gate, so no fix goes untested.
 
+A later ordinary round makes every required check still open or reopened by a change. The fix step's retest note adds work to that round. An unexplained open required check keeps the round from being ready, both before the CI wait and at the handoff.
+
 | Timing | Value |
 |---|---|
 | Rounds | 3 by default, 10 at most (`acceptance_rounds`) |

@@ -62,7 +62,10 @@ nodes:
             change_dir: $INPUTS.change_dir
             acceptance_round: $reset-round-evidence.output.round
             acceptance_rounds: $INPUTS.rounds
-            journeys: ""
+            round_scope: |
+              This is an ordinary acceptance round. Make every required check still open or
+              reopened by a change, reproduce earlier findings, and explore new changes.
+              Retest anything named in the fix step's note as additional work.
             own_changes: $reset-round-evidence.output.own_changes
             scope_reason: $reset-round-evidence.output.scope_reason
             record_command: $reset-round-evidence.output.record_command

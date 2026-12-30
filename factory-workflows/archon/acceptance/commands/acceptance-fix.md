@@ -14,6 +14,8 @@ If a tracked file changes, follow `$PACK_DIR/.shared/verify-behavior.md` to reru
 
 If you merge the base branch, inspect what it brought in and fix what the change now needs. Name the affected features the next round can retest in `$ARTIFACTS_DIR/acceptance-retest-reason.txt`. Use the same file when a runnable retest is needed without a product change, such as after repairing the test environment.
 
+If a finding identifies a required check left open without an accepted reason, name the check in the retest note if the next round can run it, even when no product change is needed.
+
 Before writing any retest note, compare the `acceptance` lines in `$ARTIFACTS_DIR/live-runs.md` from all rounds and resumes with the approved acceptance envelope's `Live runs`. Exclude lines ending in `no outside effect`. If the envelope gives no total, follow its authorized effects as written. Name only retests that the next round can run within the remaining allowance and existing permissions, including after a base merge. For each retest that needs an unavailable live run, a decision or permission, record what was not tested and what the person can choose in `$ARTIFACTS_DIR/decision-log.md`. Leave it out of the retest note and make no tracked change solely to record it. If no retest can run, write no retest note.
 
 When a retest note names a check from the test plan, give its name and a pointer to the plan. Leave the method in the plan and leave unaffected completed checks out of the note.
