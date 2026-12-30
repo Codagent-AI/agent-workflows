@@ -57,16 +57,24 @@ At the end, the agent commits the documents on a new branch named for the change
 
 `plan-quick-change` follows the same steps as plan mode: the agent asks what it needs to know, writes a plan, and implements it once you approve.
 
-| | Claude Code plan mode | `plan-quick-change` |
-|---|---|---|
-| The plan | A plan file, saved outside your repository by default | An OpenSpec proposal, committed with the change |
-| Plan review | You | Separate agents, from other vendors if you configure them, then you |
-| After you approve | Claude implements the plan in your session | The agent writes the specs, design and test plan, then the factory implements the change in its own worktree |
-| Agent verification | Up to you. Claude can run tests as it works, and you can ask for more, such as `/code-review`. | Built in. Agents audit the work against the spec, review the code, test the change as a user would, and fix CI failures. |
-| Human verification | Up to you. You read the diff and try the result. | [`review-change`](reviewing-a-run.md#review-in-conversation) walks you through the decisions and disagreements that need your call, with its own recommendations. You send feedback or merge. |
-| What stays in the repository | The code | The code and updated specs |
+A check means it happens by default, without you asking for it or configuring it.
 
-The Claude Code column describes its defaults. You can add more with skills, hooks and subagents.
+| By default | Claude Code plan mode | `plan-quick-change` |
+|---|:---:|:---:|
+| Asks questions, then writes a plan | ✅ | ✅ |
+| Waits for your approval before implementing | ✅ | ✅ |
+| Separate agents review the plan before you approve it | ❌ | ✅ |
+| Writes specs and a test plan | ❌ | ✅ |
+| Commits the plan and specs with the code | ❌ | ✅ |
+| Builds in its own worktree | ❌ | ✅ |
+| Separate agent reviews the code | ❌ | ✅ |
+| Separate agent tests the change as a user would | ❌ | ✅ |
+| Opens a pull request and fixes CI failures | ❌ | ✅ |
+| Logs the decisions agents made along the way | ❌ | ✅ |
+| Walks you through what needs your call before merging | ❌ | ✅ |
+| Lets you steer while it builds | ✅ | ❌ |
+
+Claude Code can do several of these when you ask or configure it, such as worktrees, `/code-review` and pull requests.
 
 ## Switch after an interactive proposal review
 
