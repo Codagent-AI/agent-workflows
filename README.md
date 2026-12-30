@@ -16,14 +16,14 @@ Want to work through the details yourself? Use `define-full-spec` to shape the p
 
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you review the result in conversation with the `review-change` skill, which walks you through what needs your call, then send feedback for another round or merge.
+A change goes through three phases: define, build and accept. To define it, you approve a reviewed proposal and let your agent finish the spec, or work through each step together. Code sets the order of the steps either way. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you review the result in conversation with the `review-change` skill, which walks you through what needs your call, then send feedback for another round or merge.
 
 ## Core principles
 
 - **Spec-driven development, with OpenSpec.** Every change starts as an OpenSpec change: a proposal, specs, a design, and a test plan. A spec is not a ticket. You still do the thinking. The tasks are not defined up front, the factory figures out how to break down the work.
-- **Archon runs the factory.** Archon is the workflow engine, and the factory is Archon running the Codagent pack. You hand off a finished spec. Archon runs the pack's steps in order, and your agents do the work in each one: they implement the change, test it and fix what the checks find. Then the pack opens a pull request.
-- **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. You give the factory a well-defined spec, and it records the assumptions and decisions it made for you to review.
-- **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
+- **Archon runs the factory.** Archon is the workflow engine, and the factory is Archon running the Codagent pack. It starts from a finished spec. Archon runs the pack's steps in order, and your agents do the work in each one: they implement the change, test it and fix what the checks find. Then the pack opens a pull request.
+- **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. The factory starts from a well-defined spec, and it records the assumptions and decisions it made for you to review.
+- **Humans make the judgment calls.** You approve what to build, decide how much of the spec to work through yourself, and review the results, including the decisions agents made and the disagreements they couldn't settle. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
 
 ## Built on OpenSpec and Archon
