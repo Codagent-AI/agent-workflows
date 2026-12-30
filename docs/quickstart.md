@@ -45,46 +45,46 @@ Codagent is tested on Claude Code and Codex.
 
 Approve the installation plan, then review and approve the proposed crosscheck reviewers and role bindings. Setup applies both parts after approval. If only one part has work, setup asks once. The installation plan covers the Codagent fork of Archon, its providers and forge plugin, and the matching pack. Run any sign-in or manual install commands in the report, then rerun setup. See [Setup](setup.md) for requirements and [Roles and settings](roles-and-settings.md#roles) to change a binding.
 
+Setup also picks the agents that review your plans, from the CLIs you have: Claude Code (`claude`), Codex (`codex`) and Antigravity (`agy`). For reviews from another vendor, install and sign in to a second one before you run setup, or [configure another reviewer](roles-and-settings.md#the-crosscheck-config).
+
 ## 2. Plan a small change
 
-Open your session in the repository and start a define. Name the change, and say what you want:
+Open a session in your repository and say what you want, the way you'd explain it to a colleague:
 
-| CLI | Command |
-|---|---|
-| Claude Code | `/define-openspec-change:plan-quick-change add-dark-mode a dark theme toggle in settings` |
-| Codex | `$plan-quick-change add-dark-mode a dark theme toggle in settings` |
+```text
+/plan-quick-change The app is hard to read at night. Add a dark theme
+people can turn on in settings, and remember their choice the next time they open it.
+```
 
-Setup prepares the crosscheck reviewer list in `~/.agent-workflows/config.yaml`. Setup detects Claude Code (`claude`), Codex (`codex`), and Antigravity (`agy`). For a cross-vendor review, install and sign in to another one of those CLIs before running setup, or [configure another acpx reviewer](roles-and-settings.md#the-crosscheck-config). See [Crosschecks](crosschecks.md).
+In Codex, start with `$plan-quick-change` instead. You can also give it a link to an issue, or run it partway through a conversation and tell it to plan what you just discussed.
 
-The agent writes and reviews a proposal, then shows you the plan and what approval starts. Approve and hand over to have the agent finish the documents, commit them, and launch Archon if available. To work through each step together, choose that in the approval or start with `define-full-spec`. [Defining a change](defining-a-change.md) has the details.
+Then:
 
-## 3. Launch manually if the define stopped after writing
+1. **Answer a few questions.** The agent reads the code first and asks only what it can't work out. If it already has what it needs, it goes straight to the plan.
+2. **Read the plan.** The agent writes a proposal, has other agents review it, and shows you the result.
+3. **Change it or approve it.** Say what you'd change in your own words, as many times as you like. When it's right, approve it.
 
-If you chose **Write and stop** or the quick plan could not launch, use the branch holding the committed change as the base for a new branch once Archon is available. For example, use `main` if that is where the documents were committed:
+To work through each step together instead, use `define-full-spec`. [Defining a change](defining-a-change.md) covers both.
 
-| CLI | Command |
-|---|---|
-| Claude Code | `/codagent-archon:implement-on-archon add-dark-mode starting from main` |
-| Codex | `$implement-on-archon add-dark-mode starting from main` |
+## 3. Let it build
 
-The skill checks the branch the run will start from, launches the run, waits without using the model, and tells you when it stops. The run builds the change in an Archon worktree and opens a draft pull request. It can take half an hour or more. You can define your next change in the meantime. See [Implementing a change](implementing-a-change.md).
+Approving starts the rest. The agent finishes the specs, design and test plan, then launches the factory, which builds and tests the change on its own branch and opens a pull request. A small change often takes about an hour. Your checkout is free in the meantime, so you can plan the next change.
 
 ## 4. Review and merge
 
-When the run finishes its work, it waits for your review, and the agent tells you. Review the change in conversation:
+The agent tells you when the change is ready. In the same session, run:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/codagent-archon:review-change add-dark-mode` |
-| Codex | `$review-change add-dark-mode` |
+| Claude Code | `/review-change` |
+| Codex | `$review-change` |
 
-The skill says whether it would merge or run another round, and walks you through the items that need your call with its own recommendations. Once you've decided, it sends your answer:
+It says whether it would merge, and walks you through what needs your call, with a recommendation for each. You can answer with a letter or a few words. Then it either sends your feedback for another round or, with your yes, merges the pull request.
 
-- **Feedback** runs another round. The agents address your answers, and the run waits for your review again.
-- **Merge** merges the pull request at the head you reviewed. The skill needs your yes first.
-
-The agent also gives you the address of a review page, which shows the same items with their screenshots and command output. The page is experimental. [Reviewing a run](reviewing-a-run.md) covers both.
+From a different session, add the change's name or the pull request. To look at the screenshots yourself, open the experimental review page the agent links to. [Reviewing a run](reviewing-a-run.md) covers both.
 
 ## If something stops
 
 A run that hits a problem stops and tells you. [Troubleshooting](troubleshooting.md) covers the common ones.
+
+If the agent couldn't launch the factory, it tells you why and which branch holds the plan. Fix the problem, then ask it to [implement the change](implementing-a-change.md).
