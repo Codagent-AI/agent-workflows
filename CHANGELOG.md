@@ -4,13 +4,18 @@
 
 This release needs the Codagent fork of Archon `0.20.2+codagent.1` or later, whose commands changed. Before you update Archon, back up `~/.archon`, and finish or abandon paused runs. Then update the plugins and the pack, and run `codagent:setup`, which finds the older Archon and offers the upgrade.
 
+The define plugin's `define` skill is now `define-full-spec`. Update any saved commands that use the old name; changes in progress resume under the new one.
+
 ### Minor Changes
 
 - [#134](https://github.com/Codagent-AI/agent-workflows/pull/134) A test plan can now set how many live runs automated steps and acceptance may make, fixes rerun the checks they affect instead of leaving them to a recheck after acceptance, and problems in the review page's ranking or in feedback responses are repaired without discarding the usable results.
-- [#151](https://github.com/Codagent-AI/agent-workflows/pull/151) New `quick-define` skill takes a behavior change from request to an Archon run with few or no questions. It still runs both crosschecks, and the documents and implementation land in one pull request.
-- [#152](https://github.com/Codagent-AI/agent-workflows/pull/152) New `review-run` skill reviews a waiting run in conversation: it gives a second opinion on each item and sends your approved feedback or merge answer. `implement-on-archon` now stops at an unanswered review page and follows the run again once you answer, and its `wait-run.sh` no longer takes `--answer` or `--pause`.
+- [#151](https://github.com/Codagent-AI/agent-workflows/pull/151) New `plan-quick-change` skill takes a behavior change from request to an Archon run with few questions. It still runs both crosschecks, and the documents and implementation land in one pull request.
+- [#152](https://github.com/Codagent-AI/agent-workflows/pull/152) New `review-change` skill reviews a waiting run in conversation: it gives a second opinion on each item and sends your feedback or merge answer. `implement-on-archon` now stops at an unanswered review page and follows the run again once you answer, and its `wait-run.sh` no longer takes `--answer` or `--pause`.
 - [#155](https://github.com/Codagent-AI/agent-workflows/pull/155) A test plan can list required checks. Acceptance carries them out by the plan's method, repeats them when a later change affects them, and the review page shows any that were missed or inconclusive.
 - [#156](https://github.com/Codagent-AI/agent-workflows/pull/156) When a define step asks you to choose, the recommended option comes first and the others say whether they are simpler or more complex, with the rough difference in effort.
+- [#162](https://github.com/Codagent-AI/agent-workflows/pull/162) You can hand a step-by-step define over to the agent at any step. It keeps your approvals and decisions and carries the change through to launch.
+- [#176](https://github.com/Codagent-AI/agent-workflows/pull/176) `plan-quick-change` shows you the reviewed proposal and waits for your confirmation before it writes the rest and launches.
+- [#178](https://github.com/Codagent-AI/agent-workflows/pull/178) The `define` skill is now `define-full-spec`; the old name is gone. When you approve a proposal, you can also switch between the step-by-step and quick modes.
 
 ### Patch Changes
 
@@ -19,6 +24,16 @@ This release needs the Codagent fork of Archon `0.20.2+codagent.1` or later, who
 - [#141](https://github.com/Codagent-AI/agent-workflows/pull/141) Crosscheck's Claude and Codex reviewers run your installed CLIs instead of the copies bundled with the acpx adapters, so an alias such as `opus` follows the CLI you have. `CLAUDE_CODE_EXECUTABLE` and `CODEX_PATH` choose a different one.
 - [#145](https://github.com/Codagent-AI/agent-workflows/pull/145) The review page lists a factory problem only when the mistake still has a concrete cost, live-run attempts confirmed to have had no outside effect no longer use up the allowance, and acceptance asks only for retests the next round can run.
 - [#150](https://github.com/Codagent-AI/agent-workflows/pull/150) The pack runs with `@lead` on Codex. In 0.2.0, the review page step's output format made Archon refuse to start any run with that binding.
+- [#159](https://github.com/Codagent-AI/agent-workflows/pull/159) The acceptance tester reads documents and diffs in full, fetching anything a tool reply cut off, before it reports a reading check as done.
+- [#161](https://github.com/Codagent-AI/agent-workflows/pull/161) Implementation no longer waits on pull request CI that hasn't started, and findings written in the body of a pull request review are now handled along with review threads.
+- [#163](https://github.com/Codagent-AI/agent-workflows/pull/163) The repository gains a scheduled maintenance skill for the maintainer's Mac. Nothing changes for installed plugins or the pack.
+- [#165](https://github.com/Codagent-AI/agent-workflows/pull/165) Dependencies are updated, including a Hono security fix (GHSA-fchq-xxfc-3c5m) in the define plugin's server.
+- [#166](https://github.com/Codagent-AI/agent-workflows/pull/166) Checks that run a separate agent start in a fresh session, are judged from that session's own record, and are retried once when the method was at fault.
+- [#168](https://github.com/Codagent-AI/agent-workflows/pull/168) `review-change` puts its own recommendation first, shows the factory's, and says which alternatives are simpler or more complex.
+- [#169](https://github.com/Codagent-AI/agent-workflows/pull/169) Scheduled maintenance ignores unrelated JSON files in its archive folder.
+- [#171](https://github.com/Codagent-AI/agent-workflows/pull/171) Pull request descriptions and review pages show the archived path of an OpenSpec change once it has been archived.
+- [#175](https://github.com/Codagent-AI/agent-workflows/pull/175) `review-change` sends your answer as soon as your decisions settle it, without a separate final approval. Merging still needs your consent.
+- [#177](https://github.com/Codagent-AI/agent-workflows/pull/177) Acceptance no longer repeats a round because a pull request has no CI checks or the tester left its handoff unfinished; an unfinished handoff is completed in the same session.
 
 ## 0.2.0
 

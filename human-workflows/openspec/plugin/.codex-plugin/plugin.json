@@ -1,6 +1,6 @@
 {
   "name": "define-openspec-change",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Use plan-quick-change to approve an OpenSpec plan and hand over implementation, or define-full-spec to work through each step with independent crosschecks.",
   "author": {
     "name": "Codagent-AI",
