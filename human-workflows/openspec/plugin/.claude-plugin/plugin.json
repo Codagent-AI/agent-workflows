@@ -1,7 +1,7 @@
 {
   "name": "define-openspec-change",
   "version": "0.2.0",
-  "description": "Define an OpenSpec change step by step (proposal, specs, design, test plan, approach review) with independent crosschecks through acpx, then commit the change documents.",
+  "description": "Use plan-quick-change to approve an OpenSpec plan and hand over implementation, or define-full-spec to work through each step with independent crosschecks.",
   "author": {
     "name": "Codagent-AI",
     "url": "https://github.com/Codagent-AI"

@@ -28,7 +28,7 @@ commit that touched the skill.
 Not copied: the `agents/openai.yaml` file beside `skills/test-plan/`, and the
 plan-tasks and review-tasks skills.
 
-Written here: `skills/define/SKILL.md`, `skills/quick-define/SKILL.md`, `skills/setup/SKILL.md` and `skills/crosscheck/`. The setup skill's
+Written here: `skills/define-full-spec/SKILL.md`, `skills/plan-quick-change/SKILL.md`, `skills/setup/SKILL.md` and `skills/crosscheck/`. The setup skill's
 Claude and Codex models come from Runner's `lead` and crosscheck profiles. The agy model is the
 `gemini-4-neon` ID offered by its ACP server.
 

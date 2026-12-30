@@ -27,16 +27,16 @@ codex plugin add define-openspec-change@agent-workflows
 
 ## Use
 
-Use `define` to approve each step yourself. For a behavior change you want the agent to take through definition and implementation, describe the change or start `quick-define` directly.
+Use `plan-quick-change` for plan mode with OpenSpec. Approve the reviewed proposal, then let the agent finish the documents and launch implementation. Use `define-full-spec` for full spec-driven development, where you approve each step and choose how to finish.
 
 | Mode | Claude Code | Codex |
 |---|---|---|
-| Interactive | `/define-openspec-change:define [change-name] [what you want]` | `$define [change-name] [what you want]` |
-| Quick | `/define-openspec-change:quick-define [change-name] [what you want]` | `$quick-define [change-name] [what you want]` |
+| Interactive | `/define-openspec-change:define-full-spec [change-name] [what you want]` | `$define-full-spec [change-name] [what you want]` |
+| Quick | `/define-openspec-change:plan-quick-change [change-name] [what you want]` | `$plan-quick-change [change-name] [what you want]` |
 
-The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start quick define for that change. It resumes the current step in quick mode and keeps your earlier decisions.
+The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start `plan-quick-change` for that change. It resumes the current step in quick mode and keeps your earlier decisions.
 
-Quick mode completes both reviews and waits for you to confirm the reviewed proposal before continuing without further approvals. When you hand over a review step, it reuses available findings from a crosscheck that finished for that step with at least one successful reviewer. A pending review of a revised proposal still gets its own crosscheck. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
+Quick mode completes both reviews and waits for you to confirm the reviewed proposal before continuing without further approvals. At proposal approval, you can switch to the full process if there are specs. After the interactive proposal review, you can also hand over and start quick mode at specs. When you hand over a review step, it reuses available findings from a crosscheck that finished for that step with at least one successful reviewer. A pending review of a revised proposal still gets its own crosscheck. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
 
 In interactive mode, at the end of approach review, choose to implement with codagent-archon in the same session or choose **Write and stop**. With **Write and stop**, the define only commits locally on the branch it identifies as the default. It pushes a feature branch when `origin` and a known default branch are available, then tries to open a pull request with `gh`. For an implement choice, the run pushes and opens the pull request.
 

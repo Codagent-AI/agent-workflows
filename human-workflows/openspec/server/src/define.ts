@@ -32,8 +32,9 @@ function refuse(text: string): ToolText {
   return { text: `Refused: ${text}`, isError: true };
 }
 
-function requestsQuickSwitch(state: DefineState, mode: DefineMode | undefined): boolean {
-  return mode === "quick" && state.mode !== "quick";
+function switchMode(state: DefineState, step: StepId, mode: DefineMode): void {
+  state.mode = mode;
+  state.switched_at = mode === "quick" ? step : undefined;
 }
 
 /** next_step: start or resume a define, or complete the current step and return the next one. */
@@ -154,14 +155,15 @@ async function resumeDefine(context: Context, root: string, state: DefineState, 
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
   }
-  if (requestsQuickSwitch(state, mode)) {
-    state.mode = "quick";
-    state.switched_at = step;
+  const handedOver = mode === "quick" && state.mode !== "quick";
+  if (handedOver) {
+    switchMode(state, step, mode);
   }
   const result = await stepWithGuidance(context, root, {
     changeName: state.change_name,
     step,
     mode: "resume",
+    handedOver,
     defineMode: state.mode,
     switchedAt: state.switched_at,
     completed: completedSteps(context.workflow, state),
@@ -199,19 +201,31 @@ async function completeStep(
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`,
     };
   }
-  if (requestsQuickSwitch(state, mode)) {
-    return refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`);
+  const switchTo = mode === (state.mode ?? "interactive") ? undefined : mode;
+  if (switchTo && step !== "proposal") {
+    return switchTo === "quick"
+      ? refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`)
+      : refuse("A quick define can switch to interactive only when its proposal completes.");
   }
-  return checkAndAdvance(context, root, state, { step, publish });
+  return checkAndAdvance(context, root, state, { step, publish, switchTo });
 }
 
-async function checkAndAdvance(context: Context, root: string, state: DefineState, { step, publish }: { step: StepId; publish: boolean | undefined }): Promise<ToolText> {
+function stepSpecsDeclaration(root: string, state: DefineState, step: StepId, following: StepId | undefined) {
+  return step === "specs" || (step === "proposal" && following === "specs")
+    ? specsDeclaration(root, state.change_name, state.mode)
+    : { skipSpecs: false };
+}
+
+async function checkAndAdvance(
+  context: Context,
+  root: string,
+  state: DefineState,
+  { step, publish, switchTo }: { step: StepId; publish: boolean | undefined; switchTo: DefineMode | undefined },
+): Promise<ToolText> {
   let following = nextStepId(context.workflow, step);
-  const canDeclareNoSpecs = step === "specs" || (step === "proposal" && following === "specs");
-  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
-  if ("problem" in declaration) {
-    return refuse(declaration.problem);
-  }
+  const declaration = stepSpecsDeclaration(root, state, step, following);
+  if ("problem" in declaration) return refuse(declaration.problem);
+  if (declaration.skipSpecs && switchTo === "interactive") return refuse("An interactive define needs at least one spec.");
   const skipCurrent = step === "specs" && declaration.skipSpecs;
   const refusal = skipCurrent ? undefined : await stepArtifactRefusal(context, root, state.change_name, step);
   if (refusal) {
@@ -220,6 +234,7 @@ async function checkAndAdvance(context: Context, root: string, state: DefineStat
   if (following === "specs" && declaration.skipSpecs) {
     following = nextStepId(context.workflow, following);
   }
+  if (switchTo) switchMode(state, step, switchTo);
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 

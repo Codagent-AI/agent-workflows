@@ -1,9 +1,9 @@
 ---
-name: review-run
-description: Review an unanswered Codagent run in conversation. Give a second opinion on the published round's items and send the feedback or merge answer. Accepts a change name, issue, pull request, or run ID.
+name: review-change
+description: Review a finished change in conversation when its Codagent run is waiting for an answer. Give a second opinion on the published round's items and send the feedback or merge answer. Accepts a change name, issue, pull request, or run ID.
 ---
 
-# Review a run
+# Review a change
 
 Use the target repository's main checkout for `--cwd` on Archon workflow calls. Use the sibling `implement-on-archon` skill's run lookup, preferring an open run on the item for a change name or issue and matching repository and PR number for a pull request. For a run ID, read it directly. Use `archon workflow get <run> --cwd <launch-checkout> --json`. If the run is not paused at an unanswered `Review round <n>:` wait, report its state and stop.
 

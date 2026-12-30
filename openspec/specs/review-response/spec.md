@@ -634,14 +634,14 @@ An entry whose item is the text of the answer's note, or its start, and whose st
 - **THEN** the entry counts without that code, and the check names the code
 
 ### Requirement: The skill does not wait for the review
-After it gives a review page's address, the `implement-on-archon` skill SHALL say that the round can also be reviewed in conversation with `review-run`, and SHALL stop following the run.
+After it gives a review page's address, the `implement-on-archon` skill SHALL say that the round can also be reviewed in conversation with `review-change`, and SHALL stop following the run.
 
 #### Scenario: Page given
 - **WHEN** the skill gives the person a review page's address
 - **THEN** nothing keeps running to wait for the answer
 
 ### Requirement: The skill follows the run after an answer
-When the person says that they answered the review page, or `review-run` has sent an answer, the skill SHALL follow the run in the background, with a script that uses no model time, until the run pauses at the next page or ends. When the run still waits for an answer at the page, the skill SHALL say so.
+When the person says that they answered the review page, or `review-change` has sent an answer, the skill SHALL follow the run in the background, with a script that uses no model time, until the run pauses at the next page or ends. When the run still waits for an answer at the page, the skill SHALL say so.
 
 #### Scenario: Person submitted feedback
 - **WHEN** the person says that they submitted feedback on round 1

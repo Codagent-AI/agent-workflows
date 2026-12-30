@@ -130,7 +130,7 @@ test.each([false, true])('INTEG-2 a factory note sends feedback with filing sele
   });
 });
 
-const sender = new URL('../../../human-workflows/archon/plugin/skills/review-run/send-answer.sh', import.meta.url).pathname;
+const sender = new URL('../../../human-workflows/archon/plugin/skills/review-change/send-answer.sh', import.meta.url).pathname;
 const publishedPath = (round: number) => `artifacts/review-page-round-${round}.json`;
 const screenshot = 'acceptance-screenshots/round-2/settings.png';
 const command = 'acceptance-commands/round-3/check.txt';
