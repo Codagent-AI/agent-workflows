@@ -15,7 +15,7 @@ To try it, follow the [Quickstart](quickstart.md): install it, then take one sma
 
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
+A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you review the result in conversation with the `review-change` skill, which walks you through what needs your call, then send feedback for another round or merge.
 
 ## Core principles
 
@@ -32,7 +32,7 @@ Agent Workflows is three pieces that live in one repository.
 | Part | What it is | Where you use it |
 |---|---|---|
 | `define-openspec-change` | A Claude Code and Codex plugin. Use it to approve a plan and hand over implementation, or work with the agent through each step. Crosschecks provide independent review. | In your own session. See [Defining a change](defining-a-change.md). |
-| `codagent-archon` | A Claude Code and Codex plugin. It launches the implementation on Archon, follows the run, and brings you its questions. | In your own session. See [Implementing a change](implementing-a-change.md). |
+| `codagent-archon` | A Claude Code and Codex plugin. It launches the implementation on Archon, follows the run, and reviews the result with you in conversation. | In your own session. See [Implementing a change](implementing-a-change.md). |
 | The Codagent pack | The workflows Archon runs: `codagent-implement-change` and the two definition workflows it includes. | In Archon. You rarely touch it directly. See [Workflow reference](workflow-reference.md). |
 
 The repository root is a plugin marketplace for both CLIs, so you install the two plugins from it. Archon can read the workflow pack from an install at a release tag or from a checkout of the repository.
@@ -41,7 +41,7 @@ The repository root is a plugin marketplace for both CLIs, so you install the tw
 
 1. **You define the change.** In Claude Code or Codex, use `plan-quick-change` to approve a plan and hand over the work, or `define-full-spec` to work through the proposal, specs, design, test plan and approach review together. The plugin commits the change documents.
 2. **The factory builds it.** You ask for the change to be implemented. Archon runs the pack's workflow on its own branch in an isolated worktree, and your agents implement the change, check it and test it as a user would. The pack archives the change and opens a pull request. It never merges on its own.
-3. **You accept it.** The run publishes a review page and waits. The page lists what needs your call, ranked. You answer its questions and send feedback, which runs another round, or you merge.
+3. **You accept it.** The run ranks what needs your call and waits. Ask your agent to review the change with `review-change`. It walks you through the items with its own recommendations, then sends your feedback, which runs another round, or merges. An experimental [review page](reviewing-a-run.md#the-review-page) shows the same items.
 
 ## Where to go next
 

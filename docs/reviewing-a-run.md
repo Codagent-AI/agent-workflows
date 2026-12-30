@@ -2,18 +2,37 @@
 title: Reviewing a run
 group: Guides
 order: 4
-description: The review page and its rounds, how concerns are ranked, the decision and dispute logs, and how to answer, retest and merge.
+description: How to review a finished change in conversation or on the review page, how concerns are ranked, the decision and dispute logs, and how to answer, retest and merge.
 ---
 
 # Reviewing a run
 
-Your review comes at the end of a run. The run publishes a review page that lists what needs your call, and waits. You answer its questions. You then send feedback, which runs another round, or you merge.
+Your review comes at the end of a run. The run ranks what needs your call and waits. You review the items, then send feedback, which runs another round, or you merge.
 
-> **The review page is experimental.** It may change in any release, including how you answer from it. If it doesn't work for you, Archon's CLI and web UI answer the same wait. See [Answer from Archon's CLI or UI](#answer-from-archons-cli-or-ui).
+Review [in conversation](#review-in-conversation) with the `review-change` skill. The run also publishes an experimental [review page](#the-review-page) with the same items.
 
-The wait has no time limit, and the run keeps its worktree while it waits. With `review_page: false` or `stop_after: acceptance`, the run publishes no page and does not wait. See [Roles and settings](roles-and-settings.md#pack-settings).
+The wait has no time limit, and the run keeps its worktree while it waits. With `review_page: false` or `stop_after: acceptance`, the run publishes no round and does not wait, so there is nothing for `review-change` to answer. See [Roles and settings](roles-and-settings.md#pack-settings).
 
-## Find the page
+## Review in conversation
+
+This is the recommended way to review. When the run waits, ask your agent to review the change, or start the `codagent-archon` plugin's `review-change` skill with a change name, issue, pull request, or run ID:
+
+| CLI | Command |
+|---|---|
+| Claude Code | `/codagent-archon:review-change <target>` |
+| Codex | `$review-change <target>` |
+
+The skill gives you a second opinion. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. In questions about what to do with an item, the skill puts its own recommendation first and labels alternatives that take less or more work as “(simpler)” or “(more complex)”.
+
+The last question tells you what your choice will send. The skill needs your yes to merge. If you decline and request no work, the run keeps waiting. Once your decisions settle the answer, the skill sends it, tells you what it sent, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
+
+Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
+
+## The review page
+
+The review page shows the round's items in a browser, with the screenshots and command output behind them. Use it when you want to look at the evidence yourself, or answer there instead of in conversation.
+
+> **The review page is experimental.** It may change in any release, including how you answer from it. If it doesn't work for you, use `review-change`, or see [Answer from Archon's CLI or UI](#answer-from-archons-cli-or-ui).
 
 The page for the latest round is at one fixed address for the run:
 
@@ -25,15 +44,7 @@ The `implement-on-archon` skill gives you this address when the run waits, then 
 
 The pull request description holds the change summary and the run's state: succeeded, or needs attention. It says how many high concerns need your call, and names the archive or finalize failure that hides Merge, if there is one. The page itself does not show the run's state.
 
-## Review in conversation
-
-Ask the `codagent-archon` plugin's `review-change` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. In questions about what to do with an item, the skill puts its own recommendation first and labels alternatives that take less or more work as “(simpler)” or “(more complex)”.
-
-The last question tells you what your choice will send. The skill needs your yes to merge. If you decline and request no work, the run keeps waiting. Once your decisions settle the answer, the skill sends it, tells you what it sent, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
-
-Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
-
-## What the page shows
+### What the page shows
 
 In this order:
 

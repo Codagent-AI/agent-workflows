@@ -1,6 +1,6 @@
 # codagent-archon
 
-A Claude Code and Codex plugin for running the Codagent pack's Archon workflows from your own session. Give your agent a committed OpenSpec change name, an issue URL, `#N` or a maintenance request in text. It launches `Codagent-AI/codagent:implement-change` for a defined change or `Codagent-AI/codagent:implement-maintenance` for an issue or text, then follows the run to its review page or outcome. A run doesn't pause mid-build to ask you questions. If it hits a blocker only a person can resolve, it stops, and the plugin brings you the question. Answering usually means updating the change and starting a new run. When the build finishes, the run waits on its review page for your feedback or Merge.
+A Claude Code and Codex plugin for running the Codagent pack's Archon workflows from your own session. Give your agent a committed OpenSpec change name, an issue URL, `#N` or a maintenance request in text. It launches `Codagent-AI/codagent:implement-change` for a defined change or `Codagent-AI/codagent:implement-maintenance` for an issue or text, then follows the run until it waits for your review or ends. A run doesn't pause mid-build to ask you questions. If it hits a blocker only a person can resolve, it stops, and the plugin brings you the question. Answering usually means updating the change and starting a new run. When the build finishes, the run waits for your review, and `review-change` takes you through it in conversation.
 
 ## Requirements
 
@@ -25,14 +25,14 @@ codex plugin add codagent-archon@agent-workflows
 
 ## Use
 
-| CLI | Implement a change |
-|---|---|
-| Claude Code | `/codagent-archon:implement-on-archon <target>`, or ask to implement the change with Archon |
-| Codex | `$implement-on-archon <target>`, or ask to implement the change with Archon |
+| CLI | Implement a change | Review the result |
+|---|---|---|
+| Claude Code | `/codagent-archon:implement-on-archon <target>`, or ask to implement the change with Archon | `/codagent-archon:review-change <target>` |
+| Codex | `$implement-on-archon <target>`, or ask to implement the change with Archon | `$review-change <target>` |
 
 The change must be committed under `openspec/changes/<name>/` in the repository you run it from. The run builds it on its own branch in an Archon worktree, opens a pull request, and never merges unless you choose Merge.
 
-After the skill gives the page address, it stops following. Tell the agent when you have answered the page, or ask `review-change` to walk you through the round. Its last question tells you what your choice will send. Once your decisions settle the answer, the agent sends it, tells you what it sent, and follows the run to its next page or outcome.
+When the run waits for your review, the skill stops following. Ask `review-change` to walk you through the round with its own recommendations. Its last question tells you what your choice will send. Once your decisions settle the answer, the agent sends it, tells you what it sent, and follows the run to its next round or outcome. You can also answer on the review page, which is experimental. Tell the agent when you have.
 
 ## Documentation
 

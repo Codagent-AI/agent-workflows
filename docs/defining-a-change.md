@@ -53,6 +53,21 @@ Apart from the initial questions and your confirmation of the proposal, the agen
 
 At the end, the agent commits the documents on a new branch named for the change, restores your checkout, and starts [implementation on Archon](implementing-a-change.md) on that branch. The pull request targets the default branch. If the launch is unavailable, the agent reports the reason and the branch holding the local commit. In a repository without an initial commit, it uses the current branch for the local commit. Its summary includes decisions, declined findings, reviewer failures, any testing gaps and planned live runs, and choices you might want to revisit.
 
+### Compared with plan mode in Claude Code
+
+`plan-quick-change` follows the same steps as plan mode: the agent asks what it needs to know, writes a plan, and implements it once you approve.
+
+| | Claude Code plan mode | `plan-quick-change` |
+|---|---|---|
+| The plan | A plan file, saved outside your repository by default | An OpenSpec proposal, committed with the change |
+| Plan review | You | Separate agents, from other vendors if you configure them, then you |
+| After you approve | Claude implements the plan in your session | The agent writes the specs, design and test plan, then the factory implements the change in its own worktree |
+| Agent verification | Up to you. Claude can run tests as it works, and you can ask for more, such as `/code-review`. | Built in. Agents audit the work against the spec, review the code, test the change as a user would, and fix CI failures. |
+| Human verification | Up to you. You read the diff and try the result. | [`review-change`](reviewing-a-run.md#review-in-conversation) walks you through the decisions and disagreements that need your call, with its own recommendations. You send feedback or merge. |
+| What stays in the repository | The code | The code and updated specs |
+
+The Claude Code column describes its defaults. You can add more with skills, hooks and subagents.
+
 ## Switch after an interactive proposal review
 
 After a successful proposal review in `define-full-spec`, the agent offers to continue step by step, hand over the rest, or make changes first. If you hand over, the agent applies the updates you approved and starts quick mode at specs. The offer explains what starts and whether implementation can launch. If you've already said how you want to continue, the agent follows that choice.

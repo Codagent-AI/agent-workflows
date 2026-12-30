@@ -8,7 +8,7 @@ To try it, follow the [Quickstart](docs/quickstart.md): install it, then take on
 
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
+A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you review the result in conversation with the `review-change` skill, which walks you through what needs your call, then send feedback for another round or merge.
 
 ## Core principles
 
@@ -51,9 +51,12 @@ The pack needs features that only the Codagent-AI fork of Archon has for now. [T
 Agent Workflows adds:
 
 - **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
-- **The review page (experimental).** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
-- **The `codagent-archon` plugin.** It launches a run from your own session, gives you the review page, and can guide you through the review in conversation.
+- **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and tells you when it's ready for review.
+- **Review in conversation.** The plugin's `review-change` skill gives you a second opinion on the finished change and walks you through the decisions and disagreements that need your call. You send feedback for another round, or merge.
+- **The review page (experimental).** It shows the same ranked items on a web page, with the screenshots and command output behind them. You can answer there instead.
 - **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
+
+Used to plan mode in Claude Code? See [how `plan-quick-change` compares](docs/defining-a-change.md#compared-with-plan-mode-in-claude-code).
 
 ## Documentation
 

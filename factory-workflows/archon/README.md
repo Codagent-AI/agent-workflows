@@ -1,6 +1,6 @@
 # Codagent workflows for Archon
 
-The `codagent` workflow pack for the [Archon](https://github.com/coleam00/Archon) engine. It takes an approved change definition, has agents implement it against a checklist of how each spec behavior is verified, audits the result, opens a draft pull request, runs acceptance rounds, archives the OpenSpec change, marks the pull request ready, fixes CI and comments, and publishes a review page for you. A run never merges unless you choose Merge on that page.
+The `codagent` workflow pack for the [Archon](https://github.com/coleam00/Archon) engine. It takes an approved change definition, has agents implement it against a checklist of how each spec behavior is verified, audits the result, opens a draft pull request, runs acceptance rounds, archives the OpenSpec change, marks the pull request ready, fixes CI and comments, and waits for your review, in conversation with the `codagent-archon` plugin's `review-change` skill or on an experimental review page. A run never merges unless you choose to.
 
 This folder is the Archon plugin root. Install the pack at a release tag, replacing `v<version>` with the tag you want:
 

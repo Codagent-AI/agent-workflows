@@ -133,7 +133,7 @@ The ordinary wait stops for a run outcome, a pause asking for an answer, a lost 
 
 ## 4. Review pages and run outcome
 
-When the ordinary wait stops at an attention message beginning `Review round <n>:`, use the sibling `serve` skill to ensure a server for the run's Archon home. Give `<archon address>/api/artifacts/<run id>/review-page.html` using the address `serve` reports. Use this same procedure whenever giving a page address, including lookup. If `serve` fails, report its reason and give the run ID and artifact name. Offer to review the round in conversation with `review-change`, then stop following the run. Leave any running server available.
+When the ordinary wait stops at an attention message beginning `Review round <n>:`, use the sibling `serve` skill to ensure a server for the run's Archon home. Give `<archon address>/api/artifacts/<run id>/review-page.html` using the address `serve` reports. Use this same procedure whenever giving a page address, including lookup. If `serve` fails, report its reason and give the run ID and artifact name. Recommend reviewing the round in conversation with `review-change`, with the page as the experimental alternative, then stop following the run. Leave any running server available.
 
 ### Follow after an answer
 
@@ -158,7 +158,7 @@ For a PR lookup, or when no run on a change-name item has a page, use the Archon
 
 ### Resume a watch in a later session
 
-Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. At an unanswered review wait, give the page address through `serve`, offer `review-change`, and stop. When pending or running, start the ordinary wait. For a paused run with an answer stored, use **Follow after an answer**. If the run has ended, report how it ended. Avoid repeating the page announcement or a successful serve check when lookup already gave the same address.
+Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. At an unanswered review wait, give the page address through `serve`, recommend `review-change`, and stop. When pending or running, start the ordinary wait. For a paused run with an answer stored, use **Follow after an answer**. If the run has ended, report how it ended. Avoid repeating the page announcement or a successful serve check when lookup already gave the same address.
 
 ## 5. A failed or stuck run
 
