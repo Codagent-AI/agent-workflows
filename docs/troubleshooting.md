@@ -114,7 +114,7 @@ Archon stores your answer, but a run goes on only on a host that is running. Sta
 
 ### The page says the run isn't waiting for it
 
-You sent from an earlier round's page. Open the latest one at the fixed address. See [Reviewing a run](reviewing-a-run.md#find-the-page).
+You sent from an earlier round's page. Open the latest one at the fixed address. See [Reviewing a run](reviewing-a-run.md#the-review-page).
 
 ### Merge is missing
 

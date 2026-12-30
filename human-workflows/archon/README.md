@@ -27,8 +27,8 @@ codex plugin add codagent-archon@agent-workflows
 
 | CLI | Implement a change | Review the result |
 |---|---|---|
-| Claude Code | `/codagent-archon:implement-on-archon <target>`, or ask to implement the change with Archon | `/codagent-archon:review-change <target>` |
-| Codex | `$implement-on-archon <target>`, or ask to implement the change with Archon | `$review-change <target>` |
+| Claude Code | `/codagent-archon:implement-on-archon <target>`, or ask to implement the change with Archon | `/codagent-archon:review-change <change, issue, PR or run ID>` |
+| Codex | `$implement-on-archon <target>`, or ask to implement the change with Archon | `$review-change <change, issue, PR or run ID>` |
 
 The change must be committed under `openspec/changes/<name>/` in the repository you run it from. The run builds it on its own branch in an Archon worktree, opens a pull request, and never merges unless you choose Merge.
 

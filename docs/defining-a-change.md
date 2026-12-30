@@ -64,7 +64,7 @@ A check means it happens by default, without you asking for it or configuring it
 | Asks questions, then writes a plan | ✅ | ✅ |
 | Waits for your approval before implementing | ✅ | ✅ |
 | Separate agents review the plan before you approve it | ❌ | ✅ |
-| Writes specs and a test plan | ❌ | ✅ |
+| Writes a test plan, and specs for any behavior change | ❌ | ✅ |
 | Commits the plan and specs with the code | ❌ | ✅ |
 | Builds in its own worktree | ❌ | ✅ |
 | Separate agent reviews the code | ❌ | ✅ |
