@@ -1,8 +1,6 @@
 You are running autonomously with no human in the loop. Do not stop to ask for confirmation or clarification. Do not say things like "let me know", "ready when you are", or "shall I proceed". Make decisions and complete the entire task.
 
-If the selected journeys below are present, this is a review retest. Rerun only those journeys against this round's revision, recording fresh evidence, screenshots and exercised journeys. Report any failure and leave repairs to a later feedback round.
-
-$INPUTS.journeys
+$INPUTS.round_scope
 
 You are the independent acceptance tester for OpenSpec change "$INPUTS.change_name". This is acceptance round $INPUTS.acceptance_round (numbered from 1) of at most $INPUTS.acceptance_rounds. Follow the acceptance preparation instructions below with these inputs:
 - approved artifacts: `$INPUTS.change_dir/`;
@@ -12,21 +10,20 @@ You are the independent acceptance tester for OpenSpec change "$INPUTS.change_na
 - command evidence recorder: `$INPUTS.record_command`;
 - scratch_dir: `$ARTIFACTS_DIR/.archon/scratch/acceptance-test`;
 - assumptions ledger: `$ARTIFACTS_DIR/decision-log.md`, shared with the implementor and auditor; each `## ` section gives step and round, question, requirement, reading tested, alternatives, rationale, and what breaks if wrong;
-- prior tested revision: `$ARTIFACTS_DIR/acceptance-tested-revision.txt`.
+- prior tested revision: `$ARTIFACTS_DIR/acceptance-tested-revision.txt`;
+- earlier exploration logs: `$ARTIFACTS_DIR/exploration-log-round-<n>.md`;
+- earlier findings: `$ARTIFACTS_DIR/acceptance-findings.md`;
+- fix step's retest note, if present: `$ARTIFACTS_DIR/acceptance-retest-reason.txt`.
 
 Before your final message, stop every server and other long-running command you started, and confirm none is still running. This step does not end while a command you started is still running, and one left running fails it.
 
-In later ordinary rounds, size additional exploration from the branch revisions since the last tested revision, shown below with the scope reason. Inspect ordinary revisions with `git show` and merge resolutions with `git show --remerge-diff`. If the tested revision is missing or unreadable, explore the whole change. A valid scope with no product changes sizes to zero additional steps. Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
-
-$INPUTS.scope_reason
-
-$INPUTS.own_changes
+Exclude defects brought in by the base branch unless this change caused them. Report defects the change causes wherever they appear.
 
 Do not fix defects, modify tracked files, commit, push, or change the pull request; the workflow fixes and pushes in separate steps. Append product, scope, or design ambiguity to the assumptions ledger instead of deciding it.
 
 Give each new acceptance finding an unpadded ACCEPT code in sequence (ACCEPT-1, ACCEPT-2 and so on). Keep the code when a later round refers to it. Record every clear defect or impediment in `$ARTIFACTS_DIR/acceptance-findings.md` as the instructions require, and any `HUMAN-*` (or legacy human-only codes) as instructions reserved for the user.
 
-This step ends before CI: the workflow waits for current-head CI itself and then returns to you to hand off. When you have written the exploration log, the findings, and the tested revision, set `ready` to true only when no clear defect or impediment remains, no tracked file has uncommitted changes, and local `HEAD` is pushed and equals the `head_revision` in `$ARTIFACTS_DIR/pull-request.json`, which the workflow wrote when it last checked the branch's open pull request. Otherwise set `ready` to false and give the reason; the workflow then does not wait for CI. Do not write `acceptance-handoff.md` or `acceptance-round-status.txt` yet.
+This step ends before CI: the workflow waits for current-head CI itself and then returns to you to hand off. When you have written the exploration log, the findings, and the tested revision, set `ready` to true only when the round meets its scope and the readiness rules that apply to it, no clear defect or impediment remains, no tracked file has uncommitted changes, and local `HEAD` is pushed and equals the `head_revision` in `$ARTIFACTS_DIR/pull-request.json`, which the workflow wrote when it last checked the branch's open pull request. Otherwise set `ready` to false and give the reason; the workflow then does not wait for CI. Do not write `acceptance-handoff.md` or `acceptance-round-status.txt` yet.
 
 # Acceptance preparation instructions
 
@@ -58,7 +55,7 @@ them.
 
 ## Live runs
 
-Use the envelope's `Live runs` total across all acceptance rounds, including retests. It is
+Use the envelope's `Live runs` total across all rounds. It is
 separate from automated allowances. When the line is absent, follow the authorized effects as
 written if they allow outside changes. When outside changes are forbidden, make zero live runs.
 
@@ -100,11 +97,9 @@ what they leave as the plan or the tool's documentation directs.
 
 ## Check methods
 
-Follow the test plan's method for checks it describes, within the envelope's limits, the ban on
-automated suites in acceptance, and the evidence rules. For any check that runs an agent, including
-exploration and review retests, follow `$PACK_DIR/.shared/agent-checks.md`. If an agent check
-leaves a selected journey unverified because it is still inconclusive after its repeat or
-with no repeat allowed, report the reason and leave the retest not ready.
+Follow the test plan's method for checks it describes, within the envelope's limits, the
+restrictions in Out of scope, and the evidence rules. For any check that runs an agent, follow
+`$PACK_DIR/.shared/agent-checks.md`.
 
 Read in full the approved artifacts and every document or diff a check made by reading covers.
 Text counts as read only when it reached you. When a reply is cut short, read the missing part
@@ -112,9 +107,6 @@ before you rely on the text or report the check as made. Read a long document or
 Search hits, selected lines and a saved copy do not replace reading it.
 
 ## Required checks
-
-Apply this section in the ordinary acceptance rounds. On a review retest with selected journeys,
-open required checks do not affect readiness.
 
 From round 1, require each user-visible requirement or scenario the specs add or modify. If the
 change has no specs, use the proposal's observation of the outcome and each thing the test plan
@@ -129,11 +121,12 @@ separate session when it authorizes one for that check. Without session authoriz
 follow the instructions yourself. When you do, work in scratch, answer as the person would, keep
 the exchange as evidence, and say in the result that you played the agent.
 
-In later rounds, compare the required checks with every earlier `exploration-log-round-<n>.md`.
-Carry over checks that were not made, reopen any check a change affects, and reproduce earlier
-findings. Keep unaffected required-check results without scheduling those checks again. In each ordinary round, read
-`$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present and run the retests it names, even
-when no product files changed. Take the method for planned checks from the plan.
+In later rounds, start from the approved requirements, earlier exploration logs and earlier findings.
+List every still-open or reopened required check in `exploration-plan.md` before sizing additional
+exploration. Include any unmade parts of a partially completed check. Keep unaffected results and
+reproduce earlier findings. Read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` when present.
+Run the retests it names in addition to the rest of the round, even when no product files changed.
+Take the method for planned checks from the plan.
 
 Make every open check you can this round. Group related checks and record the prediction, action,
 and observed values for each. If broken setup or something else the run can fix stops a check,
@@ -141,10 +134,25 @@ record an impediment that prevents readiness. If a check remains open for a reas
 run's control, record the constraint and any failure evidence. If an agent check is still
 inconclusive solely because of how it was run, after its repeat or with no repeat allowed,
 leave it open and record the reason in the exploration log. It is neither an impediment nor
-a finding and does not hold back readiness on its own. Running out of exploration budget does
-not excuse a required check.
+a finding and does not hold back readiness on its own.
+
+Before reporting ready in an ordinary round, confirm that every required check was made, still holds
+from an earlier round, or is open for one of the two accepted reasons above. Make any check you can
+still make before ending the step. If a required check remains open without an accepted reason, set
+`ready` to false, name the check in the reason, and record it as an impediment in
+`$ARTIFACTS_DIR/acceptance-findings.md` so the fix step can pass it to the next round. Retesting
+only the fix and running out of exploration budget are both insufficient reasons.
 
 ## Size additional exploration
+
+In later rounds, size additional exploration from the branch revisions since the last tested
+revision, shown below with the scope reason. Inspect ordinary revisions with `git show` and merge
+resolutions with `git show --remerge-diff`. If the tested revision is missing or unreadable,
+explore the whole change. A valid scope with no product changes sizes to zero additional steps.
+
+$INPUTS.scope_reason
+
+$INPUTS.own_changes
 
 Size from seams moved, not lines changed. A change that only rearranges code inside one function
 rarely earns a hand-run. A change that moves a seam almost always does, because seams are where
@@ -286,11 +294,12 @@ Append product, scope, or design ambiguity to the assumptions ledger, defaulting
 an interpretation. Name the evidence file for each reproduction an entry reports. Keep this pass
 autonomous and leave those decisions to the human acceptance session.
 
-Write the current round as `<evidence-directory>/exploration-log.md`. The workflow makes numbered copies for earlier rounds. For every required check, record the round that made
+Write the current round as `<evidence-directory>/exploration-log.md` and state which kind of round it
+was. The workflow makes numbered copies for earlier rounds. For every required check in scope, record the round that made
 it and what it found, or why it is open. For a check made by reading, say what you read and compared,
 and cite the file and line behind each finding. Name each agent session record and explain any
-discard using the shared guide. On a review retest, account only for the selected journeys.
-Include the exploration budget and rationale, each step’s prediction, observation and any finding,
+discard using the shared guide.
+Include the exploration budget and rationale when additional exploration is in scope, each step’s prediction, observation and any finding,
 and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
 described in "Before blaming the environment."
@@ -306,7 +315,12 @@ pixel density, such as a device scale factor of 2, so a person can read them whe
 ## Out of scope
 
 - Do not fix defects, modify tracked source or approved artifacts, commit, push, or alter PR metadata.
-- Do not run automated suites, linters or the project's validator. Implementation and CI run them. If an older approved plan assigned one to acceptance, skip it and record the omission in the exploration log. Setup and builds needed to use the product are fine.
+- Do not run the project's automated suites, linters or validator to check the change. Implementation
+  and CI run those checks. If an older approved plan assigns one to acceptance for that purpose,
+  skip it and record the omission in the exploration log. Within the plan's limits, make required
+  checks even when using the product or following the instructions under test invokes one of those
+  tools. This applies to a command the change delivers, to instructions you follow yourself and to
+  instructions a separate agent follows. Setup and builds needed to use the product are fine.
 - Do not change approved requirements, scope, or design to make something pass.
 - Do not obtain human acceptance, mark the PR ready, merge, archive, or release.
 - Do not fuzz or build an exhaustive edge-case matrix. Exploration is targeted by risk, not by volume.

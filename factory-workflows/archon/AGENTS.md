@@ -145,7 +145,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `live-runs.md` | implementor, tester | The step, test or action, and allowance share for each recorded live run, including retries. Lines ending in `no outside effect` record attempts that use no allowance. |
 | `acceptance-round-status.txt`, `acceptance-handoff.md` | tester | The round's verdict, and the handoff for the human reviewer, written in full every round. |
 | `acceptance-preparation-status.txt`, `acceptance-handoff-tester.md` | write-acceptance-status script | The final status. When acceptance did not converge, the script writes a short `acceptance-handoff.md` and keeps the tester's as `acceptance-handoff-tester.md`. |
-| `acceptance-retest-reason.txt` | implementor | Retests the next acceptance round can run. Retests that need another live run or the person’s decision go to the decision log. |
+| `acceptance-retest-reason.txt` | implementor | Retests that add to the next ordinary acceptance round's scope. Retests that need another live run or the person’s decision go to the decision log. |
 | `pr-title.txt` | open-draft-pr | The pull request title, used only when the pull request does not exist yet. |
 | `pr-body.md` | open-draft-pr | The pull request description, without markers. The publish-draft-pr script adds the markers and puts it in the body. |
 | `pull-request.json` | check-draft-pr script | The branch's open pull request as last checked: url, number, base, draft state and head revision. The tester compares its head with local HEAD. |

@@ -48,7 +48,7 @@ finalize__record-finalize: {"ok":true,"problems":""}
 review-package__prepare-ranking: {"accepted_head":"1111111111111111111111111111111111111111","later_commits":"[]"}
 review-package__rank-review: {"red":[],"orange":[],"yellow":[],"evidence":"passed","keyEvidence":[],"factory":[],"notTriedLive":[],"leftOff":[]}
 review-package__place-ranking: {"ok":true,"problems":""}
-start-round: {"round":2,"mode":"feedback","reason":"","change_folder":"openspec/changes/archive/2026-11-16-valid-change","archive_needed":false,"retest":true,"journeys":"[{\"code\":\"JOURNEY-1\",\"title\":\"A journey\"}]","answers_file":"fixture-saved-answers.json","review_head":"2222222222222222222222222222222222222222","work":true,"publish":true}
+start-round: {"round":2,"mode":"feedback","reason":"","change_folder":"openspec/changes/archive/2026-11-16-valid-change","archive_needed":false,"retest":true,"journeys":"[{\"code\":\"JOURNEY-1\",\"title\":\"RETEST_JOURNEY_TITLE_MARKER\"}]","answers_file":"fixture-saved-answers.json","review_head":"2222222222222222222222222222222222222222","work":true,"publish":true}
 review-package__prepare-page-review: {"ok":true,"problems":""}
 review-package__review-page: {"edits":[]}
 review-package__apply-page-edits: {"ok":true,"problems":""}
@@ -85,7 +85,7 @@ fixture:
   resolved-text-contains:
     acceptance-test: ACCEPTANCE_RECORDER_MARKER
     acceptance-handoff: ACCEPTANCE_RECORDER_MARKER
-    feedback__retest-journeys: RETEST_RECORDER_MARKER
+    feedback__retest-journeys: RETEST_JOURNEY_TITLE_MARKER
     feedback__handoff-retest: RETEST_RECORDER_MARKER
   reached:
     - sync-logs
