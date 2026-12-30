@@ -31,10 +31,10 @@ Use `plan-quick-change` for plan mode with OpenSpec. Approve the reviewed propos
 
 | Mode | Claude Code | Codex |
 |---|---|---|
-| Interactive | `/define-openspec-change:define-full-spec [change-name] [what you want]` | `$define-full-spec [change-name] [what you want]` |
-| Quick | `/define-openspec-change:plan-quick-change [change-name] [what you want]` | `$plan-quick-change [change-name] [what you want]` |
+| Interactive | `/define-openspec-change:define-full-spec [what you want]` | `$define-full-spec [what you want]` |
+| Quick | `/define-openspec-change:plan-quick-change [what you want]` | `$plan-quick-change [what you want]` |
 
-The change name is optional. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start `plan-quick-change` for that change. It resumes the current step in quick mode and keeps your earlier decisions.
+Say what you want in a sentence or two, or point at an issue. The agent names the change. To pick up a define in a new session, on either CLI, start it again with the same name. An ordinary resume keeps the saved mode. To hand over the rest of an interactive define, ask your agent to take over or start `plan-quick-change` for that change. It resumes the current step in quick mode and keeps your earlier decisions.
 
 Quick mode completes both reviews and waits for you to confirm the reviewed proposal before continuing without further approvals. At proposal approval, you can switch to the full process if there are specs. After the interactive proposal review, you can also hand over and start quick mode at specs. When you hand over a review step, it reuses available findings from a crosscheck that finished for that step with at least one successful reviewer. A pending review of a revised proposal still gets its own crosscheck. It uses a new branch for the documents and the Archon run. Your checkout returns to its starting branch or commit. If launch is unavailable, the documents stay committed locally.
 

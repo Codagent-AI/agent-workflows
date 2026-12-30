@@ -70,10 +70,10 @@ Use `define-full-spec` for a change you want to work through step by step. Ask t
 
 | Mode | Claude Code | Codex |
 |---|---|---|
-| Interactive | `/define-openspec-change:define-full-spec [change-name] [what you want]` | `$define-full-spec [change-name] [what you want]` |
-| Quick | `/define-openspec-change:plan-quick-change [change-name] [what you want]` | `$plan-quick-change [change-name] [what you want]` |
+| Interactive | `/define-openspec-change:define-full-spec [what you want]` | `$define-full-spec [what you want]` |
+| Quick | `/define-openspec-change:plan-quick-change [what you want]` | `$plan-quick-change [what you want]` |
 
-The change name is optional. Without one, the agent names the change from what you want, without asking. A name uses lowercase letters, digits and hyphens, and starts with a letter or digit, for example `add-dark-mode`.
+You don't need to name the change. The agent names it from what you want, without asking. If you'd rather choose the name, include it in your request. To [resume a define](#resume-a-define) in a new session, give its name or say which change you mean. A name uses lowercase letters, digits and hyphens, and starts with a letter or digit, for example `add-dark-mode`.
 
 The first `next_step` creates the change with `openspec new change`. It refuses to start over a change folder that exists without a state file, so pick another name if the folder is already there. It also refuses outside a git repository.
 
