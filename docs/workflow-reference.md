@@ -44,7 +44,7 @@ Every check is a TypeScript script run by bun. The pack has four shared document
 | Acceptance rounds | `@tester`, `@implementor` | A fresh tester tries the change as a user. The implementor fixes. Each fix is reviewed before it is pushed. |
 | Push after acceptance | Script, `@implementor` repairs | Pushes the branch even when the run stops after acceptance. |
 | Commit logs, archive | Script, `@implementor` repairs | Commits both logs, validates the OpenSpec change and archives it into the specs. |
-| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and addresses CI failures, unresolved review threads and requested-changes reviews in up to three cycles. With code review on, each cycle's fix is reviewed before its push. |
+| Finalize | Script, `@implementor` fixes, `@reviewer` | Pushes, marks the pull request ready, and addresses CI failures, unresolved review threads, requested-changes reviews and unhandled comment review bodies in up to three cycles. Acceptance and review retests list unhandled bodies without changing CI status. Approval notes are informational. With code review on, each cycle's fix is reviewed before its push. |
 | Rank and publish | `@reviewer`, script, `@lead` | Ranks what needs you, checks and places the ranking, reviews the page, and publishes it. |
 | Wait for you | Archon wait | Pauses until you answer. |
 | Review round | Script, `@implementor`, `@reviewer`, `@tester` | On Send feedback: files follow-up issues, merges in the base branch, addresses each answer, reviews, pushes, retests, finalizes, and publishes the next page. |
@@ -88,6 +88,8 @@ The reviewer inspects changed code for quality, security and error-handling defe
 Workflow pushes fetch and merge the remote branch first, and never force. Transient failures retry with backoff. A push that still fails after its repair fails the run, and no page is written. If a push ends the acceptance rounds, a later push retries it, so a resume can continue.
 
 ## The acceptance gate
+
+After the handoff, the workflow checks the tester's files and resumes the same tester once if the handoff is unfinished. The gate then judges the result. Review retests use the same handoff check.
 
 Each round ends at a gate, a script that calls the round ready or not. It reports ready only when all four hold at the current head:
 
@@ -139,7 +141,7 @@ Agents and scripts share files in the run's artifacts folder. The ones a person 
 | `ci/` | CI reports for each wait. |
 | `pull-request.json` | The pull request as last checked: URL, number, base, draft state and head. |
 | `step-results.json`, `finalize-results.json` | Each step's outcome, blockers and what remains. |
-| `evidence/` | Saved output each checklist row's evidence names. |
+| `evidence/` | Checklist output and agent session records saved by the implementor and tester. |
 | `nodes/audit.md` | The audit's findings. |
 
 The checklist is `checklist.md` in the change folder, committed with the change. A failed run's files stay in its artifacts folder for you to read.

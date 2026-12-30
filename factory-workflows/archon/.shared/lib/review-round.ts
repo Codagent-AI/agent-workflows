@@ -154,7 +154,8 @@ function merged(tools: Tools, input: RoundInput, pages: PageEntry[], page: PageE
   const reason = fileAfterMerge(tools, input, page);
   const outcome = finish(input, page, 'merged', reason);
   try {
-    const links = { base: forgeBase(page.ref.repo), head: page.head, dir: input.dir, folder: retainedChangeFolder(input.folder), exec: tools.exec };
+    const folder = page.changeFolder || input.folder;
+    const links = { base: forgeBase(page.ref.repo), head: page.head, dir: input.dir, folder, exec: tools.exec };
     updateDescription(tools, readPr(tools, page), description(descriptionLinks(readText(join(input.dir, 'pr-body.md')), links), pages, input.dir));
   } catch (error) {
     writeText(join(input.dir, 'review/merge-description-error.txt'), String(error));

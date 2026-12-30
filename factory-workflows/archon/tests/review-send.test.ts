@@ -33,10 +33,7 @@ beforeEach(() => {
 afterEach(() => box.dispose());
 
 function publish(blocked?: 'archive' | 'finalize') {
-  const steps = { archive, finalize: archive, ...(blocked && { [blocked]: { ok: false, problems: 'retry needed' } }) };
-  box.write('artifacts/step-results.json', JSON.stringify(steps));
-  publishPackage(forge.tools, { dir: box.path('artifacts'), folder,
-    ranking: { ...emptyRanking(), orange: [item], factory: [factory] } }, { round: 1, run: 'run', archonUrl: '' });
+  publishFixture(1, blocked, { ...emptyRanking(), orange: [item], factory: [factory] });
   return JSON.parse(/id="page-data">([^<]*)/.exec(box.read('artifacts/review-page.html'))?.[1] ?? '{}');
 }
 
@@ -133,7 +130,7 @@ test.each([false, true])('INTEG-2 a factory note sends feedback with filing sele
   });
 });
 
-const sender = new URL('../../../human-workflows/archon/plugin/skills/review-run/send-answer.sh', import.meta.url).pathname;
+const sender = new URL('../../../human-workflows/archon/plugin/skills/review-change/send-answer.sh', import.meta.url).pathname;
 const publishedPath = (round: number) => `artifacts/review-page-round-${round}.json`;
 const screenshot = 'acceptance-screenshots/round-2/settings.png';
 const command = 'acceptance-commands/round-3/check.txt';

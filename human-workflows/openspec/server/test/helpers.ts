@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { CrosscheckManager } from "../src/crosscheck.js";
 import type { Context } from "../src/context.js";
 import { nextStep, type NextStepArgs } from "../src/define.js";
+import { defineModes } from "../src/modes.js";
 import { loadWorkflow } from "../src/steps.js";
 
 /** The real plugin folder, so tests use the shipped workflow.yaml. */
@@ -347,6 +348,23 @@ export function session(context: Context) {
     calls,
     next: (args: NextStepArgs = {}) => nextStep(context, calls, args),
   };
+}
+
+function modeFixtureText(label: string): string {
+  return [`Before ${label}`, ...defineModes.flatMap((mode) => [
+    `{{#${mode}}}`, `${mode} ${label}`, `{{/${mode}}}`,
+  ]), `After ${label}`].join("\n");
+}
+
+export function modeWorkflow(fixture: Fixture) {
+  const block = (label: string) => modeFixtureText(label).split("\n").map((line) => `      ${line}`).join("\n");
+  const steps = ["proposal", "specs", "design", "test-plan", "approach-review"].map((step) => `  - id: ${step}\n    prompt: |\n${block(step)}`);
+  fixture.write("plugin/workflow.yaml", [
+    "name: Mode fixture", "description: Mode rendering", "shared_prompts:", "  every_step: |", block("shared"),
+    "steps:", ...steps,
+  ].join("\n"));
+  fixture.write("plugin/steps/proposal.md", modeFixtureText("file"));
+  return loadWorkflow(join(fixture.repo, "plugin"));
 }
 
 export const CHANGE = "add-reading-time";

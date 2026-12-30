@@ -6,6 +6,7 @@ import { type Exec, output } from './exec.ts';
 import { applyEdits, type EditData, type EditState } from './page-edit-actions.ts';
 import { findingsPath, readFindings, withFindingBasis, withMovedFindingBasis, type Finding } from './review-findings.ts';
 import { inventory, TIERS, type Ranking } from './review-inventory.ts';
+import { archivedPaths } from './review-links.ts';
 import { checkRanking, placeRanking } from './review-package.ts';
 import { buildPageData, pageReviewProblems } from './review-page-data.ts';
 import { addPlacementCard, fillOwnedFacts, stripCommitSources, takePlacementCard } from './review-ranking-fixes.ts';
@@ -36,8 +37,9 @@ export function preparePageReview(input: ReviewInput, runLog: string): CheckResu
     const files = base && head && output(exec, 'git', ['diff', '--name-only', '-z', `${base}...${head}`]);
     if (typeof files !== 'string') throw new Error('Could not list the files changed against the pull request base');
     const links = { exec, dir, folder, head: head ?? '', base: '', bases };
+    const summary = archivedPaths(readText(join(dir, 'pr-body.md')), links);
     const data = buildPageData({ dir, folder, ranking }, links, {
-      round: input.round, reason: input.reason, summary: readText(join(dir, 'pr-body.md')), local: true,
+      round: input.round, reason: input.reason, summary, local: true,
     });
     const leftOff = (ranking.leftOff ?? []).map((entry, index) => ({ ...entry, id: `left-${index + 1}` }));
     writeJson(dataPath(dir), { ...data, leftOff, changedFiles: files.split('\0').filter(Boolean), records: { artifacts: dir, runLog } });

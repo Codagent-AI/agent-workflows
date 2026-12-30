@@ -34319,6 +34319,47 @@ function date4(params) {
 }
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+var MAX_ISSUES = 10;
+function limitIssues(schema) {
+  let count = 0;
+  let limited;
+  function build() {
+    const def = schema._zod.def;
+    const item = def.type === "array" ? def.element : def.valueType;
+    const counted = clone(item);
+    counted._zod.run = (payload, ctx) => {
+      if (count >= MAX_ISSUES)
+        return payload;
+      const result = item._zod.run(payload, ctx);
+      count += result.issues.length;
+      return result;
+    };
+    return clone(schema, { ...def, [def.type === "array" ? "element" : "valueType"]: counted });
+  }
+  schema._zod.run = (payload, ctx) => {
+    const outer = count;
+    count = 0;
+    try {
+      const result = (limited ?? (limited = build()))._zod.run(payload, ctx);
+      if (count >= MAX_ISSUES) {
+        if (result.issues.length === 0)
+          result.issues.push({ code: "custom", input: payload.value });
+        for (const issue2 of result.issues)
+          Object.assign(issue2, { continue: false });
+      }
+      return result;
+    } finally {
+      count = outer;
+    }
+  };
+  return schema;
+}
+function arrayOf(item) {
+  return limitIssues(array(item));
+}
+function recordOf(value) {
+  return limitIssues(record(string2(), value));
+}
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -34479,7 +34520,7 @@ var IconSchema = object({
    *
    * If not provided, the client should assume that the icon can be used at any size.
    */
-  sizes: array(string2()).optional(),
+  sizes: arrayOf(string2()).optional(),
   /**
    * Optional specifier for the theme this icon is designed for. `light` indicates
    * the icon is designed to be used with a light background, and `dark` indicates
@@ -34501,7 +34542,7 @@ var IconsSchema = object({
    * - `image/svg+xml` - SVG images (scalable but requires security precautions)
    * - `image/webp` - WebP images (modern, efficient format)
    */
-  icons: array(IconSchema).optional()
+  icons: arrayOf(IconSchema).optional()
 });
 var BaseMetadataSchema = object({
   /** Intended for programmatic or logical use, but used as a display name in past specs or fallback */
@@ -34543,10 +34584,14 @@ var ElicitationCapabilitySchema = preprocess((value) => {
     }
   }
   return value;
-}, intersection(object({
-  form: FormElicitationCapabilitySchema.optional(),
-  url: AssertObjectSchema.optional()
-}), record(string2(), unknown()).optional()));
+}, intersection(
+  object({
+    form: FormElicitationCapabilitySchema.optional(),
+    url: AssertObjectSchema.optional()
+  }),
+  // The left side already returns form.
+  record(string2(), unknown()).overwrite(({ form: _form, ...rest }) => rest).optional()
+));
 var ClientTasksCapabilitySchema = looseObject({
   /**
    * Present if the client supports listing tasks.
@@ -34599,7 +34644,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf(AssertObjectSchema).optional(),
   /**
    * Present if the client supports sampling from an LLM.
    */
@@ -34634,7 +34679,7 @@ var ClientCapabilitiesSchema = object({
   /**
    * Extensions that the client supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf(AssertObjectSchema).optional()
 });
 var InitializeRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -34652,7 +34697,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf(AssertObjectSchema).optional(),
   /**
    * Present if the server supports sending log messages to the client.
    */
@@ -34699,7 +34744,7 @@ var ServerCapabilitiesSchema = object({
   /**
    * Extensions that the server supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf(AssertObjectSchema).optional()
 });
 var InitializeResultSchema = ResultSchema.extend({
   /**
@@ -34815,7 +34860,7 @@ var ListTasksRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tasks/list")
 });
 var ListTasksResultSchema = PaginatedResultSchema.extend({
-  tasks: array(TaskSchema)
+  tasks: arrayOf(TaskSchema)
 });
 var CancelTaskRequestSchema = RequestSchema.extend({
   method: literal("tasks/cancel"),
@@ -34864,7 +34909,7 @@ var AnnotationsSchema = object({
   /**
    * Intended audience(s) for the resource.
    */
-  audience: array(RoleSchema).optional(),
+  audience: arrayOf(RoleSchema).optional(),
   /**
    * Importance hint for the resource, from 0 (least) to 1 (most).
    */
@@ -34938,13 +34983,13 @@ var ListResourcesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/list")
 });
 var ListResourcesResultSchema = PaginatedResultSchema.extend({
-  resources: array(ResourceSchema)
+  resources: arrayOf(ResourceSchema)
 });
 var ListResourceTemplatesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/templates/list")
 });
 var ListResourceTemplatesResultSchema = PaginatedResultSchema.extend({
-  resourceTemplates: array(ResourceTemplateSchema)
+  resourceTemplates: arrayOf(ResourceTemplateSchema)
 });
 var ResourceRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -34960,7 +35005,7 @@ var ReadResourceRequestSchema = RequestSchema.extend({
   params: ReadResourceRequestParamsSchema
 });
 var ReadResourceResultSchema = ResultSchema.extend({
-  contents: array(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
+  contents: arrayOf(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
 });
 var ResourceListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/resources/list_changed"),
@@ -35010,7 +35055,7 @@ var PromptSchema = object({
   /**
    * A list of arguments to use for templating the prompt.
    */
-  arguments: optional(array(PromptArgumentSchema)),
+  arguments: optional(arrayOf(PromptArgumentSchema)),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -35021,7 +35066,7 @@ var ListPromptsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("prompts/list")
 });
 var ListPromptsResultSchema = PaginatedResultSchema.extend({
-  prompts: array(PromptSchema)
+  prompts: arrayOf(PromptSchema)
 });
 var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -35031,7 +35076,7 @@ var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * Arguments to use for templating the prompt.
    */
-  arguments: record(string2(), string2()).optional()
+  arguments: recordOf(string2()).optional()
 });
 var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
@@ -35148,7 +35193,7 @@ var GetPromptResultSchema = ResultSchema.extend({
    * An optional description for the prompt.
    */
   description: string2().optional(),
-  messages: array(PromptMessageSchema)
+  messages: arrayOf(PromptMessageSchema)
 });
 var PromptListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/prompts/list_changed"),
@@ -35217,8 +35262,8 @@ var ToolSchema = object({
    */
   inputSchema: object({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()),
   /**
    * An optional JSON Schema 2020-12 object defining the structure of the tool's output
@@ -35227,8 +35272,8 @@ var ToolSchema = object({
    */
   outputSchema: object({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()).optional(),
   /**
    * Optional additional tool information.
@@ -35248,7 +35293,7 @@ var ListToolsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tools/list")
 });
 var ListToolsResultSchema = PaginatedResultSchema.extend({
-  tools: array(ToolSchema)
+  tools: arrayOf(ToolSchema)
 });
 var CallToolResultSchema = ResultSchema.extend({
   /**
@@ -35257,7 +35302,7 @@ var CallToolResultSchema = ResultSchema.extend({
    * If the Tool does not define an outputSchema, this field MUST be present in the result.
    * For backwards compatibility, this field is always present, but it may be empty.
    */
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   /**
    * An object containing structured tool output.
    *
@@ -35360,7 +35405,7 @@ var ModelPreferencesSchema = object({
   /**
    * Optional hints to use for model selection.
    */
-  hints: array(ModelHintSchema).optional(),
+  hints: arrayOf(ModelHintSchema).optional(),
   /**
    * How much to prioritize cost when selecting a model.
    */
@@ -35386,7 +35431,7 @@ var ToolChoiceSchema = object({
 var ToolResultContentSchema = object({
   type: literal("tool_result"),
   toolUseId: string2().describe("The unique identifier for the corresponding tool call."),
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   structuredContent: object({}).loose().optional(),
   isError: boolean2().optional(),
   /**
@@ -35405,7 +35450,7 @@ var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
 ]);
 var SamplingMessageSchema = object({
   role: RoleSchema,
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)]),
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)]),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -35413,7 +35458,7 @@ var SamplingMessageSchema = object({
   _meta: record(string2(), unknown()).optional()
 });
 var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
-  messages: array(SamplingMessageSchema),
+  messages: arrayOf(SamplingMessageSchema),
   /**
    * The server's preferences for which model to select. The client MAY modify or omit this request.
    */
@@ -35437,7 +35482,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * The client MAY choose to sample fewer tokens than the requested maximum.
    */
   maxTokens: number2().int(),
-  stopSequences: array(string2()).optional(),
+  stopSequences: arrayOf(string2()).optional(),
   /**
    * Optional metadata to pass through to the LLM provider. The format of this metadata is provider-specific.
    */
@@ -35446,7 +35491,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * Tools that the model may use during generation.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
    */
-  tools: array(ToolSchema).optional(),
+  tools: arrayOf(ToolSchema).optional(),
   /**
    * Controls how the model uses tools.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
@@ -35501,7 +35546,7 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
   /**
    * Response content. May be a single block or array. May include ToolUseContent if stopReason is "toolUse".
    */
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)])
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)])
 });
 var BooleanSchemaSchema = object({
   type: literal("boolean"),
@@ -35530,14 +35575,14 @@ var UntitledSingleSelectEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
+  enum: arrayOf(string2()),
   default: string2().optional()
 });
 var TitledSingleSelectEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  oneOf: array(object({
+  oneOf: arrayOf(object({
     const: string2(),
     title: string2()
   })),
@@ -35547,8 +35592,8 @@ var LegacyTitledEnumSchemaSchema = object({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
-  enumNames: array(string2()).optional(),
+  enum: arrayOf(string2()),
+  enumNames: arrayOf(string2()).optional(),
   default: string2().optional()
 });
 var SingleSelectEnumSchemaSchema = union([UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema]);
@@ -35560,9 +35605,9 @@ var UntitledMultiSelectEnumSchemaSchema = object({
   maxItems: number2().optional(),
   items: object({
     type: literal("string"),
-    enum: array(string2())
+    enum: arrayOf(string2())
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var TitledMultiSelectEnumSchemaSchema = object({
   type: literal("array"),
@@ -35571,12 +35616,12 @@ var TitledMultiSelectEnumSchemaSchema = object({
   minItems: number2().optional(),
   maxItems: number2().optional(),
   items: object({
-    anyOf: array(object({
+    anyOf: arrayOf(object({
       const: string2(),
       title: string2()
     }))
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var MultiSelectEnumSchemaSchema = union([UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema]);
 var EnumSchemaSchema = union([LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema]);
@@ -35598,8 +35643,8 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    */
   requestedSchema: object({
     type: literal("object"),
-    properties: record(string2(), PrimitiveSchemaDefinitionSchema),
-    required: array(string2()).optional()
+    properties: recordOf(PrimitiveSchemaDefinitionSchema),
+    required: arrayOf(string2()).optional()
   })
 });
 var ElicitRequestURLParamsSchema = TaskAugmentedRequestParamsSchema.extend({
@@ -35650,7 +35695,7 @@ var ElicitResultSchema = ResultSchema.extend({
    * Per MCP spec, content is "typically omitted" for decline/cancel actions.
    * We normalize null to undefined for leniency while maintaining type compatibility.
    */
-  content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
+  content: preprocess((val) => val === null ? void 0 : val, recordOf(union([string2(), number2(), boolean2(), arrayOf(string2())])).optional())
 });
 var ResourceTemplateReferenceSchema = object({
   type: literal("ref/resource"),
@@ -35685,7 +35730,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
-    arguments: record(string2(), string2()).optional()
+    arguments: recordOf(string2()).optional()
   }).optional()
 });
 var CompleteRequestSchema = RequestSchema.extend({
@@ -35709,7 +35754,7 @@ var CompleteResultSchema = ResultSchema.extend({
     /**
      * An array of completion values. Must not exceed 100 items.
      */
-    values: array(string2()).max(100),
+    values: limitIssues(array(string2()).max(100)),
     /**
      * The total number of completion options available. This can exceed the number of values actually sent in the response.
      */
@@ -35740,7 +35785,7 @@ var ListRootsRequestSchema = RequestSchema.extend({
   params: BaseRequestParamsSchema.optional()
 });
 var ListRootsResultSchema = ResultSchema.extend({
-  roots: array(RootSchema)
+  roots: arrayOf(RootSchema)
 });
 var RootsListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/roots/list_changed"),
@@ -44524,9 +44569,6 @@ function firstStepId(workflow2) {
 function lastStepId(workflow2) {
   return workflow2.steps[workflow2.steps.length - 1]?.id ?? "";
 }
-function stepNumber(workflow2, step) {
-  return stepIds(workflow2).indexOf(step) + 1;
-}
 function nextStepId(workflow2, step) {
   return workflow2.steps[stepIds(workflow2).indexOf(step) + 1]?.id;
 }
@@ -44550,9 +44592,16 @@ ${textForMode(stepFile, defineMode).trim()}
     workflow2.sharedPrompts.everyStep === void 0 ? void 0 : fill(workflow2.sharedPrompts.everyStep)
   ].filter((part) => part !== void 0).join("\n\n");
 }
+function switchNote(step, mode, handedOver) {
+  const decisions = `This define switched from interactive to quick mode during "${step}". Keep what the person approved or decided in earlier steps and in "${step}" before the switch. If you cannot tell who made a decision in "${step}", treat it as the person's. If a decision makes the change impossible, stop and ask. Otherwise decline findings that would reverse those decisions and give the reasons in the summary. Keep approved live tests and their run allowances in the plan.`;
+  const reuse = "If a crosscheck already finished for this step with at least one successful reviewer and its findings are available, use those findings in place of the crosscheck called for below. If this step has no finished crosscheck, no reviewer succeeded on this step, or its findings are unavailable, follow the step's crosscheck instructions.";
+  const announce = "If you will not ask for proposal confirmation, say once which remaining documents you will write and review, then proceed without waiting. Skip this announcement only if the message that led to this handover already explained the remaining work and whether implementation will launch. An earlier offer the person did not choose does not count. Check locally for a commit, an origin remote, and a callable implement-on-archon skill. If all are available, say you will commit on a new branch and launch on Archon, which opens a pull request. Otherwise give the reason and say you will commit locally without launching implementation.";
+  return [decisions, mode === "resume" && reuse, handedOver && announce].filter(Boolean).join("\n\n");
+}
 function renderStep(input2) {
   const { workflow: workflow2, changeName, step, mode, defineMode = "interactive" } = input2;
-  const position = `(step ${stepNumber(workflow2, step)} of ${workflow2.steps.length})`;
+  const number4 = stepIds(workflow2).indexOf(step) + 1;
+  const position = `(step ${number4} of ${workflow2.steps.length})`;
   const changeDir = changeDirFor(changeName);
   const parts = [];
   switch (mode) {
@@ -44568,16 +44617,15 @@ function renderStep(input2) {
       parts.push(`You are running in the "${workflow2.name}" workflow: ${workflow2.description}`);
       parts.push(`Resuming step: "${step}" ${position}. If you already started on this step, resume from where you left off.`);
       if (input2.completed.length > 0) {
-        parts.push(
-          `Completed steps: ${input2.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`
-        );
+        parts.push(`Completed steps: ${input2.completed.join(", ")}. Their artifacts are under \`${changeDir}/\`.`);
       }
       break;
   }
-  if (mode !== "continue") {
-    parts.push(`Define mode: ${defineMode}.`);
-  }
+  parts.push(`Define mode: ${defineMode}.`);
   parts.push("Before doing anything else, announce that you are starting this step.");
+  if (input2.switchedAt !== void 0) {
+    parts.push(switchNote(input2.switchedAt, mode, input2.handedOver));
+  }
   parts.push(stepBody(workflow2, step, changeName, defineMode));
   if (input2.guidance) {
     parts.push(input2.guidance);
@@ -45124,6 +45172,14 @@ function newState(workflow2, changeName, { at, lead, mode = "interactive" }) {
     completed_at: null
   };
 }
+var reviewerSchema = external_exports.object({
+  cli: external_exports.string(),
+  model: external_exports.string().optional(),
+  effort: external_exports.string(),
+  effort_applied: external_exports.boolean(),
+  status: external_exports.string(),
+  code: external_exports.string().optional()
+});
 function stateSchema(workflow2, changeName) {
   const ids = stepIds(workflow2);
   const step = external_exports.string().refine((id) => ids.includes(id), { error: `must be one of ${ids.join(", ")}` });
@@ -45141,14 +45197,6 @@ function stateSchema(workflow2, changeName) {
     started_at: text,
     ended_at: text
   });
-  const reviewer = external_exports.object({
-    cli: text,
-    model: text.optional(),
-    effort: text,
-    effort_applied: external_exports.boolean(),
-    status: text,
-    code: text.optional()
-  });
   const crosscheck = external_exports.object({
     crosscheck_id: text,
     step,
@@ -45156,7 +45204,7 @@ function stateSchema(workflow2, changeName) {
     working_tree: text,
     started_at: text,
     ended_at: text,
-    reviewers: external_exports.array(reviewer)
+    reviewers: external_exports.array(reviewerSchema)
   });
   return external_exports.object({
     schema: external_exports.literal(1),
@@ -45165,6 +45213,7 @@ function stateSchema(workflow2, changeName) {
     // The finish step commits this folder, so a saved state cannot point it anywhere else.
     change_dir: external_exports.literal(changeDirFor(changeName)),
     mode: external_exports.enum(defineModes).optional(),
+    switched_at: step.optional(),
     status: external_exports.enum(["in_progress", "complete"]),
     current_step: step.nullable(),
     steps: external_exports.record(step, times),
@@ -45177,6 +45226,9 @@ function stateSchema(workflow2, changeName) {
   }).refine((state) => state.status !== "in_progress" || state.current_step !== null, {
     error: "an in-progress define needs a current_step",
     path: ["current_step"]
+  }).refine((state) => state.switched_at === void 0 || state.mode === "quick", {
+    error: "a switch step requires quick mode",
+    path: ["switched_at"]
   });
 }
 function readState(workflow2, root, changeName) {
@@ -46900,6 +46952,10 @@ async function fetchGuidance(options, name, step) {
 function refuse(text) {
   return { text: `Refused: ${text}`, isError: true };
 }
+function switchMode(state, step, mode) {
+  state.mode = mode;
+  state.switched_at = mode === "quick" ? step : void 0;
+}
 async function nextStep(context, calls2, args) {
   const busy = calls2.busyId();
   if (busy) {
@@ -46964,7 +47020,7 @@ async function stepIn(context, calls2, root, args) {
     return loaded.refusal;
   }
   if (!args.start) {
-    return completeStep(context, root, loaded.state, { name, publish: args.publish });
+    return completeStep(context, root, loaded.state, { name, publish: args.publish, mode: args.mode });
   }
   const unavailable = await calls2.openspec.refusal(root, context.env) ?? await calls2.acpx.refusal(root, context.env);
   return unavailable ? refuse(unavailable) : startDefine(context, root, loaded.state, { name, mode: args.mode });
@@ -46982,7 +47038,7 @@ async function startDefine(context, root, state, { name, mode }) {
   if (state.status === "complete" || state.current_step === null) {
     return refuse(`OpenSpec change "${name}" was already defined (completed ${state.completed_at}). There is nothing left to do.`);
   }
-  return resumeDefine(context, root, state, lead);
+  return resumeDefine(context, root, state, { lead, mode });
 }
 async function createDefine(context, root, name, start) {
   const absoluteDir = join13(root, changeDirFor(name));
@@ -47000,16 +47056,22 @@ async function createDefine(context, root, name, start) {
   const step = firstStepId(context.workflow);
   return stepWithGuidance(context, root, { changeName: name, step, mode: "new", defineMode: start.mode, completed: [] });
 }
-async function resumeDefine(context, root, state, lead) {
+async function resumeDefine(context, root, state, { lead, mode }) {
   const step = state.current_step;
   if (step === null) {
     return refuse(`OpenSpec change "${state.change_name}" has no current step.`);
+  }
+  const handedOver = mode === "quick" && state.mode !== "quick";
+  if (handedOver) {
+    switchMode(state, step, mode);
   }
   const result = await stepWithGuidance(context, root, {
     changeName: state.change_name,
     step,
     mode: "resume",
+    handedOver,
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: completedSteps(context.workflow, state)
   });
   if (result.isError) {
@@ -47026,7 +47088,7 @@ function refuseNoState(root, name) {
   }
   return refuse(`no define is in progress for "${name}". Start it with change_name "${name}" and start: true.`);
 }
-async function completeStep(context, root, state, { name, publish }) {
+async function completeStep(context, root, state, { name, publish, mode }) {
   if (!state) {
     return refuseNoState(root, name);
   }
@@ -47036,15 +47098,20 @@ async function completeStep(context, root, state, { name, publish }) {
       text: `OpenSpec change "${name}" is already defined (completed ${state.completed_at}). The define workflow is finished; do not call next_step again.`
     };
   }
-  return checkAndAdvance(context, root, state, { step, publish });
-}
-async function checkAndAdvance(context, root, state, { step, publish }) {
-  let following = nextStepId(context.workflow, step);
-  const canDeclareNoSpecs = step === "specs" || step === "proposal" && following === "specs";
-  const declaration = canDeclareNoSpecs ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
-  if ("problem" in declaration) {
-    return refuse(declaration.problem);
+  const switchTo = mode === (state.mode ?? "interactive") ? void 0 : mode;
+  if (switchTo && step !== "proposal") {
+    return switchTo === "quick" ? refuse(`To switch OpenSpec change "${name}" to quick mode, call next_step with change_name "${name}", start: true, and mode: "quick" before completing the step.`) : refuse("A quick define can switch to interactive only when its proposal completes.");
   }
+  return checkAndAdvance(context, root, state, { step, publish, switchTo });
+}
+function stepSpecsDeclaration(root, state, step, following) {
+  return step === "specs" || step === "proposal" && following === "specs" ? specsDeclaration(root, state.change_name, state.mode) : { skipSpecs: false };
+}
+async function checkAndAdvance(context, root, state, { step, publish, switchTo }) {
+  let following = nextStepId(context.workflow, step);
+  const declaration = stepSpecsDeclaration(root, state, step, following);
+  if ("problem" in declaration) return refuse(declaration.problem);
+  if (declaration.skipSpecs && switchTo === "interactive") return refuse("An interactive define needs at least one spec.");
   const skipCurrent = step === "specs" && declaration.skipSpecs;
   const refusal = skipCurrent ? void 0 : await stepArtifactRefusal(context, root, state.change_name, step);
   if (refusal) {
@@ -47053,6 +47120,7 @@ async function checkAndAdvance(context, root, state, { step, publish }) {
   if (following === "specs" && declaration.skipSpecs) {
     following = nextStepId(context.workflow, following);
   }
+  if (switchTo) switchMode(state, step, switchTo);
   return following ? advance(context, root, state, { from: step, to: following }) : finishDefine(context, root, state, publish);
 }
 async function stepArtifactRefusal(context, root, name, step) {
@@ -47078,6 +47146,7 @@ async function advance(context, root, state, move) {
     step: move.to,
     mode: "continue",
     defineMode: state.mode,
+    switchedAt: state.switched_at,
     completed: []
   });
   if (result.isError) {
@@ -47148,7 +47217,9 @@ function registerNextStep({ server: server2, context, calls: calls2, cwdFor }) {
       inputSchema: {
         change_name: external_exports.string().optional().describe("The OpenSpec change name (lowercase letters, digits, hyphens). May be left out when exactly one define is in progress."),
         start: external_exports.boolean().optional().describe("true to start a new define or resume one in progress. Leave it out to complete the current step."),
-        mode: external_exports.enum(defineModes).optional().describe("Mode for a new define. Defaults to interactive. A resume keeps its saved mode."),
+        mode: external_exports.enum(defineModes).optional().describe(
+          'Mode for a new define. Defaults to interactive. With start: true, "quick" also switches an in-progress interactive define to quick mode. Other resumes keep the saved mode. When completing the proposal without start, set "quick" or "interactive" to switch modes. Switching to interactive requires specs.'
+        ),
         publish: external_exports.boolean().optional().describe("false to skip pushing and opening a pull request on the call that completes the last step.")
       },
       // The last call commits and can push the branch and open a pull request.

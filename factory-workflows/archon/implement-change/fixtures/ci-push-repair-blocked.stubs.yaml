@@ -18,9 +18,10 @@ audit__verify-implementation-commits: {"ok":true,"problems":""}
 audit__session-report: {"blocked":false,"reason":"","actions":[]}
 reset-round-evidence: {"round":1,"last":false,"own_changes":"","scope_reason":""}
 acceptance-test: {"ready":true,"reason":""}
-wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md"}
+wait-ci: {"status":"passed","had_checks":true,"head_moved":false,"report":"ci/round-1.md","effect":"CI passed and does not hold the round back."}
 check-round-evidence: {"problems":"none"}
 acceptance-handoff: {"ready":true,"reason":""}
+check-handoff: {"ok":true,"problems":""}
 acceptance-gate: {"ready":true,"fix":false,"reasons":""}
 check-acceptance-progress: {"progressed":true,"push":false}
 draft-pr__verify-clean-for-pr: {"ok":true,"problems":""}
@@ -60,7 +61,7 @@ review-package__apply-page-edits: {"ok":true,"problems":""}
 publish-review-package: {"succeeded":false,"page":"review-page-round-1.html","message":"Review round 1: fixture"}
 end-run: {"succeeded":false,"reason":""}
 end-ci-cycle: {"done":true,"fix":false,"cycle":1}
-fix-pr: {"blocked":false,"reason":"blocked decision","actions":[]}
+fix-pr: {"blocked":false,"reason":"","actions":[{"id":"review-42","action":"fixed","note":"Added the guard."}]}
 push-ci-fix: {"ok":false,"problems":"cannot push"}
 repair-push-ci-fix: {"blocked":true,"reason":"missing permission","actions":[]}
 acceptance__push-recheck: {"ok":true,"problems":""}

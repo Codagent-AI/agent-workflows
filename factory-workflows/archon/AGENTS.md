@@ -91,7 +91,7 @@ No test or fixture may read these files, quote them, or check that a node's reso
 - The inspection audit runs on `@reviewer` with a large fallback; code review and ranking use reviewer/medium and completion judgment uses tester/medium.
 - Keep completion verdict limits and progress checks independent of the judge. Preserve report-mode continuation from the end of acceptance through archive and finalize to the package; earlier checks keep their fatal defaults.
 - Commit the decision and dispute logs before archive; later agent entries belong to the committed current change folder. Preserve unrelated index and worktree changes during archive commits.
-- Scripts own PR state and description mutations through the forge. The finalize fixer records thread decisions, and the post-push script applies them. Each reply ends with `<!-- codagent-reply -->`. Merge only on the reviewer’s current-page merge answer and only at the reviewed head when archive and finalize passed.
+- Scripts own PR state and description mutations through the forge. The finalize fixer records decisions for threads and review bodies. The post-push script applies thread decisions and saves handled review bodies. Each reply ends with `<!-- codagent-reply -->`. Merge only on the reviewer’s current-page merge answer and only at the reviewed head when archive and finalize passed.
 - Ranking requirements are inventoried independently of the ranking agent. Preserve external PR text and verify the published generated body by reading it back.
 
 ## The forge
@@ -104,9 +104,11 @@ The first node after `validate-inputs` runs `archon forge check` for the remote 
 
 Maintenance also checks the issue host for `workitem.view`, `workitem.comments` and, for URLs, `resolve:subject`. Plain text uses only the delivery forge.
 
-CI reads all review threads and conversation comments through the forge. Only actors with `type: bot` are bots. Unresolved review threads and requested-changes reviews count as feedback. Top-level conversation comments, including the PR author's, are informational. The pack defers threads answered by a marked run reply. The tester can use the read-only command supplied by the CI wait to refresh conversation comments. Agents still push with `git`. The pack uses Archon's forge for all pull request operations.
+CI reads all review threads and conversation comments through the forge. Only actors with `type: bot` are bots. Unresolved review threads and requested-changes reviews count as feedback. Finalize also acts on submitted comment reviews with text until their body is handled. Acceptance and review retests list unhandled bodies for the tester to judge while keeping the CI status. Top-level conversation comments and approval notes are informational. The pack defers threads answered by a marked run reply. The tester can use the read-only command supplied by the CI wait to refresh conversation comments. Agents still push with `git`. The pack uses Archon's forge for all pull request operations.
 
 ## What a run writes
+
+Before each acceptance or retest gate, the workflow checks the handoff files and resumes the same tester once if the handoff is unfinished.
 
 The checklist is `<change_dir>/checklist.md`, committed with the change. Agents and scripts share these files under the run's `$ARTIFACTS_DIR`:
 
@@ -120,6 +122,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `completion-problems.txt`, `completion-check.json`, `completion-verdict.json`, `completion-loop.jsonl`, `completion-state.json` | completion scripts | Independent completion checks, retained judgments and bounded-loop counters. |
 | `continue-snapshot.json`, `implementation-remaining.md`, `implementor-response.md` | completion scripts | Progress comparison and judge/implementor handoff. |
 | `archive/state.json`, `archive/before.json`, `archive/specs-before.json`, `archive/local-specs.json` | archive scripts | Owned archive paths and preexisting changes used to verify the isolated commit. |
+| `ci/handled-reviews.json` | Finalize posting script | IDs and exact body digests of reviews handled across cycles and rounds. |
 | `ci/finalize-<n>.md`, `ci/final.md`, accompanying JSON and `ci/latest.json` | finalize scripts | Per-cycle CI reports and final-head reuse state. |
 | `step-results.json`, `finalize-results.json`, `acceptance-stop.txt` | finish scripts | Outcomes, blockers and work remaining. |
 | `acceptance-commands/round-<n>/manifest.json` | tester | Per-round command evidence entries. The handoff corrects entries that fail validation. |
@@ -134,7 +137,7 @@ The checklist is `<change_dir>/checklist.md`, committed with the change. Agents 
 | `review-answers-round-<n>.json`, `review-response-round-<n>.json` | review scripts and implementor | Reviewer's saved answer, with the link of each follow-up issue filed for it, and the implementor's response. |
 | `acceptance-screenshots/round-<k>/`, `acceptance-journeys/round-<k>.json` | tester | Manifest-listed screenshots and the journeys exercised each acceptance round. |
 | `review/accepted-head.txt`, `review/retested-commits.json`, `review/round-<n>/` | review scripts | Accepted revision, retested commits and prior round results. |
-| `evidence/` | implementor | Saved output each checklist row's evidence names. |
+| `evidence/` | implementor, tester | Saved checklist output and records of checks that run an agent. |
 | `planned-checklist.md`, `evidence-problems.txt` | scripts | The planned checklist, and the evidence check's problem list. |
 | `nodes/audit.md` | Archon | The reviewer's inspection audit findings. |
 | `session-report.md` | implementor | The implementor's session report, which the acceptance tester reads. |

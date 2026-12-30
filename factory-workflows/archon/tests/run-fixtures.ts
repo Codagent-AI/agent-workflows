@@ -146,6 +146,36 @@ function checkTriageStop(archon: string[], repo: string, env: NodeJS.ProcessEnv)
   console.log(`Triage stop trace: ${later.length} downstream nodes skipped; ${end.output}`);
 }
 
+function checkWorkflowGuards(archon: string[], repo: string, env: NodeJS.ProcessEnv): void {
+  const cases = [
+    ['ci-fix', 'post-thread-decisions', 'stubbed'],
+    ['ci-fixer-blocked', 'post-thread-decisions', 'skipped'],
+    ['ci-push-repair-blocked', 'post-thread-decisions', 'skipped'],
+    ['finish-handoff-failed', 'acceptance-gate', 'skipped'],
+    ['finish-retest-handoff-failed', 'feedback__gate-retest', 'skipped'],
+  ] as const;
+  for (const [name, nodeId, state] of cases) {
+    const file = join(repo, STAGED_PACK, 'implement-change/fixtures', `${name}.stubs.yaml`);
+    const { fixture, 'exec-code': execCode, ...stubs } = Bun.YAML.parse(readFileSync(file, 'utf8')) as {
+      fixture: { expect: string; inputs: Record<string, string> };
+      'exec-code'?: boolean;
+    };
+    const stubFile = join(dirname(repo), `${name}.json`);
+    writeFileSync(stubFile, JSON.stringify(stubs));
+    const args = ['codagent-implement-change', '--stubs', stubFile];
+    if (execCode) args.push('--exec-code');
+    for (const [key, value] of Object.entries(fixture.inputs)) args.push('--input', `${key}=${value}`);
+    const result = dryRun(archon, repo, env, args);
+    assert.equal(result.status, fixture.expect === 'failed' ? 1 : 0, result.stderr || result.stdout);
+    const [traceJson = ''] = result.stdout.trim().split('\n{\n', 1);
+    const { outcome, trace } = JSON.parse(traceJson) as RunTrace;
+    assert.equal(outcome, fixture.expect, name);
+    const node = trace.find(entry => entry.nodeId === nodeId);
+    assert.equal(node?.state, state, name);
+    console.log(`${name}: ${nodeId} ${state}`);
+  }
+}
+
 const scratch = mkdtempSync(join(tmpdir(), 'archon-fixtures-'));
 try {
   const home = join(scratch, 'home');
@@ -155,17 +185,23 @@ try {
   writeFileSync(join(home, 'config.yaml'), 'defaultAssistant: claude\n');
   const archon = (process.env.ARCHON ?? 'archon').split(/\s+/).filter(Boolean);
   const env = { ...process.env, ARCHON_HOME: home, ARCHON_TELEMETRY_DISABLED: '1' };
-  if (!process.argv.includes('--packaged-source')) {
+  if (process.argv.includes('--review-posting-guards')) {
     commitPack(pack, repo);
-    run([...archon, 'validate', 'workflows'], repo, env);
-    const target = process.argv.includes('--entry-inputs') ? 'codagent-commit-definition' : STAGED_PACK;
-    run([...archon, 'workflow', 'test', target], repo, env);
-    checkTriageStop(archon, repo, env);
-    checkInvalidEnums(archon, repo, env);
-    checkRejectedMaintenance(archon, repo, env);
+    checkWorkflowGuards(archon, repo, env);
+  } else {
+    if (!process.argv.includes('--packaged-source')) {
+      commitPack(pack, repo);
+      run([...archon, 'validate', 'workflows'], repo, env);
+      const target = process.argv.includes('--entry-inputs') ? 'codagent-commit-definition' : STAGED_PACK;
+      run([...archon, 'workflow', 'test', target], repo, env);
+      checkTriageStop(archon, repo, env);
+      checkInvalidEnums(archon, repo, env);
+      checkRejectedMaintenance(archon, repo, env);
+      if (!process.argv.includes('--entry-inputs')) checkWorkflowGuards(archon, repo, env);
+    }
+    checkPackagedSource(archon, pack, join(scratch, 'project'), env);
+    checkCodexSchemas(archon, pack, join(scratch, 'project'), env);
   }
-  checkPackagedSource(archon, pack, join(scratch, 'project'), env);
-  checkCodexSchemas(archon, pack, join(scratch, 'project'), env);
 } catch (error) {
   console.error((error as Error).message);
   process.exitCode = 1;

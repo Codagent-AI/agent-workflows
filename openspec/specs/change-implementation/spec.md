@@ -386,16 +386,46 @@ A checklist row SHALL be `verified` only when every check it names has passed fo
 - **THEN** the audit reports the row and names the test without output
 
 ### Requirement: Evidence from running an agent matches ordinary use
-A step that runs an agent to verify a checklist row or answer review feedback SHALL follow the rules acceptance follows for a check that runs an agent. An inconclusive check SHALL NOT verify the row, and the step SHALL NOT report it as passed. The row or the response SHALL name anything the step added, removed or changed for the tested agent. This SHALL NOT affect a row checked another way, such as by reading.
+A step that runs an agent to verify a checklist row or answer review feedback SHALL follow the rules acceptance follows for a check that runs an agent. That includes repeating a badly run check once before the step ends. An inconclusive check SHALL NOT verify the row, and the step SHALL NOT report it as passed. The row or the response SHALL name anything the step added, removed or changed for the tested agent. This SHALL NOT affect a row checked another way, such as by reading.
 
 #### Scenario: Person asks for agent checks in review feedback
 - **WHEN** the person asks on the review page for five checks of which skill an agent picks, and the feedback step makes them
 - **THEN** each tested agent gets only the plain request and its usual tools in a throwaway copy, and the step stops each one from outside at its first choice
 
 #### Scenario: Feedback step gave the answer away
-- **WHEN** the feedback step added instructions that told the tested agents what to notice
+- **WHEN** the feedback step added instructions that told the tested agents what to notice, and the one repeat of each check was inconclusive too or could not be made
 - **THEN** the rows stay `not verified`, and the response says the checks were inconclusive and what was added
 
 #### Scenario: Prompt rule checked by reading
 - **WHEN** a row says it is checked by reading a prompt
 - **THEN** reading it can verify the row, and no agent has to run
+
+#### Scenario: Repeat settles the check
+- **WHEN** the feedback step's first session was inconclusive because of an added hint, and the repeat without the hint shows the behavior
+- **THEN** the repeat's record is the row's evidence, and the response says in plain words that the first try was discarded and why
+
+### Requirement: Planned rows do not ask for a CI result
+A planned checklist row SHALL name the test, the command, or what will be checked by reading to verify its behavior, and SHALL NOT ask for a result from the pull request's CI, which does not exist until the pull request opens. When a test or command runs locally, the local result SHALL be the row's evidence.
+
+#### Scenario: Test plan asks for local and CI results
+- **WHEN** the test plan says the existing server tests must pass locally and in CI
+- **THEN** the row's check is the local test run, and a passing local run is enough to mark the row `verified`
+
+#### Scenario: Test that only CI runs
+- **WHEN** a planned test does not fit the local time limits, or is a live test the plan has CI run
+- **THEN** the row names the test, and the implementor marks it `not verified` and names its CI coverage
+
+### Requirement: A CI result is not remaining implementation work
+The completion judge SHALL NOT name a pull request, a push or a CI result as remaining work. For a `not verified` row, a check with named CI coverage SHALL NOT hold up the verdict `complete` if it passed locally, it does not fit the local time limits, or the test plan assigns the live test to CI. The judge SHALL apply these conditions per check and still require each other eligible local check to pass. The existing live-test allowance and setup requirements SHALL continue to apply.
+
+#### Scenario: Only the CI result is missing
+- **WHEN** all work is done, and the only row that is not `verified` passed its local tests and waits for the CI job it names
+- **THEN** the judge's verdict is `complete`, and the audit starts
+
+#### Scenario: Local check was skipped
+- **WHEN** a row is `not verified`, one of its tests is eligible to run locally and fits within the time limits, the test plan does not assign it to run live in CI, and the implementor left it to CI without running it
+- **THEN** the judge's verdict is `continue`, naming the local test
+
+#### Scenario: Other work remains
+- **WHEN** one row waits only for CI and another row has unfinished work
+- **THEN** the judge's verdict is `continue`, and the remaining work names only the unfinished work

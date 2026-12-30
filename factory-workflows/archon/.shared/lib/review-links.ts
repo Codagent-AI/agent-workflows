@@ -58,20 +58,44 @@ function fileTarget(context: LinkContext, target: string) {
   return committedFile(context, path) ? blobUrl(context, path) + anchor : undefined;
 }
 
-// A path in the change folder as it was before the archive, moved into the archived folder.
-function archivedPath(folder: string, path: string) {
+// Match URLs before repository paths so a full URL is copied as one match.
+const urlText = /[a-zA-Z][a-zA-Z\d+.-]*:\/\/(?:(?:[^\s<>[\]|"'`()/@]*@)?\[[a-fA-F\d:.]+\])?(?:[^\s<>\]|"'`()]|\([^\s<>\]|"'`()]*\))*/.source;
+
+function activeFolder(folder: string): string | undefined {
   const archived = /^(.+)\/archive\/\d{4}-\d{2}-\d{2}-([^/]+)$/.exec(folder);
-  const active = archived ? `${archived[1]}/${archived[2]}/` : '';
-  return active && path.startsWith(active) ? `${folder}/${path.slice(active.length)}` : undefined;
+  return archived ? `${archived[1]}/${archived[2]}` : undefined;
+}
+
+type ArchiveContext = Pick<LinkContext, 'exec' | 'head' | 'folder'>;
+
+function committedArchive(active: string, { exec, head, folder }: ArchiveContext): string | undefined {
+  if (!(head && active.includes('/'))) return;
+  const scope = folder === active ? `${posix.dirname(active)}/archive/` : folder;
+  const tree = output(exec, 'git', ['--literal-pathspecs', 'ls-tree', '--full-tree', '-z', '--format=%(objecttype) %(path)', head, '--', active, scope]);
+  if (tree === undefined) return;
+  const entries = tree.split('\0').filter(Boolean);
+  if (entries.some(entry => entry.slice(entry.indexOf(' ') + 1) === active)) return;
+  const archives = entries.filter(entry => entry.startsWith('tree ')).map(entry => entry.slice(5))
+    .filter(path => activeFolder(path) === active);
+  return archives.length === 1 ? archives[0] : undefined;
+}
+
+export function archivedPaths(text: string, context: ArchiveContext): string {
+  const active = activeFolder(context.folder) ?? context.folder;
+  const archived = committedArchive(active, context);
+  if (!archived) return text;
+
+  const escaped = active.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const paths = new RegExp(String.raw`${urlText}|(?<![\p{L}\p{N}_.~/-])((?:\.?/)?)${escaped}(?!\.?[\p{L}\p{N}_-])`, 'gu');
+  return text.replace(paths, (match, prefix: string | undefined) => prefix === undefined ? match : `${prefix}${archived}`);
 }
 
 /** Points the description's links to repository paths at those files in the head commit. A link to a file the head lacks keeps only its label. */
 export function descriptionLinks(text: string, context: LinkContext): string {
-  return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (link, label: string, href: string) => {
+  return archivedPaths(text, context).replace(/\[([^\]]+)\]\(([^)]+)\)/g, (link, label: string, href: string) => {
     if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(href)) return link;
     const path = href.replace(/^\.?\//, '');
-    const moved = archivedPath(context.folder, path);
-    const target = fileTarget(context, path) ?? (moved && fileTarget(context, moved));
+    const target = fileTarget(context, path);
     return target ? `[${label}](${target})` : label;
   });
 }

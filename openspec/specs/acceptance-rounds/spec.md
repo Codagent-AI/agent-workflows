@@ -118,18 +118,18 @@ The workflow SHALL wait for CI only when the tester reports `ready: true`.
 
 #### Scenario: Tester is not ready for CI
 - **WHEN** the tester reports `ready: false` with a reason
-- **THEN** the wait is skipped and the handoff records `not run` and the reason
+- **THEN** the wait is skipped, the handoff is told that the round is not ready because the tester reported so before CI, and the handoff records the reason
 
 #### Scenario: Tester is ready
 - **WHEN** the tester reports `ready: true`
-- **THEN** the workflow waits for CI, writes `ci/round-<n>.md`, and passes its status and path to the tester's handoff
+- **THEN** the workflow waits for CI, writes `ci/round-<n>.md`, and passes its path and whether CI holds the round back to the tester's handoff
 
 ### Requirement: The tester writes the handoff after the CI wait
 The workflow SHALL have the same tester session write the full handoff after the wait in every round, since the rounds can end after any round.
 
 #### Scenario: Handoff resumes the tester
 - **WHEN** the CI wait ended or was skipped
-- **THEN** the tester session that explored the change resumes and receives the CI status, the report path and the reason
+- **THEN** the tester session that explored the change resumes and receives the report path, if there is one, and whether CI holds the round back
 
 ### Requirement: Convergence needs one revision, tested and ready
 The gate SHALL report ready only when all of the following hold at the current `HEAD`: the round status ends with `READY <HEAD>`, the tested revision is `<HEAD>`, the exploration log and the handoff are not empty, and no tracked file has uncommitted changes.
@@ -582,7 +582,7 @@ In each acceptance round after the first, the tester SHALL compare the required 
 - **THEN** the retest runs that journey only
 
 ### Requirement: The handoff accounts for every required check
-The handoff of each acceptance round SHALL say, for every required check, which round made it, or that it is still open and why. An earlier round SHALL be named only when nothing since then affects its result. A reason SHALL be one the tester could not change, such as a used-up allowance or a missing credential, with its evidence.
+The handoff of each acceptance round SHALL say, for every required check, which round made it, or that it is still open and why. An earlier round SHALL be named only when nothing since then affects its result. A reason SHALL be one the tester could not change, such as a used-up allowance or a missing credential, or that a check was inconclusive after its repeat or with no repeat allowed, with its evidence.
 
 #### Scenario: Check never made
 - **WHEN** the rounds end, and no round made the live trial the plan asked for because its live runs were used up
@@ -591,6 +591,10 @@ The handoff of each acceptance round SHALL say, for every required check, which 
 #### Scenario: Check made in an earlier round
 - **WHEN** round 1 made a required check and round 2 only retested a fix
 - **THEN** round 2's handoff names the check and says round 1 made it
+
+#### Scenario: Check still inconclusive
+- **WHEN** a check that runs an agent was inconclusive, and so was its repeat
+- **THEN** the handoff names the check as not made, and says what was wrong with each session
 
 ### Requirement: A check that runs an agent matches ordinary use
 When a check runs an agent to see how it behaves, the tester SHALL give it the request a user would send, its usual tools, and no added hints or limits, in a throwaway copy it may change. The tester MAY stop it from outside once the behavior has shown. The tester SHALL confirm from the output that the agent could see what is being checked, and SHALL report anything it added, removed or changed.
@@ -609,7 +613,7 @@ When what is being checked was not available to the tested agent, or something t
 
 #### Scenario: Skills were hidden
 - **WHEN** the setting that stops the tested agent from editing files also hides its skills, and the agent names the right skill anyway
-- **THEN** the check is inconclusive, and the tester makes it again with the skills visible or reports it as not made
+- **THEN** the check is inconclusive, and the tester makes it again with the skills visible, or reports it as not made when the plan allows no other session
 
 #### Scenario: Agent was told the answer
 - **WHEN** the tester's added instructions state the condition the agent was supposed to notice
@@ -637,3 +641,265 @@ For a required check of an agent following instructions, the tester SHALL start 
 #### Scenario: Skill selection with no agent session allowed
 - **WHEN** the plan allows no agent sessions, and a spec says a plain request makes an agent pick the skill
 - **THEN** the handoff names that behavior as not made, with the reason
+
+### Requirement: The tester reads in full what its checks depend on
+The tester SHALL read in full the change's approved artifacts and every document or diff a check made by reading covers. Text SHALL count as read only when it reached the tester. When a reply is cut short, the tester SHALL read the missing part before it relies on the text or reports the check as made. Search hits, selected lines and a saved copy SHALL NOT count as reading. Other output MAY be capped or cut.
+
+#### Scenario: Reply is cut short
+- **WHEN** the plan asks the tester to compare what fifteen files say, and the reply with their text is cut after the first part
+- **THEN** the tester reads the rest of the files before it reports the check as made
+
+#### Scenario: Diff is cut short
+- **WHEN** the check compares a prompt with its version on the base branch, and the middle of the diff is cut
+- **THEN** the tester reads the missing part of the diff before it says that no rule was lost
+
+#### Scenario: Approved spec is cut
+- **WHEN** the tester prints the change's specs together with the diff, and the cut falls inside a spec
+- **THEN** the tester reads the missing part of the spec before it decides what to check
+
+#### Scenario: Saved copy holds the full text
+- **WHEN** a command's saved output holds the full text of a document, and only part of it reached the tester
+- **THEN** the document does not count as read
+
+#### Scenario: Only search hits were seen
+- **WHEN** the check is that no rule was lost from a document, and the tester has only searched it for a few phrases
+- **THEN** the tester does not report the check as made
+
+#### Scenario: Long log
+- **WHEN** a build prints a long log, and the tester only needs its last lines
+- **THEN** the tester may cap the output
+
+### Requirement: The log shows what a check made by reading covered
+For a check made by reading, the exploration log SHALL say what the tester read and compared, and SHALL cite the file and line behind each finding.
+
+#### Scenario: Prompts compared
+- **WHEN** the tester compared what five prompts say about one rule and found that two disagree
+- **THEN** the log names the five prompts, and cites the file and line of the two passages that disagree
+
+#### Scenario: Nothing found
+- **WHEN** the tester read both versions of a document in full and found no lost rule
+- **THEN** the log names both versions, says that it read and compared them in full, and says that no lost rule was found
+
+### Requirement: Reading is not recorded as command evidence
+The tester SHALL NOT record the reading of documents or diffs as command evidence. A command whose output shows a behavior it checked SHALL still be recorded.
+
+#### Scenario: Documents printed to be read
+- **WHEN** the tester prints several prompts to compare them
+- **THEN** it does not run that command through the recorder, and the round's command evidence has no entry for it
+
+#### Scenario: Search shows a behavior
+- **WHEN** a check runs the product's own search command, and its output shows the behavior being checked
+- **THEN** the tester records that command as command evidence
+
+### Requirement: A tested agent starts clean
+When a check runs a separate agent, that agent SHALL start without the tester's conversation, findings or expectations. An agent that started with any of them SHALL NOT count as separate, and its check SHALL be inconclusive.
+
+#### Scenario: Agent starts with the tester's conversation
+- **WHEN** the tester starts an agent with a copy of its own conversation, which says what is being checked, and the agent does everything right
+- **THEN** the check is inconclusive
+
+#### Scenario: Agent starts with only the request
+- **WHEN** the agent starts in a new session that holds the request and what any session in that project loads
+- **THEN** it counts as a separate agent
+
+### Requirement: An agent check is judged from the session's record
+The tester SHALL keep a record of what the tested agent did, with its messages, its commands and their output, and SHALL decide the check from that record. The agent's own summary SHALL NOT decide it. Each session's record, a discarded one included, SHALL stay with the run's evidence unless it exposes private data. A later record SHALL NOT overwrite an earlier one. The exploration log SHALL name each retained record. For any deleted record, the log SHALL give a safe attempt identifier and the discard reason without disclosing private data. A record that exposes private data SHALL be deleted and SHALL NOT be used to decide the check. A tested agent that saved no evidence of its own SHALL be a finding only when the instructions being checked tell it to save some.
+
+#### Scenario: Check is about what happened along the way
+- **WHEN** the check is whether the agent asks the user a required question before editing a file
+- **THEN** the tester finds the question and the subsequent edit in that order in the record before it reports that the check passed
+
+#### Scenario: Only a summary was kept
+- **WHEN** the agent's closing message says it asked the user the required question before editing a file, and the tester has no record of the session
+- **THEN** the message does not decide the check
+
+#### Scenario: Later round makes the check again
+- **WHEN** round 1 left a check inconclusive, and round 2 makes it again
+- **THEN** both rounds' records are kept, and each round's log names its own
+
+#### Scenario: Tester plays the person
+- **WHEN** the tester answers the tested agent over several turns
+- **THEN** the record holds every turn
+
+#### Scenario: Agent saved no evidence
+- **WHEN** the record shows that the agent did what the skill says, the agent saved no log of its own, and the skill does not ask for one
+- **THEN** the check passes, and the missing log is not a finding
+
+#### Scenario: Skill asks for saved output
+- **WHEN** the skill tells the agent to save the output of its check, and the record shows that it did not
+- **THEN** that is a finding
+
+#### Scenario: Record holds private data
+- **WHEN** the record of a session exposes a credential
+- **THEN** the tester discards the record and does not count the check on it
+
+### Requirement: The request names the instructions unless finding them is the check
+When a check is whether an agent can follow a skill or other instructions that a user asks for by name, the request SHALL name them. When the check is whether an agent finds or chooses the instructions, or when they are meant to apply without being asked for, the request SHALL NOT name them.
+
+#### Scenario: Agent follows a named skill
+- **WHEN** the plan asks for an agent that follows the change's new skill
+- **THEN** the request names the skill, and adds nothing about what the tester expects to see
+
+#### Scenario: Agent has to choose the skill
+- **WHEN** the check is whether a plain request makes an agent pick the skill
+- **THEN** the request does not name the skill
+
+#### Scenario: Instructions apply on their own
+- **WHEN** the check is whether an agent keeps to a rule in the project's instruction file
+- **THEN** the request gives an ordinary task and does not mention the file or the rule
+
+### Requirement: A badly run agent check is repeated once
+When the way a check was run made it inconclusive, the step that ran it SHALL first judge the session's record if one can still be found. If that does not settle the check, the step SHALL correct the method and run the check once more before it ends, when the plan's limits allow it. It SHALL NOT run it a third time. A check that showed the product misbehaving SHALL NOT be repeated to get another result.
+
+#### Scenario: Record settles it
+- **WHEN** the tester has only the agent's summary, and then finds the session's full record
+- **THEN** it decides the check from the record and starts no second session
+
+#### Scenario: Method corrected
+- **WHEN** the first request left out the skill that the plan wanted followed
+- **THEN** the tester runs the check again in the same round with the skill named, and the exploration log covers both sessions
+
+#### Scenario: Plan allows no second session
+- **WHEN** the plan allows one agent session, and that session was inconclusive
+- **THEN** the tester starts no other session, and the check stays open
+
+#### Scenario: Product misbehaved
+- **WHEN** a session that was run well shows the agent skipping a step the skill requires
+- **THEN** the tester records a finding and does not run the session again in that round
+
+### Requirement: A check the tester could not run well does not hold the round back
+In an ordinary acceptance round, an agent check that is still inconclusive only because of how it was run, after its repeat or when the plan allows none, SHALL stay open with its reason, and SHALL NOT by itself keep the round from being ready. A setup problem that the run can fix SHALL still do so. In a retest that the person asked for, an inconclusive check SHALL leave the retest not ready.
+
+#### Scenario: Repeat was inconclusive too
+- **WHEN** both sessions for a planned check were inconclusive because of how the tester ran them, and nothing else is wrong
+- **THEN** the round is ready, its handoff names the check as not made with the reason, and no fix runs for it
+
+#### Scenario: Another finding starts a round
+- **WHEN** a check is still open for that reason, and the round also found a defect in the product
+- **THEN** the round is not ready because of the defect, and the next round makes the open check again
+
+#### Scenario: Setup can be fixed
+- **WHEN** the tested agent cannot start because the change's own install script fails
+- **THEN** the tester records the problem, and the round is not ready
+
+#### Scenario: Person asked for the retest
+- **WHEN** the person chose Retest for a journey, and its agent check is still inconclusive after the repeat
+- **THEN** the retest is not ready, and the reason says why
+
+### Requirement: The handoff is told whether CI holds the round back
+After the CI wait, the workflow SHALL state in plain words whether the CI result holds the round back, and why. The handoff and the round's CI report SHALL carry the same statement. CI SHALL NOT hold the round back when its status is `passed` and the head did not move, whether or not the pull request has checks. Every other result SHALL hold it back. This SHALL apply to each acceptance round and each retest.
+
+#### Scenario: Pull request has no checks
+- **WHEN** no check appeared during the wait and nothing else is wrong on the pull request
+- **THEN** the handoff and the report say that the pull request has no CI checks and that this does not hold the round back
+
+#### Scenario: Checks passed
+- **WHEN** every check passed and the head did not move
+- **THEN** the handoff and the report say that CI does not hold the round back
+
+#### Scenario: Check failed
+- **WHEN** a check failed
+- **THEN** the handoff and the report say that CI holds the round back because it failed
+
+#### Scenario: Checks still running
+- **WHEN** the wait ended while a check was still running
+- **THEN** the handoff and the report say that CI holds the round back because it has not finished
+
+#### Scenario: Conflict without checks
+- **WHEN** no check appeared and the pull request conflicts with its base branch
+- **THEN** the handoff and the report say that CI holds the round back
+
+#### Scenario: Head moved during the wait
+- **WHEN** every check passed, and the local head or the pull request's head moved off the commit CI was read for
+- **THEN** the handoff and the report say that CI holds the round back because it does not cover the current head
+
+#### Scenario: Retest without checks
+- **WHEN** a feedback round retests a journey on a pull request that has no checks
+- **THEN** the retest's handoff is told that this does not hold the round back
+
+### Requirement: The handoff is written whatever the round's result
+The tester SHALL write the handoff and the round status in every round and every retest, also when CI holds the round back, a finding is open, or the round is not ready for another reason.
+
+#### Scenario: CI still running
+- **WHEN** the CI wait ended with a check still running
+- **THEN** the tester writes the handoff, which names the check, and the round status `NOT_READY`
+
+### Requirement: A faulty evidence record does not hold the round back
+A faulty screenshot, command or journey record SHALL NOT by itself make a round or a retest not ready. The tester SHALL correct or remove it and then decide readiness from what it tested. A check that was never made SHALL still count as not made.
+
+#### Scenario: Only the records are faulty
+- **WHEN** the tester found no defect, CI does not hold the round back, and a command record has a bad excerpt
+- **THEN** the tester corrects or removes the record and writes the round status `READY` for the tested commit
+
+### Requirement: An unfinished handoff is finished once by its tester
+After the handoff of each acceptance round and each retest, the workflow SHALL check that the tester's files are complete. When they are not, the same tester session SHALL resume once to finish the handoff before the gate judges the round. When they are, no tester step SHALL run.
+
+#### Scenario: Handoff and status not written
+- **WHEN** the tester ends its handoff without writing the handoff file and the round status
+- **THEN** its session resumes once and is told that both are missing, and the gate runs after it
+
+#### Scenario: Log saved under another name
+- **WHEN** round 2's tester saved its log as `exploration-log-round-2.md` and there is no `exploration-log.md`
+- **THEN** its session resumes and is told to keep the log as `exploration-log.md`
+
+#### Scenario: Log saved under both names
+- **WHEN** round 2's tester left both `exploration-log.md` and `exploration-log-round-2.md`
+- **THEN** its session resumes and is told to keep only `exploration-log.md`
+
+#### Scenario: Status in another form
+- **WHEN** the round status is `READY` without a commit SHA
+- **THEN** the tester's session resumes and is told what the status must look like
+
+#### Scenario: Ready without a full tested revision
+- **WHEN** the round status is `READY` with a full commit SHA, and the tested revision is missing or holds a short SHA
+- **THEN** the tester's session resumes and is told what the tested revision must look like
+
+#### Scenario: Not ready and nothing tested
+- **WHEN** the tester could not test any commit, wrote its handoff, its log and `NOT_READY`, and recorded no tested revision
+- **THEN** the tester does not resume
+
+#### Scenario: Faulty records remain
+- **WHEN** the tester ended its handoff without its files, and a command record of the round is still faulty
+- **THEN** the resumed session is also told which record is faulty and why
+
+#### Scenario: Handoff is complete
+- **WHEN** the tester wrote every file and the round status is `NOT_READY`
+- **THEN** the tester does not resume, and the gate judges the round
+
+#### Scenario: Only a record is faulty
+- **WHEN** the tester wrote every file and one command record is still faulty
+- **THEN** the tester does not resume, and the page leaves the record out and lists it
+
+#### Scenario: Still missing after finishing
+- **WHEN** the resumed session ends and the handoff is still missing
+- **THEN** the tester does not resume again, and the gate reports not ready and names the file
+
+#### Scenario: Retest handoff unfinished
+- **WHEN** a retest's tester ends its handoff without writing the round status
+- **THEN** the retest's session resumes once before the retest is judged
+
+### Requirement: What makes the tester's files complete
+The tester's files SHALL count as complete when all of these hold:
+- the handoff and `exploration-log.md` exist and are not empty;
+- there is no exploration log under the current round's number;
+- the round status is `NOT_READY` or `READY` with a full commit SHA;
+- the tested revision names a full commit SHA, unless the round status is `NOT_READY`.
+
+#### Scenario: Complete and ready
+- **WHEN** the handoff and the log are written, and the status and the tested revision each name a full commit SHA
+- **THEN** the files count as complete
+
+#### Scenario: Earlier round's log
+- **WHEN** round 2's files are written and `exploration-log-round-1.md` holds round 1's log
+- **THEN** the files count as complete
+
+### Requirement: Finishing a handoff keeps the tester's own verdict
+The finishing step SHALL ask the tester for what is missing and SHALL leave the verdict to the tester. The tester MUST record as tested only a commit that it tested.
+
+#### Scenario: Tester found a defect
+- **WHEN** the tester found a defect, ended without its files, and its session resumes
+- **THEN** it writes the handoff and `NOT_READY`, and the round goes on as any round that is not ready
+
+#### Scenario: Current commit was not tested
+- **WHEN** the tested revision is missing and the tester did not test the current head
+- **THEN** the tester does not name the current head as tested, and writes `NOT_READY`

@@ -6,13 +6,14 @@ ENV_FILE=${SETUP_TRIAL_ENV_FILE:-$HOME/.agent-evals/credentials/suite.env}
 # The folder the agent starts in, in the container.
 WD=/home/dev
 
-# parse_args [--workflow] <ref> <out dir>: set WORKFLOW (1 with --workflow), REF and OUT.
+# parse_args [--workflow | --workflow-from-ref] <ref> <out dir>: set WORKFLOW (1 with either flag),
+# PACK_FROM_REF (1 with --workflow-from-ref), REF and OUT.
 parse_args() {
-    WORKFLOW=''
-    if [ "${1:-}" = --workflow ]; then
-        WORKFLOW=1
-        shift
-    fi
+    WORKFLOW='' PACK_FROM_REF=''
+    case ${1:-} in
+        --workflow) WORKFLOW=1; shift ;;
+        --workflow-from-ref) WORKFLOW=1 PACK_FROM_REF=1; shift ;;
+    esac
     REF=${1:-}
     OUT=${2:-}
 }
@@ -22,7 +23,7 @@ parse_args() {
 start_trial() {
     local c=$1 ref=$2 out=$3
     if [ -z "$ref" ] || [ -z "$out" ]; then
-        echo "usage: $(basename "$0") [--workflow] <pushed ref of Codagent-AI/agent-workflows> <new output folder>" >&2
+        echo "usage: $(basename "$0") [--workflow | --workflow-from-ref] <pushed ref of Codagent-AI/agent-workflows> <new output folder>" >&2
         exit 2
     fi
     if ! command -v jq >/dev/null; then
@@ -41,15 +42,20 @@ start_trial() {
         echo "env file $ENV_FILE not found; set SETUP_TRIAL_ENV_FILE" >&2
         exit 2
     fi
+    if docker container inspect "$c" >/dev/null 2>&1; then
+        echo "container already exists: $c; remove it yourself before retrying" >&2
+        exit 2
+    fi
     mkdir -p "$out"
     exec > >(tee "$out/trial.log") 2>&1
     if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
         echo "building $IMAGE"
         docker build -q -t "$IMAGE" "$S" >/dev/null || exit 1
     fi
-    docker rm -f "$c" >/dev/null 2>&1
     # USER as a login terminal sets it: Archon needs it for the user's own preferences.
-    docker run -d --name "$c" -e USER=dev --env-file "$ENV_FILE" "$IMAGE" >/dev/null || exit 1
+    TRIAL_CONTAINER=$(docker run -d --name "$c" -e USER=dev --env-file "$ENV_FILE" "$IMAGE") || exit 1
+    printf "%s\n" "$TRIAL_CONTAINER" > "$out/container-id.txt"
+    trap 'record_versions "$TRIAL_CONTAINER" "$OUT"' EXIT
     echo "trial of $ref in container $c, output in $out"
     # Ask for git's push endpoint, as a push does first, so a token that cannot push fails now.
     if [ -n "$WORKFLOW" ] && [ "$(term "$c" sh -c 'curl -s -o /dev/null -w "%{http_code}" -u "x-access-token:${GH_TOKEN:-$GITHUB_TOKEN}" "https://github.com/$0.git/info/refs?service=git-receive-pack"' "$TRIAL_REPO")" != 200 ]; then
@@ -62,6 +68,14 @@ log() { printf '\n=== %s\n' "$*"; }
 
 # term <docker exec args...>: run a command in the container like a user's terminal would.
 term() { docker exec "$@" 2>/dev/null; }
+
+# Capture version evidence before the caller removes the container.
+record_versions() {
+    term "$1" bash -lic 'for tool in claude codex node openspec acpx archon; do
+        printf "%s: " "$tool"
+        "$tool" --version || printf "unavailable\n"
+    done' > "$2/versions.txt"
+}
 
 # bindings: each role of the trial's container $C, the scope that decides it and its binding, as
 # Archon lists them. Without Archon's config.yaml it lists nothing, since the listing would create

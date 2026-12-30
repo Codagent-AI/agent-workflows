@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import type { ToolText } from "../src/finish.js";
 import { parseGuidance, renderGuidance } from "../src/guidance.js";
@@ -10,7 +10,7 @@ import { STATE_FILE } from "../src/state.js";
 import { loadWorkflow, parseWorkflow, renderStep } from "../src/steps.js";
 import { supportedVersion } from "../src/version.js";
 import {
-  CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, pathWithout, session, writeArtifacts,
+  CHANGE, defined, fakeLog, type Fixture, makeContext, makeFixture, modeWorkflow, pathWithout, session, writeArtifacts,
 } from "./helpers.js";
 
 const DIR = `openspec/changes/${CHANGE}`;
@@ -390,25 +390,9 @@ test("INTEG-5: hidden step files are skipped, and stray or symlinked-out ones re
   assert.throws(() => loadWorkflow(root), outsideFolder);
 });
 
-function modeFixtureText(label: string): string {
-  return [`Before ${label}`, ...defineModes.flatMap((mode) => [
-    `{{#${mode}}}`, `${mode} ${label}`, `{{/${mode}}}`,
-  ]), `After ${label}`].join("\n");
-}
-
-function modeWorkflow(fixture: Fixture) {
-  const block = (label: string) => modeFixtureText(label).split("\n").map((line) => `      ${line}`).join("\n");
-  const steps = STEPS.map((step) => `  - id: ${step}\n    prompt: |\n${block(step)}`);
-  fixture.write("plugin/workflow.yaml", [
-    "name: Mode fixture", "description: Mode rendering", "shared_prompts:", "  every_step: |", block("shared"),
-    "steps:", ...steps,
-  ].join("\n"));
-  fixture.write("plugin/steps/proposal.md", modeFixtureText("file"));
-  return loadWorkflow(join(fixture.repo, "plugin"));
-}
-
 function assertModeText(result: ToolText, mode: DefineMode, step: string): void {
   assert.equal(result.isError, undefined, result.text);
+  assert.ok(result.text.includes(`Define mode: ${mode}.`));
   const labels = step === "proposal" ? [step, "file", "shared"] : [step, "shared"];
   assertInOrder(result.text, labels.flatMap((label) => [`Before ${label}`, `${mode} ${label}`, `After ${label}`]));
   const other = mode === "quick" ? "interactive" : "quick";
@@ -417,22 +401,29 @@ function assertModeText(result: ToolText, mode: DefineMode, step: string): void 
   }
 }
 
+function modeFixture(t: TestContext) {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.dir, { recursive: true, force: true }));
+  return { fixture, context: makeContext(fixture, { workflow: modeWorkflow(fixture) }) };
+}
+
 for (const mode of defineModes) {
-  test(`INTEG-1: ${mode} mode persists from start to finish`, async () => {
-    const fixture = makeFixture();
-    const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+  test(`INTEG-1: ${mode} mode persists from start to finish`, async (t) => {
+    const { fixture, context } = modeFixture(t);
     const { next } = session(context);
     const result = await next({ ...START, mode });
-    assert.ok(result.text.includes(`Define mode: ${mode}.`));
     assertModeText(result, mode, "proposal");
     assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
     writeArtifacts(fixture);
     assertModeText(await next(), mode, "specs");
 
     const resumed = session(context).next;
-    const resumedResult = await resumed(mode === "quick" ? START : { ...START, mode: "quick" });
+    const resumedResult = await resumed(START);
     assertModeText(resumedResult, mode, "specs");
-    assert.ok(resumedResult.text.includes(`Define mode: ${mode}.`));
+    if (mode === "quick") {
+      const requestedInteractive = await resumed({ ...START, mode: "interactive" });
+      assertModeText(requestedInteractive, "quick", "specs");
+    }
     assert.equal(JSON.parse(fixture.read(STATE)).mode, mode);
     for (const step of STEPS.slice(2)) {
       assertModeText(await resumed(), mode, step);
@@ -448,15 +439,14 @@ for (const mode of defineModes) {
   });
 }
 
-test("INTEG-1: legacy state resumes as interactive even when quick is requested", async () => {
-  const fixture = makeFixture();
-  const context = makeContext(fixture, { workflow: modeWorkflow(fixture) });
+test("INTEG-1: legacy state without a mode resumes as interactive", async (t) => {
+  const { fixture, context } = modeFixture(t);
   await session(context).next(START);
   const state = JSON.parse(fixture.read(STATE));
   delete state.mode;
   fixture.write(STATE, JSON.stringify(state));
 
-  const result = await session(context).next({ ...START, mode: "quick" });
+  const result = await session(context).next(START);
   assertModeText(result, "interactive", "proposal");
   assert.ok(result.text.includes("Define mode: interactive."));
 });

@@ -81,16 +81,7 @@ nodes:
             round: $reset-round-evidence.output.round
             max_minutes: 15
             interval_seconds: 30
-          output_format:
-            type: object
-            properties:
-              status: { type: string, enum: [passed, failed, pending, comments, error] }
-              had_checks: { type: boolean }
-              head_moved: { type: boolean }
-              report: { type: string }
-              comments_command: { type: string }
-            required: [status, had_checks, head_moved, report]
-            additionalProperties: false
+          output_format: round-ci
 
         # Reads the round's evidence records as the review page will, so the handoff can correct one the
         # page would leave out.
@@ -111,18 +102,37 @@ nodes:
           context: { resume: acceptance-test }
           command: acceptance-handoff
           with:
-            ci_status: { from: $wait-ci.output.status, if_skipped: "not run" }
+            ci_effect: { from: $wait-ci.output.effect, if_skipped: "CI was skipped because you reported the change was not ready before CI. The round is not ready." }
             ci_report: { from: $wait-ci.output.report, if_skipped: "none" }
             comments_command: { from: $wait-ci.output.comments_command, if_skipped: "" }
-            ci_reason: $acceptance-test.output.reason
             evidence_problems: $check-round-evidence.output.problems
             record_command: $reset-round-evidence.output.record_command
+          output_format: tester-result
+
+        # Finish incomplete files once in the session that wrote the handoff.
+        - id: check-handoff
+          depends_on: [acceptance-handoff]
+          script: check-handoff
+          runtime: bun
+          with:
+            round: $reset-round-evidence.output.round
+          output_format: check
+
+        - id: finish-handoff
+          depends_on: [check-handoff]
+          when: "$check-handoff.output.ok == 'false'"
+          model: ['@tester', medium]
+          context: { resume: acceptance-handoff }
+          command: finish-handoff
+          with:
+            problems: $check-handoff.output.problems
           output_format: tester-result
 
         # Decides whether the round converged. A round that did not converge goes to a fix, unless it is
         # the last, which ends the rounds with its findings for the handoff.
         - id: acceptance-gate
-          depends_on: [acceptance-handoff]
+          depends_on: [check-handoff, finish-handoff]
+          trigger_rule: none_failed_min_one_success
           script: acceptance-gate
           runtime: bun
           with:

@@ -1,6 +1,6 @@
 # agent-workflows
 
-Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. You write each spec with an agent. Then a software factory builds, reviews and tests the change, and hands back a pull request with the key decisions and results highlighted.
+Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. Approve a reviewed plan with `plan-quick-change` and let the agent take it through implementation, or work through every OpenSpec step together with `define-full-spec`. When you launch implementation, the software factory builds, reviews and tests the change, then hands back a pull request with the key decisions and results highlighted.
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
 
@@ -31,7 +31,7 @@ OpenSpec specifies a set of requirement changes:
 
 Agent Workflows adds:
 
-- **A guided workflow to define the change.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Each step is a conversation with you, and code checks its documents before the next step starts.
+- **A guided workflow to define the change.** The `define-openspec-change` plugin takes you through five steps, in an order code enforces: proposal, specs, design, test plan, and a review of the whole approach. Work through each step with the agent or approve the reviewed proposal and hand over the rest. Code checks the documents before the next step starts.
 - **A test plan for each change.** OpenSpec has none.
 - **Crosschecks.** Separate agents, from other vendors if you configure them, review the proposal and the approach.
 - **No task list.** The factory plans the work itself, in place of OpenSpec's tasks and apply.

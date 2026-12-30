@@ -418,3 +418,26 @@ test('report mode preserves fatal defaults and emits a failure report for blocke
   const blocked = run({INPUTS_STRICT:'true',INPUTS_ON_FAILURE:'report',INPUTS_BLOCKED:'true',INPUTS_REASON:'missing permission'});
   expect(blocked.exitCode).toBe(0);expect(JSON.parse(blocked.stdout.toString()).problems).toContain('missing permission');
 });
+
+test.each([
+  ['acceptance', { wait: 'wait-ci', tester: 'acceptance-test', handoff: 'acceptance-handoff',
+    check: 'check-handoff', finish: 'finish-handoff', gate: 'acceptance-gate', round: '$reset-round-evidence.output.round' }],
+  ['feedback', { wait: 'wait-retest-ci', tester: 'retest-journeys', handoff: 'handoff-retest',
+    check: 'check-retest-handoff', finish: 'finish-retest-handoff', gate: 'gate-retest', round: '$prepare-retest.output.round' }],
+])('wires the CI effect and one conditional handoff finish in %s', (block, { wait, tester, handoff, check, finish, gate, round }) => {
+  const nodes = packNodes(block);
+  const entry = (id: string) => packNode(nodes, id);
+  const handoffNode = entry(handoff).node;
+  expect(resumedSession(nodes, entry(handoff))).toBe(entry(tester));
+  expect(entry(wait).node.when).toContain(`$${tester}.output.ready == 'true'`);
+  expect(handoffNode.with?.ci_effect).toMatchObject({ from: `$${wait}.output.effect`, if_skipped: expect.stringMatching(/skipped because you reported.*not ready before CI\. The round is not ready\./) });
+  expect(handoffNode.with?.ci_report).toEqual({ from: `$${wait}.output.report`, if_skipped: 'none' });
+  expect(outputSchema(entry(wait))).toMatchObject({ required: expect.arrayContaining(['effect']) });
+  expect(entry(check).node).toMatchObject({ depends_on: [handoff], script: 'check-handoff', with: { round } });
+  const finishNode = entry(finish).node;
+  expect(finishNode.when).toContain(`$${check}.output.ok == 'false'`);
+  expect(finishNode).toMatchObject({ depends_on: [check], model: handoffNode.model, with: { problems: `$${check}.output.problems` } });
+  expect(resumedSession(nodes, entry(finish))).toBe(entry(handoff));
+  expect(outputSchema(entry(finish))).toEqual(outputSchema(entry(handoff)));
+  expect(entry(gate).node).toMatchObject({ depends_on: [check, finish], trigger_rule: 'none_failed_min_one_success' });
+});

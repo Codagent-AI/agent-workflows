@@ -27,7 +27,9 @@ The pull request description holds the change summary and the run's state: succe
 
 ## Review in conversation
 
-Ask the `codagent-archon` plugin's `review-run` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. The skill shows the complete answer for approval, sends it, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
+Ask the `codagent-archon` plugin's `review-change` skill to review a change name, issue, pull request, or run ID. It reads the published round data and the run's records, gives its merge or another-round verdict, and walks you through the open items with its own recommendations. You can go through every item individually. In questions about what to do with an item, the skill puts its own recommendation first and labels alternatives that take less or more work as “(simpler)” or “(more complex)”.
+
+The last question tells you what your choice will send. The skill needs your yes to merge. If you decline and request no work, the run keeps waiting. Once your decisions settle the answer, the skill sends it, tells you what it sent, and follows the run to the next page or its outcome. Factory issues you choose to file are public.
 
 Each published round has a `review-page-round-<n>.json` artifact. If the round was published before the pack saved this file, the skill gives you the review page address.
 
@@ -160,7 +162,7 @@ Archon stores your answer, but the run goes on only on a host that is running. U
 
 The page sends only to an Archon server without web login, or with its web UI origin configured. If the page can't reach the wait, it says so. See [Troubleshooting](troubleshooting.md#a-review-page-answer-does-not-continue-the-run).
 
-To request work on the forge, use a review thread or a requested-changes review. Top-level conversation comments appear as information in the CI report.
+To request work on the forge, use a review thread, a requested-changes review, or a submitted comment review with text. Finalize acts on a comment review until its body is handled. Acceptance and retests list unhandled bodies for the tester to judge while keeping the CI status. Top-level conversation comments and approval notes are informational.
 
 ## The two logs
 

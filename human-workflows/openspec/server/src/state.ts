@@ -57,6 +57,7 @@ export interface DefineState {
   change_name: string;
   change_dir: string;
   mode?: DefineMode | undefined;
+  switched_at?: StepId | undefined;
   status: "in_progress" | "complete";
   current_step: StepId | null;
   steps: Partial<Record<StepId, StepTimes>>;
@@ -93,6 +94,15 @@ export function newState(workflow: Workflow, changeName: string, { at, lead, mod
   };
 }
 
+const reviewerSchema = z.object({
+  cli: z.string(),
+  model: z.string().optional(),
+  effort: z.string(),
+  effort_applied: z.boolean(),
+  status: z.string(),
+  code: z.string().optional(),
+});
+
 /** The state file's shape, for one workflow and one change. A step id must be one of the workflow's. */
 function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineState> {
   const ids = stepIds(workflow);
@@ -111,14 +121,6 @@ function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineSt
     started_at: text,
     ended_at: text,
   });
-  const reviewer = z.object({
-    cli: text,
-    model: text.optional(),
-    effort: text,
-    effort_applied: z.boolean(),
-    status: text,
-    code: text.optional(),
-  });
   const crosscheck = z.object({
     crosscheck_id: text,
     step,
@@ -126,7 +128,7 @@ function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineSt
     working_tree: text,
     started_at: text,
     ended_at: text,
-    reviewers: z.array(reviewer),
+    reviewers: z.array(reviewerSchema),
   });
   return z
     .object({
@@ -136,6 +138,7 @@ function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineSt
       // The finish step commits this folder, so a saved state cannot point it anywhere else.
       change_dir: z.literal(changeDirFor(changeName)),
       mode: z.enum(defineModes).optional(),
+      switched_at: step.optional(),
       status: z.enum(["in_progress", "complete"]),
       current_step: step.nullable(),
       steps: z.record(step, times),
@@ -149,6 +152,10 @@ function stateSchema(workflow: Workflow, changeName: string): z.ZodType<DefineSt
     .refine((state) => state.status !== "in_progress" || state.current_step !== null, {
       error: "an in-progress define needs a current_step",
       path: ["current_step"],
+    })
+    .refine((state) => state.switched_at === undefined || state.mode === "quick", {
+      error: "a switch step requires quick mode",
+      path: ["switched_at"],
     });
 }
 

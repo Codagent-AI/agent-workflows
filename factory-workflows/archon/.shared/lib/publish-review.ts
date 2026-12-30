@@ -84,6 +84,7 @@ export function publishPackage(tools: Tools, source: PackageSource,
   let data = buildPageData(source, links, content);
   const entries = readPages(dir).filter(entry => entry.round < options.round);
   const newPage: PageEntry = { round: options.round, file: `review-page-round-${options.round}.html`, head,
+    changeFolder: folder,
     message: `${prefix(options.round)} Review the page and answer with feedback or merge.`,
     state: stateLine(failures, data.red.length, blocked),
     status: 'current', time: new Date().toISOString(), run: options.run, archonUrl: options.archonUrl,

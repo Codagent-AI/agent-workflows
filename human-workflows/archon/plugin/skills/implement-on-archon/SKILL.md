@@ -133,11 +133,11 @@ The ordinary wait stops for a run outcome, a pause asking for an answer, a lost 
 
 ## 4. Review pages and run outcome
 
-When the ordinary wait stops at an attention message beginning `Review round <n>:`, use the sibling `serve` skill to ensure a server for the run's Archon home. Give `<archon address>/api/artifacts/<run id>/review-page.html` using the address `serve` reports. Use this same procedure whenever giving a page address, including lookup. If `serve` fails, report its reason and give the run ID and artifact name. Offer to review the round in conversation with `review-run`, then stop following the run. Leave any running server available.
+When the ordinary wait stops at an attention message beginning `Review round <n>:`, use the sibling `serve` skill to ensure a server for the run's Archon home. Give `<archon address>/api/artifacts/<run id>/review-page.html` using the address `serve` reports. Use this same procedure whenever giving a page address, including lookup. If `serve` fails, report its reason and give the run ID and artifact name. Offer to review the round in conversation with `review-change`, then stop following the run. Leave any running server available.
 
 ### Follow after an answer
 
-When the person says they answered the page, or `review-run` has sent its answer, use `serve` for this Archon home and start the ordinary background wait from step 3. If `serve` fails, report the reason and tell the person to run `archon workflow wake` (using the run ID and launch checkout as described by `archon-cli`). Start the wait with `--quiet-continuation` because you already gave the continuation instructions. The host that continues the run needs its forge and provider logins, plus cloc if it reports the optional size count. A fork release binary includes Bun for the pack's script steps. A source build uses Bun on PATH.
+When the person says they answered the page, or `review-change` has sent its answer, use `serve` for this Archon home and start the ordinary background wait from step 3. If `serve` fails, report the reason and tell the person to run `archon workflow wake` (using the run ID and launch checkout as described by `archon-cli`). Start the wait with `--quiet-continuation` because you already gave the continuation instructions. The host that continues the run needs its forge and provider logins, plus cloc if it reports the optional size count. A fork release binary includes Bun for the pack's script steps. A source build uses Bun on PATH.
 
 If the ordinary wait stops at the same unanswered review pause, say that the run has no answer yet and stop. Identify the pause from the run record or, if you have no earlier pause ID, the round the person answered. If the wait reaches another review pause, give the current page address and stop as above, even when Archon has reopened the same round.
 
@@ -158,7 +158,7 @@ For a PR lookup, or when no run on a change-name item has a page, use the Archon
 
 ### Resume a watch in a later session
 
-Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. At an unanswered review wait, give the page address through `serve`, offer `review-run`, and stop. When pending or running, start the ordinary wait. For a paused run with an answer stored, use **Follow after an answer**. If the run has ended, report how it ended. Avoid repeating the page announcement or a successful serve check when lookup already gave the same address.
+Given a change name or an issue reference, look first for a pending, running or paused run on the item, even if it has no review page yet. If there is no open item run, find the run as for page lookup. At an unanswered review wait, give the page address through `serve`, offer `review-change`, and stop. When pending or running, start the ordinary wait. For a paused run with an answer stored, use **Follow after an answer**. If the run has ended, report how it ended. Avoid repeating the page announcement or a successful serve check when lookup already gave the same address.
 
 ## 5. A failed or stuck run
 

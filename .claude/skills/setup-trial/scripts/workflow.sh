@@ -6,6 +6,9 @@
 TRIAL_REPO=${SETUP_TRIAL_REPO:-pacaplan/archon-live-trial}
 TRIAL_CHANGE=add-greeting-config
 CLONE=/home/dev/${TRIAL_REPO##*/}
+# With --workflow-from-ref the workflow runs this checkout of the ref. Setup installs the pack from
+# the release tag that matches VERSION, so an installed pack never has a branch's own changes.
+PACK_CHECKOUT=/home/dev/agent-workflows
 WORKFLOW_HOURS=${SETUP_TRIAL_WORKFLOW_HOURS:-2}
 # merge: answer the first review page with merge, wait for the run to end, and revert the merge on
 # the fixture's main. review-page: stop at the first review page and close the pull request.
@@ -23,7 +26,19 @@ workflow_prepare() {
     local c=$1
     shift
     BRANCH=$c-$(date -u +%Y%m%d-%H%M%S)
-    term -i "$c" bash -lic 'bash -s -- "$@"' _ "$TRIAL_REPO" "$@" < "$S/workflow-prepare.sh"
+    term -i "$c" bash -lic 'bash -s -- "$@"' _ "$TRIAL_REPO" "$@" < "$S/workflow-prepare.sh" || return 1
+    [ -z "$PACK_FROM_REF" ] || workflow_clone_pack "$c"
+}
+
+# workflow_clone_pack <container>: check out the ref under test for the run to use as its pack.
+workflow_clone_pack() {
+    docker exec "$1" git clone -q --depth 1 --branch "$REF" https://github.com/Codagent-AI/agent-workflows.git "$PACK_CHECKOUT" 2>&1 || return 1
+    echo "pack: checkout of $REF at $(term "$1" git -C "$PACK_CHECKOUT" rev-parse HEAD)"
+}
+
+# workflow_prompt: what the user asks the agent for, naming the pack checkout when there is one.
+workflow_prompt() {
+    echo "Use the codagent-archon:implement-on-archon skill to implement the $TRIAL_CHANGE change on a new branch named $BRANCH starting from main.${PACK_FROM_REF:+ Use the pack checkout at $PACK_CHECKOUT.} Launch the run, tell me its run ID, and stop there: I will watch it myself."
 }
 
 # workflow_wait <container> <run> <file> [wait-run.sh options]: wait with the installed skill's
@@ -43,7 +58,7 @@ workflow_wait() {
 # pull request and review page, take it through a merge unless WORKFLOW_END says otherwise, then
 # stop the run if it has not ended, close the pull request if it is still open and delete the branch.
 workflow_finish() {
-    local c=$1 run status message page code pr answered=''
+    local c=$1 run status message page code pr acceptance answered=''
     run=$(term "$c" bash -lc "archon workflow runs --item $TRIAL_CHANGE --cwd $CLONE --json" |
         jq -r '.runs // [] | sort_by(.startedAt) | last | .id // empty')
     if [ -z "$run" ]; then
@@ -59,6 +74,10 @@ workflow_finish() {
     term "$c" bash -lc "archon workflow artifacts $run pull-request.json --cwd $CLONE" > "$OUT/workflow-pull-request.json"
     term "$c" bash -lc "archon workflow artifacts $run review/pages.json --cwd $CLONE" > "$OUT/workflow-pages.json"
 
+    acceptance=$(term "$c" bash -lc "archon workflow artifacts $run acceptance-preparation-status.txt --cwd $CLONE") || acceptance=''
+    printf '%s\n' "${acceptance:-UNAVAILABLE}" > "$OUT/workflow-acceptance.txt"
+    echo "workflow acceptance: ${acceptance:-UNAVAILABLE}"
+
     status=$(jq -r '.status // "unknown"' "$OUT/workflow-run.json" 2>/dev/null)
     message=$(jq -r '.metadata.wait.message // ""' "$OUT/workflow-run.json" 2>/dev/null)
     page=$(jq -r 'last | .file // empty' "$OUT/workflow-pages.json" 2>/dev/null)
@@ -68,7 +87,15 @@ workflow_finish() {
         term "$c" cat /tmp/review-page.html > "$OUT/workflow-review-page.html"
         echo "workflow: REVIEW-PAGE ($page, served with HTTP $code)"
         workflow_pr_state "$pr"
-        if [ "$WORKFLOW_END" = merge ] && [ -n "$pr" ]; then
+        if [ -n "$PACK_FROM_REF" ] && ! jq -e --arg root "$PACK_CHECKOUT/factory-workflows/archon" \
+            '.metadata.workflow_source.definitions | .from == "source" and .root == $root' \
+            "$OUT/workflow-run-verbose.json" >/dev/null 2>&1; then
+            echo "workflow: FAILED, run did not verify the pack checkout as its source; merge answer withheld"
+        elif [ -z "$acceptance" ]; then
+            echo "workflow: FAILED, acceptance status could not be read; merge answer withheld"
+        elif [ "$acceptance" != ACCEPTANCE_COMPLETE ]; then
+            echo "workflow: FAILED, acceptance did not pass; merge answer withheld"
+        elif [ "$WORKFLOW_END" = merge ] && [ -n "$pr" ]; then
             workflow_merge "$c" "$run" "$pr" && answered=1
         fi
     else
