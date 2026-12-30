@@ -17,7 +17,7 @@ You decide what to build. Go do something else while it builds. Come back to dec
 
 Want to work through the details yourself? Use `define-full-spec` to shape the proposal, specs, design and test plan with your agent before the factory builds it.
 
-[Get started](quickstart.md) · [Compare with plan mode](defining-a-change.md#compared-with-plan-mode-in-claude-code)
+[Get started](quickstart.md) · [Compare with plan mode](https://github.com/Codagent-AI/agent-workflows#compared-with-plan-mode-in-claude-code)
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](archon-fork.md).
 

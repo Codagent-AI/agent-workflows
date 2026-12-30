@@ -52,7 +52,7 @@ Setup also picks the agents that review your plans, from the CLIs you have: Clau
 Open a session in your repository and say what you want, the way you'd explain it to a colleague:
 
 ```text
-/define-openspec-change:plan-quick-change The app is hard to read at night. Add a dark theme
+/plan-quick-change The app is hard to read at night. Add a dark theme
 people can turn on in settings, and remember their choice the next time they open it.
 ```
 
@@ -63,8 +63,6 @@ Then:
 1. **Answer a few questions.** The agent reads the code first and asks only what it can't work out. If it already has what it needs, it goes straight to the plan.
 2. **Read the plan.** The agent writes a proposal, has other agents review it, and shows you the result.
 3. **Change it or approve it.** Say what you'd change in your own words, as many times as you like. When it's right, approve it.
-
-You don't need to name the change. The agent does that.
 
 To work through each step together instead, use `define-full-spec`. [Defining a change](defining-a-change.md) covers both.
 
@@ -78,7 +76,7 @@ The agent tells you when the change is ready. In the same session, run:
 
 | CLI | Command |
 |---|---|
-| Claude Code | `/codagent-archon:review-change` |
+| Claude Code | `/review-change` |
 | Codex | `$review-change` |
 
 It says whether it would merge, and walks you through what needs your call, with a recommendation for each. You can answer with a letter or a few words. Then it either sends your feedback for another round or, with your yes, merges the pull request.

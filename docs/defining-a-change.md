@@ -18,38 +18,6 @@ Quick refers to how much of your time it takes, not how much work the agents do.
 
 A define takes an OpenSpec change from an idea to committed documents in your own Claude Code or Codex session. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
 
-## Compared with plan mode in Claude Code
-
-If you've used plan mode, `plan-quick-change` should feel familiar. The difference is what happens before you approve, and what you have to do after.
-
-**Before you approve.** Your agent looks through the code, asks what it needs to know, and writes a proposal. Separate agents review it for gaps, risks and better approaches. You see the version that comes out of that review.
-
-**While it builds.** You can do something else. Your agent finishes the specs, design and test plan, has the whole approach reviewed, and hands it to the factory. Code decides which steps run and in what order, so you don't have to ask for each one or notice when one was skipped.
-
-**When it's ready.** You get a pull request, and [`review-change`](reviewing-a-run.md#review-in-conversation) walks you through what needs your call: decisions the agents made that the spec left open, disagreements they couldn't settle, and anything that failed or couldn't be verified. You send feedback for another round, or merge.
-
-A check means it happens by default, without you asking for it or configuring it.
-
-| By default | Claude Code plan mode | `plan-quick-change` |
-|---|:---:|:---:|
-| **Plan** | | |
-| Asks questions, writes a plan, and waits for your approval | ✅ | ✅ |
-| Separate agents review the plan before you approve it | ❌ | ✅ |
-| Writes a test plan, and specs for any behavior change | ❌ | ✅ |
-| Keeps the specs in the repository for future changes | ❌ | ✅ |
-| **Build** | | |
-| Lets you steer while it builds | ✅ | ❌ |
-| Follows a fixed sequence of build and verification steps | ❌ | ✅ |
-| Checks each specified behavior and records the evidence | ❌ | ✅ |
-| Separate agent reviews the code, and each finding is fixed or answered | ❌ | ✅ |
-| Separate agent tests the change as a user would | ❌ | ✅ |
-| Opens a pull request, then works through CI failures and review comments | ❌ | ✅ |
-| **Review** | | |
-| Logs the agents' decisions and unsettled disagreements | ❌ | ✅ |
-| Ranks what needs your call and walks you through it | ❌ | ✅ |
-
-Claude Code can do several of these when you ask or configure it, such as `/code-review` and pull requests.
-
 ## The five steps
 
 | Step | What you write | Reviewed by a crosscheck |
@@ -70,8 +38,8 @@ Use `define-full-spec` for a change you want to work through step by step. Ask t
 
 | Mode | Claude Code | Codex |
 |---|---|---|
-| Interactive | `/define-openspec-change:define-full-spec [what you want]` | `$define-full-spec [what you want]` |
-| Quick | `/define-openspec-change:plan-quick-change [what you want]` | `$plan-quick-change [what you want]` |
+| Interactive | `/define-full-spec [what you want]` | `$define-full-spec [what you want]` |
+| Quick | `/plan-quick-change [what you want]` | `$plan-quick-change [what you want]` |
 
 You don't need to name the change. The agent names it from what you want, without asking. If you'd rather choose the name, include it in your request. To [resume a define](#resume-a-define) in a new session, give its name or say which change you mean. A name uses lowercase letters, digits and hyphens, and starts with a letter or digit, for example `add-dark-mode`.
 
@@ -136,9 +104,9 @@ Before committing, the plugin runs `openspec validate --type change <name> --str
 
 | Skill | Claude Code | Codex | Who starts it |
 |---|---|---|---|
-| `define-full-spec` | `/define-openspec-change:define-full-spec` | `$define-full-spec` | You or the agent when you ask to define a change |
-| `plan-quick-change` | `/define-openspec-change:plan-quick-change` | `$plan-quick-change` | You or the agent for a behavior change you delegate |
-| `crosscheck` | `/define-openspec-change:crosscheck` | `$crosscheck` | You |
+| `define-full-spec` | `/define-full-spec` | `$define-full-spec` | You or the agent when you ask to define a change |
+| `plan-quick-change` | `/plan-quick-change` | `$plan-quick-change` | You or the agent for a behavior change you delegate |
+| `crosscheck` | `/crosscheck` | `$crosscheck` | You |
 
 The agent can use `ask-questions` during a define to put the recommended option first in multiple-choice questions about requirements or design and mark the other options as simpler or more complex when they differ. The proposal, specs, design, and test-plan prompts each include a step file that explains their process.
 

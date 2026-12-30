@@ -10,9 +10,41 @@ You decide what to build. Go do something else while it builds. Come back to dec
 
 Want to work through the details yourself? Use `define-full-spec` to shape the proposal, specs, design and test plan with your agent before the factory builds it.
 
-[Get started](docs/quickstart.md) · [Compare with plan mode](docs/defining-a-change.md#compared-with-plan-mode-in-claude-code)
+[Get started](docs/quickstart.md) · [Compare with plan mode](#compared-with-plan-mode-in-claude-code)
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
+
+## Compared with plan mode in Claude Code
+
+If you've used plan mode, `plan-quick-change` should feel familiar. The difference is what happens before you approve, and what you have to do after.
+
+**Before you approve.** Your agent looks through the code, asks what it needs to know, and writes a proposal. Separate agents review it for gaps, risks and better approaches. You see the version that comes out of that review.
+
+**While it builds.** You can do something else. Your agent finishes the specs, design and test plan, has the whole approach reviewed, and hands it to the factory. Code decides which steps run and in what order, so you don't have to ask for each one or notice when one was skipped.
+
+**When it's ready.** You get a pull request, and [`review-change`](docs/reviewing-a-run.md#review-in-conversation) walks you through what needs your call: decisions the agents made that the spec left open, disagreements they couldn't settle, and anything that failed or couldn't be verified. You send feedback for another round, or merge.
+
+A check means it happens by default, without you asking for it or configuring it.
+
+| By default | Claude Code plan mode | `plan-quick-change` |
+|---|:---:|:---:|
+| **Plan** | | |
+| Asks questions, writes a plan, and waits for your approval | ✅ | ✅ |
+| Separate agents review the plan before you approve it | ❌ | ✅ |
+| Writes a test plan, and specs for any behavior change | ❌ | ✅ |
+| Keeps the specs in the repository for future changes | ❌ | ✅ |
+| **Build** | | |
+| Lets you steer while it builds | ✅ | ❌ |
+| Follows a fixed sequence of build and verification steps | ❌ | ✅ |
+| Checks each specified behavior and records the evidence | ❌ | ✅ |
+| Separate agent reviews the code, and each finding is fixed or answered | ❌ | ✅ |
+| Separate agent tests the change as a user would | ❌ | ✅ |
+| Opens a pull request, then works through CI failures and review comments | ❌ | ✅ |
+| **Review** | | |
+| Logs the agents' decisions and unsettled disagreements | ❌ | ✅ |
+| Ranks what needs your call and walks you through it | ❌ | ✅ |
+
+Claude Code can do several of these when you ask or configure it, such as `/code-review` and pull requests.
 
 ## Deterministic workflows
 
