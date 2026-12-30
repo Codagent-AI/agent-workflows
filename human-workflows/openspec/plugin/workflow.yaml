@@ -46,7 +46,7 @@ steps:
 
       {{review:proposal-review.md}}
 
-      Before presenting an option to hand the work over or announcing a handover already chosen, check locally whether the repository has a commit and an `origin`, and whether `implement-on-archon` is callable in this session. Leave the full launch checks until the end. Explain which remaining documents you will write and review, that you will commit them on a new branch, and that you will launch implementation on Archon, which opens a pull request. No further approval is needed before the PR is ready for review unless a problem needs the person. Leave specs out of that explanation if the change has none. If any local prerequisite is missing, name the reason and explain that you will write, review, and commit the documents locally without launching implementation.
+      Before presenting an option to hand the work over or announcing a handover already chosen, check locally whether the repository has a commit and an `origin`, and whether `implement-on-archon` is callable in this session. Leave the full launch checks until the end. Explain which remaining documents you will write and review, that you will commit them on a new branch, and that you will launch implementation on Archon, which opens a pull request. No further approval is needed before the PR is ready for review unless a problem needs the person. Leave specs out of that explanation if the change has none. If any local prerequisite is missing, name the reason and explain that you will write, review, and commit the documents locally without launching implementation. Working step by step then ends with write and stop. Say what that does in this checkout: on a feature branch with a known default branch and an `origin`, it commits and pushes the branch, then tries to open a pull request with `gh`. Otherwise it only commits locally.
 
       {{#interactive}}
       If the result is running, poll `get_crosscheck` with its ID until it finishes. Check each finding before reporting a combined result, including failed reviewers and changed paths. Discuss consequential findings with the user before proposing updates.
@@ -54,7 +54,7 @@ steps:
       Use the shared handover instruction below for a request to take over mid-proposal. At the end of the proposal review, use only the handover paths in this proposal prompt, including when the person stated their choice earlier.
 
       If at least one reviewer succeeded and that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none. For this offer, put the choices in the conversation message without using a question tool.
-      - A. Apply the proposed updates and continue step by step (recommended), approving the remaining steps and choosing how to finish. If launch is unavailable, say the define will write and stop instead of offering a finish choice.
+      - A. Apply the proposed updates and continue step by step (recommended), approving the remaining steps and choosing how to finish. If launch is unavailable, say the define will write and stop, and what that does as described above, instead of offering a finish choice.
       - B. Apply the proposed updates and hand over the rest. Explain what that starts using the local checks above.
       - C. Change something first.
 
@@ -78,7 +78,7 @@ steps:
 
       Put the lettered choices in the message showing the reviewed proposal, without a question tool.
       - A. Approve and leave the rest to the agent (recommended). Explain what that starts using the local checks above. A plain approval without a letter means A.
-      - B. Approve and work through the rest together, approving each remaining step and following the interactive finish instructions.
+      - B. Approve and work through the rest together, approving each remaining step and following the interactive finish instructions. If launch is unavailable, say the define will write and stop, and what that does as described above.
       - C. Change something first.
 
       If the change has no specs, omit working together and label the edit option B. If the person asks to switch to full mode anyway, explain that it needs at least one spec and keep waiting for an answer. If they approve and choose to work together, complete proposal with `next_step` and `mode: "interactive"` without `start`. Continue at specs in interactive mode without redoing the review or asking for approval of the proposal again. If the returned step does not name interactive mode, stop and tell the person.
