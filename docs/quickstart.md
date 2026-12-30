@@ -71,12 +71,19 @@ The skill checks the branch the run will start from, launches the run, waits wit
 
 ## 4. Review and merge
 
-When the run finishes its work, it publishes a review page and waits. The skill gives you the page's address. Open it, answer the questions on each concern, and choose:
+When the run finishes its work, it waits for your review, and the agent tells you. Review the change in conversation:
 
-- **Send feedback** runs another round. The agents address your answers and publish a new page.
-- **Merge** merges the pull request at the head the page showed.
+| CLI | Command |
+|---|---|
+| Claude Code | `/codagent-archon:review-change add-dark-mode` |
+| Codex | `$review-change add-dark-mode` |
 
-[Reviewing a run](reviewing-a-run.md) explains the page, its tiers and its buttons. The page is experimental. If it doesn't work for you, answer from Archon's CLI instead, as that page describes.
+The skill says whether it would merge or run another round, and walks you through the items that need your call with its own recommendations. Once you've decided, it sends your answer:
+
+- **Feedback** runs another round. The agents address your answers, and the run waits for your review again.
+- **Merge** merges the pull request at the head you reviewed. The skill needs your yes first.
+
+The agent also gives you the address of a review page, which shows the same items with their screenshots and command output. The page is experimental. [Reviewing a run](reviewing-a-run.md) covers both.
 
 ## If something stops
 

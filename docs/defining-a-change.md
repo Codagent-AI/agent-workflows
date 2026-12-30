@@ -7,12 +7,48 @@ description: The five steps of a define, how to start and resume one, what is ch
 
 # Defining a change
 
-| Way to develop | Skill | What you do | When it fits |
-|---|---|---|---|
-| Plan, then implement | `plan-quick-change` | Approve the reviewed OpenSpec proposal, then hand over the remaining documents and implementation. | You want plan mode with OpenSpec and are comfortable delegating the work after approval. |
-| Full spec-driven development | `define-full-spec` | Work through the proposal, specs, design and test plan with the agent and approve each step. Choose how to finish after approach review. | You want to shape the details or stop after writing the documents. |
+| | `plan-quick-change` | `define-full-spec` |
+|---|---|---|
+| Way to develop | Plan, then implement | Full spec-driven development |
+| What you approve | The reviewed proposal | The proposal, specs, design and test plan, one at a time |
+| Who works out the details | The agents | You and the agent |
+| When it fits | You're comfortable handing over the details | The details matter enough to work through together, or you want to stop after writing the documents |
+
+Quick refers to how much of your time it takes, not how much work the agents do. Both write the change documents and have separate agents review the proposal and the whole approach. You can start with `define-full-spec` and hand over the rest at any step.
 
 A define takes an OpenSpec change from an idea to committed documents in your own Claude Code or Codex session. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
+
+## Compared with plan mode in Claude Code
+
+If you've used plan mode, `plan-quick-change` should feel familiar. The difference is what happens before you approve, and what you have to do after.
+
+**Before you approve.** Your agent looks through the code, asks what it needs to know, and writes a proposal. Separate agents review it for gaps, risks and better approaches. You see the version that comes out of that review.
+
+**While it builds.** You can do something else. Your agent finishes the specs, design and test plan, has the whole approach reviewed, and hands it to the factory. Code decides which steps run and in what order, so you don't have to ask for each one or notice when one was skipped.
+
+**When it's ready.** You get a pull request, and [`review-change`](reviewing-a-run.md#review-in-conversation) walks you through what needs your call: decisions the agents made that the spec left open, disagreements they couldn't settle, and anything that failed or couldn't be verified. You send feedback for another round, or merge.
+
+A check means it happens by default, without you asking for it or configuring it.
+
+| By default | Claude Code plan mode | `plan-quick-change` |
+|---|:---:|:---:|
+| **Plan** | | |
+| Asks questions, writes a plan, and waits for your approval | ✅ | ✅ |
+| Separate agents review the plan before you approve it | ❌ | ✅ |
+| Writes a test plan, and specs for any behavior change | ❌ | ✅ |
+| Keeps the specs in the repository for future changes | ❌ | ✅ |
+| **Build** | | |
+| Lets you steer while it builds | ✅ | ❌ |
+| Follows a fixed sequence of build and verification steps | ❌ | ✅ |
+| Checks each specified behavior and records the evidence | ❌ | ✅ |
+| Separate agent reviews the code, and each finding is fixed or answered | ❌ | ✅ |
+| Separate agent tests the change as a user would | ❌ | ✅ |
+| Opens a pull request, then works through CI failures and review comments | ❌ | ✅ |
+| **Review** | | |
+| Logs the agents' decisions and unsettled disagreements | ❌ | ✅ |
+| Ranks what needs your call and walks you through it | ❌ | ✅ |
+
+Claude Code can do several of these when you ask or configure it, such as `/code-review` and pull requests.
 
 ## The five steps
 

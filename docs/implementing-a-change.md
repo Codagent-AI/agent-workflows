@@ -36,7 +36,7 @@ The skill then:
 1. Checks the setup: that the role aliases resolve, that no other run is about to compete for your machine, and who holds the implementation branch.
 2. Launches the run, on a branch named after the change unless you name another.
 3. Waits in the background without using the model, and tells you when the run stops.
-4. When the run waits for you, gives you the review page's address and stops following. Tell the agent after you submit on the page, or use `review-change` to review and answer in conversation.
+4. When the run waits for you, tells you and stops following. Use `review-change` to review and answer in conversation. The skill also gives you the address of the experimental review page. If you answer there, tell the agent after you submit.
 5. When a run fails, finds the cause. It fixes what is safe, such as an expired login you re-run yourself or a transient error, and resumes the run, at most twice for the same cause. For anything else it reports.
 
 It never merges the pull request, never pushes to the implementation branch, and never abandons a run or removes a worktree without your say.
@@ -99,7 +99,7 @@ A run is a fixed sequence. Code decides the order, and a script checks each agen
 11. **Push after acceptance.** The workflow pushes the branch after the rounds. Each fix step has already rerun the checks it affects with their setup and cleanup, or recorded why a check could not run. A test that CI runs may be left for CI.
 12. **Archive and finalize.** The decision and dispute logs are committed. The OpenSpec change is archived into the living specs. The branch is pushed, the pull request is marked ready, and Finalize addresses CI failures, unresolved review threads, requested-changes reviews and unhandled comment review bodies in up to three cycles. Acceptance and retests list unhandled bodies for the tester to judge while keeping the CI status. Approval notes are informational. Each cycle waits at least three minutes, so a check that registers late, such as CodeRabbit's, is seen. A review bot's "still reviewing" notice is passed to the agent as information. Nothing warns you when a bot never finishes, so check the pull request for its review. With code review on, a fresh reviewer reviews each cycle's fix, with one fix round, before it is pushed. This runs even if acceptance didn't converge.
 13. **Rank and publish.** A fresh reviewer ranks what needs your call. One script checks and places the ranking, keeping valid items and reporting items it could not show. A fresh lead reviews the assembled page before publication.
-14. **Wait for you.** The run pauses at the review page. See [Reviewing a run](reviewing-a-run.md).
+14. **Wait for you.** The run pauses for your review. Use `review-change` to go through it in conversation, or open the review page. See [Reviewing a run](reviewing-a-run.md).
 
 With `stop_after: acceptance` the run ends after step 11, leaving the pull request a draft and the change unarchived.
 

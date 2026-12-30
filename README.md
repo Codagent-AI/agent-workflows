@@ -1,21 +1,29 @@
 # agent-workflows
 
-Agent Workflows is an opinionated toolkit for spec-driven development that just works out of the box. Approve a reviewed plan with `plan-quick-change` and let the agent take it through implementation, or work through every OpenSpec step together with `define-full-spec`. When you launch implementation, the software factory builds, reviews and tests the change, then hands back a pull request with the key decisions and results highlighted.
+**Spec-driven development and a software factory for Claude Code and Codex, ready to use out of the box.**
+
+If you've used plan mode, you already know how to start. Tell your agent what you want, answer a few questions, and approve a reviewed plan with `plan-quick-change`.
+
+Agent Workflows takes it from there. Agents write the specs, design and test plan, and build the change. Separate agents review the code and test the change as a user would. You get a pull request, and `review-change` walks you through the decisions and results that need your attention.
+
+You decide what to build. Go do something else while it builds. Come back to decide whether to ship it.
+
+Want to work through the details yourself? Use `define-full-spec` to shape the proposal, specs, design and test plan with your agent before the factory builds it.
+
+[Get started](docs/quickstart.md) · [Compare with plan mode](docs/defining-a-change.md#compared-with-plan-mode-in-claude-code)
 
 > **Agent Workflows is in preview.** The full define, build and accept loop works on Claude Code and Codex, on macOS and Linux, and its own changes are built with it. Expect breaking changes before 1.0, such as workflow names and settings files. The review page is experimental: expect it to change more than the rest. At least while it's in preview, it runs on the [Codagent fork of Archon](docs/archon-fork.md).
 
-To try it, follow the [Quickstart](docs/quickstart.md): install it, then take one small change from define to merge.
-
 ## Deterministic workflows
 
-A change goes through three phases: define, build and accept. To define it, you and an agent write a spec by following a pre-defined workflow, one step at a time. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you answer the questions on the review page the factory publishes, then send feedback for another round or merge.
+A change goes through three phases: define, build and accept. To define it, you approve a reviewed proposal and let your agent finish the spec, or work through each step together. Code sets the order of the steps either way. To build it, the factory implements and verifies the change through a deterministic sequence of steps of its own. To accept it, you review the result in conversation with the `review-change` skill, which walks you through what needs your call, then send feedback for another round or merge.
 
 ## Core principles
 
 - **Spec-driven development, with OpenSpec.** Every change starts as an OpenSpec change: a proposal, specs, a design, and a test plan. A spec is not a ticket. You still do the thinking. The tasks are not defined up front, the factory figures out how to break down the work.
-- **Archon runs the factory.** Archon is the workflow engine, and the factory is Archon running the Codagent pack. You hand off a finished spec. Archon runs the pack's steps in order, and your agents do the work in each one: they implement the change, test it and fix what the checks find. Then the pack opens a pull request.
-- **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. You give the factory a well-defined spec, and it records the assumptions and decisions it made for you to review.
-- **Humans make the judgment calls.** You review the spec, the agents' decisions and unsettled disagreements, and the results. Agents review the diff and fix CI failures before a person sees the pull request.
+- **Archon runs the factory.** Archon is the workflow engine, and the factory is Archon running the Codagent pack. It starts from a finished spec. Archon runs the pack's steps in order, and your agents do the work in each one: they implement the change, test it and fix what the checks find. Then the pack opens a pull request.
+- **The factory doesn't interrupt you.** Your work happens at the beginning and the end, not in the middle. The factory starts from a well-defined spec, and it records the assumptions and decisions it made for you to review.
+- **Humans make the judgment calls.** You approve what to build, decide how much of the spec to work through yourself, and review the results, including the decisions agents made and the disagreements they couldn't settle. Agents review the diff and fix CI failures before a person sees the pull request.
 - **Claude Code and Codex, on the subscription you already have.** An API key works too, and you don't need both. The factory can also run Pi, or any other agent Archon supports.
 
 ## Built on OpenSpec and Archon
@@ -51,8 +59,9 @@ The pack needs features that only the Codagent-AI fork of Archon has for now. [T
 Agent Workflows adds:
 
 - **The Codagent pack,** the workflow Archon runs to build a change. It checks the definition, writes a checklist of how each behavior will be verified, and implements the change. An agent reviews the code before the pull request opens and after each fix. An independent agent tests the change in rounds, as a user would. Before the pack asks for your review, it fixes CI failures and answers pull request comments.
-- **The review page (experimental).** It ranks the agents' decisions and unsettled disagreements, asks the questions only you can answer, and shows the evidence. You send feedback for another round, or merge at the commit you reviewed.
-- **The `codagent-archon` plugin.** It launches a run from your own session, gives you the review page, and can guide you through the review in conversation.
+- **The `codagent-archon` plugin.** It launches a run from your own session, follows it, and tells you when it's ready for review.
+- **Review in conversation.** The plugin's `review-change` skill gives you a second opinion on the finished change and walks you through the decisions and disagreements that need your call. You send feedback for another round, or merge.
+- **The review page (experimental).** It shows the same ranked items on a web page, with the screenshots and command output behind them. You can answer there instead.
 - **Less than half the cost of Archon's built-in workflow.** On mid-tier models, a pack run cost $4.41 against $10.64, at a similar score (83.3 against 84.4 of 100), in [Factory Bench's 2026-11-26 comparison](https://github.com/Codagent-AI/factory-bench/tree/main/comparisons/2026-11-26). Costs are API-price estimates.
 
 ## Documentation
