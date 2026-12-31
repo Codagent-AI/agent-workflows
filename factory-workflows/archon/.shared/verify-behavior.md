@@ -4,8 +4,10 @@
 
 Use the target branch even when the repository’s general instructions name another branch.
 Use the `base` in `$ARTIFACTS_DIR/pull-request.json` when that file exists. Before it exists, use
-the run’s base branch named in the step’s prompt. Keep comparisons that the approved definition
-explicitly makes with a different branch.
+the run’s base branch named in the step’s prompt. Keep a different comparison branch only when
+the approved definition makes that branch part of what the check is meant to verify. For example,
+keep `release` when the definition requires matching its export format. A version check copied
+from repository instructions that assume `main` still uses the target branch.
 
 If a planned row names another branch without that exception, run the check against the target
 branch. Cite the output and name the branch you used in Evidence. Keep the planned cells as written.
