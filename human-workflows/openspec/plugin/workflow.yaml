@@ -19,6 +19,8 @@ shared_prompts:
 
     When this step calls for a question to the user, follow `define-openspec-change:ask-questions` for how to ask it unless the proposal step calls for an approval message without a question tool.
 
+    In Claude Code, after the proposal step is complete, `Start the plan` from its sidebar grants no new approval and does not start implementation. Handle an `On the plan:` comment as feedback on the proposal received in chat, following the current step's rules.
+
     OpenSpec's guidance in <openspec_guidance> governs the artifact's format. This step's instructions, including its step file, govern the process: when to ask, when to write, which sections, and which artifacts.
 
     These rules hold for every define, whatever the guidance says:
