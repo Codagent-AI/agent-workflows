@@ -1,5 +1,7 @@
 Handle the current $INPUTS.place review findings in your implementation session. Read `$ARTIFACTS_DIR/review/state.json`.
 
+The run’s base branch is `$BASE_BRANCH`. It is the target branch before the pull request opens.
+
 The attached list is initial context only; it can be stale in later rounds. At the start of every turn, refresh the current cycle from `review/state.json` and use its current actionable findings and histories as authoritative.
 
 $INPUTS.findings

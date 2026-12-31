@@ -182,13 +182,10 @@ function restoreDecision(state: EditState, edit: Edit): string | undefined {
 }
 
 function liveReplacement(edit: Edit, previous?: NotTriedLive): NotTriedLive {
-  const fallback = edit.action === 'replace' ? {
-    feature: edit.item?.title ?? previous?.feature,
-    tests: edit.item?.summary ?? previous?.tests,
-  } : {};
+  const item = edit.action === 'replace' ? edit.item : undefined;
   return {
-    feature: edit.feature || fallback.feature || '',
-    tests: edit.tests || fallback.tests || '',
+    feature: edit.feature || (item?.title ?? previous?.feature ?? ''),
+    tests: edit.tests || (item?.summary ?? previous?.tests ?? ''),
     source: previous?.source ?? [],
   };
 }

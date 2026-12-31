@@ -1,5 +1,19 @@
 # Verify Behavior
 
+## Checks that compare with a branch
+
+Use the target branch even when the repository’s general instructions name another branch.
+Use the `base` in `$ARTIFACTS_DIR/pull-request.json` when that file exists. Before it exists, use
+the run’s base branch named in the step’s prompt. Keep comparisons that the approved definition
+explicitly makes with a different branch.
+
+If a planned row names another branch without that exception, run the check against the target
+branch. Cite the output and name the branch you used in Evidence. Keep the planned cells as written.
+Handle a failure against the target branch like any other failure. A pass against the wrong branch
+cannot verify the row.
+
+Never merge another branch into the work to make a check pass unless the person requests that merge.
+
 ## Writing the checklist
 
 Read the change's proposal, specs, design, and test plan, but not the code. For each behavior the
