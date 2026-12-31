@@ -227,7 +227,7 @@ In every quick define that goes through the proposal step, the agent SHALL ask t
 - **THEN** the define stays in progress at the proposal step, and a later session asks for the confirmation
 
 ### Requirement: The confirmation shows what the person is agreeing to
-When it asks for the confirmation, the agent SHALL show a short version of the reviewed proposal, in the plan sidebar in Claude Code and in the conversation elsewhere, with its outcome, what changes, the approach, what is out of scope, and the assumptions and defaults the agent chose. It SHALL also name the findings it declined, any reviewer that failed, any doubt about whether the change is worth making, and whether the change will have no specs, and SHALL give the path of the proposal file.
+When it asks for the confirmation, the agent SHALL show a short version of the reviewed proposal, in the plan sidebar in Claude Code when the sidebar file can be written, or in the conversation otherwise, with its outcome, what changes, the approach, what is out of scope, and the assumptions and defaults the agent chose. It SHALL also name the findings it declined, any reviewer that failed, any doubt about whether the change is worth making, and whether the change will have no specs, and SHALL give the path of the proposal file.
 
 #### Scenario: Declined finding
 - **WHEN** the agent declined a finding of the proposal crosscheck
@@ -238,7 +238,7 @@ When it asks for the confirmation, the agent SHALL show a short version of the r
 - **THEN** the person sees the doubt before they confirm
 
 #### Scenario: In Claude Code
-- **WHEN** the agent asks for the confirmation in Claude Code
+- **WHEN** the agent asks for the confirmation using the Claude Code sidebar
 - **THEN** the plan sidebar holds the short version, with the declined findings, failed reviewers and doubts
 
 #### Scenario: In Codex

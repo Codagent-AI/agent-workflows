@@ -57,3 +57,13 @@
 - Alternatives. Treat Start as a repeat of the earlier draft approval, or ignore the stale button and continue waiting for approval of the chat version.
 - Rationale. A chat fallback need not replace the prior sidebar file. The approved artifacts specify no choice for this combination.
 - What breaks if wrong. The agent could repeat an earlier action, or a user could mistake the old button for approval of the open updates.
+
+## DECIDE-7: Give the repeat crosscheck the revised proposal inline
+
+- Step. Address PR review after archive.
+- Question. How do reviewers receive a replaced approach when the edit belongs to an unapproved review update?
+- Requirement. Repeat the proposal crosscheck on the revised approach and keep unapproved updates out of proposal.md.
+- Decision. Put the full revised version in the prompt and identify proposal.md as background. Clarify the current spec's review scenario.
+- Alternatives. Refer to the saved file alone, pre-write the pending update, or link to the sidebar copy.
+- Rationale. The prompt gives the reviewers the intended approval version across hosts, including when the sidebar write fails. It avoids saving unapproved text and does not depend on reviewers sharing the sidebar's filesystem. See `evidence/pr-sidebar-inspection.md`, CHECK-11 through CHECK-13.
+- What breaks if wrong. Reviewers could assess the saved approach and miss the pending replacement, leaving the user to approve an approach the repeat crosscheck did not review.

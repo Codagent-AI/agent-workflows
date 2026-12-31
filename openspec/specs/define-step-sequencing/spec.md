@@ -651,7 +651,7 @@ When the proposal crosscheck of an interactive define has finished with at least
 
 #### Scenario: Review leads to updates
 - **WHEN** the agent agrees with two findings of the proposal crosscheck
-- **THEN** the person sees both updates, in the plan sidebar in Claude Code and in the message elsewhere, and one message asks whether to make them and go on step by step, make them and switch to quick mode, or change something first
+- **THEN** the person sees both updates, in the plan sidebar in Claude Code when the sidebar file can be written, or in the message otherwise, and one message asks whether to make them and go on step by step, make them and switch to quick mode, or change something first
 
 #### Scenario: Review leads to no updates
 - **WHEN** the agent has no updates to propose after the crosscheck

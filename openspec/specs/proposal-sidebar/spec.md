@@ -6,7 +6,7 @@ Defines how the define-openspec-change plugin shows a proposal in Claude Code's 
 ## Requirements
 
 ### Requirement: Claude Code shows the proposal in the plan sidebar
-In Claude Code, each time the agent asks the person to approve a proposal or updates to it, or how to continue after its review, the agent SHALL first put a short version of that proposal in the session's plan sidebar. It SHALL do so in both modes, whatever words the person used and whether or not Claude Code suggested a plan.
+In Claude Code, each time the agent asks the person to approve a proposal or updates to it, or how to continue after its review, the agent SHALL first put a short version of that proposal in the session's plan sidebar if it can write the sidebar file. If the write is unavailable, it SHALL put the short version in the approval message. This applies in both modes, whatever words the person used and whether or not Claude Code suggested a plan.
 
 #### Scenario: Quick define
 - **WHEN** a quick define in Claude Code has reviewed its proposal and asks for the confirmation
@@ -55,7 +55,7 @@ The last line of the sidebar's text SHALL say what the Start button approves at 
 - **THEN** its last line says that Start makes the updates and goes on step by step
 
 ### Requirement: Start gives the approval the sidebar names
-When the person presses Start, the agent SHALL take it as the approval that the last line of the sidebar's text names, and SHALL go on with the define. It SHALL NOT start to build the change itself.
+During the proposal step, when the person presses Start, the agent SHALL take it as the approval that the last line of the sidebar's text names, and SHALL go on with the define. It SHALL NOT start to build the change itself. After the proposal step, Start on the proposal sidebar grants no new approval.
 
 #### Scenario: Start in a quick define
 - **WHEN** the person presses Start on the reviewed proposal of a quick define
@@ -66,7 +66,7 @@ When the person presses Start, the agent SHALL take it as the approval that the 
 - **THEN** the agent writes `proposal.md` and has it reviewed
 
 ### Requirement: A comment that asks for a change changes the proposal
-When a comment in the sidebar asks for a change, the agent SHALL handle it as a change asked for in the conversation. It SHALL update the sidebar, and `proposal.md` too once that file is written. It SHALL NOT write a review update the person has not approved, or a change to one, into `proposal.md`. A comment SHALL NOT count as approval.
+During the proposal step, when a comment in the sidebar asks for a change, the agent SHALL handle it as a change asked for in the conversation. It SHALL update the sidebar, and `proposal.md` too once that file is written. It SHALL NOT write a review update the person has not approved, or a change to one, into `proposal.md`. A comment SHALL NOT count as approval. After the proposal step, the agent SHALL handle sidebar comments as proposal feedback in the conversation under the current step's rules.
 
 #### Scenario: Comment on a reviewed proposal
 - **WHEN** the person comments "drop this" on a line of a quick define's reviewed proposal
@@ -86,20 +86,20 @@ When a comment in the sidebar asks for a change, the agent SHALL handle it as a 
 
 #### Scenario: Comment that replaces the approach
 - **WHEN** a comment replaces the approach the reviewers read
-- **THEN** the agent rewrites the proposal, runs the proposal crosscheck on it, and asks again
+- **THEN** the agent revises the proposal, gives the reviewers the revised version it intends to show for approval, and asks again after the crosscheck. Any unapproved review updates stay out of `proposal.md`
 
 ### Requirement: A comment that asks a question gets an answer
-When a comment in the sidebar asks a question, the agent SHALL answer it, SHALL NOT change the proposal for it, and SHALL still wait for the approval.
+During the proposal step, when a comment in the sidebar asks a question, the agent SHALL answer it, SHALL NOT change the proposal for it, and SHALL still wait for the approval.
 
 #### Scenario: Question on a line
 - **WHEN** the person comments "why is this needed?" on a line
 - **THEN** the agent answers, the proposal stays as it was, and the define stays at the proposal step
 
 ### Requirement: The chat message does not repeat the plan
-When the sidebar holds the proposal, the message that asks for the approval SHALL give the outcome in a sentence or two, any default or doubt the person should look at first, what approving starts, the path of `proposal.md` once it is written, and the lettered options where there are any. It SHALL NOT repeat the rest of the short version.
+When using the sidebar to present the proposal for approval, the message that asks for the approval SHALL give the outcome in a sentence or two, any default or doubt the person should look at first, what approving starts, the path of `proposal.md` once it is written, and the lettered options where there are any. It SHALL NOT repeat the rest of the short version. If the person has asked to read the proposal in the conversation, provide the complete short version there as specified below.
 
 #### Scenario: Quick confirmation
-- **WHEN** the agent asks for the confirmation of a quick define in Claude Code
+- **WHEN** the agent asks for the confirmation of a quick define using the Claude Code sidebar
 - **THEN** the message holds the outcome, what approving starts, the path of `proposal.md` and the lettered options, and the rest of the short version is only in the sidebar
 
 #### Scenario: Doubt about the change

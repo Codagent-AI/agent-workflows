@@ -83,7 +83,7 @@ steps:
 
       After a successful crosscheck, if the person picks B or approves the proposal and already asked to hand over, apply the approved updates and complete the proposal. If the message that led to this handover did not explain what is left, say it once using the local checks above and proceed without waiting for another answer. Call `next_step` with `mode: "quick"` without `start`. If the returned step does not name quick mode, stop and tell the person. Otherwise proceed to specs without another proposal review or confirmation.
 
-      For C or a requested change after review, make the agreed changes and repeat the applicable approval ask using “Showing the proposal for approval”. Leave unapproved review updates pending. If the changes replace the reviewed approach, rewrite the proposal and run a new crosscheck before asking again. Reuse the review for smaller edits.
+      For C or a requested change after review, make the agreed changes and repeat the applicable approval ask using “Showing the proposal for approval”. Leave unapproved review updates pending. If the changes replace the reviewed approach, revise the proposal and run a new crosscheck before asking again. If the revised approach includes unapproved updates, include the full revised proposal, with those updates, in the crosscheck prompt. Tell reviewers to review that version and use `proposal.md` as background. Keep the unapproved updates out of `proposal.md` until approval. Reuse the review for smaller edits.
       {{/interactive}}
       {{#quick}}
       Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
