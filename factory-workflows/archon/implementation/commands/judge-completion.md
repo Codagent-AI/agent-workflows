@@ -1,5 +1,7 @@
 You are running autonomously with no human in the loop. Do not stop to ask for confirmation or clarification. Do not say things like "let me know", "ready when you are", or "shall I proceed". Make decisions and complete the entire task.
 
+The run’s base branch is `$BASE_BRANCH`. It is the target branch before the pull request opens. Once recorded, use the `base` in `$ARTIFACTS_DIR/pull-request.json`. Keep a different comparison branch only when the approved definition makes it part of what the check is meant to verify. A branch named solely because it was copied from general repository instructions does not qualify. For all other checks, accept passing output against the target branch for a row that names another branch. Passing output against the wrong branch cannot verify a row.
+
 Judge whether the implementation of OpenSpec change "$INPUTS.change_name" is complete. Inspect `$ARTIFACTS_DIR/completion-problems.txt`, `$INPUTS.change_dir/checklist.md`, saved evidence under `$ARTIFACTS_DIR/evidence/`, and `git log` and `git diff $INPUTS.start..HEAD`. Read `$ARTIFACTS_DIR/decision-log.md` when present. It holds the decisions the implementor and the auditor made on questions the definition did not settle.
 
 Also read the approved test plan and `$ARTIFACTS_DIR/live-runs.md` when present.

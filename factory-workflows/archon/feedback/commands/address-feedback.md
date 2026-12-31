@@ -28,7 +28,7 @@ Apply a targeted spec edit only when the reviewer selected its spec-edit option.
 `.openspec.yaml` before writing the delta under the active change's `specs/` and run OpenSpec
 validation. The archive merges the delta into `openspec/specs/`, creating it if needed. If already
 archived, preserve the archived marker, edit `openspec/specs/` directly and create the directory if
-needed. Do not archive again. Record the approved edit in the dispute log and in the response note. A follow-up or drop option settles it without a code change. Put material choices in the decision log in that folder, with sequential DECIDE codes. Commit changes and log entries. When feedback changes what the change does, update $ARTIFACTS_DIR/pr-body.md with a change summary without test results.
+needed. Do not archive again. Record the approved edit in the dispute log and in the response note. A follow-up or drop option settles it without a code change. Put material choices in the decision log in that folder, with sequential DECIDE codes. Commit changes and log entries. When feedback changes what the change does or the person asks to change the description, update `$ARTIFACTS_DIR/pr-body.md`. Leave out test, lint and validation results and checks that a later step will make. Include measured figures only if the approved definition sets them as targets or the person asks for them. You may list actions a person must take before merging that no step of the run performs.
 
 The workflow reads work choices on review findings directly. Use `requestedFindings` to name any review finding IDs requested only in free text. For a decline, give the reason in the response note for the next review to judge.
 

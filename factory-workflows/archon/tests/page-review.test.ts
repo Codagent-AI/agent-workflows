@@ -270,11 +270,11 @@ test('ordered live edits preserve identity when two lines describe the same feat
   const edits = [
     { action: 'live', id: 'live-2', sources: [], feature: 'Corrected feature', tests: 'Updated case' },
     { action: 'live', id: 'live-2', sources: [], feature: 'Corrected feature', tests: 'Most recent case' },
-    { action: 'live', id: 'live-2', sources: [], feature: '', tests: 'Invalid replacement' },
+    { action: 'live', id: 'live-2', sources: [], feature: '', tests: 'Corrected tests', item: { title: '', summary: '' } },
     { action: 'remove', id: 'live-1', sources: [], reason: 'Now covered' },
   ];
   expect(finish('apply-page-edits', { edits }).ok).toBe(true);
-  expect(read<Ranking>(rankingFile).notTriedLive).toEqual([{ feature: 'Corrected feature', tests: 'Most recent case', source: [] }]);
+  expect(read<Ranking>(rankingFile).notTriedLive).toEqual([{ feature: 'Corrected feature', tests: 'Corrected tests', source: [] }]);
 });
 
 test('INTEG-1 skips invalid ranked and factory edits without replacing their original items', () => {
