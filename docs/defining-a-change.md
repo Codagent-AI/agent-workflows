@@ -18,6 +18,8 @@ Quick refers to how much of your time it takes, not how much work the agents do.
 
 A define takes an OpenSpec change from an idea to committed documents in your own Claude Code or Codex session. Install Codagent and run its setup skill before your first define. [Setup](setup.md#install-the-plugins) has the commands for each CLI and the requirements.
 
+In Claude Code, the plan sidebar shows the reviewed proposal in quick mode and the draft and review-stage versions in full mode when the agent asks for approval or how to continue. The chat message gives the choices. Start gives the approval described on the last line and continues the define. Use a line comment to request an edit or ask a question. The sidebar needs fullscreen mode, at least 110 terminal columns when the session starts, and an account with the feature. Use `/plan open` to reopen a closed sidebar, or ask to see the proposal in chat. In Codex, the proposal appears in chat.
+
 ## The five steps
 
 | Step | What you write | Reviewed by a crosscheck |

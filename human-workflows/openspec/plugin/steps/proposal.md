@@ -63,8 +63,11 @@ important relationship or decision.
 {{#interactive}}
 ### 4. Approve and write
 
-Present the recommendation, scope, and approach for user approval before writing. Include any
-consequential assumptions or defaults you selected so the user can correct them.
+Use “Showing the proposal for approval” from the proposal prompt to show the draft and ask for
+approval in a plain message. Include the recommendation, scope, approach, and any consequential
+assumptions or defaults so the user can correct them. The sidebar's last line says that Start
+approves the draft. For a requested change, revise the draft and ask again. Wait for approval
+before writing `proposal.md`, then have it reviewed.
 {{/interactive}}
 {{#quick}}
 ### 4. Write
