@@ -814,7 +814,7 @@ The page review SHALL trace each factory item the ranker wrote, and each change 
 - **THEN** the page review adds a factory item with the cause and the evidence for it
 
 ### Requirement: The page review returns edits that a script applies
-The page review SHALL return its fixes as a list of edits, each naming by its id the item it changes: remove an item, move it to another tier, change the fields it names among its title, summary, details, options and links while keeping the rest, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines; a replacement that names a "Not tried live" line SHALL change that line, keeping the part the edit does not give. A factory item added without a slug SHALL get one made from its title. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
+The page review SHALL return its fixes as a list of edits, each naming by its id the item it changes: remove an item, move it to another tier, change the fields it names among its title, summary, details, options and links while keeping the rest, add an item, or put back a decision the ranking left off. Edits MAY also change the key evidence picks and the "Not tried live" lines; an edit that names a "Not tried live" line and does not remove it SHALL change that line, keeping the part the edit does not give. A factory item added without a slug SHALL get one made from its title. A script SHALL apply the edits to the placed ranking, and the ranking's check and placing SHALL then run once more. The page SHALL NOT be reviewed again.
 
 #### Scenario: Edits applied
 - **WHEN** the page review returns an edit moving an item from orange to yellow and an edit changing another item's summary
@@ -835,6 +835,14 @@ The page review SHALL return its fixes as a list of edits, each naming by its id
 #### Scenario: Replacement of a "Not tried live" line
 - **WHEN** the page review returns a replacement naming a "Not tried live" line, with corrected text
 - **THEN** the published page shows the corrected line
+
+#### Scenario: Correction gives one part of a "Not tried live" line
+- **WHEN** the page review returns an edit that names a "Not tried live" line and gives only corrected tests, whichever action it uses to change the line
+- **THEN** the published line has the corrected tests and keeps its feature, and no factory item reports the edit
+
+#### Scenario: New "Not tried live" line lacks a part
+- **WHEN** the page review returns an edit that adds a "Not tried live" line and gives only its tests
+- **THEN** the line is not added, and a factory item names the edit
 
 #### Scenario: Factory item added without a slug
 - **WHEN** the page review adds a factory item with a title and no slug
