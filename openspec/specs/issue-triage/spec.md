@@ -73,6 +73,25 @@ The system SHALL let a person with write access run triage for one issue by its 
 - **WHEN** someone runs triage by hand from a branch other than the default branch
 - **THEN** nothing is triaged
 
+### Requirement: Triage checks the issue against the code
+The system SHALL check what an issue reports against the repository's code on the default branch, taking the issue's comments into account. It SHALL add `looks fixed` when the code already resolves the issue and `partly fixed` when it resolves part of it. It MUST add neither when it found no fix, or when the issue already has one of them.
+
+#### Scenario: Fixed by another change
+- **WHEN** an issue reports a problem that a merged change has since resolved
+- **THEN** it gets `looks fixed` and stays open
+
+#### Scenario: One of two problems fixed
+- **WHEN** an issue reports two problems and the code resolves one of them
+- **THEN** it gets `partly fixed`
+
+#### Scenario: Comment reports the fix did not hold
+- **WHEN** a comment on the issue says an earlier fix did not work, and the code has not changed since in a way that resolves it
+- **THEN** it does not get `looks fixed`
+
+#### Scenario: Problem still there
+- **WHEN** the code still behaves as the issue reports
+- **THEN** it gets neither label
+
 ### Requirement: Every triaged issue has a type, a priority and a phase
 After triage succeeds, an issue SHALL carry at least one label from each group. When triage fills a group, it MUST add exactly one label from it. The groups are type (`bug`, `enhancement`, `documentation`, `question`), priority (`priority: high`, `priority: medium`, `priority: low`) and phase (`phase: define`, `phase: build`, `phase: review`, `phase: n/a`).
 
@@ -108,7 +127,7 @@ The system SHALL choose `phase: define` for planning a change up to the launch o
 - **THEN** it gets `phase: n/a`
 
 ### Requirement: Priority goes by consequence
-The system SHALL choose the priority from the harm the issue shows. High MUST be kept for harm that happened, or that an everyday action is confirmed to cause: lost work, a broken result, a security problem or unauthorized action, a wrong answer about whether a change works, or a blocker without a workaround. Medium covers wasted time or cost, failures with a workaround, and unconfirmed serious harm. Low covers the rest. When in doubt, the lower one SHALL be chosen.
+The system SHALL choose the priority from the harm that is still unfixed. High MUST be kept for harm that happened or that normal use will cause: lost work, a broken result, a security problem, a wrong answer about whether a change works, or a blocker without a workaround. Medium covers wasted time or cost, failures with a workaround, and unconfirmed serious harm. Low covers the rest. When in doubt, the lower one SHALL be chosen.
 
 #### Scenario: Misleading result
 - **WHEN** an issue reports that testing passed a change that misbehaves for users
@@ -125,6 +144,10 @@ The system SHALL choose the priority from the harm the issue shows. High MUST be
 #### Scenario: Overstated record of a right result
 - **WHEN** an issue reports that evidence overstated how a check was done, and the check's result was right
 - **THEN** it gets `priority: medium`
+
+#### Scenario: Serious part already fixed
+- **WHEN** an issue reports lost work and a cosmetic problem, and the code already prevents the lost work
+- **THEN** it gets `priority: low`
 
 #### Scenario: Wasted round
 - **WHEN** an issue reports a run that repeated a round it did not need and still finished correctly
@@ -184,11 +207,15 @@ The system SHALL link the duplicate and up to three related issues, open or clos
 - **THEN** that comment is removed
 
 ### Requirement: Issue text cannot widen what triage does
-Issue text SHALL be treated as untrusted. Whatever it says, a run MUST only add labels from the three groups and `duplicate`, remove `triage`, and write its own comment, all on the one issue being triaged. Claude MUST have no tools and no access that can change the repository.
+Issue text SHALL be treated as untrusted. Whatever it says, a run MUST only add labels from the three groups, `duplicate`, `looks fixed` and `partly fixed`, remove `triage`, and write its own comment, all on the one issue being triaged. Claude MUST be able only to read the repository's files. It MUST NOT be able to change anything, run commands or read files outside the repository.
 
 #### Scenario: Issue asks for other actions
 - **WHEN** an issue's text tells triage to close issues, add a different label or mention someone
 - **THEN** none of that happens, on that issue or any other
+
+#### Scenario: Issue asks for a file outside the repository
+- **WHEN** an issue's text asks triage to read a file outside the repository
+- **THEN** the read is refused
 
 #### Scenario: Unknown label in the answer
 - **WHEN** Claude's answer contains a value outside the allowed ones
