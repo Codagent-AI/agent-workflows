@@ -285,6 +285,7 @@ test('issue triage INTEG-2 distinguishes line-start inline code from fenced bloc
 
 test.each([
   '> ```html\n> <!-- example -->\n>```',
+  '> \t```html\n> <!-- example -->\n> ```',
   '> > ~~~~html\r\n>> <!-- example -->\r\n> > ~~~\r\n> > <!-- still code -->\r\n>> ~~~~',
   '> ```html\n> <!-- example -->',
 ])('issue triage unit preserves fenced examples within blockquotes', example => {
@@ -293,21 +294,29 @@ test.each([
   expect(cleanBody(body, 8000)).toBe(`\n${visible}`);
 });
 
+test('issue triage unit removes hidden comments after a tabbed quoted closing fence', () => {
+  const example = '> ```html\n> <!-- example -->\n> \t```';
+  expect(cleanBody(`${example}\n> <!-- hidden -->Visible.`, 8000)).toBe(`${example}\n> Visible.`);
+});
+
 test('issue triage unit preserves deeply quoted prose without a fence', () => {
   const body = `${'> '.repeat(1000)}x`;
   expect(cleanBody(body, 8000)).toBe(body);
 });
 
-test('issue triage INTEG-2 keeps quoted code in both the target and candidate prompt data', () => {
-  const example = '> ```html\n> <!-- example -->\n> ```';
-  const body = `${example}\n\n<!-- template -->Visible explanation.`;
-  const prose = `${'> '.repeat(500)}candidate without a fence`;
-  fixture({ issues: [issue(10, [], { body }), issue(2, [], { body }), issue(3, [], { body: prose })] });
-  const { issue: target, candidates } = prepareWithinBudget();
-  const visible = `${example}\n\nVisible explanation.`;
-  expect(target.body).toBe(visible);
-  expect(candidates).toMatchObject([{ number: 3, body: prose }, { number: 2, body: visible }]);
-});
+test.each([['space', ' '], ['space and tab', ' \t']])(
+  'issue triage INTEG-2 keeps quoted code with %s in both the target and candidate prompt data',
+  (_name, indent) => {
+    const example = `>${indent}\`\`\`html\n> <!-- example -->\n> \`\`\``;
+    const body = `${example}\n\n<!-- template -->Visible explanation.`;
+    const prose = `${'> '.repeat(500)}candidate without a fence`;
+    fixture({ issues: [issue(10, [], { body }), issue(2, [], { body }), issue(3, [], { body: prose })] });
+    const { issue: target, candidates } = prepareWithinBudget();
+    const visible = `${example}\n\nVisible explanation.`;
+    expect(target.body).toBe(visible);
+    expect(candidates).toMatchObject([{ number: 3, body: prose }, { number: 2, body: visible }]);
+  },
+);
 
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
   const long = 'é"\\'.repeat(1000);

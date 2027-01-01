@@ -120,6 +120,14 @@ function quoteDepth(prefix) {
   return prefix.replace(/[^>]/g, '').length;
 }
 
+function fenceIndentFits(prefix, indent) {
+  if (!indent.includes('\t')) return true;
+  // Markdown tabs advance to the next four-column stop, including within quotes.
+  const advance = (column, character) => column + (character === '\t' ? 4 - column % 4 : 1);
+  const start = [...prefix].reduce(advance, 0);
+  return [...indent].reduce(advance, start) - start <= 3;
+}
+
 function fenceEnd(text, start, fence, depth) {
   let cursor = start;
   while (cursor < text.length) {
@@ -130,8 +138,8 @@ function fenceEnd(text, start, fence, depth) {
     const lineDepth = quoteDepth(prefix);
     // An unclosed quoted fence ends with its containing blockquote.
     if (lineDepth < depth) break;
-    const closing = line.slice(prefix.length).match(/^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/)?.[1];
-    if (lineDepth === depth && closing?.startsWith(fence)) return end;
+    const closing = line.slice(prefix.length).match(/^([ \t]{0,3})(`{3,}|~{3,})[ \t]*\r?$/);
+    if (lineDepth === depth && closing?.[2].startsWith(fence) && fenceIndentFits(prefix, closing[1])) return end;
     cursor = end;
   }
   return cursor;
@@ -140,13 +148,17 @@ function fenceEnd(text, start, fence, depth) {
 export function cleanBody(body, limit) {
   const text = body ?? '';
   const fencesOrComments = new RegExp(
-    String.raw`^(${quotePrefix.source}) {0,3}(${fenceMarker.source})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*`,
+    String.raw`^(${quotePrefix.source})([ \t]{0,3})(${fenceMarker.source})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*`,
     'gm',
   );
   const visible = [];
   let cursor = 0;
   for (let match; (match = fencesOrComments.exec(text));) {
-    const [ , prefix, fence] = match;
+    const [ , prefix, indent, fence] = match;
+    if (fence && !fenceIndentFits(prefix, indent)) {
+      fencesOrComments.lastIndex = match.index + 1;
+      continue;
+    }
     visible.push(text.slice(cursor, match.index));
     if (fence) {
       fencesOrComments.lastIndex = fenceEnd(text, fencesOrComments.lastIndex, fence, quoteDepth(prefix));
