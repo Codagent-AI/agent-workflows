@@ -129,7 +129,15 @@ When the sidebar shows the proposal, the agent SHALL ask for the approval in a m
 - **THEN** no question dialog opens, and the person can comment on a line or press Start
 
 ### Requirement: The person can read the proposal without the sidebar
-The message SHALL say that the agent can show the short version in the conversation, and how to bring back a sidebar the person closed. When the person says they do not see the sidebar or asks for the plan in the conversation, the agent SHALL show the whole short version there and go on waiting. When the person pressed Start earlier in the define, which closes the sidebar, the message SHALL open by telling them to run `/plan open` to see the new version and Start, and SHALL NOT say that the sidebar is showing it.
+The agent cannot tell whether the sidebar opened, because Claude Code starts some sessions without it. The message SHALL NOT say that the sidebar is open, and SHALL say that the agent can show the short version in the conversation if the sidebar is not showing. It SHALL mention `/plan open` only when the person has used the sidebar in this session, because that command turns on plan mode in a session without the sidebar. When the person says they do not see the sidebar or asks for the plan in the conversation, the agent SHALL show the whole short version there and go on waiting. When they say they do not see the sidebar, it SHALL also say that resuming the session with `claude --resume` and then running `/plan open` usually brings it back. When the person pressed Start earlier in the define, which closes the sidebar, the message SHALL open by telling them to run `/plan open` to see the new version and Start, and SHALL NOT say that the sidebar is showing it.
+
+#### Scenario: Session without the sidebar
+- **WHEN** Claude Code started the session without its plan sidebar, and the agent asks for the first approval
+- **THEN** the message offers the short version in the conversation, does not say that the sidebar is open, and does not mention `/plan open`
+
+#### Scenario: Person reports no sidebar
+- **WHEN** the person says that no sidebar is showing
+- **THEN** the agent shows the short version in the conversation, where the person can approve it, and says how resuming the session can bring the sidebar back
 
 #### Scenario: Narrow terminal
 - **WHEN** no sidebar opened because the terminal is too narrow, and the person says so

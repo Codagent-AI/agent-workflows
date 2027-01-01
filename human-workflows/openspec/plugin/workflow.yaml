@@ -46,7 +46,8 @@ steps:
 
       In Claude Code, always show it in the plan sidebar:
       - Use the Write tool to write it to `~/.claude/plans/<session ID>-drafts/plan-for-review.md`, in short lines without tables. Get the ID from `CLAUDE_CODE_SESSION_ID`. End with what Start approves: the first lettered choice, or else the draft or updates.
-      - Keep the chat message to the outcome, what to check first, the choices, and the path of `proposal.md` once written. Say that `/plan open` reopens the sidebar and that you can show the proposal in chat instead. Start closes the sidebar, so if they pressed it before, begin with `/plan open`.
+      - Keep the chat message to the outcome, what to check first, the choices, and the path of `proposal.md` once written. You can't tell whether the sidebar opened, so don't say it did. Offer to put the proposal in chat if it isn't showing. Only once they say it isn't, also say that exiting, then `claude --resume` and `/plan open`, usually brings it back.
+      - Otherwise mention `/plan open` only if they already used the sidebar in this session, since without one it turns on plan mode. Start closes the sidebar, so if they pressed it before, begin with `/plan open`.
       - `Start the plan` gives the approval on the last line, only during this step, and never means building. Treat `On the plan:` as a chat comment, never as approval.
       - Until they approve, make requested changes only in the sidebar file, since editing another file removes Start. On approval, bring `proposal.md` in line.
 
