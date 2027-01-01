@@ -1,6 +1,6 @@
 # define-openspec-change
 
-A Claude Code and Codex plugin that defines an OpenSpec change with you, in your own session. It takes the change through five steps: proposal, specs, design, test-plan, and approach-review. An agent on the other vendor's CLI reviews the proposal and the finished approach. At the end the plugin validates the change and commits its documents.
+A Claude Code and Codex plugin that defines an OpenSpec change with you, in your own session. It takes the change through six steps: proposal, proposal-review, specs, design, test-plan, and approach-review. An agent on the other vendor's CLI reviews the proposal and the finished approach. At the end the plugin validates the change and commits its documents.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ codex plugin add define-openspec-change@agent-workflows
 
 The change name uses lowercase letters, digits, and hyphens, for example `add-dark-mode`.
 
-The agent works through each step with you, and can't move on until the step's file is written. In the proposal and approach-review steps, a second agent reviews the work. It can read your repository but can't change it, and your agent checks each finding before bringing it to you.
+The agent works through each step with you, and can't move on until the step's file is written. In the proposal-review and approach-review steps, a second agent reviews the work. It can read your repository but can't change it, and your agent checks each finding before bringing it to you.
 
 After approach-review, the define finishes:
 
@@ -44,7 +44,7 @@ To pick up a define in a new session, on either CLI, start it again with the sam
 
 ## Configuration
 
-The first time you start a define, the agent offers to set up the reviewer with you and writes `~/.agent-workflows/config.yaml`:
+The reviewer is called the crosscheck. When both CLIs are installed it runs on the one you are not using, so a model from another vendor reviews the work. Each review runs that CLI with your own login. The first time you start a define, the agent explains the crosscheck, asks which model and effort it should use, and writes `~/.agent-workflows/config.yaml`:
 
 ```yaml
 human-workflows:

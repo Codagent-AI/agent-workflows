@@ -28,7 +28,8 @@ test("start creates the change and returns the proposal step", async () => {
   assert.equal(result.isError, undefined);
   assert.match(result.text, /^Created OpenSpec change "add-reading-time" at `openspec\/changes\/add-reading-time\/`\./);
   assert.match(result.text, /You are running in the "define-openspec-change" workflow: Interactively define/);
-  assert.match(result.text, /The current step is "proposal" \(step 1 of 5\)\./);
+  assert.match(result.text, /The current step is "proposal" \(step 1 of 6\)\./);
+  assert.doesNotMatch(result.text, /agent: crosscheck/, "the proposal step does not run the review");
   assert.match(result.text, /Before doing anything else, announce that you are starting this step\./);
   assert.match(result.text, /You MUST use the define-openspec-change:propose skill/);
   assert.doesNotMatch(result.text, /\{\{/);
@@ -43,12 +44,16 @@ test("start creates the change and returns the proposal step", async () => {
   assert.equal(state.starts[0].lead, "claude");
 });
 
-test("the step prompt names the review skill by absolute path inside the plugin", async () => {
+test("the proposal-review step names the review instructions by absolute path inside the plugin", async () => {
   const fixture = makeFixture();
   const context = makeContext(fixture);
   const { next } = session(context);
-  const result = await next({ change_name: CHANGE, start: true });
-  assert.ok(result.text.includes(`${context.pluginRoot}/reviews/proposal-review.md`));
+  await next({ change_name: CHANGE, start: true });
+  writeArtifacts(fixture, CHANGE, "proposal");
+  const result = await next({ change_name: CHANGE });
+  assert.match(result.text, /^Continuing to step "proposal-review" \(step 2 of 6\)\./);
+  assert.match(result.text, /agent: crosscheck/);
+  assert.ok(result.text.includes(`${context.pluginRoot}/reviews/proposal-review.md\` and no installed skill for this review`));
 });
 
 test("invalid change names are refused before anything is created", async () => {
@@ -121,9 +126,12 @@ test("an early next_step is refused and names what is missing", async () => {
   assert.equal(empty.isError, true, "an empty proposal does not count");
 
   writeArtifacts(fixture, CHANGE, "proposal");
+  const review = await next({ change_name: CHANGE });
+  assert.equal(review.isError, undefined);
+  assert.match(review.text, /^Continuing to step "proposal-review" \(step 2 of 6\)\./);
   const specs = await next({ change_name: CHANGE });
-  assert.equal(specs.isError, undefined);
-  assert.match(specs.text, /^Continuing to step "specs" \(step 2 of 5\)\./);
+  assert.equal(specs.isError, undefined, "proposal-review has no file to check");
+  assert.match(specs.text, /^Continuing to step "specs" \(step 3 of 6\)\./);
 
   fixture.write(`openspec/changes/${CHANGE}/specs/notes.md`, "not a capability spec\n");
   const looseSpec = await next({ change_name: CHANGE });
@@ -151,16 +159,16 @@ test("steps advance in workflow.yaml order and each prompt arrives once", async 
   const first = await next({ change_name: CHANGE, start: true });
   seen.push(first.text.match(/The current step is "([^"]+)"/)?.[1] ?? "");
   writeArtifacts(fixture);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const result = await next({ change_name: CHANGE });
     assert.equal(result.isError, undefined, result.text);
     seen.push(result.text.match(/^Continuing to step "([^"]+)"/)?.[1] ?? "");
   }
-  assert.deepEqual(seen, ["proposal", "specs", "design", "test-plan", "approach-review"]);
+  assert.deepEqual(seen, ["proposal", "proposal-review", "specs", "design", "test-plan", "approach-review"]);
 
   const state = JSON.parse(fixture.read(STATE));
   assert.equal(state.current_step, "approach-review");
-  for (const step of ["proposal", "specs", "design", "test-plan"]) {
+  for (const step of ["proposal", "proposal-review", "specs", "design", "test-plan"]) {
     assert.ok(state.steps[step].completed_at, step);
   }
   assert.equal(state.steps["approach-review"].completed_at, undefined);
@@ -172,9 +180,9 @@ test("the last step's prompt says next_step validates and commits", async () => 
   await next({ change_name: CHANGE, start: true });
   writeArtifacts(fixture);
   let last = { text: "" };
-  for (let i = 0; i < 4; i++) last = await next({ change_name: CHANGE });
+  for (let i = 0; i < 5; i++) last = await next({ change_name: CHANGE });
   assert.match(last.text, /This is the last step: that call validates the change and commits its documents\./);
-  assert.match(last.text, /reviews\/review-approach\.md/);
+  assert.match(last.text, /reviews\/review-approach\.md` and no installed skill for this review/);
 });
 
 test("a new session resumes the current step from the state file without advancing", async () => {
@@ -182,14 +190,13 @@ test("a new session resumes the current step from the state file without advanci
   const first = session(makeContext(fixture));
   await first.next({ change_name: CHANGE, start: true });
   writeArtifacts(fixture, CHANGE, "specs");
-  await first.next({ change_name: CHANGE });
-  await first.next({ change_name: CHANGE });
+  for (let i = 0; i < 3; i++) await first.next({ change_name: CHANGE });
 
   const second = session(makeContext(fixture, { client: "codex-mcp-client" }));
   const resumed = await second.next({ change_name: CHANGE, start: true });
   assert.equal(resumed.isError, undefined);
-  assert.match(resumed.text, /Resuming step: "design" \(step 3 of 5\)\. If you already started on this step, resume from where you left off\./);
-  assert.match(resumed.text, /Completed steps: proposal, specs\./);
+  assert.match(resumed.text, /Resuming step: "design" \(step 4 of 6\)\. If you already started on this step, resume from where you left off\./);
+  assert.match(resumed.text, /Completed steps: proposal, proposal-review, specs\./);
   assert.match(resumed.text, /define-openspec-change:design skill/);
 
   const state = JSON.parse(fixture.read(STATE));
@@ -216,7 +223,7 @@ test("change_name can be left out when exactly one define is in progress", async
   await next({ change_name: CHANGE, start: true });
   writeArtifacts(fixture, CHANGE, "proposal");
   const result = await next({});
-  assert.match(result.text, /^Continuing to step "specs"/);
+  assert.match(result.text, /^Continuing to step "proposal-review"/);
 
   await next({ change_name: "second-change", start: true });
   const ambiguous = await next({});
@@ -229,7 +236,7 @@ test("a completed define refuses start and says it is finished", async () => {
   const { next } = session(makeContext(fixture));
   await next({ change_name: CHANGE, start: true });
   writeArtifacts(fixture);
-  for (let i = 0; i < 5; i++) await next({ change_name: CHANGE });
+  for (let i = 0; i < 6; i++) await next({ change_name: CHANGE });
   assert.equal(JSON.parse(fixture.read(STATE)).status, "complete");
 
   const again = await next({ change_name: CHANGE, start: true });
@@ -269,13 +276,13 @@ test("the session directory is read from Codex tool-call metadata", async () => 
   assert.equal(sessionCwdFromMeta({ "x-codex-turn-metadata": { workspaces: { "/tmp/ws": { has_changes: false } } } }), undefined);
 });
 
-test("the shipped workflow.yaml has the five steps the artifact checks are keyed by", () => {
+test("the shipped workflow.yaml has the six steps the artifact checks are keyed by", () => {
   const workflow = loadWorkflow(PLUGIN_ROOT);
   assert.equal(workflow.name, "define-openspec-change");
-  assert.deepEqual(stepIds(workflow), ["proposal", "specs", "design", "test-plan", "approach-review"]);
+  assert.deepEqual(stepIds(workflow), ["proposal", "proposal-review", "specs", "design", "test-plan", "approach-review"]);
   assert.deepEqual(
     stepIds(workflow).filter((id) => allowsCallAgent(workflow, id)),
-    ["proposal", "approach-review"],
+    ["proposal-review", "approach-review"],
   );
 });
 
@@ -353,7 +360,7 @@ test("a state file is checked whole: its workflow name, starts, and calls", asyn
     [(copy) => (copy.starts = [{ at: "x", lead: "claude", mode: "later", step: "proposal" }]), /starts\[0\]\.mode/],
     [(copy) => (copy.calls = [{ call_id: 1 }]), /calls\[0\]\.call_id/],
     [(copy) => (copy.starts = "none"), /starts:/],
-    [(copy) => (copy.current_step = "tasks"), /current_step: must be one of proposal, specs/],
+    [(copy) => (copy.current_step = "tasks"), /current_step: must be one of proposal, proposal-review, specs/],
     // The finish step commits change_dir, so it must be the change's own folder.
     [(copy) => (copy.change_dir = "."), /change_dir:/],
   ];

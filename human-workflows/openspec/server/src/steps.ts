@@ -146,7 +146,7 @@ export function callAgentSteps(workflow: Workflow): StepId[] {
   return workflow.steps.filter((step) => step.callAgent).map((step) => step.id);
 }
 
-/** "the proposal and approach-review steps", for a message that says where call_agent works. */
+/** "the proposal-review and approach-review steps", for a message that says where call_agent works. */
 export function callAgentStepsText(workflow: Workflow): string {
   const ids = callAgentSteps(workflow);
   const last = ids.pop();

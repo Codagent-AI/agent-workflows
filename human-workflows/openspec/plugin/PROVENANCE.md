@@ -54,10 +54,12 @@ profile (Codex) and from Runner's `lead` profile (Claude).
 
 ## Workflow
 
-`workflow.yaml` comes from Agent Runner `workflows/core/define-change-v1.0.yaml` at `0151294`. The five
-steps and their prompts are in the same order. The session, mode, and parameter settings are gone, since
-every step runs in the lead's one interactive session. `tools: [call_agent]` stays on the proposal and
-approach-review steps. The file name and description are the same. The OpenSpec caller's values from
+`workflow.yaml` comes from Agent Runner `workflows/core/define-change-v1.0.yaml` at `0151294`. Its five
+steps and their prompts are in the same order, with one step added: the proposal's crosscheck review,
+the last paragraph of Runner's proposal prompt, is now its own `proposal-review` step after `proposal`,
+so the review starts only once the user has finished the proposal. The session, mode, and parameter
+settings are gone, since every step runs in the lead's one interactive session. `tools: [call_agent]`
+is on the proposal-review and approach-review steps. The file name and description are the same. The OpenSpec caller's values from
 `workflows/openspec/change-v3.0.yaml` (lines 19 to 25) are filled in:
 
 - `{{change_dir}}` became `openspec/changes/{{change_name}}`;
@@ -68,18 +70,19 @@ Every prompt renames `codagent:<skill>` to `define-openspec-change:<skill>`. Oth
 
 | Step | Changes |
 | --- | --- |
-| `proposal` | The intake sentence now refers to the conversation so far instead of intake context supplied above. The child must read and follow the review instructions at `{{reviews_dir}}/proposal-review.md` instead of using `codagent:proposal-review`, because the child does not load this plugin. |
+| `proposal` | The intake sentence now refers to the conversation so far instead of intake context supplied above. The review paragraph moved to `proposal-review`. |
+| `proposal-review` | New. Its prompt is the review paragraph from Runner's proposal prompt, with three changes. The child must read and follow the review instructions at `{{reviews_dir}}/proposal-review.md` instead of using `codagent:proposal-review`, because the child does not load this plugin. It names `proposal.md` instead of the change folder. It ends by telling the agent to write the changes the user confirms to `proposal.md`. The child must use no installed skill for the review, so a skill of the same name cannot add other instructions. |
 | `specs` | Rename only. |
 | `design` | Rename only. |
 | `test-plan` | Rename only. |
-| `approach-review` | The child must read and follow the review instructions at `{{reviews_dir}}/review-approach.md` instead of using `codagent:review-approach`. |
+| `approach-review` | The child must read and follow the review instructions at `{{reviews_dir}}/review-approach.md` instead of using `codagent:review-approach`, and use no installed skill for the review. |
 
 Two paragraphs that the prompts repeated are now written once, under `shared_prompts`, and the server
 adds them after a step's own prompt:
 
 - `every_step` replaces the last paragraph of every prompt, which kept the step interactive and moved on
   without another review of the written files. Its wording now fits every step.
-- `call_agent` replaces the paragraph in the proposal and approach-review prompts on following the
+- `call_agent` replaces the paragraph in the proposal and approach-review prompts (now proposal-review and approach-review) on following the
   call-agent skill's verification and reporting rules. "Do not modify the proposal or any other file"
   became "Do not modify any file".
 

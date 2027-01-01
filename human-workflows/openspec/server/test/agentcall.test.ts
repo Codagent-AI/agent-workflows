@@ -35,16 +35,20 @@ async function settled(calls: ReturnType<typeof session>["calls"], callId: unkno
   return polled;
 }
 
-async function atProposal(options: Parameters<typeof makeContext>[1] = {}, fixtureOptions: Parameters<typeof makeFixture>[0] = {}) {
+/** Starts a define and writes its proposal, so the session is at the proposal-review step. */
+async function atProposalReview(options: Parameters<typeof makeContext>[1] = {}, fixtureOptions: Parameters<typeof makeFixture>[0] = {}) {
   const fixture = makeFixture(fixtureOptions);
   const context = makeContext(fixture, options);
   const s = session(context);
   await s.next({ change_name: CHANGE, start: true });
+  writeArtifacts(fixture, CHANGE, "proposal");
+  const review = await s.next({ change_name: CHANGE });
+  if (review.isError) throw new Error(review.text);
   return { fixture, context, ...s };
 }
 
 test("a Claude lead gets a read-only Codex child that reads its prompt from stdin", async () => {
-  const { fixture, context, calls } = await atProposal({ client: "claude-code", extraEnv: SESSION_VARS });
+  const { fixture, context, calls } = await atProposalReview({ client: "claude-code", extraEnv: SESSION_VARS });
   const result = await calls.start("crosscheck", "Review the proposal.");
   const body = parse(result);
 
@@ -77,7 +81,7 @@ test("a Claude lead gets a read-only Codex child that reads its prompt from stdi
 });
 
 test("a Codex lead gets a Claude child with no settings, no MCP servers, and read-only tools", async () => {
-  const { fixture, context, calls } = await atProposal({ client: "codex-mcp-client" });
+  const { fixture, context, calls } = await atProposalReview({ client: "codex-mcp-client" });
   const body = parse(await calls.start("crosscheck", "Review the proposal."));
   assert.equal(body.status, "succeeded");
   assert.equal(body.cli, "claude");
@@ -109,7 +113,7 @@ test("a Codex lead gets a Claude child with no settings, no MCP servers, and rea
 
 test("the other CLI's config entry sets the child's model and effort", async () => {
   const config = "human-workflows:\n  crosscheck:\n    - cli: claude\n      model: opus\n      effort: high\n    - cli: codex\n      model: gpt-6-astra\n      effort: xhigh\n";
-  const { fixture, calls } = await atProposal({ client: "claude-code" }, { config });
+  const { fixture, calls } = await atProposalReview({ client: "claude-code" }, { config });
   const body = parse(await calls.start("crosscheck", "Review."));
   assert.equal(body.cli, "codex");
   assert.equal(body.model, "gpt-6-astra");
@@ -120,7 +124,7 @@ test("the other CLI's config entry sets the child's model and effort", async () 
 
 test("with only the lead's CLI in the config, the crosscheck runs on the lead's CLI", async () => {
   const config = "human-workflows:\n  crosscheck:\n    - cli: claude\n      model: sonnet\n      effort: medium\n";
-  const { fixture, calls } = await atProposal({ client: "claude-code" }, { config });
+  const { fixture, calls } = await atProposalReview({ client: "claude-code" }, { config });
   const body = parse(await calls.start("crosscheck", "Review."));
   assert.equal(body.cli, "claude");
   assert.equal(body.model, "sonnet");
@@ -135,6 +139,8 @@ test("the lead's own CLI is used when the other CLI is configured but not instal
   const context = makeContext(fixture, { client: "codex-mcp-client" });
   const s = session(context);
   await s.next({ change_name: CHANGE, start: true });
+  writeArtifacts(fixture, CHANGE, "proposal");
+  await s.next({ change_name: CHANGE });
   const noClaude = session({ ...context, env: { ...context.env, PATH: pathWithout(fixture, ["claude"]) } });
   const body = parse(await noClaude.calls.start("crosscheck", "Review."));
   assert.equal(body.status, "succeeded");
@@ -142,13 +148,13 @@ test("the lead's own CLI is used when the other CLI is configured but not instal
 });
 
 test("an unknown lead uses the first configured CLI that is installed", async () => {
-  const { calls } = await atProposal({ client: "some-other-client" });
+  const { calls } = await atProposalReview({ client: "some-other-client" });
   const body = parse(await calls.start("crosscheck", "Review."));
   assert.equal(body.cli, "codex");
 });
 
 test("call_agent without a usable config is refused and points at the setup skill", async () => {
-  const { fixture, calls } = await atProposal({ client: "claude-code" });
+  const { fixture, calls } = await atProposalReview({ client: "claude-code" });
   writeConfig(fixture, null);
   const missing = parse(await calls.start("crosscheck", "Review."));
   assert.equal(missing.error?.code, "crosscheck_not_configured");
@@ -198,7 +204,7 @@ test("the config is checked: a crosscheck list of claude and codex entries with 
 });
 
 test("a long prompt reaches the child on stdin, not in its arguments", async () => {
-  const { fixture, calls } = await atProposal({ client: "claude-code" });
+  const { fixture, calls } = await atProposalReview({ client: "claude-code" });
   const prompt = `Review.\n${"x".repeat(300_000)}`;
   assert.equal(parse(await calls.start("crosscheck", prompt)).status, "succeeded");
   const child = fakeCall(fixture, "codex");
@@ -207,7 +213,7 @@ test("a long prompt reaches the child on stdin, not in its arguments", async () 
 });
 
 test("a slow child returns running, then get_agent_call returns the result", async () => {
-  const { calls, fixture } = await atProposal({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "700" } });
+  const { calls, fixture } = await atProposalReview({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "700" } });
   const started = parse(await calls.start("crosscheck", "Review."));
   assert.equal(started.status, "running");
   assert.match(String(started.call_id), /^call-[0-9a-f]{8}$/);
@@ -229,8 +235,7 @@ test("a slow child returns running, then get_agent_call returns the result", asy
 });
 
 test("next_step is refused while a call is running", async () => {
-  const { calls, next, fixture } = await atProposal({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "600" } });
-  writeArtifacts(fixture, CHANGE, "proposal");
+  const { calls, next } = await atProposalReview({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "600" } });
   const started = parse(await calls.start("crosscheck", "Review."));
   const refused = await next({ change_name: CHANGE });
   assert.equal(refused.isError, true);
@@ -242,8 +247,7 @@ test("next_step is refused while a call is running", async () => {
 });
 
 test("next_step and call_agent never overlap", async () => {
-  const { calls, next, fixture } = await atProposal({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "300" } });
-  writeArtifacts(fixture, CHANGE, "proposal");
+  const { calls, next } = await atProposalReview({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "300" } });
   // A crosscheck that has passed its busy check but not started yet still holds next_step back.
   const starting = calls.start("crosscheck", "Review.");
   const refused = await next({ change_name: CHANGE });
@@ -264,7 +268,7 @@ test("next_step and call_agent never overlap", async () => {
 });
 
 test("cancel stops a running child", async () => {
-  const { calls } = await atProposal({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000" } });
+  const { calls } = await atProposalReview({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000" } });
   const started = parse(await calls.start("crosscheck", "Review."));
   assert.equal(started.status, "running");
   let canceled = parse(await calls.cancel(String(started.call_id)));
@@ -277,7 +281,7 @@ test("cancel stops a running child", async () => {
 });
 
 test("a call that runs past the time limit is stopped and reported as a timeout", async () => {
-  const { calls } = await atProposal({ waitMs: 100, maxCallMs: 300, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000" } });
+  const { calls } = await atProposalReview({ waitMs: 100, maxCallMs: 300, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000" } });
   const started = parse(await calls.start("crosscheck", "Review."));
   assert.equal(started.status, "running");
   const ended = await settled(calls, started.call_id);
@@ -294,7 +298,7 @@ test("the default wait stays under the 60 seconds Codex allows an MCP tool call"
 });
 
 test("a failing child is reported as failed with its error", async () => {
-  const { calls } = await atProposal({ extraEnv: { FAKE_CHILD_EXIT: "1" } });
+  const { calls } = await atProposalReview({ extraEnv: { FAKE_CHILD_EXIT: "1" } });
   const result = await calls.start("crosscheck", "Review.");
   assert.equal(result.isError, true);
   const body = parse(result);
@@ -304,42 +308,45 @@ test("a failing child is reported as failed with its error", async () => {
 });
 
 test("a child that changes the working tree is reported", async () => {
-  const { calls } = await atProposal({ extraEnv: { FAKE_CHILD_WRITE: "child-was-here.txt" } });
+  const { calls } = await atProposalReview({ extraEnv: { FAKE_CHILD_WRITE: "child-was-here.txt" } });
   const body = parse(await calls.start("crosscheck", "Review."));
   assert.equal(body.status, "succeeded");
   assert.equal(body.working_tree, "changed");
 });
 
 test("finished calls are recorded in the state file", async () => {
-  const { calls, fixture } = await atProposal();
+  const { calls, fixture } = await atProposalReview();
   const body = parse(await calls.start("crosscheck", "Review."));
   const state = JSON.parse(fixture.read(`openspec/changes/${CHANGE}/${STATE_FILE}`));
   assert.equal(state.calls.length, 1);
   assert.equal(state.calls[0].call_id, body.call_id);
-  assert.equal(state.calls[0].step, "proposal");
+  assert.equal(state.calls[0].step, "proposal-review");
   assert.equal(state.calls[0].cli, "codex");
   assert.equal(state.calls[0].status, "succeeded");
   assert.equal(state.calls[0].working_tree, "unchanged");
 });
 
-test("call_agent is refused outside the proposal and approach-review steps", async () => {
+test("call_agent is refused outside the proposal-review and approach-review steps", async () => {
   const fixture = makeFixture();
   const { calls, next } = session(makeContext(fixture));
   const none = await calls.start("crosscheck", "Review.");
   assert.equal(parse(none).error?.code, "call_agent_unavailable");
 
   await next({ change_name: CHANGE, start: true });
+  const atProposal = await calls.start("crosscheck", "Review.");
+  assert.equal(parse(atProposal).error?.code, "call_agent_unavailable", "the proposal step only writes the proposal");
   writeArtifacts(fixture, CHANGE, "proposal");
+  await next({ change_name: CHANGE });
   await next({ change_name: CHANGE });
   const atSpecs = await calls.start("crosscheck", "Review.");
   assert.equal(atSpecs.isError, true);
   assert.equal(parse(atSpecs).error?.code, "call_agent_unavailable");
-  assert.match(parse(atSpecs).error?.message ?? "", /only available during the proposal and approach-review steps of a define/);
+  assert.match(parse(atSpecs).error?.message ?? "", /only available during the proposal-review and approach-review steps of a define/);
   assert.equal(fakeLog(fixture).some((entry) => entry.bin === "codex"), false);
 });
 
 test("bad targets, empty prompts, and unknown calls are refused", async () => {
-  const { calls, fixture } = await atProposal({ client: "claude-code" });
+  const { calls, fixture } = await atProposalReview({ client: "claude-code" });
   assert.equal(parse(await calls.start("reviewer", "Review.")).error?.code, "invalid_target");
   assert.equal(parse(await calls.start("crosscheck", "   ")).error?.code, "invalid_request");
   assert.equal(parse(await calls.get("call-00000000")).error?.code, "unknown_call");
@@ -348,7 +355,7 @@ test("bad targets, empty prompts, and unknown calls are refused", async () => {
 });
 
 test("overlapping call_agent requests start only one child", async () => {
-  const { calls, fixture } = await atProposal({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "400" } });
+  const { calls, fixture } = await atProposalReview({ waitMs: 50, extraEnv: { FAKE_CHILD_SLEEP_MS: "400" } });
   const results = await Promise.all([calls.start("crosscheck", "One."), calls.start("crosscheck", "Two.")]);
   const codes = results.map((result) => parse(result).error?.code ?? parse(result).status).sort();
   assert.deepEqual(codes, ["call_in_progress", "running"]);
@@ -357,8 +364,10 @@ test("overlapping call_agent requests start only one child", async () => {
 });
 
 test("with two defines in progress, call_agent needs change_name", async () => {
-  const { calls, next, fixture } = await atProposal();
+  const { calls, next, fixture } = await atProposalReview();
   await next({ change_name: "other-change", start: true });
+  writeArtifacts(fixture, "other-change", "proposal");
+  await next({ change_name: "other-change" });
   const ambiguous = await calls.start("crosscheck", "Review.");
   assert.equal(parse(ambiguous).error?.code, "ambiguous_change");
   assert.match(parse(ambiguous).error?.message ?? "", /add-reading-time, other-change/);
@@ -375,7 +384,7 @@ test("with two defines in progress, call_agent needs change_name", async () => {
 });
 
 test("killAll kills a child that ignores SIGTERM", async () => {
-  const { calls } = await atProposal({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000", FAKE_CHILD_IGNORE_TERM: "1" } });
+  const { calls } = await atProposalReview({ waitMs: 100, extraEnv: { FAKE_CHILD_SLEEP_MS: "30000", FAKE_CHILD_IGNORE_TERM: "1" } });
   const started = parse(await calls.start("crosscheck", "Review."));
   assert.equal(started.status, "running");
   await calls.killAll(200);
@@ -384,7 +393,7 @@ test("killAll kills a child that ignores SIGTERM", async () => {
 });
 
 test("a call stays running until its working-tree check is done", async () => {
-  const { calls } = await atProposal({ extraEnv: { FAKE_CHILD_WRITE: "child-was-here.txt", FAKE_CHILD_SLEEP_MS: "100" }, waitMs: 20 });
+  const { calls } = await atProposalReview({ extraEnv: { FAKE_CHILD_WRITE: "child-was-here.txt", FAKE_CHILD_SLEEP_MS: "100" }, waitMs: 20 });
   const started = parse(await calls.start("crosscheck", "Review."));
   const id = String(started.call_id);
   while (calls.running()) {
@@ -399,6 +408,8 @@ test("call logs are private to the user, even in a folder that already existed",
   mkdirSync(context.logBase, { mode: 0o755 });
   const s = session(context);
   await s.next({ change_name: CHANGE, start: true });
+  writeArtifacts(fixture, CHANGE, "proposal");
+  await s.next({ change_name: CHANGE });
   const body = parse(await s.calls.start("crosscheck", "Review."));
   const repoDir = join(context.logBase, readdirSync(context.logBase).filter((name) => !name.endsWith(".log"))[0] ?? "");
   const callDir = join(repoDir, String(body.call_id));

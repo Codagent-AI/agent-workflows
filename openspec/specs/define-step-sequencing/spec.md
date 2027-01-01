@@ -10,7 +10,7 @@ The system SHALL run the steps in the order given in `plugin/workflow.yaml`.
 
 #### Scenario: The shipped steps
 - **WHEN** the shipped workflow is loaded
-- **THEN** the steps are proposal, specs, design, test-plan, and approach-review, in that order
+- **THEN** the steps are proposal, proposal-review, specs, design, test-plan, and approach-review, in that order
 
 #### Scenario: A step is returned once
 - **WHEN** the agent completes each step in turn

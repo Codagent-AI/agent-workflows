@@ -15,13 +15,19 @@ shared_prompts:
 
 steps:
   - id: proposal
-    tools: [call_agent]
     prompt: |
       Help the user write the proposal for OpenSpec change "{{change_name}}". Treat what the user already said earlier in this conversation as context they have already provided, and do not ask them to repeat it. If they have not yet said what the change is about, first ask what the change is about and do not guess. That earlier conversation is prior factual context only: it is not approval of a direction, authorization to write, or a substitute for confirmation required by the define-openspec-change:propose skill. You MUST use the define-openspec-change:propose skill and write the proposal to `openspec/changes/{{change_name}}/proposal.md`.
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
 
-      Once the proposal draft is complete, use the define-openspec-change:call-agent skill with a fresh `agent: crosscheck` to obtain one adversarial review. Do not run that review yourself. The task-specific child instructions must require it to read and follow the review instructions at `{{reviews_dir}}/proposal-review.md`, read the proposal under `openspec/changes/{{change_name}}/`, inspect relevant repository context, provide clear actionable feedback with recommended resolutions, and never modify files.
+  - id: proposal-review
+    tools: [call_agent]
+    prompt: |
+      You MUST use the define-openspec-change:call-agent skill with a fresh `agent: crosscheck` to obtain one adversarial review of the proposal for OpenSpec change "{{change_name}}". Do not run that review yourself.
+
+      The task-specific child instructions must require the child to read and follow the review instructions at `{{reviews_dir}}/proposal-review.md` and no installed skill for this review, read the proposal at `openspec/changes/{{change_name}}/proposal.md`, inspect relevant repository context, provide clear actionable feedback with recommended resolutions, and never modify files.
+
+      Write the changes the user confirms to `openspec/changes/{{change_name}}/proposal.md`.
 
   - id: specs
     prompt: |
@@ -40,6 +46,6 @@ steps:
     prompt: |
       You MUST use the define-openspec-change:call-agent skill with a fresh `agent: crosscheck` to obtain one independent definition review for OpenSpec change "{{change_name}}". Do not perform that review yourself.
 
-      The task-specific child instructions must require the child to read and follow the review instructions at `{{reviews_dir}}/review-approach.md` and independently review the proposal, every specification, the design, and `test-plan.md` under `openspec/changes/{{change_name}}/` together.
+      The task-specific child instructions must require the child to read and follow the review instructions at `{{reviews_dir}}/review-approach.md` and no installed skill for this review, and independently review the proposal, every specification, the design, and `test-plan.md` under `openspec/changes/{{change_name}}/` together.
 
       Require the child to check cross-artifact consistency and testability; find consequential behavioral, architectural, or testing-strategy gaps, missing decisions, weak tradeoffs, failure modes, and better alternatives; inspect relevant repository patterns; avoid reviewing implementation tasks; and never modify files.

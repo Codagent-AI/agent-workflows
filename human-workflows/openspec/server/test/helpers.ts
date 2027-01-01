@@ -283,7 +283,7 @@ export async function driveToApproachReview(next: (args?: NextStepArgs) => Promi
   const started = await next({ change_name: CHANGE, start: true });
   if (started.isError) throw new Error(started.text);
   writeArtifacts(fixture);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const result = await next({ change_name: CHANGE });
     if (result.isError) throw new Error(result.text);
   }

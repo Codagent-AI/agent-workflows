@@ -66,7 +66,7 @@ The system SHALL name the `setup` skill in a refusal caused by the crosscheck co
 - **THEN** the message names the setup skill
 
 ### Requirement: call_agent is limited to review steps
-The system SHALL allow `call_agent` only for an in-progress define whose current step lists the tool in `workflow.yaml`, which are proposal and approach-review.
+The system SHALL allow `call_agent` only for an in-progress define whose current step lists the tool in `workflow.yaml`, which are proposal-review and approach-review.
 
 #### Scenario: Wrong step
 - **WHEN** `call_agent` is called during specs
