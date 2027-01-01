@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const env = process.env;
 const repo = `repos/${env.GITHUB_REPOSITORY}`;
@@ -109,12 +110,44 @@ function readIssue(number) {
   return issue;
 }
 
-function cleanBody(body, limit) {
+function quoteDepth(prefix) {
+  return prefix.replace(/[^>]/g, '').length;
+}
+
+function fenceEnd(text, start, fence, depth) {
+  let cursor = start;
+  while (cursor < text.length) {
+    const newline = text.indexOf('\n', cursor);
+    const end = newline < 0 ? text.length : newline + 1;
+    const line = text.slice(cursor, newline < 0 ? end : newline);
+    const [prefix] = line.match(/^(?: {0,3}>[ \t]?)*/);
+    const lineDepth = quoteDepth(prefix);
+    // An unclosed quoted fence ends with its containing blockquote.
+    if (lineDepth < depth) break;
+    const closing = line.slice(prefix.length).match(/^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/)?.[1];
+    if (lineDepth === depth && closing?.startsWith(fence)) return end;
+    cursor = end;
+  }
+  return cursor;
+}
+
+export function cleanBody(body, limit) {
+  const text = body ?? '';
   // A backtick fence's info string cannot contain backticks.
-  // Preserve fenced examples. Outside a fence, an unterminated block comment
-  // can hide the rest of the body only when it starts a line.
-  const fencesOrComments = /^ {0,3}(([`~])\2{2,})(?!(?<=`)[^\r\n]*`)[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1\2*[ \t]*(?=\r?$)|(?![\s\S]))|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
-  return (body ?? '').replace(fencesOrComments, (match, fence) => fence ? match : '').slice(0, limit);
+  const fencesOrComments = /^((?: {0,3}>[ \t]?)*) {0,3}(`{3,}(?![^\r\n]*`)|~{3,})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
+  const visible = [];
+  let cursor = 0;
+  for (let match; (match = fencesOrComments.exec(text));) {
+    const [ , prefix, fence] = match;
+    visible.push(text.slice(cursor, match.index));
+    if (fence) {
+      fencesOrComments.lastIndex = fenceEnd(text, fencesOrComments.lastIndex, fence, quoteDepth(prefix));
+      visible.push(text.slice(match.index, fencesOrComments.lastIndex));
+    }
+    cursor = fencesOrComments.lastIndex;
+  }
+  visible.push(text.slice(cursor));
+  return visible.join('').slice(0, limit);
 }
 
 function issueData(issue, limit) {
@@ -332,13 +365,15 @@ function apply(dryRun) {
   report(number, names, kept, links, answer.reason);
 }
 
-try {
-  const args = process.argv.slice(2).join(' ');
-  if (args === 'prepare') prepare();
-  else if (args === 'apply' || args === 'apply --dry-run') apply(args.endsWith('--dry-run'));
-  else throw new Error('Usage: node scripts/triage-issue.mjs prepare | apply [--dry-run]');
-} catch (error) {
-  console.error(error.message);
-  summary(error instanceof GitHubError ? `    ${error.message}` : error.message);
-  process.exitCode = 1;
+if (process.argv[1] && existsSync(process.argv[1]) && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
+  try {
+    const args = process.argv.slice(2).join(' ');
+    if (args === 'prepare') prepare();
+    else if (args === 'apply' || args === 'apply --dry-run') apply(args.endsWith('--dry-run'));
+    else throw new Error('Usage: node scripts/triage-issue.mjs prepare | apply [--dry-run]');
+  } catch (error) {
+    console.error(error.message);
+    summary(error instanceof GitHubError ? `    ${error.message}` : error.message);
+    process.exitCode = 1;
+  }
 }

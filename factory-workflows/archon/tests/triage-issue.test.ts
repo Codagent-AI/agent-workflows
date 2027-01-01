@@ -6,6 +6,7 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../../scripts/triage-issue.mjs', import.meta.url));
+const { cleanBody }: { cleanBody: (body: string, limit: number) => string } = await import(script);
 const marker = '<!-- issue-triage -->';
 const answer = { type: 'bug', priority: 'high', phase: 'build', duplicate_of: null, related: [], reason: 'A blocker' };
 const recent = new Date().toISOString();
@@ -280,6 +281,26 @@ test('issue triage INTEG-2 distinguishes line-start inline code from fenced bloc
   const { issue: target, candidates } = prepareWithinBudget();
   expect(target.body).toBe(visible);
   expect(candidates).toMatchObject([{ number: 2, body: `${inline}\n` }]);
+});
+
+test.each([
+  '> ```html\n> <!-- example -->\n>```',
+  '> > ~~~~html\r\n>> <!-- example -->\r\n> > ~~~\r\n> > <!-- still code -->\r\n>> ~~~~',
+  '> ```html\n> <!-- example -->',
+])('issue triage unit preserves fenced examples within blockquotes', example => {
+  const visible = `${example}\n\nStill visible.`;
+  const body = `<!-- template -->\n${example}\n\n<!-- hidden outside the quote -->Still visible.`;
+  expect(cleanBody(body, 8000)).toBe(`\n${visible}`);
+});
+
+test('issue triage INTEG-2 keeps quoted code in both the target and candidate prompt data', () => {
+  const example = '> ```html\n> <!-- example -->\n> ```';
+  const body = `${example}\n\n<!-- template -->Visible explanation.`;
+  fixture({ issues: [issue(10, [], { body }), issue(2, [], { body })] });
+  const { issue: target, candidates } = prepareWithinBudget();
+  const visible = `${example}\n\nVisible explanation.`;
+  expect(target.body).toBe(visible);
+  expect(candidates).toMatchObject([{ number: 2, body: visible }]);
 });
 
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
