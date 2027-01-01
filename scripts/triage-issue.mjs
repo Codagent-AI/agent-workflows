@@ -110,6 +110,12 @@ function readIssue(number) {
   return issue;
 }
 
+// Assign all whitespace between consecutive markers to the next marker.
+const quotePrefix = /(?: {0,3}>(?:(?: {0,4}|\t {0,3})>)*[ \t]?)?/;
+const lineQuotePrefix = new RegExp(`^${quotePrefix.source}`);
+// The info string after a backtick fence cannot contain another backtick.
+const fenceMarker = /`{3,}(?![^`\r\n]*`)|~{3,}/;
+
 function quoteDepth(prefix) {
   return prefix.replace(/[^>]/g, '').length;
 }
@@ -120,7 +126,7 @@ function fenceEnd(text, start, fence, depth) {
     const newline = text.indexOf('\n', cursor);
     const end = newline < 0 ? text.length : newline + 1;
     const line = text.slice(cursor, newline < 0 ? end : newline);
-    const [prefix] = line.match(/^(?: {0,3}>[ \t]?)*/);
+    const [prefix] = line.match(lineQuotePrefix);
     const lineDepth = quoteDepth(prefix);
     // An unclosed quoted fence ends with its containing blockquote.
     if (lineDepth < depth) break;
@@ -133,8 +139,10 @@ function fenceEnd(text, start, fence, depth) {
 
 export function cleanBody(body, limit) {
   const text = body ?? '';
-  // A backtick fence's info string cannot contain backticks.
-  const fencesOrComments = /^((?: {0,3}>[ \t]?)*) {0,3}(`{3,}(?![^\r\n]*`)|~{3,})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
+  const fencesOrComments = new RegExp(
+    String.raw`^(${quotePrefix.source}) {0,3}(${fenceMarker.source})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*`,
+    'gm',
+  );
   const visible = [];
   let cursor = 0;
   for (let match; (match = fencesOrComments.exec(text));) {
