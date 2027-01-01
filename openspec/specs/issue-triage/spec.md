@@ -103,16 +103,28 @@ The system SHALL choose `phase: define` for planning a change up to the launch o
 - **WHEN** an issue reports that a decision answered on one review page is asked again on the next
 - **THEN** it gets `phase: review`
 
+#### Scenario: Setup problem with a tool from one phase
+- **WHEN** an issue reports that a planning tool is unavailable right after setup installs it
+- **THEN** it gets `phase: n/a`
+
 ### Requirement: Priority goes by consequence
-The system SHALL choose the priority from the most serious consequence the issue describes. High covers lost or wrong work, a security problem, a false result that could lead a person to approve or merge wrongly, and a blocking failure without a workaround. Medium covers wasted rounds, time or cost, and failures with a workaround. Low covers the rest.
+The system SHALL choose the priority from the harm the issue shows. High MUST be kept for harm that happened, or that an everyday action is confirmed to cause: lost work or a broken result, a security problem or unauthorized action, a wrong answer about whether a change works or is ready to merge, and a blocking failure without a workaround. Medium covers wasted rounds, time or cost, failures with a workaround, and serious harm that is unconfirmed or needs unusual conditions. Low covers the rest. Between two priorities, the lower one SHALL be chosen when in doubt.
 
 #### Scenario: Misleading result
 - **WHEN** an issue reports that testing passed a change that misbehaves for users
 - **THEN** it gets `priority: high`
 
-#### Scenario: Rare but serious
-- **WHEN** an issue reports a rare case that loses a person's work
+#### Scenario: Defect caught after testing passed it
+- **WHEN** an issue reports that testing passed a real defect and the person found it later
 - **THEN** it gets `priority: high`
+
+#### Scenario: Serious but unconfirmed
+- **WHEN** an issue describes serious harm that was not seen and needs unusual conditions
+- **THEN** it gets `priority: medium`
+
+#### Scenario: Overstated record of a right result
+- **WHEN** an issue reports that evidence overstated how a check was done, and the check's result was right
+- **THEN** it gets `priority: medium`
 
 #### Scenario: Wasted round
 - **WHEN** an issue reports a run that repeated a round it did not need and still finished correctly
