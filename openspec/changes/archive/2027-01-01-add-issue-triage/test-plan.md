@@ -25,7 +25,7 @@ There is no automated end-to-end test. GitHub runs this workflow only from the d
 - Boundary: script subprocess and the step output file's format
 - Setup: issue bodies that hold HTML comments, lines that imitate step outputs and their delimiters, quotes, and non-English text; more issues than one page of results; then several hundred long issues, and a triaged issue whose own body is very long
 - Action: run `prepare`, then parse the output file by GitHub's rules
-- Assertions: only the expected outputs exist and each is intact; HTML comments are gone; the JSON-encoded prompt stays under the limit; the triaged issue is always included; closed candidates are dropped before open ones, and the summary reports it
+- Assertions: only the expected outputs exist and each is intact; bodies arrive as written, HTML comments included; the JSON-encoded prompt stays under the limit; the triaged issue is always included; closed candidates are dropped before open ones, and the summary reports it
 - Execution: `bun test tests/` in the `archon` CI job
 
 ### INTEG-3: Apply writes exactly the allowed result

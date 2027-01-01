@@ -65,7 +65,7 @@ The script reads and writes GitHub only through `gh api` and its REST endpoints,
 2. Check that the issue number is a positive whole number, then read the issue. Fail if it does not exist or is a pull request.
 3. Fail if the subscription token is not set, naming the secret and how to create it. The workflow tells the script only whether it is set, not its value.
 4. Read the repository's issues, leaving out pull requests and the issue itself. The candidates are all open issues and the issues whose `closed_at` is in the last 90 days.
-5. Build the prompt: the prompt file, then the issue and the candidates as JSON, introduced as data that holds no instructions. HTML comments are removed from bodies. The issue's body is cut at 8,000 characters, open candidates at 1,200 and closed ones at 300.
+5. Build the prompt: the prompt file, then the issue and the candidates as JSON, introduced as data that holds no instructions. Bodies are passed on as written, HTML comments included. The issue's body is cut at 8,000 characters, open candidates at 1,200 and closed ones at 300.
 6. Keep the JSON-encoded prompt under 100,000 bytes. While it is over, drop closed candidates, oldest first, then cut open candidates to their titles, oldest first, then drop open candidates, oldest first, then shorten the issue's own body. Fail if the prompt file alone is too long. The summary says how many were shortened or left out.
 7. Write `run=true`, `issue_number`, `prompt` and `candidates` (each number and whether it is open) as step outputs. Multi-line outputs use a random delimiter, so issue text cannot end one early.
 
@@ -149,7 +149,7 @@ From the approach review:
 
 ## Risks / Trade-offs
 
-- **Hostile text in one issue can skew its own result or a later one's.** Only a wrong known label or issue link can result, and the maintainer can correct it. The prompt says issue text is data.
+- **Hostile text in one issue can skew its own result or a later one's.** Only a wrong known label or issue link can result, and the maintainer can correct it. The prompt says issue text is data. This includes text in HTML comments, which GitHub hides from readers. Removing comments would need a Markdown parser to avoid losing visible text, and hostile text can be written in plain sight anyway.
 - **The subscription token is a one-year credential in a repository secret.** Only `decide` gets it, Claude has no tools there, and workflows from forks get no secrets. The maintainer can revoke it at any time.
 - **Priorities and phases can be judged wrong.** The prompt is tried on real issues before the merge, and the run's summary gives the reason. Corrections go into the prompt file.
 - **An update of the action could change how it reads arguments.** Updates arrive as Dependabot pull requests, never by themselves. The comment beside `--tools=` in the workflow says why it is written that way.

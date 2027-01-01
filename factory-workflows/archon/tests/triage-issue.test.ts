@@ -6,7 +6,6 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../../scripts/triage-issue.mjs', import.meta.url));
-const { cleanBody }: { cleanBody: (body: string, limit: number) => string } = await import(script);
 const marker = '<!-- issue-triage -->';
 const answer = { type: 'bug', priority: 'high', phase: 'build', duplicate_of: null, related: [], reason: 'A blocker' };
 const recent = new Date().toISOString();
@@ -245,7 +244,7 @@ test('issue triage INTEG-2 preserves data and parses paginated step outputs', ()
   const resultOutputs = prepared();
   expect(Object.keys(resultOutputs)).toEqual(['run', 'issue_number', 'prompt', 'candidates']);
   const { issue: target, candidates } = promptData(resultOutputs.prompt);
-  expect(target.body).toBe(hostile.replace('<!-- hidden -->', ''));
+  expect(target.body).toBe(hostile);
   expect(candidates.map(({ number, body }: { number: number; body: string }) => [number, body.length])).toEqual([
     [2, 1200], [3, 300],
   ]);
@@ -253,78 +252,13 @@ test('issue triage INTEG-2 preserves data and parses paginated step outputs', ()
   expect(writes()).toEqual([]);
 });
 
-test('issue triage INTEG-2 preserves literal comment openers and removes hidden comments', () => {
-  const visible = 'treats a literal `<!--` as a comment.\n\nSteps: lose the draft. No workaround.';
-  const fenced = '```html\n<!--\n```\nStill visible.';
-  fixture({ issues: [
-    issue(10, [], { body: visible }),
-    issue(2, [], { body: fenced }),
-    issue(3, [], { body: 'Visible.\n  <!-- hidden without a closer\nAlso hidden.' }),
-  ] });
+test('issue triage INTEG-2 passes issue text on as written in the target and candidates', () => {
+  const body = 'Crash.\n  <!-- template -->\nSteps: data is lost.\n\n> ```html\r\n> <!-- example -->\r\n> ```\n\n<!-- unclosed\nEnd.';
+  fixture({ issues: [issue(10, [], { body }), issue(2, [], { body }), issue(3, [], { body: null })] });
   const { issue: target, candidates } = prepareWithinBudget();
-  expect(target.body).toBe(visible);
-  expect(candidates).toMatchObject([
-    { number: 3, body: 'Visible.\n' },
-    { number: 2, body: fenced },
-  ]);
+  expect(target.body).toBe(body);
+  expect(candidates).toMatchObject([{ number: 3, body: '' }, { number: 2, body }]);
 });
-
-test('issue triage INTEG-2 distinguishes line-start inline code from fenced blocks', () => {
-  const inline = '```x``` fails';
-  const backtickFence = '```html\n<!--\n```\nVisible after fence.';
-  const tildeFence = '~~~ `info`\n<!--\n~~~\nVisible after fence.';
-  const visible = [inline, backtickFence, tildeFence].join('\n');
-  fixture({ issues: [
-    issue(10, [], { body: visible }),
-    issue(2, [], { body: `${inline}\n<!-- hidden without a closer` }),
-  ] });
-  const { issue: target, candidates } = prepareWithinBudget();
-  expect(target.body).toBe(visible);
-  expect(candidates).toMatchObject([{ number: 2, body: `${inline}\n` }]);
-});
-
-test.each([
-  '> ```html\n> <!-- example -->\n>```',
-  '> \t```html\n> <!-- example -->\n> ```',
-  '> > ~~~~html\r\n>> <!-- example -->\r\n> > ~~~\r\n> > <!-- still code -->\r\n>> ~~~~',
-  '> ```html\n> <!-- example -->',
-])('issue triage unit preserves fenced examples within blockquotes', example => {
-  const visible = `${example}\n\nStill visible.`;
-  const body = `<!-- template -->\n${example}\n\n<!-- hidden outside the quote -->Still visible.`;
-  expect(cleanBody(body, 8000)).toBe(`\n${visible}`);
-});
-
-test('issue triage unit removes hidden comments after a tabbed quoted closing fence', () => {
-  const example = '> ```html\n> <!-- example -->\n> \t```';
-  expect(cleanBody(`${example}\n> <!-- hidden -->Visible.`, 8000)).toBe(`${example}\n> Visible.`);
-});
-
-test('issue triage unit rejects quoted fence markers indented four columns after a tab', () => {
-  const indentedMarker = '>\t  ```';
-  expect(cleanBody(`${indentedMarker}\n> <!-- hidden -->Visible.`, 8000)).toBe(`${indentedMarker}\n> Visible.`);
-
-  const example = `> \`\`\`\n${indentedMarker}\n> <!-- example -->\n> \`\`\``;
-  expect(cleanBody(example, 8000)).toBe(example);
-});
-
-test('issue triage unit preserves deeply quoted prose without a fence', () => {
-  const body = `${'> '.repeat(1000)}x`;
-  expect(cleanBody(body, 8000)).toBe(body);
-});
-
-test.each([['space', ' '], ['space and tab', ' \t']])(
-  'issue triage INTEG-2 keeps quoted code with %s in both the target and candidate prompt data',
-  (_name, indent) => {
-    const example = `>${indent}\`\`\`html\n> <!-- example -->\n> \`\`\``;
-    const body = `${example}\n\n<!-- template -->Visible explanation.`;
-    const prose = `${'> '.repeat(500)}candidate without a fence`;
-    fixture({ issues: [issue(10, [], { body }), issue(2, [], { body }), issue(3, [], { body: prose })] });
-    const { issue: target, candidates } = prepareWithinBudget();
-    const visible = `${example}\n\nVisible explanation.`;
-    expect(target.body).toBe(visible);
-    expect(candidates).toMatchObject([{ number: 3, body: prose }, { number: 2, body: visible }]);
-  },
-);
 
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
   const long = 'é"\\'.repeat(1000);

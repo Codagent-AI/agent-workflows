@@ -110,71 +110,8 @@ function readIssue(number) {
   return issue;
 }
 
-// Assign all whitespace between consecutive markers to the next marker.
-const quotePrefix = /(?: {0,3}>(?:(?: {0,4}|\t {0,3})>)*[ \t]?)?/;
-const lineQuotePrefix = new RegExp(`^${quotePrefix.source}`);
-// The info string after a backtick fence cannot contain another backtick.
-const fenceMarker = /`{3,}(?![^`\r\n]*`)|~{3,}/;
-
-function quoteDepth(prefix) {
-  return prefix.replace(/[^>]/g, '').length;
-}
-
-function fenceIndentFits(prefix, indent) {
-  // Markdown tabs advance to the next four-column stop, including within quotes.
-  const advance = (column, character) => column + (character === '\t' ? 4 - column % 4 : 1);
-  const markerEnd = prefix.lastIndexOf('>') + 1;
-  const start = [...prefix.slice(0, markerEnd)].reduce(advance, 0);
-  const whitespace = prefix.slice(markerEnd) + indent;
-  const width = [...whitespace].reduce(advance, start) - start;
-  const quotePadding = markerEnd && whitespace ? 1 : 0;
-  return width - quotePadding <= 3;
-}
-
-function fenceEnd(text, start, fence, depth) {
-  let cursor = start;
-  while (cursor < text.length) {
-    const newline = text.indexOf('\n', cursor);
-    const end = newline < 0 ? text.length : newline + 1;
-    const line = text.slice(cursor, newline < 0 ? end : newline);
-    const [prefix] = line.match(lineQuotePrefix);
-    const lineDepth = quoteDepth(prefix);
-    // An unclosed quoted fence ends with its containing blockquote.
-    if (lineDepth < depth) break;
-    const closing = line.slice(prefix.length).match(/^([ \t]{0,3})(`{3,}|~{3,})[ \t]*\r?$/);
-    if (lineDepth === depth && closing?.[2].startsWith(fence) && fenceIndentFits(prefix, closing[1])) return end;
-    cursor = end;
-  }
-  return cursor;
-}
-
-export function cleanBody(body, limit) {
-  const text = body ?? '';
-  const fencesOrComments = new RegExp(
-    String.raw`^(${quotePrefix.source})([ \t]{0,3})(${fenceMarker.source})[^\r\n]*\r?\n|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*`,
-    'gm',
-  );
-  const visible = [];
-  let cursor = 0;
-  for (let match; (match = fencesOrComments.exec(text));) {
-    const [ , prefix, indent, fence] = match;
-    if (fence && !fenceIndentFits(prefix, indent)) {
-      fencesOrComments.lastIndex = match.index + 1;
-      continue;
-    }
-    visible.push(text.slice(cursor, match.index));
-    if (fence) {
-      fencesOrComments.lastIndex = fenceEnd(text, fencesOrComments.lastIndex, fence, quoteDepth(prefix));
-      visible.push(text.slice(match.index, fencesOrComments.lastIndex));
-    }
-    cursor = fencesOrComments.lastIndex;
-  }
-  visible.push(text.slice(cursor));
-  return visible.join('').slice(0, limit);
-}
-
 function issueData(issue, limit) {
-  return { number: issue.number, title: issue.title, body: cleanBody(issue.body, limit), open: issue.state === 'open' };
+  return { number: issue.number, title: issue.title, body: (issue.body ?? '').slice(0, limit), open: issue.state === 'open' };
 }
 
 function encodedBytes(value) {
