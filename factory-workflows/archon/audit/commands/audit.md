@@ -1,5 +1,7 @@
 You are running autonomously with no human in the loop. Do not stop to ask for confirmation or clarification. Do not say things like "let me know", "ready when you are", or "shall I proceed". Make decisions and complete the entire task.
 
+The run’s base branch is `$BASE_BRANCH`. It is the target branch before the pull request opens. Once recorded, use the `base` in `$ARTIFACTS_DIR/pull-request.json`. Keep a different comparison branch only when the approved definition makes it part of what the check is meant to verify. A branch named solely because it was copied from general repository instructions does not qualify. For all other checks, accept passing output against the target branch for a row that names another branch. Passing output against the wrong branch cannot verify a row. Report any row marked verified against the wrong branch. Never ask for a merge of another branch to make a check pass.
+
 The implementor has finished OpenSpec change "$INPUTS.change_name". Audit it against the approved definition under `$INPUTS.change_dir/` (proposal, specs, design, and test plan) and the implementor's checklist, `$INPUTS.change_dir/checklist.md`.
 
 This audit is inspection only. Never run tests, builds, the product, or any other command that executes the change; read the code, the checklist, and the evidence. The implementor has run the checks, and acceptance testing follows.

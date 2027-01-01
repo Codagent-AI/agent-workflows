@@ -100,6 +100,35 @@ test('a live replacement preserves the feature and skips invalid replacement tex
   expect(saved.factory.find(item => item.source.includes('factory:placed'))?.details).toContain('invalid Not tried live line');
 });
 
+test('INTEG-1 applies partial live corrections and skips an incomplete addition', () => {
+  const before = putRanking();
+  const ranking = read<Ranking>(rankingFile);
+  ranking.notTriedLive[0].source = ['CHECK-1'];
+  box.write(rankingFile, JSON.stringify(ranking));
+  const [line] = before.notTriedLive;
+  const item = { title: '', summary: '', type: null, details: '', questions: null, links: null, evidence: '' };
+  const live = { action: 'live', tier: '', reason: '', slug: '', files: [] };
+  const corrections = [
+    { feature: '', tests: 'Corrected tests', item, expected: { feature: line.feature, tests: 'Corrected tests' } },
+    { feature: 'Corrected feature', tests: '', item, expected: { feature: 'Corrected feature', tests: 'Corrected tests' } },
+    { feature: '', tests: '', item, expected: { feature: 'Corrected feature', tests: 'Corrected tests' } },
+  ];
+  for (const { expected, ...fields } of corrections) {
+    const edit = { ...live, id: line.id, ...fields };
+    expect(applyPageReview(reviewInput(), JSON.stringify({ edits: [edit] })).ok).toBe(true);
+    const saved = read<Ranking>(rankingFile);
+    expect(saved.notTriedLive).toEqual([{ ...expected, source: ['CHECK-1'] }]);
+    expect(saved.factory.flatMap(entry => entry.source)).not.toContain('factory:placed');
+    expect(preparePageReview(reviewInput(), box.path('run.jsonl')).ok).toBe(true);
+  }
+
+  const addition = { ...live, id: '', feature: '', tests: 'New tests', item: { ...item, title: 'Unused title' } };
+  expect(applyPageReview(reviewInput(), JSON.stringify({ edits: [addition] })).ok).toBe(true);
+  const saved = read<Ranking>(rankingFile);
+  expect(saved.notTriedLive).toEqual([{ feature: 'Corrected feature', tests: 'Corrected tests', source: ['CHECK-1'] }]);
+  expect(itemWith(saved.factory, 'factory:placed').details).toContain('invalid Not tried live line');
+});
+
 test('a factory slug falls back for non-ASCII titles and fits the 60-character boundary', () => {
   putRanking();
   const longTitle = 'Repeated checks in an unusually long title with several words and more';

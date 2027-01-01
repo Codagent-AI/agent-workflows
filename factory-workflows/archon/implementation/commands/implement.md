@@ -1,4 +1,7 @@
 Implement OpenSpec change "$INPUTS.change_name" as defined under `$INPUTS.change_dir/`, against the checklist `$INPUTS.change_dir/checklist.md`.
+
+The run’s base branch is `$BASE_BRANCH`. It is the target branch before the pull request opens.
+
 - Follow `$PACK_DIR/.shared/implement-change.md` to implement and test the change, and `$PACK_DIR/.shared/verify-behavior.md` to record evidence in `$INPUTS.change_dir/checklist.md`. Record each row's evidence as you complete the row, leaving its live checks until the work is ready: run its own test or command, save the output under `$ARTIFACTS_DIR/evidence/`, and name that test, command, or inspection in Evidence. A whole-suite log alone is not a row's evidence: name the test in it that covers the row. A row with no specific check stays `not verified`. A script checks the checklist before the audit.
 - Do not change, add, or remove checklist rows, or edit their ID, Behavior, Spec reference, or How to verify cells; fill in only Code, Evidence, and Status. If a planned check cannot work, decide yourself how to handle it, record the decision in `$ARTIFACTS_DIR/decision-log.md`, and record it in Evidence.
 - Test only with automated tests: unit, integration, and end-to-end. Each failure mode a spec scenario describes needs a test that triggers it and asserts the specified outcome, not only the happy path. An end-to-end test that drives the product as a user would, such as a scripted browser test, is expected where the test plan calls for one.
