@@ -29,13 +29,18 @@ const groups = {
 class GitHubError extends Error {
   constructor(method, path, response) {
     const status = Number(response.stderr.match(/\(HTTP (\d{3})\)/)?.[1]);
-    super(`GitHub ${method} ${path} failed${status ? ` (HTTP ${status})` : ''}`);
-    this.status = status;
+    let details;
     try {
-      this.details = JSON.parse(response.stdout);
+      details = JSON.parse(response.stdout);
     } catch {
-      this.details = null;
+      details = null;
     }
+    const diagnostics = [response.stderr, Array.isArray(details?.errors) ? JSON.stringify(details.errors) : '']
+      .map(message => message.replace(/\s+/g, ' ').trim().slice(0, 1000))
+      .filter(Boolean).join('; ');
+    super(`GitHub ${method} ${path} failed${status ? ` (HTTP ${status})` : ''}${diagnostics ? `: ${diagnostics}` : ''}`);
+    this.status = status;
+    this.details = details;
   }
 }
 
@@ -105,7 +110,10 @@ function readIssue(number) {
 }
 
 function cleanBody(body, limit) {
-  return (body ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '').slice(0, limit);
+  // Preserve fenced examples. Outside a fence, an unterminated block comment
+  // can hide the rest of the body only when it starts a line.
+  const fencesOrComments = /^ {0,3}(([`~])\2{2,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1\2*[ \t]*(?=\r?$)|(?![\s\S]))|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
+  return (body ?? '').replace(fencesOrComments, (match, fence) => fence ? match : '').slice(0, limit);
 }
 
 function issueData(issue, limit) {
@@ -330,6 +338,6 @@ try {
   else throw new Error('Usage: node scripts/triage-issue.mjs prepare | apply [--dry-run]');
 } catch (error) {
   console.error(error.message);
-  summary(error.message);
+  summary(error instanceof GitHubError ? `    ${error.message}` : error.message);
   process.exitCode = 1;
 }

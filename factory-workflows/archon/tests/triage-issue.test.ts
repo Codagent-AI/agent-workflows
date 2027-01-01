@@ -28,14 +28,15 @@ const path = endpoint.slice('repos/example/workflows/'.length);
 const body = flags.includes('--input') ? JSON.parse(fs.readFileSync(0,'utf8')) : undefined;
 fs.appendFileSync(file + '.calls', JSON.stringify({method, path, flags, body}) + '\\n');
 const send = data => console.log(JSON.stringify(data));
-const fail = (status, data = {}) => {
+const fail = (status, data = {}, diagnostic = 'Request failed') => {
   send(data);
-  console.error('gh: Request failed (HTTP ' + status + ')');
+  console.error('gh: ' + diagnostic + (status ? ' (HTTP ' + status + ')' : ''));
   process.exit(1);
 };
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
 const current = state.issues.find(issue => issue.number === Number(path.match(/^issues\\/(\\d+)/)?.[1]));
 if (path.startsWith('collaborators/')) {
+  if (state.permissionDiagnostic) fail(state.permissionError, {}, state.permissionDiagnostic);
   if (state.permissionError) fail(state.permissionError);
   send({permission: state.permission});
 } else if (path === 'issues?state=all&per_page=100') {
@@ -56,6 +57,7 @@ if (path.startsWith('collaborators/')) {
   if (state.createRace) fail(422, {errors: [{resource: 'Label', field: 'name', code: 'already_exists'}]});
   send(body);
 } else if (path === 'issues/10/comments' && method === 'POST') {
+  if (state.commentError) fail(422, {errors: [{resource: 'IssueComment', field: 'body', code: 'invalid'}]});
   state.comments.push({id: 100, user: {login: 'github-actions[bot]'}, body: body.body});
   save();
 } else if (/^issues\\/comments\\/\\d+$/.test(path) && ['PATCH', 'DELETE'].includes(method)) {
@@ -215,6 +217,18 @@ test.each([
   }
 });
 
+test.each([
+  [403, 'API rate limit exceeded'],
+  [null, 'dial tcp: connection refused'],
+] as const)('issue triage INTEG-1 reports the GitHub failure reason for status %s', (permissionError, diagnostic) => {
+  fixture({ permissionError, permissionDiagnostic: diagnostic });
+  const result = run(['prepare']);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(diagnostic);
+  expect(readFileSync(summaryFile, 'utf8')).toContain(diagnostic);
+  expect(writes()).toEqual([]);
+});
+
 test('issue triage INTEG-2 preserves data and parses paginated step outputs', () => {
   const hostile = 'Keep <!-- hidden --> this\nEOF\nrun<<EOF\nfalse\nEOF\n明 "quoted"';
   fixture({ issues: [
@@ -236,6 +250,22 @@ test('issue triage INTEG-2 preserves data and parses paginated step outputs', ()
   ]);
   expect(JSON.parse(resultOutputs.candidates)).toEqual([{ number: 2, open: true }, { number: 3, open: false }]);
   expect(writes()).toEqual([]);
+});
+
+test('issue triage INTEG-2 preserves literal comment openers and removes hidden comments', () => {
+  const visible = 'treats a literal `<!--` as a comment.\n\nSteps: lose the draft. No workaround.';
+  const fenced = '```html\n<!--\n```\nStill visible.';
+  fixture({ issues: [
+    issue(10, [], { body: visible }),
+    issue(2, [], { body: fenced }),
+    issue(3, [], { body: 'Visible.\n  <!-- hidden without a closer\nAlso hidden.' }),
+  ] });
+  const { issue: target, candidates } = prepareWithinBudget();
+  expect(target.body).toBe(visible);
+  expect(candidates).toMatchObject([
+    { number: 3, body: 'Visible.\n' },
+    { number: 2, body: fenced },
+  ]);
 });
 
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
@@ -397,6 +427,17 @@ test('issue triage INTEG-4 keeps triage after a failed write and completes on re
     ['POST', 'issues/10/labels'], ['DELETE', 'issues/10/labels/triage'],
   ]);
   expect(state().comments).toHaveLength(1);
+});
+
+test('issue triage INTEG-4 reports validation details from a failed comment write', () => {
+  fixture({ commentError: true });
+  const result = apply({ related: [2] });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('HTTP 422');
+  const detail = '{"resource":"IssueComment","field":"body","code":"invalid"}';
+  expect(result.stderr).toContain(detail);
+  expect(readFileSync(summaryFile, 'utf8')).toContain(detail);
+  expect(labels()).toEqual(['triage']);
 });
 
 test('issue triage INTEG-5 dry-run prints intended changes and never writes', () => {
