@@ -121,11 +121,14 @@ function quoteDepth(prefix) {
 }
 
 function fenceIndentFits(prefix, indent) {
-  if (!indent.includes('\t')) return true;
   // Markdown tabs advance to the next four-column stop, including within quotes.
   const advance = (column, character) => column + (character === '\t' ? 4 - column % 4 : 1);
-  const start = [...prefix].reduce(advance, 0);
-  return [...indent].reduce(advance, start) - start <= 3;
+  const markerEnd = prefix.lastIndexOf('>') + 1;
+  const start = [...prefix.slice(0, markerEnd)].reduce(advance, 0);
+  const whitespace = prefix.slice(markerEnd) + indent;
+  const width = [...whitespace].reduce(advance, start) - start;
+  const quotePadding = markerEnd && whitespace ? 1 : 0;
+  return width - quotePadding <= 3;
 }
 
 function fenceEnd(text, start, fence, depth) {

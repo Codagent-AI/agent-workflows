@@ -299,6 +299,14 @@ test('issue triage unit removes hidden comments after a tabbed quoted closing fe
   expect(cleanBody(`${example}\n> <!-- hidden -->Visible.`, 8000)).toBe(`${example}\n> Visible.`);
 });
 
+test('issue triage unit rejects quoted fence markers indented four columns after a tab', () => {
+  const indentedMarker = '>\t  ```';
+  expect(cleanBody(`${indentedMarker}\n> <!-- hidden -->Visible.`, 8000)).toBe(`${indentedMarker}\n> Visible.`);
+
+  const example = `> \`\`\`\n${indentedMarker}\n> <!-- example -->\n> \`\`\``;
+  expect(cleanBody(example, 8000)).toBe(example);
+});
+
 test('issue triage unit preserves deeply quoted prose without a fence', () => {
   const body = `${'> '.repeat(1000)}x`;
   expect(cleanBody(body, 8000)).toBe(body);
