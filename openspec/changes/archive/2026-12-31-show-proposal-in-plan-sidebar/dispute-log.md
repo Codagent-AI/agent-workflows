@@ -19,3 +19,25 @@ Request: When a later sidebar approval ask follows an earlier Start in the same 
 Approved requirement: “The person can read the proposal without the sidebar” requires the approval message to explain reopening and offer chat. It does not require a distinct opening after Start. “Full define after the review” describes the content shown, without specifying how to present it when Claude Code has closed the sidebar.
 
 Spec edit: In `openspec/specs/proposal-sidebar/spec.md`, append to “The person can read the proposal without the sidebar” the sentence “When asking for approval using the sidebar after the person pressed Start earlier in the same define, the agent SHALL open the message by telling the person to run `/plan open` to see the updated proposal and Start, SHALL avoid claiming that the sidebar is visible, and SHALL still offer the short version in chat.” Add the scenario “Reopen after Start” with “- **WHEN** the agent writes a new sidebar version and asks for approval after the person pressed Start earlier in the same define” and “- **THEN** the message begins with how to reopen the sidebar and still offers the proposal in chat”. In “Full define after the review,” replace the THEN line with “- **THEN** the sidebar file contains the proposal with those updates, and `proposal.md` does not hold them yet”.
+
+## DISPUTE-3: PR comment: Start after a failed sidebar refresh
+
+Status: declined
+
+Comment: coderabbitai, `human-workflows/openspec/plugin/workflow.yaml:82`, thread `PRRT_kwDOVpnmKM7LAeUP`.
+
+Request: If the draft sidebar write succeeded and the review-update refresh failed, give Start no effect and wait for an explicit chat approval.
+
+Reason: The fallback already asks for a chat reply, and the review updates still require explicit approval. The round-one answer for DECIDE-6 selected “Leave it unspecified” for what an older Start does during this exact sequence. A mandatory no-op rule would reverse that decision. DISPUTE-4 records the corresponding proposed spec choice.
+
+## DISPUTE-4: PR comment: Approval of a chat-only revision after a refused sidebar write
+
+Status: spec-change
+
+Comment: coderabbitai, `openspec/specs/proposal-sidebar/spec.md:58`, thread `PRRT_kwDOVpnmKM7LAeUR`.
+
+Request: After a refused refresh leaves the revised proposal only in chat, tell the person the older sidebar is outdated, give its Start no effect, and wait for chat approval of the revision.
+
+Reason: The approved Start requirement grants the approval named by the sidebar during the proposal step, and the refused-write scenario moves the approval ask into chat. Neither prescribes a special response to Start on the older sidebar. The round-one answer for DECIDE-6 explicitly kept that case unspecified. Requiring both a warning and chat-only approval would add behavior that needs a spec-edit choice.
+
+Spec edit: In `openspec/specs/proposal-sidebar/spec.md`, append to “Start gives the approval the sidebar names” the sentence “If writing a revised proposal to the sidebar fails and the revision is presented only in chat, Start on the earlier sidebar SHALL grant no approval, and the agent SHALL wait for explicit approval of the revision in chat.” Under “Other agents show the proposal in the conversation,” add “Refused refresh leaves an earlier sidebar” with “- **WHEN** the sidebar still contains an earlier proposal and writing the revised proposal to it was refused” and “- **THEN** the agent shows the revised short version in chat, tells the person the earlier sidebar is outdated, and waits for approval in chat”.
