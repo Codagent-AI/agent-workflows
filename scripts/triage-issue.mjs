@@ -110,9 +110,10 @@ function readIssue(number) {
 }
 
 function cleanBody(body, limit) {
+  // A backtick fence's info string cannot contain backticks.
   // Preserve fenced examples. Outside a fence, an unterminated block comment
   // can hide the rest of the body only when it starts a line.
-  const fencesOrComments = /^ {0,3}(([`~])\2{2,})[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1\2*[ \t]*(?=\r?$)|(?![\s\S]))|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
+  const fencesOrComments = /^ {0,3}(([`~])\2{2,})(?!(?<=`)[^\r\n]*`)[^\r\n]*\r?\n[\s\S]*?(?:^ {0,3}\1\2*[ \t]*(?=\r?$)|(?![\s\S]))|<!--[\s\S]*?-->|^ {0,3}<!--[\s\S]*/gm;
   return (body ?? '').replace(fencesOrComments, (match, fence) => fence ? match : '').slice(0, limit);
 }
 

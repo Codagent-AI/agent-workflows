@@ -268,6 +268,20 @@ test('issue triage INTEG-2 preserves literal comment openers and removes hidden 
   ]);
 });
 
+test('issue triage INTEG-2 distinguishes line-start inline code from fenced blocks', () => {
+  const inline = '```x``` fails';
+  const backtickFence = '```html\n<!--\n```\nVisible after fence.';
+  const tildeFence = '~~~ `info`\n<!--\n~~~\nVisible after fence.';
+  const visible = [inline, backtickFence, tildeFence].join('\n');
+  fixture({ issues: [
+    issue(10, [], { body: visible }),
+    issue(2, [], { body: `${inline}\n<!-- hidden without a closer` }),
+  ] });
+  const { issue: target, candidates } = prepareWithinBudget();
+  expect(target.body).toBe(visible);
+  expect(candidates).toMatchObject([{ number: 2, body: `${inline}\n` }]);
+});
+
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
   const long = 'é"\\'.repeat(1000);
   const previous = new Date(Date.now() - 86_400_000).toISOString();
