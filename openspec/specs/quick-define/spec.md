@@ -227,7 +227,7 @@ In every quick define that goes through the proposal step, the agent SHALL ask t
 - **THEN** the define stays in progress at the proposal step, and a later session asks for the confirmation
 
 ### Requirement: The confirmation shows what the person is agreeing to
-When it asks for the confirmation, the agent SHALL show in the conversation a short version of the reviewed proposal, with its outcome, what changes, the approach, what is out of scope, and the assumptions and defaults the agent chose. It SHALL also name the findings it declined, any reviewer that failed, any doubt about whether the change is worth making, and whether the change will have no specs, and SHALL give the path of the proposal file.
+When it asks for the confirmation, the agent SHALL show a short version of the reviewed proposal, in the plan sidebar in Claude Code when the sidebar file can be written, or in the conversation otherwise, with its outcome, what changes, the approach, what is out of scope, and the assumptions and defaults the agent chose. It SHALL also name the findings it declined, any reviewer that failed, any doubt about whether the change is worth making, and whether the change will have no specs, and SHALL give the path of the proposal file.
 
 #### Scenario: Declined finding
 - **WHEN** the agent declined a finding of the proposal crosscheck
@@ -237,8 +237,16 @@ When it asks for the confirmation, the agent SHALL show in the conversation a sh
 - **WHEN** the agent doubts that the change is worth its cost
 - **THEN** the person sees the doubt before they confirm
 
+#### Scenario: In Claude Code
+- **WHEN** the agent asks for the confirmation using the Claude Code sidebar
+- **THEN** the plan sidebar holds the short version, with the declined findings, failed reviewers and doubts
+
+#### Scenario: In Codex
+- **WHEN** the agent asks for the confirmation in Codex
+- **THEN** the conversation holds the short version
+
 ### Requirement: Requested changes to the proposal are confirmed too
-When the person asks for changes to the proposal, the agent SHALL make them, show what changed, and ask for the confirmation again. It SHALL NOT run the proposal crosscheck again, unless the person asks for that or their changes replace the approach the reviewers read.
+When the person asks for changes to the proposal, the agent SHALL make them, show what changed, and ask for the confirmation again. It SHALL NOT run the proposal crosscheck again, unless the person asks for that or their changes replace the approach the reviewers read. While the sidebar shows the proposal, the changes reach `proposal.md` when the person confirms, as the `proposal-sidebar` capability requires.
 
 #### Scenario: Smaller scope
 - **WHEN** the person asks to drop one item from the proposal
@@ -246,7 +254,7 @@ When the person asks for changes to the proposal, the agent SHALL make them, sho
 
 #### Scenario: Different approach
 - **WHEN** the person rejects the proposal's approach and names another one
-- **THEN** the agent rewrites the proposal, runs the crosscheck on it, and asks for the confirmation of the reviewed version
+- **THEN** the agent revises the proposal, runs the crosscheck on the revised version, and asks for the confirmation of it
 
 ### Requirement: The confirmed proposal stands
 After the confirmation, the agent SHALL keep what the person confirmed for the rest of the define, in later sessions too. It SHALL decline a finding that would reverse it, SHALL record the finding in `design.md` with its reason, and SHALL name it in the summary. When what the person confirmed makes the change impossible, the agent SHALL stop and ask.
@@ -301,7 +309,7 @@ When the repository has no commit or no `origin`, or the `implement-on-archon` s
 - **THEN** the confirmation promises no Archon run and no pull request
 
 ### Requirement: The confirmation offers lettered options
-The agent SHALL ask for the confirmation with lettered options in the message that shows the proposal. The first SHALL be to approve and leave the rest to the agent, marked as recommended. The next SHALL be to approve and work through the rest together, and the last to change something first. When the change will have no specs, the agent SHALL leave out working through the rest together.
+The agent SHALL ask for the confirmation with lettered options in its message in the conversation, also when the plan sidebar shows the proposal. The first SHALL be to approve and leave the rest to the agent, marked as recommended. The next SHALL be to approve and work through the rest together, and the last to change something first. When the change will have no specs, the agent SHALL leave out working through the rest together.
 
 #### Scenario: Change with specs
 - **WHEN** the agent asks for the confirmation of a change that will have specs

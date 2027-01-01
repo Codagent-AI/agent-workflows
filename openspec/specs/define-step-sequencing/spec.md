@@ -296,11 +296,15 @@ The system SHALL state in every step that OpenSpec's guidance governs an artifac
 - **THEN** its text holds that rule once
 
 ### Requirement: Every step states the fixed rules
-The system SHALL state in every step the rules the plugin's checks rely on, as they apply to the define's mode: every change has at least one spec, except, in a quick define, a change with no behavior to specify, each capability is one folder under `specs/`, an interactive define never sets `skip_specs`, a define writes no `tasks.md` and always writes `design.md`, and every edit stays in the change folder.
+The system SHALL state in every step the rules the plugin's checks rely on, as they apply to the define's mode: every change has at least one spec, except, in a quick define, a change with no behavior to specify, each capability is one folder under `specs/`, an interactive define never sets `skip_specs`, a define writes no `tasks.md` and always writes `design.md`, and every edit stays in the change folder, except that the proposal step may write the text of Claude Code's plan sidebar.
 
 #### Scenario: Any step
 - **WHEN** any step is returned
 - **THEN** its text holds those rules once
+
+#### Scenario: Proposal shown in the sidebar
+- **WHEN** the agent, at the proposal step, puts the proposal in Claude Code's plan sidebar
+- **THEN** no rule in the step's text forbids it, and every document of the change is still written in the change folder
 
 ### Requirement: A failed guidance fetch refuses the call
 The system SHALL refuse the call and show the command's output when `openspec instructions` exits non-zero, prints something that is not JSON, or, for an artifact step, returns JSON with no instruction or no template.
@@ -647,7 +651,7 @@ When the proposal crosscheck of an interactive define has finished with at least
 
 #### Scenario: Review leads to updates
 - **WHEN** the agent agrees with two findings of the proposal crosscheck
-- **THEN** one message shows both updates and asks whether to make them and go on step by step, make them and switch to quick mode, or change something first
+- **THEN** the person sees both updates, in the plan sidebar in Claude Code when the sidebar file can be written, or in the message otherwise, and one message asks whether to make them and go on step by step, make them and switch to quick mode, or change something first
 
 #### Scenario: Review leads to no updates
 - **WHEN** the agent has no updates to propose after the crosscheck
@@ -681,7 +685,7 @@ In that offer, the agent SHALL say what switching starts, as the confirmation of
 - **THEN** the switch option says that the documents are committed locally and that no implementation starts, and names the missing skill
 
 ### Requirement: Changes asked for in the offer come before a switch
-When the person asks to change something first, the agent SHALL make the changes they agree on, show what changed and ask how to continue again. When the changes replace the approach the reviewers read, it SHALL run the proposal crosscheck on the new proposal before it asks. It SHALL apply a review update only when the person has approved it.
+When the person asks to change something first, the agent SHALL make the changes they agree on, show what changed and ask how to continue again. When the changes replace the approach the reviewers read, it SHALL run the proposal crosscheck on the new proposal before it asks. It SHALL apply a review update only when the person has approved it. While the sidebar shows the proposal, the changes reach `proposal.md` when the person approves, as the `proposal-sidebar` capability requires.
 
 #### Scenario: Smaller edit
 - **WHEN** the person picks C and drops one item
@@ -689,7 +693,7 @@ When the person asks to change something first, the agent SHALL make the changes
 
 #### Scenario: Approach replaced
 - **WHEN** the person picks C and replaces the approach
-- **THEN** the agent rewrites the proposal, runs the crosscheck on it, and makes the offer again with its result
+- **THEN** the agent revises the proposal, runs the crosscheck on the revised version, and makes the offer again with its result
 
 #### Scenario: Review updates not approved
 - **WHEN** the person picks C, asks for a change of their own, and says nothing about the review's updates

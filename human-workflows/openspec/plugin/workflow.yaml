@@ -27,7 +27,7 @@ shared_prompts:
     {{/interactive}}
     - Name each capability one folder under `specs/`, such as `user-auth`, not `identity/user-auth`.
     - Write no `tasks.md`. Always write `design.md`.
-    - Make every edit inside `openspec/changes/{{change_name}}/`. Do not edit the main specs.
+    - Make every edit inside `openspec/changes/{{change_name}}/`, apart from Claude Code's plan sidebar file. Do not edit the main specs.
 
 steps:
   - id: proposal
@@ -42,9 +42,21 @@ steps:
 
       Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory.
 
+      Each time you ask the person to approve the proposal or updates to it, or how to continue after its review, show a short version with any updates in it. Ask in plain chat, without a question tool, and say what changed since the last version.
+
+      In Claude Code, always show it in the plan sidebar:
+      - Use the Write tool to write it to `~/.claude/plans/<session ID>-drafts/plan-for-review.md`, in short lines without tables. Get the ID from `CLAUDE_CODE_SESSION_ID`. End with what Start approves: the first lettered choice, or else the draft or updates.
+      - Keep the chat message to the outcome, what to check first, the choices, and the path of `proposal.md` once written. Say that `/plan open` reopens the sidebar and that you can show the proposal in chat instead. Start closes the sidebar, so if they pressed it before, begin with `/plan open`.
+      - `Start the plan` gives the approval on the last line, only during this step, and never means building. Treat `On the plan:` as a chat comment, never as approval.
+      - Until they approve, make requested changes only in the sidebar file, since editing another file removes Start. On approval, bring `proposal.md` in line.
+
+      Elsewhere, or if they prefer chat or the file can't be written, put the short version in the message, and save requested changes to `proposal.md` right away once it exists.
+
       Once the proposal draft is complete, call `crosscheck` once with `change_name` set to "{{change_name}}". Give the reviewers a self-contained prompt asking them to review `openspec/changes/{{change_name}}/proposal.md`, inspect relevant repository context, and propose actionable resolutions. Strictly tell them to change nothing. Include these instructions verbatim in the prompt:
 
       {{review:proposal-review.md}}
+
+      If you repeat the crosscheck on a revision that `proposal.md` does not hold yet, put its full text in the prompt.
 
       Before presenting an option to hand the work over or announcing a handover already chosen, check locally whether the repository has a commit and an `origin`, and whether `implement-on-archon` is callable in this session. Leave the full launch checks until the end. Explain which remaining documents you will write and review, that you will commit them on a new branch, and that you will launch implementation on Archon, which opens a pull request. No further approval is needed before the PR is ready for review unless a problem needs the person. Leave specs out of that explanation if the change has none. If any local prerequisite is missing, name the reason and explain that you will write, review, and commit the documents locally without launching implementation. Working step by step then ends with write and stop. Say what that does in this checkout: on a feature branch with a known default branch and an `origin`, it commits and pushes the branch, then tries to open a pull request with `gh`. Otherwise it only commits locally.
 
@@ -53,7 +65,7 @@ steps:
 
       Use the shared handover instruction below for a request to take over mid-proposal. At the end of the proposal review, use only the handover paths in this proposal prompt, including when the person stated their choice earlier.
 
-      If at least one reviewer succeeded and that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none. For this offer, put the choices in the conversation message without using a question tool.
+      If at least one reviewer succeeded and that discussion is settled, offer these choices in the same message that asks for approval of the updates, or on their own if there are none.
       - A. Apply the proposed updates and continue step by step (recommended), approving the remaining steps and choosing how to finish. If launch is unavailable, say the define will write and stop, and what that does as described above, instead of offering a finish choice.
       - B. Apply the proposed updates and hand over the rest. Explain what that starts using the local checks above.
       - C. Change something first.
@@ -74,16 +86,16 @@ steps:
 
       After a handover, skip confirmation only if you can verify that the person explicitly approved the proposal as it stands after review. Approval of a draft still counts if review left it unchanged. If approval is unclear, ask for confirmation. The existence of the proposal and the handover rule for decisions of unclear origin do not establish approval.
 
-      Otherwise, show the reviewed proposal briefly in the conversation. Give its outcome, what changes, the approach, what is out of scope, the assumptions and defaults you chose, any declined findings and why, any reviewers who failed, any doubt about whether the change is worth making, and whether it has no specs. Give the full file's path at `openspec/changes/{{change_name}}/proposal.md`. Ask for confirmation even for a small or clear change or a change with no specs. Answer any questions and keep waiting for confirmation.
+      Otherwise, show the reviewed proposal. Give its outcome, what changes, the approach, what is out of scope, the assumptions and defaults you chose, any declined findings and why, any reviewers who failed, any doubt about whether the change is worth making, and whether it has no specs. Give the full file's path at `openspec/changes/{{change_name}}/proposal.md`. Ask for confirmation even for a small or clear change or a change with no specs. Answer any questions and keep waiting for confirmation.
 
-      Put the lettered choices in the message showing the reviewed proposal, without a question tool.
+      Offer these lettered choices.
       - A. Approve and leave the rest to the agent (recommended). Explain what that starts using the local checks above. A plain approval without a letter means A.
       - B. Approve and work through the rest together, approving each remaining step and following the interactive finish instructions. If launch is unavailable, say the define will write and stop, and what that does as described above.
       - C. Change something first.
 
       If the change has no specs, omit working together and label the edit option B. If the person asks to switch to full mode anyway, explain that it needs at least one spec and keep waiting for an answer. If they approve and choose to work together, complete proposal with `next_step` and `mode: "interactive"` without `start`. Continue at specs in interactive mode without redoing the review or asking for approval of the proposal again. If the returned step does not name interactive mode, stop and tell the person.
 
-      If the person requests changes, write the changes and record what they requested in the working note in the same edit. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In either case, mark the review as pending in that edit and update the note once you handle the new findings. Show what changed and ask again after any required review. Keep the person's requested changes when handling findings from a repeated review.
+      If the person requests changes, make them, and record them in the working note when you write them to `proposal.md`. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In either case, if the changes are in `proposal.md`, mark the review as pending in the note until you handle the new findings. Show what changed and ask again after any required review. Keep the person's requested changes when handling findings from a repeated review.
 
       On resume, use the working note and any available conversation to recover the person's requested changes and whether review findings were handled for the current proposal. If they were, pick up at confirmation. If review is pending or you cannot tell whether the findings were handled, repeat the crosscheck and apply the findings you agree with before asking for confirmation. Decline findings that would reverse the person's requested changes.
 
