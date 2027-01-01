@@ -1,0 +1,95 @@
+name: Triage issues
+
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue number to triage
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  decide:
+    if: >-
+      (github.event_name == 'issues' &&
+        ((github.event.action == 'opened' && !contains(github.event.issue.labels.*.name, 'triage')) ||
+         (github.event.action == 'labeled' && github.event.label.name == 'triage'))) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      run: ${{ steps.prepare.outputs.run }}
+      issue_number: ${{ steps.prepare.outputs.issue_number }}
+      candidates: ${{ steps.prepare.outputs.candidates }}
+      answer: ${{ steps.claude.outputs.structured_output }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/issue-triage.md
+            /scripts/triage-issue.mjs
+      - id: prepare
+        run: node scripts/triage-issue.mjs prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAGE_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TRIAGE_HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+      - id: claude
+        if: steps.prepare.outputs.run == 'true'
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          prompt: ${{ steps.prepare.outputs.prompt }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # The action parser drops an empty separate argument. Keep the equals sign.
+          claude_args: >-
+            --model claude-sonnet-5-6
+            --tools=
+            --strict-mcp-config
+            --setting-sources user
+            --max-turns 4
+            --json-schema '{"type":"object","additionalProperties":false,"required":["type","priority","phase","duplicate_of","related","reason"],"properties":{"type":{"enum":["bug","enhancement","documentation","question"]},"priority":{"enum":["high","medium","low"]},"phase":{"enum":["define","build","review","n/a"]},"duplicate_of":{"type":["integer","null"]},"related":{"type":"array","items":{"type":"integer"}},"reason":{"type":"string"}}}'
+      - name: Require a Claude answer
+        if: steps.prepare.outputs.run == 'true'
+        env:
+          TRIAGE_ANSWER: ${{ steps.claude.outputs.structured_output }}
+          CLAUDE_CONCLUSION: ${{ steps.claude.outputs.conclusion }}
+        run: |
+          if [[ "$CLAUDE_CONCLUSION" != success || -z "$TRIAGE_ANSWER" ]]; then
+            echo 'Claude did not complete triage with a structured answer.' >&2
+            exit 1
+          fi
+
+  apply:
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-triage-${{ needs.decide.outputs.issue_number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/triage-issue.mjs
+      - run: node scripts/triage-issue.mjs apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAGE_ISSUE_NUMBER: ${{ needs.decide.outputs.issue_number }}
+          TRIAGE_CANDIDATES: ${{ needs.decide.outputs.candidates }}
+          TRIAGE_ANSWER: ${{ needs.decide.outputs.answer }}

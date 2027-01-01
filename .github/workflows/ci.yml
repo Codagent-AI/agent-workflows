@@ -33,6 +33,7 @@ jobs:
               - factory-workflows/archon/**
               - human-workflows/archon/plugin/**
               - .claude/skills/scheduled-maintenance/**
+              - scripts/triage-issue.mjs
             openspec:
               - human-workflows/openspec/**
 
