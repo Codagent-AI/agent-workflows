@@ -246,7 +246,7 @@ When it asks for the confirmation, the agent SHALL show a short version of the r
 - **THEN** the conversation holds the short version
 
 ### Requirement: Requested changes to the proposal are confirmed too
-When the person asks for changes to the proposal, the agent SHALL make them, show what changed, and ask for the confirmation again. It SHALL NOT run the proposal crosscheck again, unless the person asks for that or their changes replace the approach the reviewers read.
+When the person asks for changes to the proposal, the agent SHALL make them, show what changed, and ask for the confirmation again. It SHALL NOT run the proposal crosscheck again, unless the person asks for that or their changes replace the approach the reviewers read. While the sidebar shows the proposal, the changes reach `proposal.md` when the person confirms, as the `proposal-sidebar` capability requires.
 
 #### Scenario: Smaller scope
 - **WHEN** the person asks to drop one item from the proposal
@@ -254,7 +254,7 @@ When the person asks for changes to the proposal, the agent SHALL make them, sho
 
 #### Scenario: Different approach
 - **WHEN** the person rejects the proposal's approach and names another one
-- **THEN** the agent rewrites the proposal, runs the crosscheck on it, and asks for the confirmation of the reviewed version
+- **THEN** the agent revises the proposal, runs the crosscheck on the revised version, and asks for the confirmation of it
 
 ### Requirement: The confirmed proposal stands
 After the confirmation, the agent SHALL keep what the person confirmed for the rest of the define, in later sessions too. It SHALL decline a finding that would reverse it, SHALL record the finding in `design.md` with its reason, and SHALL name it in the summary. When what the person confirmed makes the change impossible, the agent SHALL stop and ask.

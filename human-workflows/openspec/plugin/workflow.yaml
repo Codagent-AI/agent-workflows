@@ -45,7 +45,7 @@ steps:
       On handover, reuse available findings from a successful proposal crosscheck even if the proposal was edited to apply those findings or to make a requested change that kept the reviewed approach. An interactive proposal may have no working note. Use the available conversation and findings to establish what was already handled. If the revision or resume rules below require a new crosscheck, run it even if earlier findings are available.
       {{/quick}}
 
-      Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory. `proposal.md` is the source of truth once written. The sidebar text is a copy for reading.
+      Keep every OpenSpec definition and planning artifact under the repository-local `openspec/changes/{{change_name}}/` directory. `proposal.md` is the source of truth once written. The sidebar text is a copy for reading that also holds requested changes until the person approves them.
 
       Showing the proposal for approval:
 
@@ -55,11 +55,15 @@ steps:
 
       With the sidebar, ask in a plain chat message and end the turn so the person can comment or press Start. Do not open a question tool. Give the outcome in a sentence or two, any default or doubt they should look at first, what approval starts, the path of `proposal.md` once written, and any lettered choices. Keep the rest of the short version in the sidebar. Say that `/plan open` reopens a closed sidebar and offer to show the whole short version in chat. If the person cannot see the sidebar or asks to read it in chat, give them the whole short version there, keep waiting for approval, and show later versions in chat for the rest of this session.
 
+      Claude Code closes the sidebar after Start. If the person pressed Start earlier in this define, open the message by telling them to run `/plan open` to see the updated proposal and Start, and do not say the sidebar is showing it.
+
       If you cannot determine the path or write the file in Claude Code, put the whole short version in the message that asks for approval. Outside Claude Code, put the whole short version in that message and omit any mention of the sidebar. Whenever you show the whole short version in chat, leave out the sidebar copy's Start line and ask for a reply in chat.
 
       Treat `Start the plan` as the approval named on the sidebar's last line. Continue the define at that approval point. Do not start building the change in response to Start.
 
-      Treat `On the plan:` as a line comment. Answer a question without changing the proposal and keep waiting for approval. A comment that asks for a change follows the same requested-change rules as chat. Update the sidebar and, once written, `proposal.md`, even if Claude Code's note tells you to edit only the sidebar. While review updates await approval, keep those updates and edits to them in the displayed version, out of `proposal.md`. Briefly say what changed, and keep approval pending. A comment never gives approval.
+      Treat `On the plan:` as a line comment. Answer a question without changing the proposal and keep waiting for approval. Handle a comment that asks for a change like a change requested in chat. Briefly say what changed, and keep approval pending. A comment never gives approval.
+
+      While a proposal shown in the sidebar awaits approval, make requested changes only in the sidebar file. Claude Code removes Start when you edit another file. If `proposal.md` exists, say that it gets the changes on approval. Once the person approves, bring `proposal.md` in line with the version they approved before completing the proposal step or handing over. When the proposal is shown in chat, save requested changes to `proposal.md` right away once it exists. Either way, keep unapproved review updates and edits to them out of `proposal.md`.
 
       Once the proposal draft is complete, call `crosscheck` once with `change_name` set to "{{change_name}}". Give the reviewers a self-contained prompt asking them to review `openspec/changes/{{change_name}}/proposal.md`, inspect relevant repository context, and propose actionable resolutions. Strictly tell them to change nothing. Include these instructions verbatim in the prompt:
 
@@ -83,7 +87,7 @@ steps:
 
       After a successful crosscheck, if the person picks B or approves the proposal and already asked to hand over, apply the approved updates and complete the proposal. If the message that led to this handover did not explain what is left, say it once using the local checks above and proceed without waiting for another answer. Call `next_step` with `mode: "quick"` without `start`. If the returned step does not name quick mode, stop and tell the person. Otherwise proceed to specs without another proposal review or confirmation.
 
-      For C or a requested change after review, make the agreed changes and repeat the applicable approval ask using “Showing the proposal for approval”. Leave unapproved review updates pending. If the changes replace the reviewed approach, revise the proposal and run a new crosscheck before asking again. If the revised approach includes unapproved updates, include the full revised proposal, with those updates, in the crosscheck prompt. Tell reviewers to review that version and use `proposal.md` as background. Keep the unapproved updates out of `proposal.md` until approval. Reuse the review for smaller edits.
+      For C or a requested change after review, make the agreed changes and repeat the applicable approval ask using “Showing the proposal for approval”. Leave unapproved review updates pending. If the changes replace the reviewed approach, revise the proposal and run a new crosscheck before asking again. If `proposal.md` does not hold the whole revised proposal, include the full revised proposal in the crosscheck prompt. Tell reviewers to review that version and use `proposal.md` as background. Keep the unapproved updates out of `proposal.md` until approval. Reuse the review for smaller edits.
       {{/interactive}}
       {{#quick}}
       Poll a running crosscheck by ID with `get_crosscheck` until it finishes. If no reviewer succeeds, retry once and wait for the result. If none succeeds again, report who failed and why, then stop with the define in progress.
@@ -102,11 +106,11 @@ steps:
 
       If the change has no specs, omit working together and label the edit option B. If the person asks to switch to full mode anyway, explain that it needs at least one spec and keep waiting for an answer. If they approve and choose to work together, complete proposal with `next_step` and `mode: "interactive"` without `start`. Continue at specs in interactive mode without redoing the review or asking for approval of the proposal again. If the returned step does not name interactive mode, stop and tell the person.
 
-      If the person requests changes, write the changes and record what they requested in the working note in the same edit. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. In either case, mark the review as pending in that edit and update the note once you handle the new findings. Show what changed and ask again after any required review. Keep the person's requested changes when handling findings from a repeated review.
+      If the person requests changes, make them where “Showing the proposal for approval” says. Whenever you save them to `proposal.md`, record what they requested in the working note in the same edit. Only repeat the crosscheck for a revision if the person requests another review or their changes replace the reviewed approach. If the changes are saved, mark the review as pending in that edit and update the note once you handle the new findings. If they are only in the sidebar, include the full revised proposal in the crosscheck prompt, tell reviewers to review that version and use `proposal.md` as background, and keep what you apply from the new findings in the sidebar until approval too. Show what changed and ask again after any required review. Keep the person's requested changes when handling findings from a repeated review.
 
       On resume, use the working note and any available conversation to recover the person's requested changes and whether review findings were handled for the current proposal. If they were, pick up at confirmation. If review is pending or you cannot tell whether the findings were handled, repeat the crosscheck and apply the findings you agree with before asking for confirmation. Decline findings that would reverse the person's requested changes.
 
-      Complete the proposal step only after the person confirms the reviewed proposal or their prior approval counts.
+      Complete the proposal step only after the person confirms the reviewed proposal or their prior approval counts, and `proposal.md` holds the version they approved.
       {{/quick}}
 
   - id: specs

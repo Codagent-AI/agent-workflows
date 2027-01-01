@@ -18,7 +18,7 @@ In Claude Code, each time the agent asks the person to approve a proposal or upd
 
 #### Scenario: Full define after the review
 - **WHEN** the agent proposes updates after the proposal review of an interactive define
-- **THEN** the sidebar shows the proposal with those updates in it, and `proposal.md` does not hold them yet
+- **THEN** the sidebar's text is the proposal with those updates in it, and `proposal.md` does not hold them yet
 
 #### Scenario: Review with no updates
 - **WHEN** the review of an interactive define leads to no updates, and the agent asks how to continue
@@ -66,11 +66,15 @@ During the proposal step, when the person presses Start, the agent SHALL take it
 - **THEN** the agent writes `proposal.md` and has it reviewed
 
 ### Requirement: A comment that asks for a change changes the proposal
-During the proposal step, when a comment in the sidebar asks for a change, the agent SHALL handle it as a change asked for in the conversation. It SHALL update the sidebar, and `proposal.md` too once that file is written. It SHALL NOT write a review update the person has not approved, or a change to one, into `proposal.md`. A comment SHALL NOT count as approval. After the proposal step, the agent SHALL handle sidebar comments as proposal feedback in the conversation under the current step's rules.
+During the proposal step, the agent SHALL handle a requested change the same way whether it arrives in a sidebar comment or in the conversation. While a proposal shown in the sidebar awaits approval, the agent SHALL make the change only in the sidebar, so that the Start button stays. Once the person approves, it SHALL save the version they approved to `proposal.md` before it completes the proposal step or hands over. When the proposal is shown in the conversation, it SHALL save a requested change to `proposal.md` at once if that file is written. It SHALL NOT write a review update the person has not approved, or a change to one, into `proposal.md`. A comment SHALL NOT count as approval. After the proposal step, the agent SHALL handle sidebar comments as proposal feedback in the conversation under the current step's rules.
 
 #### Scenario: Comment on a reviewed proposal
 - **WHEN** the person comments "drop this" on a line of a quick define's reviewed proposal
-- **THEN** the item is gone from the sidebar and from `proposal.md`, and the agent still waits for the confirmation
+- **THEN** the item is gone from the sidebar, `proposal.md` is unchanged, and the agent still waits for the confirmation
+
+#### Scenario: Approval after a requested change
+- **WHEN** the person approves a proposal they changed in the sidebar, with Start or in words
+- **THEN** `proposal.md` holds the changed version before the define goes on
 
 #### Scenario: Comment on a draft
 - **WHEN** the person comments on the draft of an interactive define
@@ -78,7 +82,7 @@ During the proposal step, when a comment in the sidebar asks for a change, the a
 
 #### Scenario: Comment while updates are open
 - **WHEN** the person's comment drops an item of the proposal while the review's updates are not approved
-- **THEN** the item is gone from the sidebar and from `proposal.md`, and `proposal.md` does not hold the open updates
+- **THEN** the item is gone from the sidebar, and `proposal.md` is unchanged until the person approves
 
 #### Scenario: Comment on an open update
 - **WHEN** the person's comment changes one of the review's updates that they have not approved
@@ -86,7 +90,7 @@ During the proposal step, when a comment in the sidebar asks for a change, the a
 
 #### Scenario: Comment that replaces the approach
 - **WHEN** a comment replaces the approach the reviewers read
-- **THEN** the agent revises the proposal, gives the reviewers the revised version it intends to show for approval, and asks again after the crosscheck. Any unapproved review updates stay out of `proposal.md`
+- **THEN** the agent revises the proposal, gives the reviewers the full revised version it intends to show for approval, and asks again after the crosscheck. The revision is not in `proposal.md` before the person approves
 
 ### Requirement: A comment that asks a question gets an answer
 During the proposal step, when a comment in the sidebar asks a question, the agent SHALL answer it, SHALL NOT change the proposal for it, and SHALL still wait for the approval.
@@ -125,11 +129,15 @@ When the sidebar shows the proposal, the agent SHALL ask for the approval in a m
 - **THEN** no question dialog opens, and the person can comment on a line or press Start
 
 ### Requirement: The person can read the proposal without the sidebar
-The message SHALL say that the agent can show the short version in the conversation, and how to bring back a sidebar the person closed. When the person says they do not see the sidebar or asks for the plan in the conversation, the agent SHALL show the whole short version there and go on waiting.
+The message SHALL say that the agent can show the short version in the conversation, and how to bring back a sidebar the person closed. When the person says they do not see the sidebar or asks for the plan in the conversation, the agent SHALL show the whole short version there and go on waiting. When the person pressed Start earlier in the define, which closes the sidebar, the message SHALL open by telling them to run `/plan open` to see the new version and Start, and SHALL NOT say that the sidebar is showing it.
 
 #### Scenario: Narrow terminal
 - **WHEN** no sidebar opened because the terminal is too narrow, and the person says so
 - **THEN** the agent shows the short version in the conversation, and the person can approve it there
+
+#### Scenario: Asking again after Start
+- **WHEN** the person pressed Start on the draft of an interactive define, and the agent asks for approval of the review's updates
+- **THEN** the message opens with how to reopen the sidebar, and still offers the short version in the conversation
 
 #### Scenario: Person asked for the conversation
 - **WHEN** the person already asked in this session to see the proposal in the conversation

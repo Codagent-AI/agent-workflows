@@ -1,5 +1,3 @@
-No entries.
-
 ## DISPUTE-1: Save sidebar revisions after approval
 
 Status: spec-change
@@ -10,6 +8,8 @@ Approved requirement: The proposal-sidebar requirement “A comment that asks fo
 
 Spec edit: In `openspec/specs/proposal-sidebar/spec.md`, replace the paragraph under “A comment that asks for a change changes the proposal” with “During the proposal step, the agent SHALL handle a requested change the same way whether it arrives in a sidebar comment or in chat. While approval is pending for a proposal presented in the sidebar, it SHALL edit only the sidebar copy, including for changes to open review updates. Once the person approves, it SHALL save the version last shown to `proposal.md` and update the quick working note when applicable, before completing the proposal step or handing over. When the proposal is presented in chat, requested edits MAY be saved immediately, but open review updates SHALL still remain out of `proposal.md` until approved. A comment SHALL NOT count as approval. After the proposal step, the agent SHALL handle sidebar comments as proposal feedback in the conversation under the current step's rules.” In “Comment on a reviewed proposal” and “Comment while updates are open,” replace the THEN lines with “- **THEN** the item is gone from the sidebar, `proposal.md` is unchanged, and the agent still waits for approval”. In “Comment that replaces the approach,” replace the THEN line with “- **THEN** the agent revises the proposal, includes the full revised version it intends to show for approval in the crosscheck prompt in either mode, and asks again after the crosscheck. If the proposal is presented in the sidebar, neither the revised proposal nor its quick working note is saved before approval”. In `openspec/specs/define-step-sequencing/spec.md`, under “Changes asked for in the offer come before a switch,” append “When approval is pending for a proposal presented in the sidebar, apply the sidebar's deferred-save rule to requested changes.” Replace the THEN line of “Approach replaced” with “- **THEN** the agent revises the proposal, includes the full revised version in the crosscheck prompt, and makes the offer again with its result. When using the sidebar, it waits for approval before saving the revision to `proposal.md`”.
 
+Resolution: Applied after review round 2, at the reviewer's request, and checked in a live trial on Claude Code 2.1.358.
+
 ## DISPUTE-2: Lead with reopening the sidebar after Start
 
 Status: spec-change
@@ -19,6 +19,8 @@ Request: When a later sidebar approval ask follows an earlier Start in the same 
 Approved requirement: “The person can read the proposal without the sidebar” requires the approval message to explain reopening and offer chat. It does not require a distinct opening after Start. “Full define after the review” describes the content shown, without specifying how to present it when Claude Code has closed the sidebar.
 
 Spec edit: In `openspec/specs/proposal-sidebar/spec.md`, append to “The person can read the proposal without the sidebar” the sentence “When asking for approval using the sidebar after the person pressed Start earlier in the same define, the agent SHALL open the message by telling the person to run `/plan open` to see the updated proposal and Start, SHALL avoid claiming that the sidebar is visible, and SHALL still offer the short version in chat.” Add the scenario “Reopen after Start” with “- **WHEN** the agent writes a new sidebar version and asks for approval after the person pressed Start earlier in the same define” and “- **THEN** the message begins with how to reopen the sidebar and still offers the proposal in chat”. In “Full define after the review,” replace the THEN line with “- **THEN** the sidebar file contains the proposal with those updates, and `proposal.md` does not hold them yet”.
+
+Resolution: Applied after review round 2, at the reviewer's request, and checked in a live trial on Claude Code 2.1.358.
 
 ## DISPUTE-3: PR comment: Start after a failed sidebar refresh
 

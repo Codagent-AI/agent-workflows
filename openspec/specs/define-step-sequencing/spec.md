@@ -685,7 +685,7 @@ In that offer, the agent SHALL say what switching starts, as the confirmation of
 - **THEN** the switch option says that the documents are committed locally and that no implementation starts, and names the missing skill
 
 ### Requirement: Changes asked for in the offer come before a switch
-When the person asks to change something first, the agent SHALL make the changes they agree on, show what changed and ask how to continue again. When the changes replace the approach the reviewers read, it SHALL run the proposal crosscheck on the new proposal before it asks. It SHALL apply a review update only when the person has approved it.
+When the person asks to change something first, the agent SHALL make the changes they agree on, show what changed and ask how to continue again. When the changes replace the approach the reviewers read, it SHALL run the proposal crosscheck on the new proposal before it asks. It SHALL apply a review update only when the person has approved it. While the sidebar shows the proposal, the changes reach `proposal.md` when the person approves, as the `proposal-sidebar` capability requires.
 
 #### Scenario: Smaller edit
 - **WHEN** the person picks C and drops one item
@@ -693,7 +693,7 @@ When the person asks to change something first, the agent SHALL make the changes
 
 #### Scenario: Approach replaced
 - **WHEN** the person picks C and replaces the approach
-- **THEN** the agent rewrites the proposal, runs the crosscheck on it, and makes the offer again with its result
+- **THEN** the agent revises the proposal, runs the crosscheck on the revised version, and makes the offer again with its result
 
 #### Scenario: Review updates not approved
 - **WHEN** the person picks C, asks for a change of their own, and says nothing about the review's updates

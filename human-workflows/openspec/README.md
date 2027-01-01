@@ -29,7 +29,7 @@ codex plugin add define-openspec-change@agent-workflows
 
 Use `plan-quick-change` for plan mode with OpenSpec. Approve the reviewed proposal, then let the agent finish the documents and launch implementation. Use `define-full-spec` for full spec-driven development, where you approve each step and choose how to finish.
 
-In Claude Code, proposal approval uses the plan sidebar. Start gives the approval described on the last line and continues the define. Leave a line comment to request an edit or ask a question. The sidebar needs fullscreen mode, at least 110 terminal columns when the session starts, and an account with the feature. Use `/plan open` to reopen it, or ask to see the proposal in chat. In Codex, the proposal appears in chat.
+In Claude Code, proposal approval uses the plan sidebar. Start gives the approval described on the last line and continues the define. Leave a line comment to request an edit or ask a question. Edits stay in the sidebar until you approve, then go into `proposal.md`. The sidebar needs fullscreen mode, at least 110 terminal columns when the session starts, and an account with the feature. Claude Code closes the sidebar after you press Start. Use `/plan open` to reopen it, or ask to see the proposal in chat. In Codex, the proposal appears in chat.
 
 | Mode | Claude Code | Codex |
 |---|---|---|
