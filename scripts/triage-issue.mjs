@@ -198,8 +198,8 @@ function readAnswer() {
   }
   if (!answer || Object.entries(groups).some(([group, labels]) =>
     typeof answer[group] !== 'string' || !Object.hasOwn(labels, answer[group])) ||
-    !(answer.duplicate_of === null || validNumber(answer.duplicate_of)) ||
-    !Array.isArray(answer.related) || !answer.related.every(validNumber) ||
+    !(answer.duplicate_of === null || Number.isInteger(answer.duplicate_of)) ||
+    !Array.isArray(answer.related) || !answer.related.every(Number.isInteger) ||
     typeof answer.reason !== 'string') {
     throw new Error('Claude returned an invalid triage answer.');
   }

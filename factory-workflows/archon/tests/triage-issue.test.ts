@@ -280,6 +280,21 @@ test('issue triage INTEG-2 rejects a prompt file that alone exceeds the budget',
   expect(writes()).toEqual([]);
 });
 
+test.each([
+  ['closed', [6, 4, 2], [2, 4]],
+  ['open', [2, 4, 6], [6, 4]],
+] as const)('issue triage INTEG-2 drops the oldest %s candidate and keeps the newer ones', (status, numbers, kept) => {
+  // Two candidates fit the budget, but a third requires the oldest one to be dropped.
+  const records = numbers.map((number, index) => issue(number, [], {
+    title: '例'.repeat(12_000),
+    state: status,
+    closed_at: new Date(Date.now() - (3 - index) * 86_400_000).toISOString(),
+  }));
+  fixture({ issues: [issue(10), records[1], records[2], records[0]] });
+  const { candidates } = prepareWithinBudget();
+  expect(candidates.map((candidate: { number: number }) => candidate.number)).toEqual([...kept]);
+});
+
 test('issue triage INTEG-3 creates only allowed labels and comment, then removes triage', () => {
   const reason = `## Untrusted heading\n\`\`\`\n${'x'.repeat(600)}`;
   const fields = { phase: 'n/a', duplicate_of: 2, related: [3, 4, 2, 3], reason };
@@ -294,9 +309,11 @@ test('issue triage INTEG-3 creates only allowed labels and comment, then removes
   expect(state().issues[0].state).toBe('open');
   expect(state().issues[1]).toEqual(issue(2));
   const summary = readFileSync(summaryFile, 'utf8');
+  expect(summary.split('\n')).toContain('- Labels added: `bug`, `priority: high`, `phase: n/a`, `duplicate`');
   expect(summary).toContain('Duplicate of [#2](https://github.com/example/workflows/issues/2)');
-  expect(summary).toContain(`    ## Untrusted heading\n    \`\`\`\n    ${reason.slice(0, 500).split('\n')[2]}`);
-  expect(summary).not.toContain('x'.repeat(600));
+  expect(summary).toContain('Related: [#3](https://github.com/example/workflows/issues/3), [#4](https://github.com/example/workflows/issues/4)');
+  const expectedReason = reason.slice(0, 500).split('\n').map(line => `    ${line}`).join('\n');
+  expect(summary.trimEnd().split('\n\n').at(-1)).toBe(expectedReason);
   expect(apply(fields).status).toBe(0);
   expect(writes()).toEqual([]);
   expect(state().comments).toHaveLength(1);
@@ -331,6 +348,9 @@ test.each([
   ['missing field', JSON.stringify({ ...answer, reason: undefined })],
   ['unknown label', JSON.stringify({ ...answer, type: 'close and mention @someone' })],
   ['wrong field type', JSON.stringify({ ...answer, duplicate_of: '2' })],
+  ['wrong related item type', JSON.stringify({ ...answer, related: ['3'] })],
+  ['fractional duplicate', JSON.stringify({ ...answer, duplicate_of: 2.5 })],
+  ['fractional related item', JSON.stringify({ ...answer, related: [3.5] })],
 ] as const)('issue triage INTEG-4 refuses the %s answer before writing', (_name, raw) => {
   expect(run(['apply'], { TRIAGE_ANSWER: raw }).status).toBe(1);
   expect(writes()).toEqual([]);
@@ -353,8 +373,8 @@ test.each([
   expect(state().comments[0].body).toBe(`${marker}\nRelated: #${number}, #3, #4`);
 });
 
-test.each([10, 999])('issue triage INTEG-4 drops an ineligible duplicate #%i and still applies related links', number => {
-  expect(apply({ duplicate_of: number, related: [10, 999, 3] }).status).toBe(0);
+test.each([10, 999, 0, -1])('issue triage INTEG-4 drops an ineligible duplicate #%i and still applies related links', number => {
+  expect(apply({ duplicate_of: number, related: [10, 999, 0, -2, 3] }).status).toBe(0);
   expect(labels()).toEqual(['bug', 'priority: high', 'phase: build']);
   expect(state().comments[0].body).toBe(`${marker}\nRelated: #3`);
 });
