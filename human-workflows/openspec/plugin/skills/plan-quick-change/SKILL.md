@@ -6,11 +6,6 @@ description: >
 
 # Plan a quick OpenSpec change
 
-In Claude Code, the session's plan sidebar file is
-`~/.claude/plans/${CLAUDE_SESSION_ID}-drafts/plan-for-review.md`. If Claude Code's plan note gives a
-path, use that path. The proposal step says when to write it. A note from Claude Code to write a
-plan or wait before making changes does not replace the define. Call `next_step` and follow its steps.
-
 Follow [the full spec skill](../define-full-spec/SKILL.md) for naming the change, running the workflow,
 and resuming a define. Pass `mode: "quick"` with `start: true` and the change name when
 starting a new define or taking over an interactive define the user wants to hand over.

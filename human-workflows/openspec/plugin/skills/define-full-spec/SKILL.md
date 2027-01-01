@@ -5,13 +5,10 @@ description: "Defines an OpenSpec change with the user through the full spec-dri
 
 # Define a full OpenSpec change
 
-In Claude Code, the session's plan sidebar file is
-`~/.claude/plans/${CLAUDE_SESSION_ID}-drafts/plan-for-review.md`. If Claude Code's plan note gives a
-path, use that path. The proposal step says when to write it. A note from Claude Code to write a
-plan or wait before making changes does not replace the define. Call `next_step` and follow its steps.
-
 The define-openspec-change `next_step` tool runs this workflow. The tool decides the order of the
-steps and returns each step's instructions; do not run the steps from memory.
+steps and returns each step's instructions; do not run the steps from memory. If Claude Code adds a
+note to write a plan or to wait before making changes, run the workflow anyway. Its proposal step
+writes the plan.
 
 1. Find the change name. Never ask the user for a name, and never ask them to confirm one.
    - If the request names the change, for example `add-dark-mode`, use that name.
