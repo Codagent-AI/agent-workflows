@@ -108,7 +108,7 @@ The system SHALL choose `phase: define` for planning a change up to the launch o
 - **THEN** it gets `phase: n/a`
 
 ### Requirement: Priority goes by consequence
-The system SHALL choose the priority from the harm the issue shows. High MUST be kept for harm that happened, or that an everyday action is confirmed to cause: lost work or a broken result, a security problem or unauthorized action, a wrong answer about whether a change works or is ready to merge, and a blocking failure without a workaround. Medium covers wasted rounds, time or cost, failures with a workaround, and serious harm that is unconfirmed or needs unusual conditions. Low covers the rest. Between two priorities, the lower one SHALL be chosen when in doubt.
+The system SHALL choose the priority from the harm the issue shows. High MUST be kept for harm that happened, or that an everyday action is confirmed to cause: lost work, a broken result, a security problem or unauthorized action, a wrong answer about whether a change works, or a blocker without a workaround. Medium covers wasted time or cost, failures with a workaround, and unconfirmed serious harm. Low covers the rest. When in doubt, the lower one SHALL be chosen.
 
 #### Scenario: Misleading result
 - **WHEN** an issue reports that testing passed a change that misbehaves for users
