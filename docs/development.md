@@ -78,6 +78,14 @@ Agent Validator runs the same checks locally, with cross-agent reviews. Run it b
 
 Every pull request merges to `main` on its own. Bring `main` into a branch with a merge, not a rebase.
 
+## Issue triage
+
+GitHub Actions triages issues opened by people with repository write access. A person with write access can add the `triage` label to any issue, including an outsider's issue, or dispatch **Triage issues** from the default branch with one issue number. Triage fills missing type, priority and phase groups, and links duplicates and related issues in one comment. The run summary explains the result.
+
+Create the `triage` label once with `gh label create triage`. Run `claude setup-token` and save the result as the repository Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. The token lasts a year. Run the same command and replace the secret to renew it. Edit `.github/issue-triage.md` to change the classification rules.
+
+Triage removes `triage` after success. To have it reconsider a label group, wait for the current run to finish, remove the group's label, and add `triage` again. If a run fails and the label stays, fix the cause and dispatch by issue number or remove and re-add `triage`.
+
 ## PROVENANCE files
 
 Two files name where code was copied from: `human-workflows/openspec/plugin/PROVENANCE.md` and `factory-workflows/archon/PROVENANCE.md`. They are the only places that name the projects the workflows were ported from. Don't name those projects anywhere else in those folders.
