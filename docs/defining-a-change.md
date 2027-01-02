@@ -20,6 +20,8 @@ A define takes an OpenSpec change from an idea to committed documents in your ow
 
 In Claude Code, the proposal appears in the plan sidebar when it needs your approval. Comment on a line to ask for a change, or press Start to give the approval named on the last line. Requested changes go into `proposal.md` once you approve. The sidebar needs fullscreen mode, at least 110 terminal columns when the session starts, and an account with the feature. Without it, ask to see the proposal in chat, where Codex always shows it.
 
+Claude Code sometimes starts a session without the sidebar, for example when an older Claude Code version is also running on the computer. To get it back, exit, run `claude --resume`, then `/plan open`. Don't run `/plan open` before that, because in a session without the sidebar it turns on plan mode.
+
 ## The five steps
 
 | Step | What you write | Reviewed by a crosscheck |
