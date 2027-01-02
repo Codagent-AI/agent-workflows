@@ -34,12 +34,12 @@ jobs:
           exit 1
 
       - name: Check out agent-workflows
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: agent-workflows
 
       - name: Check out dot-dev
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: pacaplan/codagent-dot-dev
           ref: main
