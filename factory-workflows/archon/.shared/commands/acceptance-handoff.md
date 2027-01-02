@@ -42,6 +42,8 @@ Then write `<evidence-directory>/acceptance-handoff.md`:
    not change. Name an agent check still inconclusive after its repeat or with no repeat allowed
    as not made, cite retained evidence and say what went wrong with each attempt. For a record
    deleted because it exposed private data, give only the safe attempt identifier and discard reason.
+   Name an unaided check whose answer was seen first as not made and say where it was seen without
+   repeating the answer. Include any possible usage report from a local-only check as a limitation.
    Include the budget and rationale when additional exploration was in scope,
    what was exercised and found, and what was left untested. For a limitation attributed to a failed
    run, include the evidence path, a short verbatim excerpt, and the provenance line.

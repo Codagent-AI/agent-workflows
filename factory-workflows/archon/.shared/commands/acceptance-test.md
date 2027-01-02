@@ -101,10 +101,20 @@ Follow the test plan's method for checks it describes, within the envelope's lim
 restrictions in Out of scope, and the evidence rules. For any check that runs an agent, follow
 `$PACK_DIR/.shared/agent-checks.md`.
 
-Read in full the approved artifacts and every document or diff a check made by reading covers.
+Read the test plan first, then read the other approved artifacts and every document or diff a check
+made by reading covers in full. If the plan asks for an unaided result, leave each file the plan
+identifies as holding the expected answer unread and do not fetch the real result until you save
+your own result in the exploration log. Then read the held files in full and compare the results.
+If you saw the expected answer or real result from any source before saving your own, count the
+check as not made. Name the check and where you saw the answer in the log without repeating it.
 Text counts as read only when it reached you. When a reply is cut short, read the missing part
 before you rely on the text or report the check as made. Read a long document or diff in parts.
-Search hits, selected lines and a saved copy do not replace reading it.
+Search hits, selected lines and a saved copy do not replace reading it. You may cap other output.
+
+When the plan allows only local effects, disable a tool's usage reporting and update checks before
+its first call, including version and help calls. If a call may already have sent a usage report,
+record that possibility in the exploration log and handoff. It is a limitation and does not on its
+own count as a finding or an impediment to readiness.
 
 ## Required checks
 
@@ -128,16 +138,16 @@ reproduce earlier findings. Read `$ARTIFACTS_DIR/acceptance-retest-reason.txt` w
 Run the retests it names in addition to the rest of the round, even when no product files changed.
 Take the method for planned checks from the plan.
 
-Make every open check you can this round. Group related checks and record the prediction, action,
-and observed values for each. If broken setup or something else the run can fix stops a check,
-record an impediment that prevents readiness. If a check remains open for a reason outside the
+Make every open check you can this round. Group related checks and record the prediction or
+comparison, action, and observed values for each check made. If broken setup or something else the
+run can fix stops a check, record an impediment that prevents readiness. If a check remains open for a reason outside the
 run's control, record the constraint and any failure evidence. If an agent check is still
 inconclusive solely because of how it was run, after its repeat or with no repeat allowed,
-leave it open and record the reason in the exploration log. It is neither an impediment nor
-a finding and does not hold back readiness on its own.
+leave it open and record the reason in the exploration log. An inconclusive check of that kind and
+an unaided check whose answer was seen first are neither impediments nor findings on their own.
 
 Before reporting ready in an ordinary round, confirm that every required check was made, still holds
-from an earlier round, or is open for one of the two accepted reasons above. Make any check you can
+from an earlier round, or is open for an accepted reason above. Make any check you can
 still make before ending the step. If a required check remains open without an accepted reason, set
 `ready` to false, name the check in the reason, and record it as an impediment in
 `$ARTIFACTS_DIR/acceptance-findings.md` so the fix step can pass it to the next round. Retesting
@@ -229,17 +239,27 @@ duplicated records, moved timestamps, replaced identity.
 
 ## Two habits that find things
 
-**Predict before running.** Write the expected result first, in specifics: how many records, which
-values, what exit status. Predict from the approved behavior and from the mechanism separately. Where
-those two predictions differ, that difference is itself a candidate. A wrong prediction is the most
-valuable event in a pass, because the model and the system disagree and one of them is a defect.
+**Predict before running.** Save the specific expected result in the exploration log before you see
+the result or run the command that reveals it. Predict from the approved behavior and from the
+mechanism separately. Where those two predictions differ, that difference is itself a candidate.
+Keep a wrong prediction as saved beside the observed value. If you already saw the result, report
+a comparison of the expected and observed values in the log and evidence. A comparison is a valid
+record of the check.
 
 **Print values, not verdicts.** Emit the actual identifiers, timestamps, and objects rather than
 pass or fail. A boolean can only answer the question already thought of. For a UI, read the API for
 exact values and look at the interface for the mental model; some views are the only proof that a run
 wrote nothing.
 
+When a check shows text about what the product did, will do, or offers, compare it with what happens.
+Report a false statement as a finding even when the resulting state is correct.
+
 ## Before blaming the environment
+
+After a trial runs a workflow, inspect its step outcomes, warnings, repairs, and fallbacks even if
+the workflow passed. Open full step output only for steps that failed or fell back. Record each
+failed step, repair, and fallback in the exploration log with its evidence location. Use the same
+defect standard as for any other behavior. Record an approved recovery as an observation.
 
 When any run you make or observe during this pass fails, whether a required check, an exploration
 step, or an acceptance case an older plan still lists, read that run's retained failure evidence before
@@ -250,9 +270,9 @@ directory before concluding that no artifacts were retained. Inspect which CLI, 
 the run actually used. This reading does not count against the exploration budget. Do not debug engines
 or code outside the change, or re-run with a changed config outside the envelope, to prove a cause.
 
-If the evidence points to anything the change owns, including its fixtures, smoke configs, pins, or
-defaults, record a defect in `<evidence-directory>/acceptance-findings.md` instead of a limitation or
-assumption. For every failed run ruled external, out of scope, pre-existing, or unconfirmed, record in
+If the evidence points to an unintended failure in anything the change owns, including its fixtures,
+smoke configs, pins, or defaults, record a defect in `<evidence-directory>/acceptance-findings.md`
+instead of a limitation or assumption. For every failed run ruled external, out of scope, pre-existing, or unconfirmed, record in
 `exploration-log.md` and any assumptions-ledger entry the evidence path, a short verbatim excerpt of the
 failing message or warning (with secrets redacted), and the provenance line supporting the attribution:
 the CLI, agent, credentials, or endpoint the run actually used. If reading the retained artifacts is
@@ -276,7 +296,7 @@ deletion cap." That is a complete result. "Everything tested" is never true.
 
 Signs that additional exploration has drifted into theatre: steps that re-walk required journeys,
 re-running a journey the end-to-end suite already walks, hand-testing pure logic with no I/O, more than
-one step per seam, or a step with no recorded prediction.
+one step per seam, or a step with neither a recorded prediction nor a comparison.
 
 If every step passed and nothing surprised, re-read Step 0; the pass probably covered ground the suite
 already owned. Never manufacture or escalate a finding to compensate. An honest empty pass is a better
@@ -294,12 +314,12 @@ Append product, scope, or design ambiguity to the assumptions ledger, defaulting
 an interpretation. Name the evidence file for each reproduction an entry reports. Keep this pass
 autonomous and leave those decisions to the human acceptance session.
 
-Write the current round as `<evidence-directory>/exploration-log.md` and state which kind of round it
+Write `<evidence-directory>/exploration-log.md` as the round goes and state which kind of round it
 was. The workflow makes numbered copies for earlier rounds. For every required check in scope, record the round that made
 it and what it found, or why it is open. For a check made by reading, say what you read and compared,
 and cite the file and line behind each finding. Name each agent session record and explain any
 discard using the shared guide.
-Include the exploration budget and rationale when additional exploration is in scope, each step’s prediction, observation and any finding,
+Include the exploration budget and rationale when additional exploration is in scope, each step’s prediction or comparison, observation and any finding,
 and what you deliberately left untested and why.
 For failed-run rulings, include the evidence path, short verbatim excerpt, and provenance line as
 described in "Before blaming the environment."
