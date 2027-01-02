@@ -80,7 +80,7 @@ Every pull request merges to `main` on its own. Bring `main` into a branch with 
 
 ## Issue triage
 
-GitHub Actions triages issues opened by people with repository write access. A person with write access can add the `triage` label to any issue, including an outsider's issue, or dispatch **Triage issues** from the default branch with one issue number. Triage fills missing type, priority and phase groups, and links duplicates and related issues in one comment. The run summary explains the result.
+GitHub Actions triages issues opened by people with repository write access. A person with write access can add the `triage` label to any issue, including an outsider's issue, or dispatch **Triage issues** from the default branch with one issue number. Triage checks the issue against the code, adds `looks fixed` or `partly fixed` when it finds a fix, fills missing type, priority and phase groups, and links duplicates and related issues in one comment. The run summary explains the result.
 
 Create the `triage` label once with `gh label create triage`. Run `claude setup-token` and save the result as the repository Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. The token lasts a year. Run the same command and replace the secret to renew it. Edit `.github/issue-triage.md` to change the classification rules.
 

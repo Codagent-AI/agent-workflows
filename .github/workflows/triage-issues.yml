@@ -34,10 +34,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /.github/issue-triage.md
-            /scripts/triage-issue.mjs
       - id: prepare
         run: node scripts/triage-issue.mjs prepare
         env:
@@ -51,14 +47,15 @@ jobs:
           prompt: ${{ steps.prepare.outputs.prompt }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # The action parser drops an empty separate argument. Keep the equals sign.
+          # Without a permission mode the action picks auto, which can allow reads outside the checkout.
           claude_args: >-
             --model claude-sonnet-5-6
-            --tools=
+            --tools Read,Grep,Glob
+            --permission-mode dontAsk
             --strict-mcp-config
             --setting-sources user
-            --max-turns 4
-            --json-schema '{"type":"object","additionalProperties":false,"required":["type","priority","phase","duplicate_of","related","reason"],"properties":{"type":{"enum":["bug","enhancement","documentation","question"]},"priority":{"enum":["high","medium","low"]},"phase":{"enum":["define","build","review","n/a"]},"duplicate_of":{"type":["integer","null"]},"related":{"type":"array","items":{"type":"integer"}},"reason":{"type":"string"}}}'
+            --max-turns 50
+            --json-schema '{"type":"object","additionalProperties":false,"required":["fixed","type","priority","phase","duplicate_of","related","reason"],"properties":{"fixed":{"enum":["yes","partly","no"]},"type":{"enum":["bug","enhancement","documentation","question"]},"priority":{"enum":["high","medium","low"]},"phase":{"enum":["define","build","review","n/a"]},"duplicate_of":{"type":["integer","null"]},"related":{"type":"array","items":{"type":"integer"}},"reason":{"type":"string"}}}'
       - name: Require a Claude answer
         if: steps.prepare.outputs.run == 'true'
         env:

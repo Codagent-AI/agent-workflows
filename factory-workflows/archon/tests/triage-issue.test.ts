@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../../scripts/triage-issue.mjs', import.meta.url));
 const marker = '<!-- issue-triage -->';
-const answer = { type: 'bug', priority: 'high', phase: 'build', duplicate_of: null, related: [], reason: 'A blocker' };
+const answer = { fixed: 'no', type: 'bug', priority: 'high', phase: 'build', duplicate_of: null, related: [], reason: 'A blocker' };
 const recent = new Date().toISOString();
 
 function issue(number: number, labelNames: string[] = [], fields: Record<string, unknown> = {}) {
@@ -260,6 +260,28 @@ test('issue triage INTEG-2 passes issue text on as written in the target and can
   expect(candidates).toMatchObject([{ number: 3, body: '' }, { number: 2, body }]);
 });
 
+test('issue triage INTEG-2 passes the newest comments on the target, without its own', () => {
+  const discussion = Array.from({ length: 11 }, (_, index) => comment(index + 1, 'person', `Comment ${index + 1}`));
+  fixture({ comments: [...discussion, comment(20, 'github-actions[bot]', `${marker}\nRelated: #2`)] });
+  expect(run(['prepare']).status).toBe(0);
+  const { issue: target } = promptData(prepared().prompt);
+  expect(target.comments).toEqual(discussion.slice(1).map(({ body }) => ({ author: 'person', body })));
+});
+
+test('issue triage INTEG-2 drops comments before shortening the target body', () => {
+  const body = '例'.repeat(8000);
+  fixture({
+    issues: [issue(10, [], { body })],
+    comments: Array.from({ length: 10 }, (_, index) => comment(index + 1, 'person', `${index}${'例'.repeat(3999)}`)),
+  });
+  const { issue: target, candidates } = prepareWithinBudget();
+  expect(candidates).toEqual([]);
+  expect(target.body).toBe(body);
+  expect(target.comments.length).toBeGreaterThan(0);
+  expect(target.comments.length).toBeLessThan(10);
+  expect(target.comments.at(-1).body.startsWith('9')).toBe(true);
+});
+
 test('issue triage INTEG-2 drops older closed issues before trimming open bodies', () => {
   const long = 'é"\\'.repeat(1000);
   const previous = new Date(Date.now() - 86_400_000).toISOString();
@@ -286,7 +308,7 @@ test('issue triage INTEG-2 drops open candidates before shortening the target bo
   expect(target.title).toBe(title);
   expect(target.body.length).toBeGreaterThan(0);
   expect(target.body.length).toBeLessThan(8000);
-  expect(readFileSync(summaryFile, 'utf8')).toContain('dropped 100 open candidates. Target body shortened: yes');
+  expect(readFileSync(summaryFile, 'utf8')).toContain('dropped 100 open candidates, dropped 0 comments. Target body shortened: yes');
 });
 
 test('issue triage INTEG-2 rejects a prompt file that alone exceeds the budget', () => {
@@ -350,6 +372,17 @@ test('issue triage INTEG-3 fills only missing groups and reports kept labels', (
   fixture({ issues: [issue(10, ['question', 'priority: low', 'triage'])] });
   expect(apply().status).toBe(0);
   expect(labels()).toEqual(['question', 'priority: low', 'phase: build']);
+});
+
+test.each([
+  ['yes', [], ['looks fixed']],
+  ['partly', [], ['partly fixed']],
+  ['yes', ['partly fixed'], ['partly fixed']],
+] as const)('issue triage INTEG-3 labels an issue fixed: %s when it carries %p', (fixed, existing, expected) => {
+  fixture({ issues: [issue(10, [...existing])] });
+  expect(apply({ fixed }).status).toBe(0);
+  expect(labels().filter((label: string) => label.endsWith('fixed'))).toEqual([...expected]);
+  expect(state().issues[0].state).toBe('open');
 });
 
 test('issue triage INTEG-3 updates and deletes only the bot comment and creates one for related links alone', () => {
