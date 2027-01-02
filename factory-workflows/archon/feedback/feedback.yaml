@@ -191,8 +191,9 @@ nodes:
         journeys. Report failures and leave repairs to a later feedback round.
         Skip Required checks and Size additional exploration. Open required checks do
         not affect readiness. If an agent check for a selected journey is still
-        inconclusive after its repeat or with no repeat allowed, report the reason and
-        leave the round not ready. Account only for these journeys in the log and handoff.
+        inconclusive after its repeat or with no repeat allowed, or if the tester saw the answer
+        to a selected unaided check first, report the reason and leave the round not ready.
+        Account only for these journeys in the log and handoff.
 
         $INPUTS.journeys
       own_changes: ""
