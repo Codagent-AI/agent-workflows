@@ -101,7 +101,7 @@ Follow the test plan's method for checks it describes, within the envelope's lim
 restrictions in Out of scope, and the evidence rules. For any check that runs an agent, follow
 `$PACK_DIR/.shared/agent-checks.md`.
 
-Read the test plan first, then read the other approved artifacts and every document or diff a check
+Read the test plan in full first, then read the other approved artifacts and every document or diff a check
 made by reading covers in full. If the plan asks for an unaided result, leave each file the plan
 identifies as holding the expected answer unread and do not fetch the real result until you save
 your own result in the exploration log. Then read the held files in full and compare the results.
@@ -140,11 +140,12 @@ Take the method for planned checks from the plan.
 
 Make every open check you can this round. Group related checks and record the prediction or
 comparison, action, and observed values for each check made. If broken setup or something else the
-run can fix stops a check, record an impediment that prevents readiness. If a check remains open for a reason outside the
-run's control, record the constraint and any failure evidence. If an agent check is still
-inconclusive solely because of how it was run, after its repeat or with no repeat allowed,
-leave it open and record the reason in the exploration log. An inconclusive check of that kind and
-an unaided check whose answer was seen first are neither impediments nor findings on their own.
+run can fix stops a check, record an impediment that prevents readiness. If a check remains open
+for a reason outside the run's control, record the constraint and any failure evidence. An agent
+check still inconclusive solely because of how it was run, after its repeat or with no repeat
+allowed, and an unaided check whose answer was seen first are also accepted reasons to leave a
+check open. Record the reason in the exploration log. Neither case is an impediment or a finding,
+and neither holds back readiness on its own in an ordinary round.
 
 Before reporting ready in an ordinary round, confirm that every required check was made, still holds
 from an earlier round, or is open for an accepted reason above. Make any check you can
@@ -240,9 +241,11 @@ duplicated records, moved timestamps, replaced identity.
 ## Two habits that find things
 
 **Predict before running.** Save the specific expected result in the exploration log before you see
-the result or run the command that reveals it. Predict from the approved behavior and from the
-mechanism separately. Where those two predictions differ, that difference is itself a candidate.
-Keep a wrong prediction as saved beside the observed value. If you already saw the result, report
+the result or run the command that reveals it. Say how many records, which values, or what exit
+status you expect. Predict from the approved behavior and from the mechanism separately. Where
+those two predictions differ, that difference is itself a candidate. A wrong prediction is the most
+valuable event in a pass, because the model and the system disagree and one of them is a defect.
+Keep the prediction as saved beside the observed value. If you already saw the result, report
 a comparison of the expected and observed values in the log and evidence. A comparison is a valid
 record of the check.
 
@@ -256,8 +259,9 @@ Report a false statement as a finding even when the resulting state is correct.
 
 ## Before blaming the environment
 
-After a trial runs a workflow, inspect its step outcomes, warnings, repairs, and fallbacks even if
-the workflow passed. Open full step output only for steps that failed or fell back. Record each
+After any check runs a workflow, inspect its step outcomes, warnings, repairs, and fallbacks even if
+the workflow passed. When looking for problems inside the run, open full step output only for steps
+that failed or fell back. Read any other output a check depends on as its method requires. Record each
 failed step, repair, and fallback in the exploration log with its evidence location. Use the same
 defect standard as for any other behavior. Record an approved recovery as an observation.
 
